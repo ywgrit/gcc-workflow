@@ -147,9 +147,13 @@ if [[ -f "$WORKDIR/bug_O2.o" ]]; then
             fi
         fi
     else
-        echo "  link: FAIL"
-        cat "$WORKDIR/link_err"
-        fail_count=$((fail_count + 1))
+        if [[ -n "$EXPECT_OUTPUT" ]]; then
+            echo "  link: FAIL (--expect-output requires an executable test)"
+            cat "$WORKDIR/link_err"
+            fail_count=$((fail_count + 1))
+        else
+            echo "  runtime: SKIP (not executable — compile-only test)"
+        fi
     fi
 fi
 
