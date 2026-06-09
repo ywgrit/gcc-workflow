@@ -95,8 +95,8 @@ Structure the Phase 2 draft as:
 ### Correctness: N/N tests pass
 
 ## Candidate Optimization Directions
-### Direction A: [name] (rank=1, risk=low, expected_benefit=high)
-### Direction B: [name] (rank=2, risk=medium, expected_benefit=medium)
+### Direction A: <direction name> (rank=1, risk=low, expected_benefit=high)
+### Direction B: <direction name> (rank=2, risk=medium, expected_benefit=medium)
 ### ...
 
 ## Exploration Budget

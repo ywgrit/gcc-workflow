@@ -27,6 +27,14 @@ int compute(int x, int y) {
 }
 ```
 
+## Official Acceptance for Phase 1
+
+- [ ] Bug confirmed on current GCC trunk.
+- [ ] Triggering flags and pass identified.
+- [ ] Minimal test case produced (≤50 lines, single function, no system headers).
+- [ ] Test oracle validated: confirmed the symptom is a compiler bug, not undefined behavior, implementation-defined behavior, or environmental flakiness.
+- [ ] (Optional) Introducing commit identified via bisect.
+
 ## Phase 1 Goal
 
 Understand the bug precisely. Reproduce it on current GCC trunk, isolate the triggering pass and conditions, and produce a minimal test case (≤50 lines, no system headers except `<stddef.h>`). Do NOT attempt to fix the bug in this phase — focus entirely on characterization.
@@ -84,14 +92,6 @@ git bisect good <last-known-good-commit>
 git bisect run ./test-for-bug.sh
 ```
 
-## Official Acceptance for Phase 1
-
-- [ ] Bug confirmed on current GCC trunk.
-- [ ] Triggering flags and pass identified.
-- [ ] Minimal test case produced (≤50 lines, single function, no system headers).
-- [ ] Test oracle validated: confirmed the symptom is a compiler bug, not undefined behavior, implementation-defined behavior, or environmental flakiness.
-- [ ] (Optional) Introducing commit identified via bisect.
-
 ## Workflow Requirements
 
 - Record every analysis step in `triage-log.md`.
@@ -109,7 +109,7 @@ Structure the draft:
 
 ```
 ## Bug Characterization
-### Symptom: [ICE / wrong-code / hang / rejects-valid / accepts-invalid]
+### Symptom: (describe: ICE, wrong-code, compile-time hang, rejects-valid, or accepts-invalid)
 ### Triggering flags
 ### Failing pass or component
 ### Affected configurations

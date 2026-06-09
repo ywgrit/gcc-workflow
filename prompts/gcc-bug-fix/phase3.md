@@ -57,16 +57,16 @@ git grep -l "unsigned_p\|signed_p" gcc/value-range*
 Add the minimal test case to the GCC testsuite:
 
 ```c
-/* gcc/testsuite/gcc.dg/tree-ssa/prXXXXX.c */
+/* gcc/testsuite/gcc.dg/tree-ssa/prNNNNN.c  (example seed — replace NNNNN with your PR number) */
 /* { dg-do run } */
 /* { dg-options "-O2" } */
 
-/* PR tree-optimization/XXXXX */
+/* PR tree-optimization/NNNNN (example seed — replace with your actual PR) */
 /* Brief description of the bug and how the test verifies the fix. */
 
-/* Minimal test case from Phase 1 */
+/* Minimal test case from Phase 1 — insert your actual reproducer here */
 int main() {
-    /* ... verification that the bug no longer triggers ... */
+    /* Verification that the bug no longer triggers */
     return 0;
 }
 ```
@@ -76,15 +76,15 @@ int main() {
 Prepare the patch for review. Do NOT submit unattended to gcc-patches or Bugzilla.
 
 ```text
-0001-Fix-<component>-<brief-description>.patch
+0001-Fix-<component>-<brief-description>.patch   (example seed — replace placeholders)
 ├── gcc/ChangeLog
-│   └── PR <component>/<number>
+│   └── PR <component>/<number>   (example seed)
 │       * <file1>: (<function>): <brief description>
 ├── gcc/<patched-file>.cc
 │   └── The actual fix
 └── gcc/testsuite/ChangeLog
-    └── PR <component>/<number>
-        * gcc.dg/tree-ssa/prXXXXX.c: New test.
+    └── PR <component>/<number>   (example seed)
+        * gcc.dg/tree-ssa/prNNNNN.c: New test.
 ```
 
 ### 6. Final Checklist
@@ -97,6 +97,16 @@ Prepare the patch for review. Do NOT submit unattended to gcc-patches or Bugzill
 - [ ] `patch-log.jsonl` contains full DAG from Phase 1 through Phase 3.
 - [ ] Patch applies cleanly to GCC trunk (`git am 0001-*.patch`).
 - [ ] **Dry-run only**: patch prepared but NOT submitted to gcc-patches or Bugzilla.
+- [ ] Test oracle re-validated: confirmed the fix addresses a real compiler bug and does not mask undefined behavior.
+
+## Official Acceptance
+
+The fix must pass:
+1. **Full testsuite**: zero regressions on x86_64.
+2. **Cross-target**: no ICE on aarch64.
+3. **Test case**: integrated into `gcc/testsuite/`, self-contained, uses `dg-do run`.
+4. **Patch**: follows GCC conventions, applies cleanly to trunk.
+5. **Safety**: dry-run only — no unattended submission.
 
 ## Workflow Requirements
 

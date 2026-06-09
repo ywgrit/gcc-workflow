@@ -82,6 +82,11 @@ Based on root cause analysis, develop a fix. Ensure the fix:
 # The minimal test case must now pass
 ./xgcc -B. -O2 minimal.c -o minimal && ./minimal; echo $?  # Must exit 0
 
+# Re-validate the test oracle: confirm the fix addresses a real compiler bug, not UB
+# For wrong-code: verify O2 output now matches O0 output
+./xgcc -B. -O0 minimal.c -o minimal_O0
+diff <(./minimal_O0) <(./minimal)  # Must be identical for wrong-code fixes
+
 # Quick testsuite check
 make check-gcc RUNTESTFLAGS="tree-ssa.exp=vrp*"
 ```
