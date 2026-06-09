@@ -52,6 +52,10 @@ if [[ ! -x "$GCC" ]]; then
     exit 1
 fi
 
+# Create a per-invocation temporary directory
+WORKDIR=$(mktemp -d /tmp/gwa-verify-pass-XXXXXX)
+trap "rm -rf $WORKDIR" EXIT
+
 echo "=== Verifying GCC Pass ==="
 echo "GCC: $GCC"
 "$GCC" --version 2>/dev/null | head -1 || true
@@ -70,32 +74,39 @@ if [[ -n "$TEST_FILE" ]]; then
     echo "--- Compiling: $TEST_FILE ---"
 
     # With optimization (pass enabled)
-    if "$GCC" -O2 -c "$TEST_FILE" -o /tmp/verify_pass_O2.o 2>/tmp/verify_pass_O2_err; then
+    if "$GCC" -O2 -c "$TEST_FILE" -o "$WORKDIR/test_O2.o" 2>"$WORKDIR/O2_compile_err"; then
         echo "  -O2 compile: PASS"
         pass_count=$((pass_count + 1))
     else
         echo "  -O2 compile: FAIL"
-        cat /tmp/verify_pass_O2_err
+        cat "$WORKDIR/O2_compile_err"
         fail_count=$((fail_count + 1))
     fi
 
     # At -O0 (should always work)
-    if "$GCC" -O0 -c "$TEST_FILE" -o /tmp/verify_pass_O0.o 2>/tmp/verify_pass_O0_err; then
+    if "$GCC" -O0 -c "$TEST_FILE" -o "$WORKDIR/test_O0.o" 2>"$WORKDIR/O0_compile_err"; then
         echo "  -O0 compile: PASS"
         pass_count=$((pass_count + 1))
     else
         echo "  -O0 compile: FAIL"
-        cat /tmp/verify_pass_O0_err
+        cat "$WORKDIR/O0_compile_err"
         fail_count=$((fail_count + 1))
     fi
 
     # Link and run
-    if [[ -f /tmp/verify_pass_O2.o ]]; then
-        if "$GCC" -O2 /tmp/verify_pass_O2.o -o /tmp/verify_pass_O2 2>/tmp/verify_pass_link_err; then
-            actual_output=$(/tmp/verify_pass_O2 2>&1) || true
+    if [[ -f "$WORKDIR/test_O2.o" ]]; then
+        if "$GCC" -O2 "$WORKDIR/test_O2.o" -o "$WORKDIR/test_O2_exe" 2>"$WORKDIR/link_err"; then
+            set +e
+            actual_output=$("$WORKDIR/test_O2_exe" 2>&1)
             runtime_exit=$?
-            echo "  runtime (-O2): exit=$runtime_exit"
-            pass_count=$((pass_count + 1))
+            set -e
+            if [[ $runtime_exit -eq 0 ]]; then
+                echo "  runtime (-O2): exit=0"
+                pass_count=$((pass_count + 1))
+            else
+                echo "  runtime (-O2): exit=$runtime_exit (expected 0)"
+                fail_count=$((fail_count + 1))
+            fi
 
             if [[ -n "$EXPECT_OUTPUT" ]]; then
                 if echo "$actual_output" | grep -qF "$EXPECT_OUTPUT"; then
@@ -108,40 +119,46 @@ if [[ -n "$TEST_FILE" ]]; then
             fi
         else
             echo "  link: FAIL"
-            cat /tmp/verify_pass_link_err
+            cat "$WORKDIR/link_err"
             fail_count=$((fail_count + 1))
         fi
     fi
 fi
 
-# 2. Dump file check
+# 2. Dump file check (compile in workdir so dump lands there)
 if [[ -n "$DUMP_FLAG" && -n "$TEST_FILE" ]]; then
     echo ""
     echo "--- Dump check: $DUMP_FLAG ---"
-    dump_base="/tmp/verify_pass_dump"
-    rm -f ${dump_base}*
-    if "$GCC" -O2 "$DUMP_FLAG" -c "$TEST_FILE" -o /dev/null 2>/dev/null; then
-        # Find the generated dump file
-        dump_file=$(ls ${dump_base}* 2>/dev/null || ls /tmp/verify_pass_dump* 2>/dev/null || true)
-        if [[ -z "$dump_file" ]]; then
-            # Try finding dump by test filename pattern
-            test_basename=$(basename "$TEST_FILE" .c)
-            dump_file=$(find /tmp -name "${test_basename}.*" -newer /tmp/verify_pass_O2.o 2>/dev/null | head -1)
+
+    if [[ -z "$DUMP_MUST_CONTAIN" ]]; then
+        echo "  ERROR: --dump-must-contain is required when --dump-flag is used"
+        fail_count=$((fail_count + 1))
+    elif "$GCC" -O2 "$DUMP_FLAG" -c "$TEST_FILE" -o "$WORKDIR/dump_test.o" 2>"$WORKDIR/dump_err"; then
+        # Dump files land in workdir when we compile there
+        test_basename=$(basename "$TEST_FILE" .c)
+        # GCC dump naming: <basename>.c.<NNN>t.<passname>
+        dump_pattern="${test_basename}.c.*t.*"
+        dump_files=$(find "$WORKDIR" -name "$dump_pattern" -type f 2>/dev/null || true)
+        if [[ -z "$dump_files" ]]; then
+            # Also check CWD (older GCC puts dumps in cwd)
+            dump_files=$(find . -maxdepth 1 -name "$dump_pattern" -type f -newer "$WORKDIR/dump_test.o" 2>/dev/null || true)
         fi
-        if [[ -n "$dump_file" && -n "$DUMP_MUST_CONTAIN" ]]; then
+        if [[ -n "$dump_files" ]]; then
+            dump_file=$(echo "$dump_files" | head -1)
             if grep -qF "$DUMP_MUST_CONTAIN" "$dump_file" 2>/dev/null; then
                 echo "  dump contains '$DUMP_MUST_CONTAIN': PASS"
                 pass_count=$((pass_count + 1))
             else
-                echo "  dump contains '$DUMP_MUST_CONTAIN': FAIL"
+                echo "  dump contains '$DUMP_MUST_CONTAIN': FAIL (not found in $dump_file)"
                 fail_count=$((fail_count + 1))
             fi
-        elif [[ -z "$dump_file" ]]; then
-            echo "  dump file not found (flag: $DUMP_FLAG)"
+        else
+            echo "  dump file not found (flag: $DUMP_FLAG, pattern: $dump_pattern)"
             fail_count=$((fail_count + 1))
         fi
     else
         echo "  dump compilation failed"
+        cat "$WORKDIR/dump_err"
         fail_count=$((fail_count + 1))
     fi
 fi

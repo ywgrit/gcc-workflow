@@ -156,6 +156,13 @@ Columns: commit hash (40-char), ISO 8601 timestamp, compile time in seconds, com
 
 Fields: id (unique string), parent (null or another patch id), phase (1/2/3), description, commit hash, status (correct/faster/regression/rejected), optional delta fields for compile-time and benchmark.
 
+Validate records with:
+
+```bash
+python3 scripts/verify-records.py --benchmark-csv benchmark.csv
+python3 scripts/verify-records.py --patch-log patch-log.jsonl
+```
+
 ---
 
 ## Tiered Verification

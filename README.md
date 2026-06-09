@@ -82,6 +82,13 @@ Each phase prompt is a starting point — the user adds human guidance (target g
 - `patch-log.jsonl` — every patch candidate with parent links (DAG)
 - `profile/` — profiling traces (`-ftime-report`, perf, callgrind)
 
+Validate record files with:
+
+```bash
+python3 scripts/verify-records.py --benchmark-csv benchmark.csv
+python3 scripts/verify-records.py --patch-log patch-log.jsonl
+```
+
 ## Release Boundary
 
 This repository is a workflow and prompt release — it does not contain generated GCC patches, benchmark histories, or profiling traces. Those artifacts are workflow outputs produced in a fresh GCC source workspace.

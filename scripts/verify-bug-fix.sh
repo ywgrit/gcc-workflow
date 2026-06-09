@@ -57,6 +57,10 @@ if [[ ! -f "$TEST_FILE" ]]; then
     exit 1
 fi
 
+# Create a per-invocation temporary directory
+WORKDIR=$(mktemp -d /tmp/gwa-verify-bug-XXXXXX)
+trap "rm -rf $WORKDIR" EXIT
+
 echo "=== Verifying Bug Fix ==="
 echo "GCC: $GCC"
 echo "Test: $TEST_FILE"
@@ -70,11 +74,11 @@ echo ""
 echo "--- Bug Fix Check ---"
 
 # Compile the minimal test case at -O2
-if "$GCC" -O2 -c "$TEST_FILE" -o /tmp/verify_bug.o 2>/tmp/verify_bug_log.txt; then
+if "$GCC" -O2 -c "$TEST_FILE" -o "$WORKDIR/bug_O2.o" 2>"$WORKDIR/O2_log"; then
     echo "  compile (-O2): OK"
     pass_count=$((pass_count + 1))
 else
-    if grep -qi "internal compiler error\|segmentation fault\|ICE" /tmp/verify_bug_log.txt; then
+    if grep -qi "internal compiler error\|segmentation fault\|ICE" "$WORKDIR/O2_log"; then
         echo "  compile (-O2): STILL ICE — fix not working"
         fail_count=$((fail_count + 1))
     else
@@ -84,7 +88,7 @@ else
 fi
 
 # Also compile at -O0
-if "$GCC" -O0 -c "$TEST_FILE" -o /tmp/verify_bug_O0.o 2>/dev/null; then
+if "$GCC" -O0 -c "$TEST_FILE" -o "$WORKDIR/bug_O0.o" 2>/dev/null; then
     echo "  compile (-O0): OK"
     pass_count=$((pass_count + 1))
 else
@@ -93,12 +97,19 @@ else
 fi
 
 # 2. Runtime check (for wrong-code bugs)
-if [[ -f /tmp/verify_bug.o ]]; then
-    if "$GCC" -O2 /tmp/verify_bug.o -o /tmp/verify_bug_exe 2>/tmp/verify_bug_link_err; then
-        actual_output=$(/tmp/verify_bug_exe 2>&1) || true
+if [[ -f "$WORKDIR/bug_O2.o" ]]; then
+    if "$GCC" -O2 "$WORKDIR/bug_O2.o" -o "$WORKDIR/bug_O2_exe" 2>"$WORKDIR/link_err"; then
+        set +e
+        actual_output=$("$WORKDIR/bug_O2_exe" 2>&1)
         runtime_exit=$?
+        set -e
         echo "  runtime (-O2): exit=$runtime_exit"
-        pass_count=$((pass_count + 1))
+        if [[ $runtime_exit -eq 0 ]]; then
+            pass_count=$((pass_count + 1))
+        else
+            echo "  runtime (-O2): unexpected non-zero exit"
+            fail_count=$((fail_count + 1))
+        fi
 
         if [[ -n "$EXPECT_OUTPUT" ]]; then
             if echo "$actual_output" | grep -qF "$EXPECT_OUTPUT"; then
@@ -110,25 +121,34 @@ if [[ -f /tmp/verify_bug.o ]]; then
             fi
         fi
 
-        # Re-validate test oracle: compare -O2 vs -O0 output
-        if [[ -f /tmp/verify_bug_O0.o ]]; then
-            "$GCC" -O0 /tmp/verify_bug_O0.o -o /tmp/verify_bug_O0_exe 2>/dev/null || true
-            if [[ -x /tmp/verify_bug_O0_exe ]]; then
-                o0_output=$(/tmp/verify_bug_O0_exe 2>&1) || true
-                if [[ "$actual_output" == "$o0_output" ]]; then
+        # Re-validate test oracle: compare -O2 vs -O0 output and exit status
+        if [[ -f "$WORKDIR/bug_O0.o" ]]; then
+            "$GCC" -O0 "$WORKDIR/bug_O0.o" -o "$WORKDIR/bug_O0_exe" 2>/dev/null || true
+            if [[ -x "$WORKDIR/bug_O0_exe" ]]; then
+                set +e
+                o0_output=$("$WORKDIR/bug_O0_exe" 2>&1)
+                o0_exit=$?
+                set -e
+                if [[ "$actual_output" == "$o0_output" && $runtime_exit -eq $o0_exit ]]; then
                     echo "  oracle (-O0 == -O2): PASS"
                     pass_count=$((pass_count + 1))
                 else
-                    echo "  oracle (-O0 == -O2): FAIL (outputs differ)"
-                    echo "    -O0: $o0_output"
-                    echo "    -O2: $actual_output"
+                    echo "  oracle (-O0 == -O2): FAIL"
+                    if [[ "$actual_output" != "$o0_output" ]]; then
+                        echo "    -O0 stdout: $o0_output"
+                        echo "    -O2 stdout: $actual_output"
+                    fi
+                    if [[ $runtime_exit -ne $o0_exit ]]; then
+                        echo "    -O0 exit: $o0_exit"
+                        echo "    -O2 exit: $runtime_exit"
+                    fi
                     fail_count=$((fail_count + 1))
                 fi
             fi
         fi
     else
         echo "  link: FAIL"
-        cat /tmp/verify_bug_link_err
+        cat "$WORKDIR/link_err"
         fail_count=$((fail_count + 1))
     fi
 fi

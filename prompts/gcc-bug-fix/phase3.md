@@ -76,14 +76,15 @@ int main() {
 Prepare the patch for review. Do NOT submit unattended to gcc-patches or Bugzilla.
 
 ```text
-0001-Fix-<component>-<description>.patch   (example seed — fill in your component and description)
+0001-Fix-value-range-mixed-sign-multiplication.patch   (example seed — replace with your patch name)
 ├── gcc/ChangeLog
-│   └── PR <component>/<number>   (example seed)
-│       * <file1>: (<function>): <description>
-├── gcc/<patched-file>.cc
+│   └── PR tree-optimization/99999   (example seed)
+│       * tree-vrp.cc (range_op_handler::operator_mult): Handle unsigned
+│         overflow for mixed-sign operand multiplication.
+├── gcc/value-range.cc
 │   └── The actual fix
 └── gcc/testsuite/ChangeLog
-    └── PR <component>/<number>   (example seed)
+    └── PR tree-optimization/99999   (example seed)
         * gcc.dg/tree-ssa/prNNNNN.c: New test.
 ```
 

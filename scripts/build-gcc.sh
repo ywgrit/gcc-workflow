@@ -29,7 +29,6 @@ Development flags automatically enabled:
   --enable-languages=\$LANGUAGES
   --disable-multilib  (for faster build during development)
 EOF
-    exit 1
 }
 
 while [[ $# -gt 0 ]]; do
@@ -40,8 +39,8 @@ while [[ $# -gt 0 ]]; do
         --src)         GCC_SRC="$2"; shift ;;
         --build)       GCC_BUILD="$2"; shift ;;
         --jobs)        JOBS="$2"; shift ;;
-        -h|--help)     usage ;;
-        *) echo "Unknown option: $1"; usage ;;
+        -h|--help)     usage; exit 0 ;;
+        *) echo "Unknown option: $1"; usage; exit 1 ;;
     esac
     shift
 done

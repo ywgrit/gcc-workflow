@@ -20,8 +20,8 @@ ln -sfn "$PWD/skills/GCCWiki" ~/.claude/skills/GCCWiki
 
 # gcc-analysis-skill and creduce-skill (not yet published; create from specifications below)
 # Clone commands will work once repositories are published:
-# git clone <repo-url> ~/.claude/skills/gcc-analysis-skill
-# git clone <repo-url> ~/.claude/skills/creduce-skill
+# gcc-analysis-skill and creduce-skill are not yet published as standalone repos.
+# Create them from the specifications below, then clone into ~/.claude/skills/.
 ```
 
 ---

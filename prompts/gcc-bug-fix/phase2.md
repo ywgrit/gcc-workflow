@@ -5,7 +5,7 @@ Start from the Phase 1 triage results. Analyze the root cause and develop a corr
 ## Bug Information
 
 - **Bug report**: Example seed — replace with your actual bug. (Example: wrong-code at `-O2` due to incorrect range propagation)
-- **GCC version**: trunk at commit `<hash>` (example seed)
+- **GCC version**: trunk at commit abc1234 (example seed — replace with your actual commit)
 - **Symptom**: **wrong code** (example seed)
 - **Triggering flags**: `-O2 -ftree-vrp` (example seed)
 - **Failing pass**: `tree-vrp2` (example seed)
@@ -107,7 +107,7 @@ make check-gcc RUNTESTFLAGS="tree-ssa.exp=vrp*"
 Record every fix attempt:
 
 ```jsonl
-{"id":"fix001","parent":null,"phase":2,"description":"Fix signed overflow in range computation","commit":"<hash>","status":"correct","testsuite_delta":0}
+{"id":"fix001","parent":null,"phase":2,"description":"Fix signed overflow in range computation","commit":"abc1234def5678","status":"correct","testsuite_delta":0}
 ```
 
 Before fixing, write an analysis and fix plan:
@@ -120,7 +120,7 @@ Structure the Phase 2 draft:
 
 ```
 ## Root Cause Analysis
-### Failing function: <file>:<function>
+### Failing function: record the source file and function name (example: gcc/value-range.cc:operator_mult)
 ### Incorrect state / transformation
 ### Why the current code produces this state
 

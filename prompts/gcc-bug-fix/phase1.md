@@ -5,7 +5,7 @@ Triage and reproduce a GCC bug, then prepare a minimal test case for root-cause 
 ## Bug Information
 
 - **Bug report**: Example seed — replace with your actual bug. (Example: wrong-code at `-O2` due to incorrect range propagation in VRP)
-- **GCC version**: trunk at commit `<hash>` (example seed)
+- **GCC version**: trunk at commit abc1234 (example seed — replace with your actual commit)
 - **Symptom**: **wrong code** — program produces incorrect output at `-O2`, correct at `-O0` (example seed — replace with your actual symptom: ICE / wrong-code / compile-time hang / rejects-valid / accepts-invalid)
 - **Triggering flags**: `-O2` (example — narrow to specific flag)
 - **Reported test case**: provided inline or as attachment
@@ -87,8 +87,8 @@ cvise ./interestingness.sh test.c
 
 ```bash
 git bisect start
-git bisect bad <broken-commit>
-git bisect good <last-known-good-commit>
+git bisect bad def5678  (example seed — replace with your commit)
+git bisect good abc1234  (example seed — replace with your commit)
 git bisect run ./test-for-bug.sh
 ```
 
@@ -115,12 +115,12 @@ Structure the draft:
 ### Affected configurations
 
 ## Reproduction Evidence
-### Commit: <hash>
+### Commit: record the tested GCC revision (example seed: abc1234)
 ### O0 behavior vs O2 behavior
 
 ## Minimal Test Case
 ```
-<reduced source code — under 50 lines>
+paste the reduced source code here (under 50 lines, no system headers)
 ```
 
 ## Bisection Result (if applicable)
