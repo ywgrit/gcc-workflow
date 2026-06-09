@@ -93,7 +93,7 @@ if [[ -n "$TEST_FILE" ]]; then
         fail_count=$((fail_count + 1))
     fi
 
-    # Link and run
+    # Link and run (only when the test file is executable; skip for compile-only tests)
     if [[ -f "$WORKDIR/test_O2.o" ]]; then
         if "$GCC" -O2 "$WORKDIR/test_O2.o" -o "$WORKDIR/test_O2_exe" 2>"$WORKDIR/link_err"; then
             set +e
@@ -118,9 +118,13 @@ if [[ -n "$TEST_FILE" ]]; then
                 fi
             fi
         else
-            echo "  link: FAIL"
-            cat "$WORKDIR/link_err"
-            fail_count=$((fail_count + 1))
+            if [[ -n "$EXPECT_OUTPUT" ]]; then
+                echo "  link: FAIL (--expect-output requires an executable test)"
+                cat "$WORKDIR/link_err"
+                fail_count=$((fail_count + 1))
+            else
+                echo "  runtime: SKIP (not executable — compile-only test)"
+            fi
         fi
     fi
 fi

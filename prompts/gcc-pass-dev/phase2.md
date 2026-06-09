@@ -90,18 +90,20 @@ Structure the Phase 2 draft as:
 
 ```
 ## Phase 1 Baseline Summary
-### Current compile-time overhead: (record measured overhead from Phase 1)
-### Current code-quality improvement: (record measured improvement from Phase 1)
-### Correctness: (record number of passing tests / total tests)
+### Current compile-time overhead: 0.3% on the eight representative micro-tests (example — record your measured overhead)
+### Current code-quality improvement: 1.02x on CoreMark (example — record your measured improvement)
+### Correctness: 13/13 tests pass
 
 ## Candidate Optimization Directions
-### Direction A: (name your first direction) (rank=1, risk=low, expected_benefit=high)
-### Direction B: (name your second direction) (rank=2, risk=medium, expected_benefit=medium)
-### Direction C, D, ... (continue listing and ranking)
+### Early-exit bitmap check (rank=1, risk=low, expected_benefit=medium)
+### Pattern coverage expansion (rank=2, risk=medium, expected_benefit=high)
+### Pass ordering experiment (rank=3, risk=low, expected_benefit=low)
+### Target cost-model integration (rank=4, risk=high, expected_benefit=medium)
+### Continue listing and ranking additional directions...
 
 ## Exploration Budget
 ### Per direction: 5 iterations max
-### Total directions to explore: N
+### Total directions to explore: 8
 
 ## Measurement Plan
 ### Benchmarks and profiling methodology

@@ -57,12 +57,12 @@ git grep -l "unsigned_p\|signed_p" gcc/value-range*
 Add the minimal test case to the GCC testsuite:
 
 ```c
-/* gcc/testsuite/gcc.dg/tree-ssa/prNNNNN.c  (example seed — replace NNNNN with your PR number) */
+/* gcc/testsuite/gcc.dg/tree-ssa/vrp-mixed-sign-mul.c  (example seed — replace with your test path) */
 /* { dg-do run } */
 /* { dg-options "-O2" } */
 
-/* PR tree-optimization/NNNNN (example seed — replace with your actual PR) */
-/* Brief description of the bug and how the test verifies the fix. */
+/* PR tree-optimization/99999 (example seed — replace with your actual PR)
+   Brief description of the bug and how the test verifies the fix. */
 
 /* Minimal test case from Phase 1 — insert your actual reproducer here */
 int main() {
@@ -85,7 +85,7 @@ Prepare the patch for review. Do NOT submit unattended to gcc-patches or Bugzill
 │   └── The actual fix
 └── gcc/testsuite/ChangeLog
     └── PR tree-optimization/99999   (example seed)
-        * gcc.dg/tree-ssa/prNNNNN.c: New test.
+        * gcc.dg/tree-ssa/vrp-mixed-sign-mul.c: New test.
 ```
 
 ### 6. Final Checklist
@@ -135,7 +135,7 @@ Structure the Phase 3 draft:
 ### Expected delta: +1 new test, 0 regressions
 
 ## Test Case for Integration
-### gcc/testsuite/gcc.dg/tree-ssa/prXXXXX.c
+### gcc/testsuite/gcc.dg/tree-ssa/vrp-mixed-sign-mul.c
 
 ## Risk Assessment
 ### Likelihood of regression
