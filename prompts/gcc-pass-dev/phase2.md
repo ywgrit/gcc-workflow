@@ -90,14 +90,14 @@ Structure the Phase 2 draft as:
 
 ```
 ## Phase 1 Baseline Summary
-### Current compile-time overhead: X%
-### Current code-quality improvement: Y%
-### Correctness: N/N tests pass
+### Current compile-time overhead: (record measured overhead from Phase 1)
+### Current code-quality improvement: (record measured improvement from Phase 1)
+### Correctness: (record number of passing tests / total tests)
 
 ## Candidate Optimization Directions
-### Direction A: <direction name> (rank=1, risk=low, expected_benefit=high)
-### Direction B: <direction name> (rank=2, risk=medium, expected_benefit=medium)
-### ...
+### Direction A: (name your first direction) (rank=1, risk=low, expected_benefit=high)
+### Direction B: (name your second direction) (rank=2, risk=medium, expected_benefit=medium)
+### Direction C, D, ... (continue listing and ranking)
 
 ## Exploration Budget
 ### Per direction: 5 iterations max

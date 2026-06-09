@@ -18,9 +18,10 @@ mkdir -p ~/.claude/skills
 # GCCWiki (included in this repo)
 ln -sfn "$PWD/skills/GCCWiki" ~/.claude/skills/GCCWiki
 
-# gcc-analysis-skill and creduce-skill (create from specifications below)
-git clone <repo-url> ~/.claude/skills/gcc-analysis-skill
-git clone <repo-url> ~/.claude/skills/creduce-skill
+# gcc-analysis-skill and creduce-skill (not yet published; create from specifications below)
+# Clone commands will work once repositories are published:
+# git clone <repo-url> ~/.claude/skills/gcc-analysis-skill
+# git clone <repo-url> ~/.claude/skills/creduce-skill
 ```
 
 ---

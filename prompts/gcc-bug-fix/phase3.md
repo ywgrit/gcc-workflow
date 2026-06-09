@@ -76,10 +76,10 @@ int main() {
 Prepare the patch for review. Do NOT submit unattended to gcc-patches or Bugzilla.
 
 ```text
-0001-Fix-<component>-<brief-description>.patch   (example seed — replace placeholders)
+0001-Fix-<component>-<description>.patch   (example seed — fill in your component and description)
 ├── gcc/ChangeLog
 │   └── PR <component>/<number>   (example seed)
-│       * <file1>: (<function>): <brief description>
+│       * <file1>: (<function>): <description>
 ├── gcc/<patched-file>.cc
 │   └── The actual fix
 └── gcc/testsuite/ChangeLog

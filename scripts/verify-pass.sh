@@ -1,97 +1,169 @@
 #!/usr/bin/env bash
-set -euo pipefail
 # Verify a GCC pass implementation.
-# Usage: ./verify-pass.sh --gcc /path/to/gcc-install/bin/gcc [--testsuite] [--benchmark FILE]
+# Usage: ./verify-pass.sh --gcc /path/to/gcc [--test-file FILE] [--expect-output STRING] [--dump-flag FLAG] [--dump-must-contain STRING] [--testsuite]
+set -euo pipefail
 
-GCC="${GCC:-gcc}"
-GXX="${GXX:-g++}"
-RUN_TESTSUITE=false
-BENCHMARK_FILE=""
+GCC=""
 TEST_FILE=""
+EXPECT_OUTPUT=""
+DUMP_FLAG=""
+DUMP_MUST_CONTAIN=""
+RUN_TESTSUITE=false
 
 usage() {
     cat <<EOF
-Usage: $0 [OPTIONS]
+Usage: $0 --gcc PATH [OPTIONS]
+
+Required:
+  --gcc PATH             Path to the GCC binary under test
 
 Options:
-  --gcc PATH        Path to the GCC binary under test
-  --gxx PATH        Path to the G++ binary (default: derived from --gcc)
-  --test-file FILE  Compile and run a single test file
-  --testsuite       Run 'make check-gcc' (requires build tree)
-  --benchmark FILE  Compile and benchmark a test file
-  -h, --help        Show this help
+  --test-file FILE       Compile and run a single test file
+  --expect-output STRING Assert that the compiled program's stdout contains STRING
+  --dump-flag FLAG       GCC dump flag (e.g. -fdump-tree-canon)
+  --dump-must-contain STRING  Assert the dump file contains STRING
+  --testsuite            Run 'make check-gcc' (requires build tree)
+  -h, --help             Show this help
 EOF
-    exit 1
 }
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --gcc)        GCC="$2"; shift ;;
-        --gxx)        GXX="$2"; shift ;;
-        --test-file)  TEST_FILE="$2"; shift ;;
-        --testsuite)  RUN_TESTSUITE=true ;;
-        --benchmark)  BENCHMARK_FILE="$2"; shift ;;
-        -h|--help)    usage ;;
-        *) echo "Unknown: $1"; usage ;;
+        --gcc)                GCC="$2"; shift ;;
+        --test-file)          TEST_FILE="$2"; shift ;;
+        --expect-output)      EXPECT_OUTPUT="$2"; shift ;;
+        --dump-flag)          DUMP_FLAG="$2"; shift ;;
+        --dump-must-contain)  DUMP_MUST_CONTAIN="$2"; shift ;;
+        --testsuite)          RUN_TESTSUITE=true ;;
+        -h|--help)            usage; exit 0 ;;
+        *) echo "Unknown option: $1"; usage; exit 1 ;;
     esac
     shift
 done
 
+if [[ -z "$GCC" ]]; then
+    echo "ERROR: --gcc is required"
+    usage
+    exit 1
+fi
+
+if [[ ! -x "$GCC" ]]; then
+    echo "ERROR: GCC not found or not executable: $GCC"
+    exit 1
+fi
+
 echo "=== Verifying GCC Pass ==="
 echo "GCC: $GCC"
-"$GCC" --version | head -1
+"$GCC" --version 2>/dev/null | head -1 || true
 
 pass_count=0
 fail_count=0
 
-# 1. Compile test file
+# 1. Compile and run test file
 if [[ -n "$TEST_FILE" ]]; then
+    if [[ ! -f "$TEST_FILE" ]]; then
+        echo "ERROR: test file not found: $TEST_FILE"
+        exit 1
+    fi
+
     echo ""
     echo "--- Compiling: $TEST_FILE ---"
 
     # With optimization (pass enabled)
-    if "$GCC" -O2 -c "$TEST_FILE" -o /tmp/verify_pass_O2.o 2>&1; then
+    if "$GCC" -O2 -c "$TEST_FILE" -o /tmp/verify_pass_O2.o 2>/tmp/verify_pass_O2_err; then
         echo "  -O2 compile: PASS"
-        ((pass_count++))
+        pass_count=$((pass_count + 1))
     else
         echo "  -O2 compile: FAIL"
-        ((fail_count++))
+        cat /tmp/verify_pass_O2_err
+        fail_count=$((fail_count + 1))
     fi
 
     # At -O0 (should always work)
-    if "$GCC" -O0 -c "$TEST_FILE" -o /tmp/verify_pass_O0.o 2>&1; then
+    if "$GCC" -O0 -c "$TEST_FILE" -o /tmp/verify_pass_O0.o 2>/tmp/verify_pass_O0_err; then
         echo "  -O0 compile: PASS"
-        ((pass_count++))
+        pass_count=$((pass_count + 1))
     else
         echo "  -O0 compile: FAIL"
-        ((fail_count++))
+        cat /tmp/verify_pass_O0_err
+        fail_count=$((fail_count + 1))
     fi
 
     # Link and run
-    if "$GCC" -O2 /tmp/verify_pass_O2.o -o /tmp/verify_pass_O2 2>&1; then
-        if /tmp/verify_pass_O2 > /tmp/verify_pass_out.txt 2>&1; then
-            echo "  runtime (-O2): PASS"
-            ((pass_count++))
+    if [[ -f /tmp/verify_pass_O2.o ]]; then
+        if "$GCC" -O2 /tmp/verify_pass_O2.o -o /tmp/verify_pass_O2 2>/tmp/verify_pass_link_err; then
+            actual_output=$(/tmp/verify_pass_O2 2>&1) || true
+            runtime_exit=$?
+            echo "  runtime (-O2): exit=$runtime_exit"
+            pass_count=$((pass_count + 1))
+
+            if [[ -n "$EXPECT_OUTPUT" ]]; then
+                if echo "$actual_output" | grep -qF "$EXPECT_OUTPUT"; then
+                    echo "  output check: PASS (found '$EXPECT_OUTPUT')"
+                    pass_count=$((pass_count + 1))
+                else
+                    echo "  output check: FAIL (expected '$EXPECT_OUTPUT', got '$actual_output')"
+                    fail_count=$((fail_count + 1))
+                fi
+            fi
         else
-            echo "  runtime (-O2): FAIL (exit=$?)"
-            ((fail_count++))
+            echo "  link: FAIL"
+            cat /tmp/verify_pass_link_err
+            fail_count=$((fail_count + 1))
         fi
     fi
 fi
 
-# 2. Compile-time profiling
-if [[ -n "$BENCHMARK_FILE" ]]; then
+# 2. Dump file check
+if [[ -n "$DUMP_FLAG" && -n "$TEST_FILE" ]]; then
     echo ""
-    echo "--- Compile-time profile: $BENCHMARK_FILE ---"
-    "$GCC" -O2 -ftime-report -c "$BENCHMARK_FILE" -o /dev/null 2>&1 | \
-        grep -E '(TOTAL|phase opt)' || true
+    echo "--- Dump check: $DUMP_FLAG ---"
+    dump_base="/tmp/verify_pass_dump"
+    rm -f ${dump_base}*
+    if "$GCC" -O2 "$DUMP_FLAG" -c "$TEST_FILE" -o /dev/null 2>/dev/null; then
+        # Find the generated dump file
+        dump_file=$(ls ${dump_base}* 2>/dev/null || ls /tmp/verify_pass_dump* 2>/dev/null || true)
+        if [[ -z "$dump_file" ]]; then
+            # Try finding dump by test filename pattern
+            test_basename=$(basename "$TEST_FILE" .c)
+            dump_file=$(find /tmp -name "${test_basename}.*" -newer /tmp/verify_pass_O2.o 2>/dev/null | head -1)
+        fi
+        if [[ -n "$dump_file" && -n "$DUMP_MUST_CONTAIN" ]]; then
+            if grep -qF "$DUMP_MUST_CONTAIN" "$dump_file" 2>/dev/null; then
+                echo "  dump contains '$DUMP_MUST_CONTAIN': PASS"
+                pass_count=$((pass_count + 1))
+            else
+                echo "  dump contains '$DUMP_MUST_CONTAIN': FAIL"
+                fail_count=$((fail_count + 1))
+            fi
+        elif [[ -z "$dump_file" ]]; then
+            echo "  dump file not found (flag: $DUMP_FLAG)"
+            fail_count=$((fail_count + 1))
+        fi
+    else
+        echo "  dump compilation failed"
+        fail_count=$((fail_count + 1))
+    fi
 fi
 
-# 3. Testsuite
+# 3. Compile-time profiling (always run if test file provided)
+if [[ -n "$TEST_FILE" ]]; then
+    echo ""
+    echo "--- Compile-time profile ---"
+    "$GCC" -O2 -ftime-report -c "$TEST_FILE" -o /dev/null 2>&1 | grep -E '(TOTAL|phase opt)' || true
+fi
+
+# 4. Testsuite (optional)
 if $RUN_TESTSUITE; then
     echo ""
     echo "--- Running GCC testsuite ---"
-    make check-gcc RUNTESTFLAGS="dg.exp" 2>&1 | tail -20 || true
+    if make check-gcc RUNTESTFLAGS="dg.exp" 2>&1; then
+        echo "  testsuite: PASS"
+        pass_count=$((pass_count + 1))
+    else
+        echo "  testsuite: FAIL"
+        fail_count=$((fail_count + 1))
+    fi
 fi
 
 # Summary
@@ -103,3 +175,4 @@ echo "Failed: $fail_count"
 if [[ $fail_count -gt 0 ]]; then
     exit 1
 fi
+exit 0

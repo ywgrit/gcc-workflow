@@ -2,7 +2,7 @@
 
 ## Overview
 
-GCC Workflow Agents is a prompt-driven AI agent workflow for GCC pass development and bug fixing, inspired by the Kernel Design Agents (KDA) three-phase methodology proven in MLSys 2026 FlashInfer NVIDIA track (1st place MoE, 2nd place DSA, 3rd place GDN).
+GCC Workflow Agents is a prompt-driven AI agent workflow for GCC pass development and bug fixing, inspired by the Kernel Design Agents (KDA) three-phase methodology proven in MLSys 2026 FlashInfer NVIDIA track.
 
 ### Mapping from Kernel Design Agents
 
@@ -176,4 +176,4 @@ The workflow supports both paths:
 
 **Plugin**: Build as a shared library loaded at GCC startup. Register via `PLUGIN_PASS_MANAGER_SETUP`. No bootstrap needed — faster iteration. Less representative of final upstream mechanics.
 
-The agent asks the user which path to take at the start of Phase 1. `build-gcc.sh` supports both modes via `--plugin` flag.
+Both approaches are documented. The agent asks the user which path to take at the start of Phase 1. Plugin-mode build instructions are included in the GCC documentation; this workflow's `build-gcc.sh` supports in-tree builds with `--bootstrap` for development.
