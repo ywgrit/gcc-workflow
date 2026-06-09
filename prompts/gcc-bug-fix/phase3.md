@@ -4,25 +4,12 @@ Start from the Phase 2 fix. Run comprehensive regression testing and prepare the
 
 ## Bug Information
 
-- **Bug report**: PR tree-optimization/118456 (wrong code at -O2 due to overly aggressive VRP range propagation)
-- **Symptom**: **wrong code** — unsigned-to-signed conversion range incorrectly computed
-- **Triggering flags**: `-O2 -ftree-vrp`
-- **Failing pass**: `tree-vrp2`
-- **Component**: `gcc/value-range.cc`
-- **Fix from Phase 2**: corrected `operator_mult` to handle unsigned overflow semantics for mixed-sign operands
-
-From Phase 2, the fix patch (summary):
-
-```diff
---- a/gcc/value-range.cc
-+++ b/gcc/value-range.cc
-@@ -XXXX,XX +XXXX,XX @@ range_op_handler::operator_mult (const vrange &r1, const vrange &r2)
-   // ... existing range multiplication logic ...
-+  // Handle mixed-sign multiplication: when one operand is unsigned,
-+  // the result range must account for wrap semantics, not UB.
-+  if (r1.unsigned_p () != r2.unsigned_p ())
-+    return range_for_mixed_sign_mult (r1, r2);
-```
+- **Bug report**: Example seed — replace with your actual bug
+- **Symptom**: **wrong code** (example seed)
+- **Triggering flags**: `-O2 -ftree-vrp` (example seed)
+- **Failing pass**: `tree-vrp2` (example seed)
+- **Component**: `gcc/value-range.cc` (example seed)
+- **Fix from Phase 2**: (example) corrected range multiplication for mixed-sign operands
 
 ## Phase 3 Goal
 
@@ -31,15 +18,15 @@ Run comprehensive regression testing, cross-target validation, prepare the upstr
 ### 1. Full Testsuite Run
 
 ```bash
-cd /tmp/gcc-build
+cd /path/to/gcc-build
 
-# Quick check: VRP-specific tests
+# Quick check: component-specific tests
 make check-gcc RUNTESTFLAGS="tree-ssa.exp=vrp*"
 
 # Full GIMPLE optimization tests
 make check-gcc RUNTESTFLAGS="tree-ssa.exp dg.exp gcc.dg/torture.exp"
 
-# Full C testsuite (takes ~30 minutes)
+# Full C testsuite
 make -j$(nproc) check-gcc RUNTESTFLAGS="dg.exp"
 
 # Compare against pre-fix baseline
@@ -53,20 +40,16 @@ contrib/compare_tests /path/to/baseline/sumfiles /path/to/new/sumfiles
 /path/to/aarch64-gcc/xgcc -B/path/to/aarch64-gcc/gcc \
   -O2 -c minimal.c -o minimal.o
 # Must not ICE on the other target
-
-# If aarch64 native testing is available:
-# Run the minimal test case and VRP testsuite on aarch64
 ```
 
 ### 3. Search for Related Bugs
 
 ```bash
-# Search GCC Bugzilla for related VRP range issues
-# Check if the fix resolves any other open PRs
-
 # Search for similar patterns in the codebase
 git grep -l "operator_mult" gcc/
 git grep -l "unsigned_p\|signed_p" gcc/value-range*
+
+# Check GCC Bugzilla for related PRs — does this fix resolve others?
 ```
 
 ### 4. Test Case Integration
@@ -74,54 +57,34 @@ git grep -l "unsigned_p\|signed_p" gcc/value-range*
 Add the minimal test case to the GCC testsuite:
 
 ```c
-/* gcc/testsuite/gcc.dg/tree-ssa/pr118456.c */
-
+/* gcc/testsuite/gcc.dg/tree-ssa/prXXXXX.c */
 /* { dg-do run } */
 /* { dg-options "-O2" } */
 
-/* PR tree-optimization/118456 */
-/* VRP incorrectly eliminated a conditional branch due to
-   mishandling of unsigned overflow in range multiplication
-   with mixed signedness operands.  */
+/* PR tree-optimization/XXXXX */
+/* Brief description of the bug and how the test verifies the fix. */
 
-int compute(int x, int y) {
-    if (x < 0) return 0;
-    if (x > 100) return 100;
-    unsigned ux = (unsigned)x;
-    int result = ux * y;
-    if (result < 0)
-        return -1;
-    return result;
-}
-
+/* Minimal test case from Phase 1 */
 int main() {
-    if (compute(50, 50000000) != -1)
-        __builtin_abort();
-    if (compute(0, 0) != 0)
-        __builtin_abort();
-    if (compute(100, 1) != 100)
-        __builtin_abort();
+    /* ... verification that the bug no longer triggers ... */
     return 0;
 }
 ```
 
-### 5. Upstream-Ready Patch
+### 5. Upstream-Ready Patch (Dry-Run Only)
+
+Prepare the patch for review. Do NOT submit unattended to gcc-patches or Bugzilla.
 
 ```text
-0001-Fix-VRP-range-multiplication-for-mixed-sign-operands.patch
+0001-Fix-<component>-<brief-description>.patch
 ├── gcc/ChangeLog
-│   └── PR tree-optimization/118456
-│       * value-range.cc (range_op_handler::operator_mult):
-│       Handle unsigned overflow for mixed-sign operand
-│       multiplication. Add range_for_mixed_sign_mult helper.
-│       * value-range.h (range_for_mixed_sign_mult): Declare.
-├── gcc/value-range.cc
-│   └── Fix in operator_mult (range_for_mixed_sign_mult helper)
-├── gcc/value-range.h
-│   └── Declaration of range_for_mixed_sign_mult
+│   └── PR <component>/<number>
+│       * <file1>: (<function>): <brief description>
+├── gcc/<patched-file>.cc
+│   └── The actual fix
 └── gcc/testsuite/ChangeLog
-    └── PR tree-optimization/118456
-        * gcc.dg/tree-ssa/pr118456.c: New test.
+    └── PR <component>/<number>
+        * gcc.dg/tree-ssa/prXXXXX.c: New test.
 ```
 
 ### 6. Final Checklist
@@ -130,16 +93,17 @@ int main() {
 - [ ] Cross-target: no ICE on aarch64.
 - [ ] Patch follows GCC coding conventions.
 - [ ] Changelog entry is in proper format.
-- [ ] Test case is minimal, self-contained, and uses `dg-do run`.
+- [ ] Test case is minimal and self-contained.
 - [ ] `patch-log.jsonl` contains full DAG from Phase 1 through Phase 3.
 - [ ] Patch applies cleanly to GCC trunk (`git am 0001-*.patch`).
+- [ ] **Dry-run only**: patch prepared but NOT submitted to gcc-patches or Bugzilla.
 
 ## Workflow Requirements
 
 - Record every commit and its testsuite result in `benchmark.csv`.
 - Update `patch-log.jsonl` with final status.
 - Use gcc-analysis-skill when analyzing testsuite comparison results.
-- Do not submit the patch to gcc-patches until all checklist items are confirmed.
+- Do NOT submit the patch unattended — upstream submission requires explicit human approval.
 
 Before implementing, update the plan:
 
@@ -152,22 +116,24 @@ Structure the Phase 3 draft:
 ```
 ## Phase 2 Fix Summary
 ### Patch description
-### Files changed: gcc/value-range.cc, gcc/value-range.h
-### Fix approach: handle unsigned overflow in mixed-sign MULT_EXPR
+### Files changed
+### Fix approach
 
 ## Testsuite Plan
-### Baseline results (pre-fix): X pass, Y fail, Z unsupported
-### Expected delta: +1 pass (new test), 0 regressions
-### Full testsuite command and expected runtime
+### Baseline results (pre-fix)
+### Expected delta: +1 new test, 0 regressions
 
 ## Test Case for Integration
-### gcc/testsuite/gcc.dg/tree-ssa/pr118456.c
-### (dg-do run, dg-options "-O2")
+### gcc/testsuite/gcc.dg/tree-ssa/prXXXXX.c
 
 ## Risk Assessment
-### Likelihood of regression: low (change is limited to one operator handler)
-### Affected configurations: x86_64, aarch64
-### Related Bugzilla PRs to monitor: PR XXXXX, PR YYYYY
+### Likelihood of regression
+### Affected configurations
+
+## Upstream Readiness
+### Changelog
+### Patch formatting
+### Dry-run: not submitted
 ```
 
 Prepare to run `/humanize:gen-plan` on that draft.

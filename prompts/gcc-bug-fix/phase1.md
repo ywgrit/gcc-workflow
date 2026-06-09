@@ -4,19 +4,18 @@ Triage and reproduce a GCC bug, then prepare a minimal test case for root-cause 
 
 ## Bug Information
 
-- **Bug report**: PR tree-optimization/118456 (example: wrong code at -O2 due to overly aggressive VRP range propagation)
-- **GCC version**: trunk at commit `a1b2c3d`
-- **Symptom**: **wrong code** — program produces incorrect output at `-O2`, correct at `-O0`
-- **Triggering flags**: `-O2` (narrows to `-O2 -ftree-vrp`)
-- **Reported test case**: a ~200-line C file extracted from a larger project
+- **Bug report**: Example seed — replace with your actual bug. (Example: wrong-code at `-O2` due to incorrect range propagation in VRP)
+- **GCC version**: trunk at commit `<hash>` (example seed)
+- **Symptom**: **wrong code** — program produces incorrect output at `-O2`, correct at `-O0` (example seed — replace with your actual symptom: ICE / wrong-code / compile-time hang / rejects-valid / accepts-invalid)
+- **Triggering flags**: `-O2` (example — narrow to specific flag)
+- **Reported test case**: provided inline or as attachment
 - **Reported target**: x86_64-linux-gnu
-- **Component**: `tree-vrp.cc` (Value Range Propagation)
+- **Suspected component**: (example seed) `gcc/tree-vrp.cc` — Value Range Propagation
 
-The original test case (reduced from the project):
+Example minimal reproducer (seed — replace with your actual test case):
 
 ```c
-/* Reported test case — ~200 lines, includes multiple functions */
-/* The bug reporter observes: output is 42 at -O0, but 0 at -O2 */
+/* Example seed — replace with your actual bug reproducer */
 int compute(int x, int y) {
     if (x < 0) return 0;
     if (x > 100) return 100;
@@ -35,59 +34,52 @@ Understand the bug precisely. Reproduce it on current GCC trunk, isolate the tri
 ### 1. Reproduce
 
 ```bash
-cd /tmp/gcc-build
-# Confirm the bug with the reported test case
-./xgcc -B. -O2 /path/to/reported.c -o reported_O2 && ./reported_O2; echo $?
-./xgcc -B. -O0 /path/to/reported.c -o reported_O0 && ./reported_O0; echo $?
-# Confirm: O2 output ≠ O0 output
+cd /path/to/gcc-build
+# Confirm the bug
+./xgcc -B. -O2 test.c -o test_O2 && ./test_O2; echo $?
+./xgcc -B. -O0 test.c -o test_O0 && ./test_O0; echo $?
+# Confirm: O2 output ≠ O0 output (for wrong-code) or O2 ICE (for ICE)
 ```
 
 ### 2. Identify the Triggering Pass
 
 ```bash
-# Binary search over individual passes
-./xgcc -B. -O2 -fdisable-tree-vrp2 reported.c -o test
-# Check whether disabling VRP2 fixes the output
-# If yes: the bug is in VRP2
-# If no: continue binary search over other passes
+# Binary search over individual passes using -fdisable-*
+./xgcc -B. -O2 -fdisable-tree-vrp2 test.c -o test
+# If disabling VRP2 fixes it → bug is in VRP2
+# Otherwise continue binary search over other passes
 
-# Use dump files to find the exact transformation point
-./xgcc -B. -O2 -fdump-tree-all -c reported.c
-# Compare dump files between correct (-O0) and wrong (-O2) compilation
+# Use dump files to find the exact transformation
+./xgcc -B. -O2 -fdump-tree-all -c test.c
+# Compare dump files between correct (-O0) and wrong (-O2)
+diff -u <(./xgcc -B. -O0 -fdump-tree-optimized test.c 2>&1) \
+        <(./xgcc -B. -O2 -fdump-tree-optimized test.c 2>&1)
 ```
 
 ### 3. Create a Minimal Reproducer
 
-**Manual reduction:**
-- Remove unrelated functions, variables, includes
-- Simplify expressions, types
-- Replace complex logic with equivalent simpler forms
-- Goal: under 50 lines, single function
+**Manual reduction**: Remove unrelated functions, variables, includes. Simplify expressions. Replace complex types with `int`, `char`. Goal: under 50 lines, single function.
 
-**Automated reduction (for complex cases):**
+**Automated reduction** (for complex cases):
+
 ```bash
-# Write interestingness test
 cat > interestingness.sh << 'EOF'
 #!/bin/bash
-set -e
-ulimit -t 30
-/tmp/gcc-build/xgcc -B/tmp/gcc-build -O2 -c test.c -o /tmp/test.o 2>&1
-# For wrong-code: compile to executable, run, check output
-/tmp/gcc-build/xgcc -B/tmp/gcc-build -O2 test.c -o /tmp/test_O2
-/tmp/gcc-build/xgcc -B/tmp/gcc-build -O0 test.c -o /tmp/test_O0
-test "$(/tmp/test_O2)" != "$(/tmp/test_O0)"  # Interesting if outputs differ
+set -e; ulimit -t 30
+# For wrong-code: compile O2 and O0, compare outputs
+/path/to/gcc-build/xgcc -B/path/to/gcc-build -O2 test.c -o test_O2
+/path/to/gcc-build/xgcc -B/path/to/gcc-build -O0 test.c -o test_O0
+test "$(./test_O2)" != "$(./test_O0)"
 EOF
 chmod +x interestingness.sh
-
-# Run CVise
-cvise ./interestingness.sh reported.c
+cvise ./interestingness.sh test.c
 ```
 
 ### 4. Optional: Bisect
 
 ```bash
 git bisect start
-git bisect bad a1b2c3d   # current trunk
+git bisect bad <broken-commit>
 git bisect good <last-known-good-commit>
 git bisect run ./test-for-bug.sh
 ```
@@ -97,14 +89,14 @@ git bisect run ./test-for-bug.sh
 - [ ] Bug confirmed on current GCC trunk.
 - [ ] Triggering flags and pass identified.
 - [ ] Minimal test case produced (≤50 lines, single function, no system headers).
-- [ ] (Optional) Introducing commit identified.
-- [ ] (Optional) Dump-file evidence showing the exact transformation that causes the wrong output.
+- [ ] Test oracle validated: confirmed the symptom is a compiler bug, not undefined behavior, implementation-defined behavior, or environmental flakiness.
+- [ ] (Optional) Introducing commit identified via bisect.
 
 ## Workflow Requirements
 
 - Record every analysis step in `triage-log.md`.
-- Use gcc-internals-skill for research on VRP internals, range propagation, and SSA value-range semantics.
-- Use creduce-skill for automated test case reduction.
+- Use GCCWiki for research on the suspected component's internals.
+- Use creduce-skill for automated test case reduction workflows.
 - Do not begin developing a fix in this phase.
 
 Before beginning analysis, write a triage plan and save it to:
@@ -117,14 +109,14 @@ Structure the draft:
 
 ```
 ## Bug Characterization
-### Symptom: wrong code (O2 output ≠ O0 output)
-### Triggering flags: -O2 -ftree-vrp
-### Failing pass: tree-vrp2
-### Affected configurations: x86_64, confirmed; aarch64 TBD
+### Symptom: [ICE / wrong-code / hang / rejects-valid / accepts-invalid]
+### Triggering flags
+### Failing pass or component
+### Affected configurations
 
 ## Reproduction Evidence
 ### Commit: <hash>
-### O0 output vs O2 output
+### O0 behavior vs O2 behavior
 
 ## Minimal Test Case
 ```
@@ -132,13 +124,13 @@ Structure the draft:
 ```
 
 ## Bisection Result (if applicable)
-### First bad commit: <hash>
-### Last good commit: <hash>
+### First bad commit
+### Last good commit
 
 ## Research Plan
-### VRP source files to investigate: gcc/tree-vrp.cc, gcc/value-range.h
-### Dump files to collect: -fdump-tree-vrp2
-### Related Bugzilla PRs: PR XXXXX, PR YYYYY
+### Source files to investigate
+### Dump files to collect (-fdump-tree-*, -fdump-rtl-*)
+### Related Bugzilla PRs
 ```
 
 Prepare to run `/humanize:gen-plan` on that draft to generate the detailed investigation plan.

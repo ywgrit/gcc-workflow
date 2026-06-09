@@ -1,104 +1,89 @@
 # GCC Workflow Agents
 
-Inspired by [Kernel Design Agents](https://github.com/mit-han-lab/kernel-design-agents), this repository provides a prompt-driven agent workflow for **GCC pass development** and **GCC bug fixing**. The workflow follows the same three-phase optimization pattern: research & correctness → profiling & iteration → hardening & upstream preparation.
+This repository releases the prompts, workflow documentation, and verification tools for GCC Workflow Agents — a prompt-driven AI agent workflow for **GCC pass development** and **GCC bug fixing**, inspired by [Kernel Design Agents](https://github.com/mit-han-lab/kernel-design-agents).
 
-## Key Idea
+The workflow follows the same three-phase optimization pattern: research & correctness → profiling & iteration → specialization & hardening, adapted from GPU kernel optimization to GCC toolchain development.
 
-Just as Kernel Design Agents uses Claude Code + Humanize + domain skills to automate GPU kernel optimization, this workflow automates GCC toolchain development:
+## Contents
 
-| Kernel Design Agents | GCC Workflow Agents |
+| Path | Purpose |
 |---|---|
-| GPU kernel | GCC pass / bug fix patch |
-| B200 hardware | GCC internals (GIMPLE, RTL, passes) |
-| flashinfer-bench | GCC testsuite + custom benchmarks |
-| NCU profiling | `-ftime-report`, perf, callgrind |
-| KernelWiki | GCC internals knowledge base |
-| ncu-report-skill | gcc-analysis-skill, creduce-skill |
-
-## Directory Layout
-
-```text
-gcc-workflow/
-├── README.md                    # This document
-├── CLAUDE.md                    # Agent instructions
-├── prompts/
-│   ├── README.md                # Prompt usage guide
-│   ├── gcc-pass-dev/            # GCC pass development prompts
-│   │   ├── phase1.md            #   Research & first correct pass
-│   │   ├── phase2.md            #   Profile, optimize, iterate
-│   │   └── phase3.md            #   Target specialization & hardening
-│   └── gcc-bug-fix/             # GCC bug fixing prompts
-│       ├── phase1.md            #   Reproduce, triage, bisect
-│       ├── phase2.md            #   Root cause analysis & fix
-│       └── phase3.md            #   Regression testing & upstream
-├── scripts/
-│   ├── build-gcc.sh             # Build GCC from source
-│   ├── verify-pass.sh           # Verify a GCC pass
-│   └── verify-bug-fix.sh        # Verify a bug fix patch
-├── skills/
-│   └── README.md                # Required skills and knowledge bases
-└── docs/
-    └── workflow-design.md       # Detailed workflow design rationale
-```
+| `prompts/` | Prompt templates and task-specific prompts for each workflow type. |
+| `skills/` | Skill specifications: GCCWiki (GCC internals knowledge), gcc-analysis-skill, creduce-skill. |
+| `scripts/` | Verification scripts: build-gcc.sh, verify-pass.sh, verify-bug-fix.sh. |
+| `CLAUDE.md` | Agent instructions for Claude Code. |
+| `docs/workflow-design.md` | Comprehensive workflow design rationale. |
 
 ## Quick Start
 
-### Prerequisites
-
-- A Linux machine with sufficient RAM/disk (GCC bootstrap needs ~20GB)
-- GCC build dependencies (`build-essential`, `flex`, `bison`, `gmp`, `mpfr`, `mpc`, etc.)
-- Claude Code with [Humanize](https://github.com/PolyArch/humanize) installed
-
-### 1. Build GCC once
+### 1. Clone and set up GCC
 
 ```bash
-./gcc-workflow/scripts/build-gcc.sh --bootstrap
+git clone https://github.com/<user>/gcc-workflow-agents.git
+cd gcc-workflow-agents
+
+# Build GCC (or use an existing GCC build)
+bash scripts/build-gcc.sh --bootstrap --prefix /tmp/gcc-install
 ```
 
-This clones GCC trunk, configures with development options, and does a bootstrap build.
-
-### 2. Pick a task
-
-Choose one of the prompt sets:
-- `prompts/gcc-pass-dev/` — develop a new GCC optimization/analysis pass
-- `prompts/gcc-bug-fix/` — triage and fix a GCC bug
-
-### 3. Start the agent
+### 2. Install required skills
 
 ```bash
-cd /path/to/gcc-source
-# Paste the Phase 1 prompt into a Claude Code session
+mkdir -p ~/.claude/skills
+
+# GCCWiki (GCC internals knowledge base)
+ln -sfn "$PWD/skills/GCCWiki" ~/.claude/skills/GCCWiki
+
+# gcc-analysis-skill and creduce-skill: follow skills/README.md
 ```
 
-### 4. Follow the workflow
+### 3. Install Humanize
 
-Each phase follows the same interaction pattern:
+```bash
+# In Claude Code:
+/plugin marketplace add git@github.com:PolyArch/humanize.git
+/plugin install humanize@PolyArch
+```
 
-1. Agent investigates the GCC source tree, documentation, and test infrastructure
-2. Agent writes an implementation plan to `docs/draft.md`
-3. Run `/humanize:gen-plan` to convert the draft into a detailed plan
-4. Run `/humanize:start-rlcr-loop` to start the implementation and review loop
-5. Record results in the workspace: `benchmark.csv`, `patch-log.jsonl`, profiling artifacts
+### 4. Choose a task and start
 
-## Requirements for Each Task Type
+```bash
+# Create a fresh GCC source workspace
+git clone https://gcc.gnu.org/git/gcc.git /tmp/gcc-src
+cd /tmp/gcc-src
 
-### GCC Pass Development
-- Correctness: pass the GCC testsuite subset for the new pass
-- Compile-time overhead: measured via `-ftime-report`
-- Generated code quality: measured via benchmark execution time
-- Target coverage: x86_64, aarch64 minimum
+# Paste the phase prompt into Claude Code:
+#   prompts/gcc-pass-dev/phase1.md  (for pass development)
+#   prompts/gcc-bug-fix/phase1.md    (for bug fixing)
+```
 
-### GCC Bug Fix
-- Correctness: fix the reported failure, no regressions
-- Test case: produce a minimal reproducer suitable for the testsuite
-- Documentation: changelog entry in GCC format
-- Upstream readiness: patch applies to trunk, passes review checklist
+## Agent Workflow Dependencies
+
+The full workflow depends on Claude Code and Codex:
+
+- **Humanize** (`git@github.com:PolyArch/humanize.git`) — Claude Code plugin for plan generation and RLCR loop
+- **GCCWiki** — GCC internals knowledge base (included in `skills/GCCWiki/`)
+- **gcc-analysis-skill** — Compilation profiling and analysis (see `skills/README.md`)
+- **creduce-skill** — Automated test case reduction (see `skills/README.md`)
+
+## Three-Phase Workflow
+
+| Phase | GCC Pass Development | GCC Bug Fixing |
+|---|---|---|
+| **Phase 1** | Research & first correct pass | Reproduce, triage, reduce |
+| **Phase 2** | Profiling-guided optimization | Root cause analysis & fix |
+| **Phase 3** | Program-category specialization & upstream | Regression testing & upstream patch |
+
+Each phase prompt is a starting point — the user adds human guidance (target goals, known-risky directions, benchmark focus) before running `/humanize:gen-plan`.
 
 ## Record Keeping
 
-Every workspace maintains:
 - `benchmark.csv` — compile-time and runtime performance per commit
 - `patch-log.jsonl` — every patch candidate with parent links (DAG)
-- `profile/` — profiling traces (`-ftime-report`, perf, valgrind, etc.)
-- `docs/draft.md` — current implementation plan draft
-- `docs/plan.md` — generated detailed plan (after `/humanize:gen-plan`)
+- `profile/` — profiling traces (`-ftime-report`, perf, callgrind)
+
+## Release Boundary
+
+This repository is a workflow and prompt release — it does not contain generated GCC patches, benchmark histories, or profiling traces. Those artifacts are workflow outputs produced in a fresh GCC source workspace.
+
+Running the full workflow is not bitwise deterministic: search order, profiling noise, and model behavior can change. The prompts document the methodology; individual runs may produce different but quality-equivalent results.
