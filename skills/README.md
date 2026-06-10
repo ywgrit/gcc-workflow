@@ -28,21 +28,63 @@ ln -sfn "$PWD/skills/GCCWiki" ~/.claude/skills/GCCWiki
 
 ## GCCWiki
 
-Included in `skills/GCCWiki/` with 4 concrete knowledge entries:
+Structured LLM-native knowledge base following the KernelWiki + Karpathy LLM-wiki pattern.
 
 ```
 GCCWiki/
-├── gimple/
-│   └── pass-walkthrough.md       # Annotated walkthrough of tree-ssa-math-opts.cc
-├── pass-manager/
-│   └── writing-a-pass.md         # Step-by-step: create, register, build, dump, test
-├── conventions/
-│   └── coding-rules.md           # GCC formatting, naming, changelog, test patterns
-└── rtl/
-    └── pattern-example.md        # RTL codes, RTL pass skeleton, dump flags
+├── SKILL.md                  # Claude Code skill entry point
+├── CLAUDE.md                 # Schema, conventions, 3-layer architecture
+├── index.md                  # Curated top-level navigation
+├── data/
+│   └── tags.yaml             # Controlled vocabulary
+├── wiki/
+│   ├── techniques/           # 10 implementation techniques
+│   │   ├── gsi-iteration.md
+│   │   ├── ssa-update.md
+│   │   ├── dump-output.md
+│   │   ├── debug-counter.md
+│   │   ├── pass-gating.md
+│   │   ├── match-pd.md
+│   │   ├── value-range.md
+│   │   ├── dom-walk.md
+│   │   ├── fold-const.md
+│   │   └── scev.md
+│   ├── passes/               # 5 pass reference pages
+│   │   ├── ccp.md
+│   │   ├── vrp.md
+│   │   ├── forwprop.md
+│   │   ├── dom.md
+│   │   └── combine.md
+│   ├── patterns/             # 5 problem → solution patterns
+│   │   ├── ice-diagnosis.md
+│   │   ├── wrong-code-narrowing.md
+│   │   ├── pass-bisection.md
+│   │   ├── regression-isolation.md
+│   │   └── compile-time-regression.md
+│   ├── conventions/          # 5 GCC conventions
+│   │   ├── coding-style.md
+│   │   ├── changelog.md
+│   │   ├── test-naming.md
+│   │   ├── patch-format.md
+│   │   └── review-checklist.md
+│   └── components/           # 5 key subsystems
+│       ├── passes.md
+│       ├── gimple.md
+│       ├── ssa.md
+│       ├── cfg.md
+│       └── value-range.md
+├── queries/                  # 4 cross-referenced indices
+│   ├── by-problem.md
+│   ├── by-technique.md
+│   ├── by-ir-level.md
+│   └── by-pass-type.md
+└── references/               # Agent reference material
+    ├── primer.md
+    ├── schema.md
+    └── examples.md
 ```
 
-Future entries to add: GIMPLE SSA form, IPA/call-graph, target hooks (x86_64, aarch64), debugging with GDB, DejaGnu directives, testsuite patterns.
+Every page has YAML frontmatter with typed IDs, controlled vocabulary tags, confidence levels, and cross-references. The knowledge base follows a three-layer architecture: sources → wiki synthesis → query indices.
 
 ---
 
