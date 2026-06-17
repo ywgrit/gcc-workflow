@@ -4,7 +4,6 @@ title: Compile-Time Overhead Diagnosis
 type: pattern
 tags:
   - debug
-  - performance
 symptoms:
   - Compilation time increased after a change
   - Pass takes more than 5% of total compilation time

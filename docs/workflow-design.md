@@ -1,8 +1,10 @@
 # GCC Workflow Agents — Design Document
 
+> **Note**: This document describes the original design (June 2026). The prompt structure has since been simplified. See `gap-analysis.md` for the rationale and `prompts/README.md` for the current structure.
+
 ## Overview
 
-GCC Workflow Agents is a prompt-driven AI agent workflow for GCC pass development and bug fixing, inspired by the Kernel Design Agents (KDA) three-phase methodology proven in MLSys 2026 FlashInfer NVIDIA track.
+GCC Workflow Agents is a prompt-driven AI agent workflow for GCC pass development and bug fixing, inspired by the Kernel Design Agents (KDA) methodology.
 
 ### Mapping from Kernel Design Agents
 
@@ -16,83 +18,58 @@ GCC Workflow Agents is a prompt-driven AI agent workflow for GCC pass developmen
 | ncu-report-skill | gcc-analysis-skill |
 | *(none)* | creduce-skill |
 | benchmark.csv + solutions.jsonl (DAG) | benchmark.csv + patch-log.jsonl (DAG) |
-| Phase 1→2→3 prompts | Phase 1→2→3 prompts |
+| 3-phase prompts (per kernel) | main.md + optional optimize.md (pass dev) / diagnose.md + upstream.md (bug fix) |
 | `/humanize:gen-plan` + `/humanize:start-rlcr-loop` | Same |
 | Fresh workspace from starter-kit | Fresh GCC source checkout per task |
 
+### Key Design Difference from KDA
+
+KDA's three-phase structure (correct → fast → specialized) maps naturally to GPU kernel optimization where performance is the primary goal. GCC pass development is different: **correctness is the primary and usually only goal**. A compiler pass that is correct but not maximally fast is still valid. A pass that is fast but incorrect is a bug.
+
+See `gap-analysis.md` for the full analysis.
+
 ---
 
-## Three-Phase Semantics
+## Prompt Structure
 
-### GCC Pass Development
+### Pass Development
 
-#### Phase 1 — Research & Correctness
+| Prompt | Purpose | When to Use |
+|--------|---------|------------|
+| `main.md` | Implement a correct GCC pass | Always |
+| `optimize.md` | Reduce compile-time overhead | Only when pass takes >5% of total compile time |
 
-The agent researches existing GCC passes, understands the IR level (GIMPLE/RTL/IPA), and produces a first correct implementation. The pass must:
-- Bootstrap GCC
-- Pass `make check-gcc` with zero regressions
-- Correctly apply the target transformation on micro-tests
-- Integrate cleanly into the pass pipeline
+Pass development focuses on **correctness**. A correct but not maximally fast pass is valid. A fast but incorrect pass is a bug.
 
-#### Phase 2 — Compile-Time & Code-Quality Optimization
+### Bug Fixing
 
-Bifurcated optimization: the agent profiles **compile-time overhead** (`-ftime-report`, `perf` on cc1) and **generated-code quality** (benchmark runtime) as separate dimensions. Each optimization direction gets at most 5 iterations. Domain-specific directions include pattern coverage, early-exit heuristics, pass interaction testing, SCEV integration, and target cost model sensitivity.
+| Prompt | Purpose | When to Use |
+|--------|---------|------------|
+| `diagnose.md` | Reproduce → triage → diagnose → fix | Always |
+| `upstream.md` | Regression testing + upstream patch prep | After fix is verified |
 
-#### Phase 3 — Specialization & Upstream
+Diagnosis and fix are combined because once you identify the root cause, the fix is usually obvious.
 
-Four objectives:
-- **Program-category specialization**: analyze workloads by loop depth and operation mix
-- **Pass interaction testing**: systematic `-fdisable-*` matrix
-- **Target sensitivity**: x86_64 `lea` cost, aarch64 addressing, `-Os` vs `-O3`
-- **Upstream patch preparation**: changelog, testsuite integration, documentation
+### Why Not Three Phases?
 
-### GCC Bug Fixing
+KDA's three-phase structure (correct → fast → specialized) maps naturally to GPU kernel optimization where performance is the primary goal. GCC pass development is different:
 
-#### Phase 1 — Reproduction & Triage
+- **Phase 2 (optimization)** is optional — many passes don't need compile-time optimization
+- **Phase 3 (specialization)** doesn't apply — compiler passes should work correctly for all programs, not specialize for specific workloads
 
-Reproduce the bug, identify the triggering pass via `-fdisable-*`, create a minimal reproducer (manually or via C-Reduce/CVise), validate the test oracle (confirm it's a compiler bug, not UB), and optionally bisect.
-
-#### Phase 2 — Root Cause & Fix
-
-Analyze via GDB, dump file comparison (`-fdump-tree-all`, `-fdump-rtl-all`), source inspection. Develop a fix and verify on the minimal test case.
-
-#### Phase 3 — Regression Testing & Upstream
-
-Full testsuite run, cross-target validation, test case integration into `gcc/testsuite/`, upstream patch formatting (dry-run only — no unattended submission).
+See `gap-analysis.md` for the full rationale.
 
 ---
 
 ## Skill Design
 
-Three skills follow the KDA pattern: standalone git repos with structured knowledge directories, symlinked to `~/.claude/skills/`.
+Three skills, symlinked to `~/.claude/skills/`:
 
-### GCCWiki
-
-GCC internals knowledge base. Included partially in `skills/GCCWiki/` with 4 concrete entries:
-
-| Entry | File | Content |
-|---|---|---|
-| GIMPLE pass walkthrough | `gimple/pass-walkthrough.md` | Annotated walkthrough of `tree-ssa-math-opts.cc` |
-| Pass registration guide | `pass-manager/writing-a-pass.md` | Step-by-step: create, register, build, dump, test |
-| Coding conventions | `conventions/coding-rules.md` | Formatting, naming, changelog, test patterns |
-| RTL pattern example | `rtl/pattern-example.md` | RTL codes, defining an RTL pass, dump flags |
-
-### gcc-analysis-skill (Specification)
-
-Knowledge base for GCC compilation analysis:
-- `ftime-report/` — interpreting `-ftime-report` output, key metrics
-- `dump-files/` — tree/rtl dump analysis, diffing between versions
-- `perf-profiling/` — profiling cc1 with perf, flame graphs
-- `pass-interaction/` — systematic `-fdisable-*` testing
-- `benchmark-integration/` — CoreMark, Embench, PolyBench workflows
-
-### creduce-skill (Specification)
-
-Knowledge base for test case reduction:
-- `creduce-workflow/` — end-to-end reduction, interestingness scripts
-- `cvise-workflow/` — CVise passes and configuration
-- `gcc-specific/` — ICE, miscompile, and timeout reduction strategies
-- `templates/` — ready-to-use interestingness script templates
+| Skill | Status | Contents |
+|-------|--------|----------|
+| **GCCWiki** | Complete (89 files) | 3-layer architecture: 13 sources + 60 wiki pages + 4 query indices |
+| **gcc-analysis-skill** | Minimal | `-ftime-report` metrics, dump file analysis, perf profiling |
+| **creduce-skill** | Minimal | Interestingness templates, CVise strategies for GCC bugs |
 
 ---
 
@@ -128,9 +105,9 @@ Key commands (user-invoked, not agent-invoked):
 
 Prompts are starting points, not fixed scripts. Users progressively add stronger requirements:
 
-- Between Phase 2 rounds: higher target speedup, stricter compile-time budgets
-- Between Phase 3 rounds: additional program categories, more target architectures
-- Human guidance in prompts: "exploit TMA-like features", "avoid this direction", "focus on these workloads"
+- Users can repeat `optimize.md` rounds with stricter compile-time budgets
+- Users can add cross-target requirements in `main.md`
+- Human guidance in prompts: "avoid this direction", "focus on these test cases"
 
 The agent should not silently redefine targets. If the user sets a goal that profiling shows is infeasible, the agent explains why with evidence.
 
@@ -183,4 +160,4 @@ The workflow supports both paths:
 
 **Plugin**: Build as a shared library loaded at GCC startup. Register via `PLUGIN_PASS_MANAGER_SETUP`. No bootstrap needed — faster iteration. Less representative of final upstream mechanics.
 
-Both approaches are documented. The agent asks the user which path to take at the start of Phase 1. Plugin-mode build instructions are included in the GCC documentation; this workflow's `build-gcc.sh` supports in-tree builds with `--bootstrap` for development.
+Both approaches are documented. The agent asks the user which path to take at the start. Plugin-mode build instructions are included in the GCC documentation; this workflow's `build-gcc.sh` supports in-tree builds with `--bootstrap` for development.

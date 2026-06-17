@@ -1,61 +1,74 @@
 # Prompt Release Notes
 
-Prompts are organized by task type and phase:
+Prompts are organized by task type. They are **templates** — starting points that the user customizes for their specific task.
 
 ```text
 prompts/
   gcc-pass-dev/
-    phase1.md   # Research & first correct pass
-    phase2.md   # Profile, optimize compile-time & code quality
-    phase3.md   # Program-category specialization & upstream hardening
+    main.md       # Implement a correct GCC pass
+    optimize.md   # Optional: reduce compile-time overhead
   gcc-bug-fix/
-    phase1.md   # Reproduce, triage, bisect
-    phase2.md   # Root cause analysis & fix development
-    phase3.md   # Regression testing & upstream preparation
+    diagnose.md   # Reproduce, triage, diagnose root cause, develop fix
+    upstream.md   # Regression testing, test case integration, upstream patch prep
 ```
+
+## Prompt Philosophy
+
+Each prompt contains an **example seed** (a concrete but fictional task) that demonstrates the structure and level of detail needed. The user replaces the seed with their actual task while keeping the workflow structure.
+
+### What the user MUST replace:
+
+| Section | Example seed | Replace with |
+|---------|-------------|-------------|
+| Pass name | `tree-canon` | Your pass name |
+| Transformation rules | `x * 2` → `x + x` | Your actual GIMPLE patterns |
+| Pass insertion position | after `pass_ccp`, before `pass_forwprop` | Correct position for your pass |
+| Test programs | `test-mul2-1.c` etc. | Your test cases |
+| Bug report details | Example VRP wrong-code | Your actual bug |
+
+### What the user SHOULD NOT change:
+
+- Tiered verification strategy (Quick → Standard → Full)
+- `docs/draft.md` structure template
+- GCCWiki usage requirements
+- Humanize command flow (`/humanize:gen-plan` → `/humanize:start-rlcr-loop`)
+- Record-keeping requirements (`benchmark.csv`, `patch-log.jsonl`)
 
 ## Common Workflow
 
-Each phase follows the same interaction pattern:
+1. Start from a fresh GCC source checkout.
+2. **Customize the prompt**: replace example seed with your actual task.
+3. Paste the customized prompt into the Claude Code session.
+4. Agent researches (using GCCWiki), writes `docs/draft.md`.
+5. User runs `/humanize:gen-plan` to generate detailed plan.
+6. User runs `/humanize:start-rlcr-loop` to start implementation + Codex review.
+7. Record patches in `patch-log.jsonl`, compile times in `benchmark.csv`.
 
-1. Start from a fresh GCC source checkout (`https://gcc.gnu.org/git/gcc.git`).
-2. Paste the phase prompt into the Claude Code session.
-3. Ask the agent to investigate the GCC source, existing passes or related bugs, documentation, test infrastructure, GCCWiki, and public resources.
-4. Require the agent to write its plan draft to `docs/draft.md`.
-5. Run `/humanize:gen-plan` to convert `docs/draft.md` into a detailed implementation plan.
-6. (Optional) Run `/humanize:refine-plan` to refine after human annotation.
-7. Run `/humanize:start-rlcr-loop` to start the implementation and Codex review loop.
-8. Record compile-time measurements, patch candidates, and test results.
+## Pass Development: Why Only One Main Prompt
+
+GPU kernel optimization (KDA's domain) benefits from three phases because performance is the primary goal — you iterate from correct → fast → specialized.
+
+GCC pass development is different: **correctness is the primary and usually only goal**. A compiler pass that is correct but not maximally fast is still a valid pass. A pass that is fast but incorrect is a bug.
+
+- `main.md` covers the full pass development workflow with tiered verification.
+- `optimize.md` is only used when compile-time overhead is measurable (>5%) and the user wants to reduce it. It is not part of the default workflow.
+
+## Bug Fixing: Why Diagnosis and Fix Are Combined
+
+Bug fixing is inherently continuous — once you identify the root cause with GDB and dump files, the fix is usually obvious. Separating diagnosis and fix into two phases is artificial.
+
+- `diagnose.md` covers the full bug fixing workflow: reproduce → triage → diagnose → fix.
+- `upstream.md` covers the separate task of preparing the fix for upstream submission.
 
 ## Iterative Prompt Refinement
 
-Prompts are starting points, not fixed scripts. Users can progressively add stronger requirements between rounds:
+Between rounds, the user can add stronger requirements to the prompt:
+- More test programs, larger benchmarks
+- Additional target architectures
+- Stricter compile-time budgets (for optimize.md)
+- Known-risky implementation directions to avoid
 
-- Phase 2: higher target speedup, stricter compile-time budgets
-- Phase 3: additional program categories, more target architectures, stricter promotion rules
-
-Human guidance should be written directly into the prompt:
-
-- Which GCC IR level is appropriate (GIMPLE vs RTL)
-- Which existing passes to study as patterns
-- Known interactions or ordering constraints
-- Which benchmarks best represent the target workload
-- Known-risky implementation directions
-- Target-specific concerns (x86_64 `lea` cost, aarch64 addressing, `-Os`)
-
-## Phase Semantics
-
-### GCC Pass Development
-
-- **Phase 1**: Research & correctness. Produce a pass that bootstraps GCC and passes the testsuite.
-- **Phase 2**: Compile-time and code-quality optimization. Bifurcated: profile the pass for compile-time overhead AND benchmark the generated code.
-- **Phase 3**: Program-category specialization, pass interaction testing, target sensitivity, and upstream patch preparation.
-
-### GCC Bug Fix
-
-- **Phase 1**: Reproduce, reduce, triage. Identify the failing pass. Do NOT fix.
-- **Phase 2**: Root cause analysis via GDB + dump diffing. Develop and verify a fix.
-- **Phase 3**: Full regression testing, cross-target validation, test case integration, upstream patch (dry-run).
+Human guidance should be written directly into the prompt before pasting it.
 
 ## Shared Requirements
 
@@ -63,6 +76,6 @@ Human guidance should be written directly into the prompt:
 - Patches must follow GCC coding conventions.
 - Record all candidates in `patch-log.jsonl` with parent links.
 - Use GCCWiki for GCC internals research.
-- Use gcc-analysis-skill for profiling analysis.
-- Use creduce-skill for bug test case reduction.
+- Use gcc-analysis-skill for profiling analysis (when applicable).
+- Use creduce-skill for bug test case reduction (when applicable).
 - Do NOT submit patches unattended to gcc-patches or Bugzilla.

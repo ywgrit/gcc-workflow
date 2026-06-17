@@ -6,9 +6,9 @@ tags:
   - debug
   - testsuite
 symptoms:
-  - ICE message in compiler output
-  - "internal compiler error" in build log
-  - segmentation fault during compilation
+  - "ICE message in compiler output"
+  - "internal compiler error in build log"
+  - "segmentation fault during compilation"
 candidate_fixes:
   - technique-dump-output
   - technique-debug-counter

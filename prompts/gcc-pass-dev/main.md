@@ -1,4 +1,4 @@
-# GCC Pass Development — Phase 1 Prompt
+# GCC Pass Development — Main Prompt
 
 Develop a new GCC GIMPLE optimization pass that folds canonical patterns to simplify the IR while preserving semantic correctness. The target host compiler is GCC trunk on **x86_64-linux-gnu**, with a secondary target of **aarch64-linux-gnu**. Implement the pass in C++ following GCC coding conventions. Both in-tree pass development and GCC plugin mode are supported; the default seed assumes in-tree development.
 
@@ -6,9 +6,7 @@ Develop a new GCC GIMPLE optimization pass that folds canonical patterns to simp
 
 - **Pass name**: `tree-canon` (GIMPLE canonicalization — example seed, replace with your actual pass)
 - **IR level**: GIMPLE (tree SSA)
-- **Baseline**: GCC trunk at `-O2` without the new pass
 - **Pass type**: `GIMPLE_PASS`, inserted after `pass_ccp` and before `pass_forwprop`
-- **Test program count**: 10 synthetic micro-tests + 3 open-source benchmarks
 - **Variable axes**:
   - `program_size` (lines of code: 15 to 50,000+)
   - `loop_nest_depth` (0 to 4)
@@ -32,70 +30,92 @@ The reference transformation is:
 5. Update SSA form via `update_stmt()` and mark for folding.
 6. Provide dump output at `-fdump-tree-canon` showing before/after for every transformation.
 
-## Official Acceptance
+## Acceptance Criteria
 
 The pass must:
+
 1. **Bootstrap**: GCC builds itself with the pass enabled.
 2. **Testsuite**: `make check-gcc` with zero regressions.
-3. **Correctness**: No miscompilations on the 10 synthetic micro-tests and 3 open benchmarks.
+3. **Correctness**: No miscompilations on the test suite.
+4. **Dump output**: Every transformation logged at `-fdump-tree-canon`.
 
-Verify with:
+## Verification (Tiered — Must Follow This Order)
+
+### Quick Tier (run after every code change)
 
 ```bash
-# Quick verification
+# Compile and run a single test file
 /path/to/build/gcc/xgcc -B/path/to/build/gcc -O2 -c test.c -o test.o
+
+# Check dump output
 /path/to/build/gcc/xgcc -B/path/to/build/gcc -O2 -fdump-tree-canon -c test.c
 grep "AFTER pass_canon" test.c.*.canon
 
-# Testsuite subset
+# Or use the verification script
+bash scripts/verify-pass.sh --gcc /path/to/build/gcc/xgcc --test-file test.c
+bash scripts/verify-pass.sh --gcc /path/to/build/gcc/xgcc --test-file test.c \
+  --dump-flag "-fdump-tree-canon" --dump-must-contain "Replaced"
+```
+
+### Standard Tier (run when feature is stable)
+
+```bash
+# Run relevant testsuite subsets
 make check-gcc RUNTESTFLAGS="tree-ssa.exp dg.exp"
 ```
 
-When working in this release repository:
+### Full Tier (run once before declaring done)
 
 ```bash
-bash scripts/verify-pass.sh --gcc /path/to/build/gcc/xgcc --test-file test.c
+# Bootstrap GCC with the pass enabled
+make bootstrap
+
+# Full testsuite
+make check-gcc
+
+# aarch64 cross-compilation smoke test
+/path/to/aarch64-gcc/xgcc -B/path/to/aarch64-gcc/gcc -O2 -c test.c
 ```
 
-During development, use eight representative test programs before running all 13:
+**Important**: Do NOT skip from Quick to Full. The Quick tier catches most bugs in seconds. Full bootstrap (2-4 hours) is only for final validation.
+
+## Test Programs
+
+During development, use representative test programs before running the full suite:
 
 | Test | program_size | loop_nest_depth | operation_mix |
 |---|---:|---:|---|
-| `canon-mul2-1.c` (synthetic) | 15 | 0 | integer |
-| `canon-mul2-2.c` (synthetic) | 30 | 1 | integer |
-| `canon-cmp-1.c` (synthetic) | 25 | 0 | integer |
-| `canon-cmp-2.c` (synthetic) | 40 | 2 | integer |
-| `canon-mixed-1.c` (synthetic) | 60 | 2 | mixed |
-| `canon-mixed-2.c` (synthetic) | 50 | 3 | mixed |
-| `canon-nofold-1.c` (synthetic) | 20 | 0 | integer |
-| `canon-nofold-2.c` (synthetic) | 35 | 1 | fp-heavy |
-| `CoreMark` (open benchmark) | ~2,000 | 2 | mixed |
-| `Embench/aes` (open benchmark) | ~500 | 2 | integer |
-
-After any major pass logic change, run the full 13-program evaluation.
+| `test-mul2-1.c` (synthetic) | 15 | 0 | integer |
+| `test-mul2-2.c` (synthetic) | 30 | 1 | integer |
+| `test-cmp-1.c` (synthetic) | 25 | 0 | integer |
+| `test-cmp-2.c` (synthetic) | 40 | 2 | integer |
+| `test-mixed-1.c` (synthetic) | 60 | 2 | mixed |
+| `test-mixed-2.c` (synthetic) | 50 | 3 | mixed |
+| `test-nofold-1.c` (synthetic) | 20 | 0 | integer |
+| `test-nofold-2.c` (synthetic) | 35 | 1 | fp-heavy |
 
 ## Workflow Requirements
 
-- Record every compile-time and benchmark measurement in `benchmark.csv`.
+- Record every compile-time measurement in `benchmark.csv`.
 - Record every candidate patch in `patch-log.jsonl` and maintain parent links as a DAG.
-- Keep profiling records (`-ftime-report`, `perf` on cc1, `callgrind`) for each major design iteration.
 - Actively evaluate and use relevant GCC APIs: `gimple_stmt_iterator`, `gimple_assign_rhs_code`, `gimple_build_assign`, `gsi_replace`, `update_stmt`, `operand_equal_p`, `integer_onep`, `tree_to_uhwi`, `dump_printf_loc`.
 - Use GCCWiki for research on GIMPLE IR, SSA form, pass manager, GIMPLE statement iteration, constant folding, integer type semantics, and GCC coding conventions. Consult `gcc/doc/gccint.texi` for authoritative reference.
-- Use gcc-analysis-skill when interpreting `-ftime-report` output, profiling cc1, or analyzing dump files.
 - Before implementing, verify the patterns are not already handled by `match.pd` or existing tree passes. Study `gcc/tree-ssa-math-opts.cc`, `gcc/match.pd`, and `gcc/tree-ssa-forwprop.cc` for patterns and idioms.
-- For in-tree development: modify `gcc/passes.def` to register the pass. For plugin development: use `PLUGIN_PASS_MANAGER_SETUP` — see `docs/workflow-design.md` for details.
+- For in-tree development: modify `gcc/passes.def` to register the pass. For plugin development: use `PLUGIN_PASS_MANAGER_SETUP`.
 - Do not copy-paste large blocks of GPL code without understanding and attribution; reuse public GPL-compatible patterns from existing passes.
 
-## Phase 1 Goal
+## Goal
 
-Research existing GIMPLE passes for patterns and idioms. Understand the GIMPLE IR, SSA form, use-def chains, and the pass manager lifecycle. Produce the first correct implementation that:
+Research existing GIMPLE passes for patterns and idioms. Understand the GIMPLE IR, SSA form, use-def chains, and the pass manager lifecycle. Produce a correct implementation that:
 
 1. Passes bootstrap and `make check-gcc` without regressions.
-2. Correctly folds both seed patterns.
-3. Emits dump output at `-fdump-tree-canon` for every transformation.
-4. Does not transform when the pattern is not an exact match (wrong constant, different operands, side effects).
+2. Correctly applies the target transformations.
+3. Emits dump output for every transformation.
+4. Does not transform when the pattern is not an exact match.
 5. Integrates cleanly into the pass pipeline with an appropriate gate function.
 6. Respects GCC coding conventions.
+
+This prompt focuses on **correctness only**. If compile-time overhead becomes a concern (pass takes >5% of total compilation time), use the separate `optimize.md` prompt afterward.
 
 Before implementing, write an implementation-plan draft and save it to:
 
@@ -110,17 +130,15 @@ Structure the draft as:
 ### Pattern Recognition Strategy
 ### Transformation Legality Checks
 ### SSA Update Strategy
-### Pass Ordering: why after pass_ccp and before pass_forwprop?
+### Pass Ordering: why this position in the pipeline?
 
 ## Implementation Plan
-### Files to create/modify (in-tree: gcc/tree-ssa-canon.cc, gcc/passes.def, gcc/Makefile.in; plugin: gcc-canon.c, Makefile)
+### Files to create/modify
 ### Key GCC APIs
-### Testing Strategy — synthetic tests + open benchmarks
+### Testing Strategy
 ### Risks — match.pd interactions, signed integer nuances
 
 ## Open Questions
-### Should this extend to `x * 4` → `x << 2` or leave that to match.pd?
-### Should boolean pattern folding extend to `(x >= y) || (x < y)` → `true`?
 ```
 
 Prepare to run `/humanize:gen-plan` on that draft to generate the detailed implementation plan.

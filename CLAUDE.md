@@ -17,36 +17,32 @@ This repository is the GCC Workflow Agents prompt and workflow release for autom
 
 1. Set up the GCC build environment from `README.md`.
 2. Create a fresh GCC source checkout per task (analogous to KDA's fresh workspace from starter-kit).
-3. Read the task prompt under `prompts/gcc-pass-dev/`.
+3. Read the task prompt under `prompts/gcc-pass-dev/main.md` (user has already customized it for their specific pass).
 4. Understand the pass requirements: the IR level (GIMPLE, RTL, IPA), the optimization pattern, and correctness constraints.
 5. Study existing similar passes in the GCC source tree for patterns and idioms.
-6. Read the GCC internals manual (`gcc/doc/gccint.texi`) sections relevant to the IR level.
-7. Use GCCWiki for research on GIMPLE, RTL, IPA, pass manager, target hooks, and GCC coding conventions.
-8. Use gcc-analysis-skill for `-ftime-report`, dump file, and perf profiling analysis.
-9. Draft the implementation plan in `docs/draft.md` inside the active agent workspace.
-10. Run `/humanize:gen-plan` to convert the draft into a detailed implementation plan.
-11. Run `/humanize:start-rlcr-loop` to start the implementation and Codex review loop.
-12. Record every compile-time and benchmark measurement in `benchmark.csv`.
-13. Record every candidate patch in `patch-log.jsonl` with parent links as a DAG.
-14. Keep profiling records (`-ftime-report`, perf, callgrind) for each major iteration.
+6. Use GCCWiki for research on GIMPLE, RTL, IPA, pass manager, target hooks, and GCC coding conventions.
+7. Draft the implementation plan in `docs/draft.md` inside the active agent workspace.
+8. Run `/humanize:gen-plan` to convert the draft into a detailed implementation plan.
+9. Run `/humanize:start-rlcr-loop` to start the implementation and Codex review loop.
+   - **Must follow tiered verification**: Quick tier (single file compile+run) after every change → Standard tier (testsuite subset) when stable → Full tier (bootstrap + full testsuite) only for final validation.
+10. Record every candidate patch in `patch-log.jsonl` with parent links as a DAG.
+11. Record compile-time measurements in `benchmark.csv`.
+12. If compile-time overhead exceeds 5% of total compilation time and the user wants to optimize, use `prompts/gcc-pass-dev/optimize.md`.
 
 ### For GCC Bug Fixing
 
 1. Set up the GCC build environment from `README.md`.
 2. Create a fresh GCC source checkout per task.
-3. Read the task prompt under `prompts/gcc-bug-fix/`.
+3. Read the task prompt under `prompts/gcc-bug-fix/diagnose.md` (user has already customized it for their specific bug).
 4. Reproduce the bug with the provided test case on GCC trunk.
-5. Create a minimal reproducer via C-Reduce / CVise or manual reduction.
-6. Use creduce-skill for automated test case reduction workflows.
+5. Validate the test oracle: confirm the symptom is a compiler bug, not undefined behavior, implementation-defined behavior, or environmental flakiness.
+6. Create a minimal reproducer via C-Reduce / CVise or manual reduction.
 7. Optionally bisect to find the introducing commit.
 8. Analyze the root cause using GDB, dump files, and source inspection.
-9. Verify the test oracle: confirm the symptom is a compiler bug, not undefined behavior, implementation-defined behavior, or environmental flakiness.
-10. Develop and test the fix.
-11. Draft the fix plan in `docs/draft.md`.
-12. Run `/humanize:gen-plan` on the draft.
-13. Run `/humanize:start-rlcr-loop` for fix implementation and review.
-14. Record every attempt in `patch-log.jsonl`.
-15. Ensure no regressions via `make check-gcc`.
+9. Develop and test the fix.
+10. Record every attempt in `patch-log.jsonl`.
+11. Verify no regressions via tiered testing: Quick → Standard → Full.
+12. For upstream patch preparation, use `prompts/gcc-bug-fix/upstream.md`.
 
 ## Humanize Integration
 
@@ -59,16 +55,25 @@ This workflow depends on the Humanize Claude Code plugin:
 - `/humanize:ask-codex` — consult Codex as an independent expert for analysis tasks
 - `/humanize:ask-gemini` — (optional) consult Gemini for deep web research
 
-User invokes these commands; the agent does NOT invoke them autonomously.
+**User invokes these commands; the agent does NOT invoke them autonomously.**
 
-## External Skills
+## Skills
 
-Install these separately as git repositories and link into `~/.claude/skills/`:
+Install these into `~/.claude/skills/`:
 
-- `humanize`: `git@github.com:PolyArch/humanize.git` — Claude Code plugin for plan generation and RLCR loop
-- `GCCWiki`: GCC internals knowledge base covering GIMPLE, RTL, pass manager, target hooks, and coding conventions
-- `gcc-analysis-skill`: Skills for analyzing GCC compilation performance (`-ftime-report`, dump-file analysis, perf profiling of cc1)
-- `creduce-skill`: Automated test case reduction with C-Reduce / CVise
+| Skill | Status | Purpose |
+|-------|--------|---------|
+| **GCCWiki** | Included in `skills/GCCWiki/` | GCC internals: GIMPLE, RTL, IPA, pass manager, internal APIs, coding conventions |
+| **gcc-analysis-skill** | Included in `skills/gcc-analysis-skill/` | Compilation profiling: `-ftime-report` interpretation, dump file analysis, perf profiling |
+| **creduce-skill** | Included in `skills/creduce-skill/` | Automated test case reduction: C-Reduce / CVise workflows, interestingness templates |
+
+Installation:
+
+```bash
+ln -sfn "$PWD/skills/GCCWiki" ~/.claude/skills/GCCWiki
+ln -sfn "$PWD/skills/gcc-analysis-skill" ~/.claude/skills/gcc-analysis-skill
+ln -sfn "$PWD/skills/creduce-skill" ~/.claude/skills/creduce-skill
+```
 
 ## Target
 
@@ -80,9 +85,11 @@ Install these separately as git repositories and link into `~/.claude/skills/`:
 ## Quality Gates
 
 Before calling a pass or fix "done":
-- The change compiles and bootstraps GCC (full tier) or compiles without regressions (quick/standard tier).
-- The relevant GCC testsuite subset passes without regressions.
-- No new warnings with `-Wall -Wextra`.
-- Changelog entry follows GCC conventions.
-- For pass development: compile-time overhead is measured and documented in `benchmark.csv`.
-- For bug fixes: the reduced test case is suitable for `gcc/testsuite/`.
+
+- Quick tier (run after every change): compile single file, run, check dump output
+- Standard tier (run when stable): relevant testsuite subsets pass without regressions
+- Full tier (run once before declaring done): bootstrap + `make check-gcc`
+- No new warnings with `-Wall -Wextra`
+- Changelog entry follows GCC conventions
+- For pass development: compile-time overhead is measured and documented in `benchmark.csv`
+- For bug fixes: the reduced test case is suitable for `gcc/testsuite/`
