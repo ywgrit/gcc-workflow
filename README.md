@@ -11,7 +11,8 @@ gcc-workflow-agents/
 │   │   ├── main.md            ← Pass 开发：实现正确的 pass
 │   │   └── optimize.md        ← 可选：降低编译时间开销
 │   └── gcc-bug-fix/
-│       ├── diagnose.md        ← Bug 修复：诊断 + 修复
+│       ├── triage.md          ← Bug 修复：问题定位（不修改代码）
+│       ├── fix.md             ← Bug 修复：开发修复
 │       └── upstream.md        ← Bug 修复：上游补丁准备
 │
 ├── skills/                    ← 领域知识技能
@@ -82,7 +83,7 @@ cd ~/hgcc-worktree && claude
 | 任务 | 主 Prompt | 可选 Prompt |
 |------|----------|------------|
 | **Pass 开发** | `main.md` — 实现正确的 pass | `optimize.md` — 降低编译时间开销 |
-| **Bug 修复** | `diagnose.md` — 诊断 + 修复 | `upstream.md` — 上游补丁准备 |
+| **Bug 修复** | `triage.md` → `fix.md` — 定位 + 修复 | `upstream.md` — 上游补丁准备 |
 
 Pass 开发的重点是**正确性**——编译器 pass 首先要保证不引入错误编译。编译时间优化仅在有需要时使用 `optimize.md`。
 

@@ -1,6 +1,6 @@
-# GCC Bug Fix — Diagnose & Fix Prompt
+# GCC Bug Fix — Triage & Diagnose Prompt
 
-Triage, diagnose, and fix a GCC bug. The target is **GCC trunk** (development branch) on **x86_64-linux-gnu**.
+Triage and diagnose a GCC bug. The target is **GCC trunk** (development branch) on **x86_64-linux-gnu**. The goal is to understand the bug precisely — **do NOT attempt to fix it in this phase**.
 
 ## Bug Information
 
@@ -27,9 +27,7 @@ int compute(int x, int y) {
 }
 ```
 
-## Phase A: Reproduce & Triage
-
-### 1. Reproduce
+## Step 1: Reproduce
 
 ```bash
 cd /path/to/gcc-build
@@ -39,7 +37,7 @@ cd /path/to/gcc-build
 # Confirm: O2 output ≠ O0 output (for wrong-code) or O2 ICE (for ICE)
 ```
 
-### 2. Validate the Test Oracle
+## Step 2: Validate the Test Oracle
 
 **Before proceeding, confirm this is a compiler bug**, not:
 - Undefined behavior in the test case (check with `-fsanitize=undefined`)
@@ -47,7 +45,7 @@ cd /path/to/gcc-build
 - Environmental flakiness (run 10+ times, check consistency)
 - A bug already fixed on trunk (test the latest commit)
 
-### 3. Identify the Triggering Pass
+## Step 3: Identify the Triggering Pass
 
 ```bash
 # Binary search over individual passes using -fdisable-*
@@ -64,7 +62,7 @@ diff -u <(./xgcc -B. -O0 -fdump-tree-optimized test.c 2>&1) \
 
 Use GCCWiki: `wiki/patterns/pass-bisection.md`, `wiki/techniques/debug-counter.md`
 
-### 4. Create a Minimal Reproducer
+## Step 4: Create a Minimal Reproducer
 
 **Manual reduction**: Remove unrelated functions, variables, includes. Simplify expressions. Replace complex types with `int`, `char`. Goal: under 50 lines, single function.
 
@@ -82,7 +80,7 @@ chmod +x interestingness.sh
 creduce ./interestingness.sh test.c
 ```
 
-### 5. (Optional) Bisect to Find the Introducing Commit
+## Step 5: (Optional) Bisect to Find the Introducing Commit
 
 ```bash
 git bisect start
@@ -92,9 +90,9 @@ git bisect good <known-good-commit>
 git bisect run ~/scripts/test-bug.sh
 ```
 
-## Phase B: Root Cause Analysis & Fix
+## Step 6: Root Cause Analysis
 
-### 1. Analyze with GDB
+### Analyze with GDB
 
 ```bash
 gdb --args ./xgcc -B. -O2 -c test-min.c
@@ -103,7 +101,7 @@ gdb --args ./xgcc -B. -O2 -c test-min.c
 (gdb) print value_range
 ```
 
-### 2. Trace Through Dump Files
+### Trace Through Dump Files
 
 Compare dump files at each pass boundary between correct and wrong compilation:
 
@@ -113,57 +111,36 @@ Compare dump files at each pass boundary between correct and wrong compilation:
 # Find the first pass where the IR diverges
 ```
 
-### 3. Develop the Fix
+Use `gcc-analysis-skill`: `dump-files/diffing-dumps.md`
 
-Once the root cause is identified, develop a minimal fix. Common fix patterns:
-- **ICE**: null check, bounds check, missing case in switch
-- **Wrong-code**: incorrect condition in optimization, missing legality check
-- **Compile-time hang**: infinite loop in analysis, missing convergence check
-- **Rejects-valid**: overly strict assertion or predicate
-- **Accepts-invalid**: missing error check
+### Classify the Root Cause
 
-### 4. Verify the Fix
-
-```bash
-# Quick tier
-./xgcc -B. -O2 test-min.c -o test && ./test
-
-# Standard tier — check for regressions
-make check-gcc RUNTESTFLAGS="tree-ssa.exp dg.exp"
-
-# Full tier (before declaring done)
-make bootstrap && make check-gcc
-```
+Common root cause categories:
+- **Logic error in optimization**: incorrect condition, missing legality check
+- **Missing bounds check**: null pointer, out-of-bounds access
+- **Missing case in switch**: unhandled tree code or rtx code
+- **Incorrect assumption**: the pass assumes something that isn't guaranteed
+- **Interaction with another pass**: the pass doesn't handle IR modified by a previous pass
 
 ## Acceptance Criteria
 
 - [ ] Bug confirmed on current GCC trunk.
 - [ ] Test oracle validated (confirmed compiler bug, not UB).
+- [ ] Triggering pass identified.
 - [ ] Minimal test case produced (≤50 lines, single function, no system headers).
-- [ ] Root cause identified (specific pass, specific code path).
-- [ ] Fix developed and verified on minimal test case.
-- [ ] No regressions in relevant testsuite subsets.
-- [ ] Bootstrap + full testsuite pass.
-- [ ] Minimal test case is suitable for `gcc/testsuite/`.
+- [ ] Root cause identified and clearly documented.
+- [ ] (Optional) Introducing commit found via bisect.
 
 ## Workflow Requirements
 
 - Use GCCWiki for research on pass behavior, dump file interpretation, and debugging techniques.
 - Use `creduce-skill` for automated test case reduction when the initial reproducer is large.
-- Record every fix attempt in `patch-log.jsonl` with parent links.
-- Do NOT submit patches to gcc-patches or Bugzilla unattended. Upstream submission requires explicit human approval.
+- Use `gcc-analysis-skill` for dump file comparison and analysis.
+- Record findings — but do NOT make code changes.
 
-## Goal
+## Deliverable
 
-Understand the bug precisely, identify the root cause, and produce a correct fix. The diagnosis and fix are treated as one continuous process — once you identify the root cause, developing the fix is usually straightforward. Do not artificially separate them.
-
-Before implementing the fix, write your analysis and fix plan to:
-
-```text
-docs/draft.md
-```
-
-Structure the draft as:
+Write the triage and diagnosis report to `docs/triage.md`:
 
 ```
 ## Bug Characterization
@@ -174,13 +151,11 @@ Structure the draft as:
 ## Root Cause Analysis
 ### What the Pass Is Doing Wrong
 ### Why the Existing Code Fails for This Case
+### Relevant Source Files and Functions
 
-## Fix Strategy
-### Proposed Change
-### Why This Fix Is Correct
-### Potential Side Effects / Regression Risks
-
-## Verification Plan
+## Next Steps
+### Proposed Fix Direction (conceptual only)
+### Regression Risks to Watch For
 ```
 
-Prepare to run `/humanize:gen-plan` on that draft to generate the detailed implementation plan.
+After this phase, the diagnosis report serves as input to `fix.md` for implementing the fix.

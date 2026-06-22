@@ -8,7 +8,8 @@ prompts/
     main.md       # Implement a correct GCC pass
     optimize.md   # Optional: reduce compile-time overhead
   gcc-bug-fix/
-    diagnose.md   # Reproduce, triage, diagnose root cause, develop fix
+    triage.md     # Reproduce, classify, identify root cause (no code changes)
+    fix.md        # Develop and verify the fix
     upstream.md   # Regression testing, test case integration, upstream patch prep
 ```
 
@@ -53,12 +54,14 @@ GCC pass development is different: **correctness is the primary and usually only
 - `main.md` covers the full pass development workflow with tiered verification.
 - `optimize.md` is only used when compile-time overhead is measurable (>5%) and the user wants to reduce it. It is not part of the default workflow.
 
-## Bug Fixing: Why Diagnosis and Fix Are Combined
+## Bug Fixing: Why Triage and Fix Are Separate
 
-Bug fixing is inherently continuous — once you identify the root cause with GDB and dump files, the fix is usually obvious. Separating diagnosis and fix into two phases is artificial.
+Bug fixing has two distinct phases with different mindsets and tools:
 
-- `diagnose.md` covers the full bug fixing workflow: reproduce → triage → diagnose → fix.
-- `upstream.md` covers the separate task of preparing the fix for upstream submission.
+- **Triage (triage.md)** — Detective work. Reproduce, classify, identify the failing pass with `-fdisable-*`, create a minimal reproducer, analyze the root cause with GDB and dump files. Uses `creduce-skill` and GCCWiki patterns. No code changes.
+- **Fix (fix.md)** — Engineering work. Implement the fix based on the root cause analysis, verify correctness, ensure no regressions. Uses GCCWiki techniques and conventions. Code changes are made here.
+
+Separating them provides a clear handoff point — the diagnosis report (`docs/triage.md`) is the input to the fix phase. This also allows a human to review the root cause before committing to a fix direction.
 
 ## Iterative Prompt Refinement
 

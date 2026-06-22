@@ -43,18 +43,21 @@ See `GCCWiki/README.md` for full documentation.
 
 ## gcc-analysis-skill
 
-Compilation performance analysis for GCC pass development.
+Compilation performance analysis for GCC pass development. Follows the ncu-report-skill pattern: structured workflow + diagnosis playbook + helper scripts.
 
 ```
 gcc-analysis-skill/
-├── SKILL.md
-├── ftime-report/
-│   └── key-metrics.md       ← Interpreting -ftime-report output
-├── dump-files/
-│   ├── tree-dumps.md        ← -fdump-tree-* interpretation
-│   └── diffing-dumps.md     ← Comparing dumps between versions
-└── perf-profiling/
-    └── profiling-cc1.md     ← Profiling cc1 with perf
+├── SKILL.md                       ← Structured workflow (Profile → Diagnose → Plan)
+├── reference/
+│   ├── 01-ftime-report.md         ← -ftime-report interpretation
+│   ├── 02-dump-files.md           ← Tree/rtl dump analysis
+│   ├── 03-perf-profiling.md       ← Profiling cc1 with perf
+│   ├── 04-diagnosis-playbook.md   ← ★ Signal → cause → fix playbook (7 patterns)
+│   └── 05-pass-interaction.md     ← Pass interaction testing
+└── helpers/
+    ├── extract_pass_times.py       ← Sort pass times from -ftime-report
+    ├── compare_ftime.py            ← Compare two -ftime-report outputs
+    └── find_first_divergence.sh    ← Find first pass where dumps diverge
 ```
 
 ---

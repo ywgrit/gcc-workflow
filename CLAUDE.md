@@ -31,18 +31,30 @@ This repository is the GCC Workflow Agents prompt and workflow release for autom
 
 ### For GCC Bug Fixing
 
+**Phase A — Triage & Diagnose:**
+
 1. Set up the GCC build environment from `README.md`.
 2. Create a fresh GCC source checkout per task.
-3. Read the task prompt under `prompts/gcc-bug-fix/diagnose.md` (user has already customized it for their specific bug).
+3. Read the task prompt under `prompts/gcc-bug-fix/triage.md` (user has already customized it for their specific bug).
 4. Reproduce the bug with the provided test case on GCC trunk.
 5. Validate the test oracle: confirm the symptom is a compiler bug, not undefined behavior, implementation-defined behavior, or environmental flakiness.
-6. Create a minimal reproducer via C-Reduce / CVise or manual reduction.
-7. Optionally bisect to find the introducing commit.
-8. Analyze the root cause using GDB, dump files, and source inspection.
-9. Develop and test the fix.
-10. Record every attempt in `patch-log.jsonl`.
-11. Verify no regressions via tiered testing: Quick → Standard → Full.
-12. For upstream patch preparation, use `prompts/gcc-bug-fix/upstream.md`.
+6. Identify the triggering pass via `-fdisable-*` binary search.
+7. Create a minimal reproducer via C-Reduce / CVise or manual reduction.
+8. Optionally bisect to find the introducing commit.
+9. Analyze the root cause using GDB, dump files, and source inspection.
+10. Write the diagnosis report to `docs/triage.md`. Do NOT make code changes in this phase.
+
+**Phase B — Fix & Verify:**
+
+11. Read the diagnosis report at `docs/triage.md`.
+12. Read the task prompt under `prompts/gcc-bug-fix/fix.md`.
+13. Develop and test the fix.
+14. Record every attempt in `patch-log.jsonl`.
+15. Verify no regressions via tiered testing: Quick → Standard → Full.
+
+**Phase C — Upstream Preparation:**
+
+16. For upstream patch preparation, use `prompts/gcc-bug-fix/upstream.md`.
 
 ## Humanize Integration
 
