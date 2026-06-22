@@ -1,8 +1,8 @@
 # GCC Workflow Agents
 
-面向 AI Agent 的 GCC pass 开发与 GCC bug 修复的工作流发布仓库。设计参考 [Kernel Design Agents](https://github.com/mit-han-lab/kernel-design-agents)，针对 GCC 编译器开发做了深度适配。
+面向 AI Agent 的 GCC pass 开发与 GCC bug 修复的工作流。设计参考 [Kernel Design Agents](https://github.com/mit-han-lab/kernel-design-agents)。
 
-**核心理念**：知识在 skills 和 wiki 中，不在 prompt 中。用户口头描述需求，Agent 基于领域知识自主工作。
+**核心理念**：知识在 skills 和 wiki 中。用户口头描述需求，Agent 生成 `docs/draft.md`。用户审查后启动 humanize 进行实现。
 
 ## 仓库结构
 
@@ -14,20 +14,19 @@ gcc-workflow-agents/
 │   └── creduce-skill/         ← 测试用例简化
 │
 ├── scripts/                   ← 验证和构建工具
-│   ├── build-gcc.sh           ← GCC bootstrap 构建
-│   ├── verify-pass.sh         ← Pass 开发验证
-│   ├── verify-bug-fix.sh      ← Bug 修复验证
-│   ├── verify-records.py      ← 记录文件校验
-│   └── smoke-test.sh          ← 基础设施冒烟测试
+│   ├── build-gcc.sh
+│   ├── verify-pass.sh
+│   ├── verify-bug-fix.sh
+│   ├── verify-records.py
+│   └── smoke-test.sh
 │
 ├── docs/                      ← 设计和使用文档
-│   ├── usage-guide.md         ← 使用流程（含完整流程图）
-│   ├── testing-guide.md       ← 测试指南（分层测试策略）
-│   ├── gccwiki-architecture.md← GCCWiki 架构详解
+│   ├── usage-guide.md
+│   ├── testing-guide.md
+│   ├── gccwiki-architecture.md
 │   └── ...
 │
 ├── AGENTS.md                  ← Agent 行为指令
-├── .gitignore
 └── README.md
 ```
 
@@ -46,31 +45,43 @@ make -j$(nproc)
 
 ```bash
 git clone <repo-url> ~/gcc-workflow-agents
-pip install pyyaml  # GCCWiki 脚本依赖
+pip install pyyaml
 ```
 
 ### 3. 开始工作
 
 ```bash
-# 创建 GCC 工作区
 cd ~/hgcc && git worktree add ../hgcc-worktree master
 cd ~/hgcc-worktree && codex
 
 # 口头描述你的需求:
 #   "我要写一个 GIMPLE pass, 把 x*2 变成 x+x"
-#   "我要修一个 bug, -O2 下这段代码输出错误"
 ```
 
-Agent 会自动：brainstorming → 参考 GCCWiki → 写 `docs/draft.md` → 实现 → 验证。
+Agent 使用 brainstorming skill → 参考 GCCWiki 和 gcc-analysis-skill → 写 `docs/draft.md`。
+
+用户审查 `docs/draft.md`，确认后启动 humanize：
+
+```
+/humanize:gen-plan
+/humanize:start-rlcr-loop
+```
 
 ## 工作流
 
-| 任务 | 流程 |
-|------|------|
-| **Pass 开发** | brainstorming → 设计 → 调研(GCCWiki+gcc-analysis) → 实现 → 分层验证 → 记录 |
-| **Bug 修复** | 复现 → 定位 → 诊断 → 修复 → 分层验证 → 上游准备 |
+```
+用户口头描述需求
+    ↓
+Agent: brainstorming → 参考 skills + wiki → 写 docs/draft.md
+    ↓
+用户审查 draft.md
+    ↓
+/humanize:gen-plan → /humanize:start-rlcr-loop
+    ↓
+Agent 实现 → Codex 审查 → 修复 → 循环
+```
 
-无需提示词文件。Agent 从 AGENTS.md + skills + wiki 中获取全部工作流和领域知识。
+Agent 只负责到 `docs/draft.md`。后续由用户和 humanize 驱动。
 
 ## Skills
 
@@ -82,15 +93,11 @@ Agent 会自动：brainstorming → 参考 GCCWiki → 写 `docs/draft.md` → �
 
 ## 目标平台
 
-- x86_64-linux-gnu (主要), aarch64-linux-gnu (次要)
-- GCC trunk. `--enable-languages=c,c++ --enable-checking=yes --disable-multilib`
+x86_64-linux-gnu (主要), aarch64-linux-gnu (次要). GCC trunk.
+`--enable-languages=c,c++ --enable-checking=yes --disable-multilib`
 
 ## 质量门禁
 
-- **Quick** (每次修改): 编译单文件 + 运行 + dump 检查
-- **Standard** (功能稳定后): testsuite 子集无回归
-- **Full** (最终确认): bootstrap + `make check-gcc` + aarch64 冒烟
-
-## 发布边界
-
-本仓库是工作流发布——不包含生成的 GCC 补丁、基准测试历史或性能分析记录。这些在工作区中产生，不提交到这里。
+- **Quick**: 编译单文件 + 运行 + dump 检查
+- **Standard**: testsuite 子集无回归
+- **Full**: bootstrap + `make check-gcc` + aarch64 冒烟

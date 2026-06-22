@@ -58,12 +58,12 @@ check "find_first_divergence.sh" bash -n "$H/find_first_divergence.sh"
 
 check "verify-records.py" python3 -m py_compile "$ROOT/scripts/verify-records.py"
 
-# ── Prompt philosophy ───────────────────────────────────
+# ── Docs ────────────────────────────────────────────────
 echo ""
-echo "── Design ──"
+echo "── Docs ──"
 
-check "prompts/README.md" test -s "$ROOT/prompts/README.md"
 check "docs/testing-guide.md" test -s "$ROOT/docs/testing-guide.md"
+check "docs/usage-guide.md" test -s "$ROOT/docs/usage-guide.md"
 
 # ── AGENTS.md ────────────────────────────────────────────
 echo ""
