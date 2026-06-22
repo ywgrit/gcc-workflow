@@ -17,16 +17,15 @@ GCC Workflow Agents — automated GCC pass development and bug fixing. Runtime: 
 
 When the user asks to develop a GCC pass:
 
-1. Read the prompt at `~/gcc-workflow-agents/prompts/gcc-pass-dev/main.md` — it defines the task structure and standards.
-2. Create a fresh GCC source checkout per task.
-3. Use GCCWiki for research on GIMPLE, RTL, IPA, pass manager, and conventions.
-4. Use gcc-analysis-skill for determining pass insertion position and performance analysis.
-5. Determine the insertion position — never hardcode. Verify with dump comparison.
-6. Study existing similar passes in the GCC source tree.
-7. Draft the implementation plan in `docs/draft.md`.
-8. Implement following the plan. Verify at each tier (Quick → Standard → Full).
-9. Record every patch in `patch-log.jsonl`, compile times in `benchmark.csv`.
-10. If overhead exceeds 5%, use `~/gcc-workflow-agents/prompts/gcc-pass-dev/optimize.md`.
+1. **Brainstorm** — use the brainstorming skill. Read `~/gcc-workflow-agents/prompts/gcc-pass-dev/main.md` during brainstorming to ensure GCC-specific design concerns are covered (insertion position, legality checks, SSA update, verification).
+2. **Design** — write the design to `docs/draft.md` in the GCC workspace.
+3. Create a fresh GCC source checkout per task.
+4. Use GCCWiki for research on relevant IR, passes, techniques, and conventions.
+5. Use gcc-analysis-skill for insertion position and performance analysis.
+6. Determine the insertion position — never hardcode. Verify with dump comparison.
+7. Implement following the design. Verify at each tier (Quick → Standard → Full).
+8. Record every patch in `patch-log.jsonl`, compile times in `benchmark.csv`.
+9. If overhead exceeds 5%, use `~/gcc-workflow-agents/prompts/gcc-pass-dev/optimize.md`.
 
 ### Bug Fixing
 

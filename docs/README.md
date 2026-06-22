@@ -351,3 +351,12 @@ KDA 的 prompt 是成型的——比赛有 5 个固定的 kernel，用户选一�
 - [ ] pass插入位置的skill已经完备了吗？
 - [ ] gimple结构一致/语义一致怎么实现的？脚本能够实现多少工作
 - [ ] 如何测试现在的workflow？
+- [ ] gccanalysis应该改名：gccskill，里面存放gcc所需要的各种各样的skill才对，例如pass开发，bugfix，性能分析
+- [ ] workflow的存放位置
+	- [ ] KDA是一个完整的任务，即在KDA下工作，并且里面也包含了CLAUDE.md
+	- [ ] KDA是agent自动读取prompts的，因为任务已经固定了。gccworkflow呢？gcc 任务是不固定的，该怎么设计prompt？需要用superpowers::brainstorm吗？prompt是用来生成humanize需要的plan的。 如果使用superpowers::brainstorm，会参考gccwiki和gccskill生成docs/draft.md吗？
+		- [ ] 我觉得gcc-workflow应该拆成三部分
+		- 生成docs/draft.md：需要参考gccwiki和gccskill生成humanize所需的docs/draft.md。
+			- 触发方式：”"开发一个gcc pass" “修复一个gcc bug“时触发此skill
+		- gccwiki
+		- gccskill

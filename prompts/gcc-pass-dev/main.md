@@ -1,35 +1,34 @@
-# GCC Pass Development
+# GCC Pass Development — Design Standards
 
-Develop a new GCC optimization pass. The user will describe their specific pass requirements conversationally. This document defines the workflow structure and standards.
+When brainstorming a new GCC pass, ensure the design covers these GCC-specific concerns. This supplements the general brainstorming process with domain-specific requirements.
 
-## Task Definition
+## Design Must Cover
 
-The user will specify:
-- Pass name
-- IR level (GIMPLE, RTL, IPA)
-- Transformation patterns to match and replace
-- Test cases or benchmark programs
+### 1. Pass Insertion Position
+- Use anchor-pass GIMPLE matching methodology (`gcc-analysis-skill`)
+- Never hardcode. Verify with dump comparison.
+- Document the candidate positions considered and why each was accepted/rejected.
 
-## Workflow
+### 2. Existing Coverage Check
+- Is the transformation already handled by `match.pd`?
+- Does any existing pass already do this? (Search GCC source and GCCWiki)
+- If partially covered, what does the new pass add?
 
-1. **Determine insertion position** — use `gcc-analysis-skill` for anchor-pass GIMPLE matching. Never hardcode.
-2. **Check existing coverage** — verify the pattern is not already handled by `match.pd` or existing passes.
-3. **Study similar passes** — use GCCWiki to find and read relevant pass pages.
-4. **Research implementation techniques** — use GCCWiki (start at `index.md`).
-5. **Write `docs/draft.md`** — design, implementation plan, open questions.
-6. **Implement** — following the plan, verify at each tier.
-7. **Record** — `patch-log.jsonl` (DAG), `benchmark.csv` (compile times).
+### 3. Transformation Legality
+- For every pattern: what types are safe? What conditions must hold?
+- Side effects, volatile, atomic, EH — handled correctly?
+- Signed integer overflow — defined or undefined behavior in your transformation?
 
-## Verification
+### 4. SSA Update Strategy
+- `update_stmt()` vs `TODO_update_ssa` — which and why?
+- Memory SSA (VDEF/VUSE) — preserved correctly?
 
-Tiered (never skip):
-- **Quick** (every change): compile + run + check dump
-- **Standard** (when stable): testsuite subset
-- **Full** (final only): bootstrap + full testsuite + aarch64 smoke
+### 5. Verification Plan
+- Positive tests: the pattern SHOULD fire
+- Negative tests: the pattern should NOT fire (wrong constant, wrong type, side effects)
+- Anchor-pass GIMPLE equivalence verification
+- Final: bootstrap + testsuite + aarch64 smoke
 
-## Standards
+## Design Doc Location
 
-- Follow GCC coding conventions (see GCCWiki conventions)
-- Include proper changelog entry
-- No new warnings with `-Wall -Wextra`
-- If compile-time overhead exceeds 5%, use `optimize.md`
+Save the design to `docs/draft.md` in the active GCC workspace. This serves as input to humanize gen-plan.
