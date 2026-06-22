@@ -52,16 +52,16 @@ bash scripts/build-gcc.sh --bootstrap --prefix /tmp/gcc-install
 ### 2. 安装技能
 
 ```bash
-ln -sfn "$PWD/skills/GCCWiki" ~/.claude/skills/GCCWiki
-ln -sfn "$PWD/skills/gcc-analysis-skill" ~/.claude/skills/gcc-analysis-skill
-ln -sfn "$PWD/skills/creduce-skill" ~/.claude/skills/creduce-skill
+ln -sfn "$PWD/skills/GCCWiki" skills/GCCWiki
+ln -sfn "$PWD/skills/gcc-analysis-skill" skills/gcc-analysis-skill
+ln -sfn "$PWD/skills/creduce-skill" skills/creduce-skill
 pip install pyyaml  # GCCWiki 脚本依赖
 ```
 
 ### 3. 安装 Humanize 插件
 
 ```bash
-# 在 Claude Code 中执行：
+# 在 Codex 中执行：
 /plugin marketplace add git@github.com:PolyArch/humanize.git
 /plugin install humanize@PolyArch
 ```
@@ -71,9 +71,9 @@ pip install pyyaml  # GCCWiki 脚本依赖
 ```bash
 # 创建 GCC 源码工作区
 cd ~/hgcc && git worktree add ../hgcc-worktree master
-cd ~/hgcc-worktree && claude
+cd ~/hgcc-worktree && codex
 
-# 改写对应 prompt 并粘贴到 Claude Code：
+# 改写对应 prompt 并粘贴到 Codex：
 #   prompts/gcc-pass-dev/main.md    （pass 开发）
 #   prompts/gcc-bug-fix/diagnose.md （bug 修复）
 ```
@@ -91,7 +91,7 @@ Pass 开发的重点是**正确性**——编译器 pass 首先要保证不引�
 
 ## Agent 工作流
 
-完整工作流在 Claude Code 中配合 Humanize 运行：
+完整工作流在 Codex 中配合 Humanize 运行：
 
 1. **改写 prompt** → 用户替换示例 pass/bug 为自己的实际需求
 2. **粘贴 prompt** → Agent 调研（使用 GCCWiki），编写 `docs/draft.md`

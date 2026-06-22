@@ -2,7 +2,7 @@
 
 ## 项目概述
 
-GCC Workflow Agents 是一套面向 AI Agent 的 GCC 编译器开发工作流。它通过结构化的 prompt、领域知识库和自动化脚本，让 Claude Code Agent 能够辅助用户完成两类任务：
+GCC Workflow Agents 是一套面向 AI Agent 的 GCC 编译器开发工作流。它通过结构化的 prompt、领域知识库和自动化脚本，让 Codex Agent 能够辅助用户完成两类任务：
 
 - **GCC Pass 开发**：在 GCC 编译器中实现新的优化 pass
 - **GCC Bug 修复**：诊断并修复 GCC 编译器中的 bug
@@ -24,7 +24,7 @@ gcc-workflow-agents/
 │       ├── fix.md                  ← 开发修复：实现修复、验证
 │       └── upstream.md             ← 上游补丁准备
 │
-├── skills/                         ← Claude Code 技能（Agent 的知识来源）
+├── skills/                         ← Codex 技能（Agent 的知识来源）
 │   ├── GCCWiki/                    ← GCC 内部知识库（三层架构）
 │   ├── gcc-analysis-skill/         ← 编译性能分析（诊断 playbook + helpers）
 │   └── creduce-skill/              ← 测试用例简化
@@ -52,7 +52,7 @@ gcc-workflow-agents/
 Agent 在运行时通过以下渠道获取知识：
 
 **GCCWiki 技能（自动触发）**
-当对话内容涉及 GIMPLE、RTL、pass 开发、GCC 内部 API 等关键词时，Claude Code 自动加载 GCCWiki 技能。Agent 通过三层架构获取知识：
+当对话内容涉及 GIMPLE、RTL、pass 开发、GCC 内部 API 等关键词时，Codex 自动加载 GCCWiki 技能。Agent 通过三层架构获取知识：
 ```
 Layer 3: queries/          ← 自动生成索引，按 IR 级别/问题类型/技术分类
     │
@@ -191,8 +191,8 @@ bash scripts/verify-pass.sh \
 | 步骤 | 命令 | 说明 |
 |------|------|------|
 | 克隆仓库 | `git clone ...` | 克隆到本地，如 `~/gcc-workflow-agents` |
-| 安装技能 | `ln -sfn .../skills/GCCWiki ~/.claude/skills/GCCWiki` | 一次性操作 |
-| 安装 Humanize | `/plugin install humanize@PolyArch` | 在 Claude Code 中执行 |
+| 安装技能 | `ln -sfn .../skills/GCCWiki skills/GCCWiki` | 一次性操作 |
+| 安装 Humanize | `/plugin install humanize@PolyArch` | 在 Codex 中执行 |
 | 构建 GCC | `bash scripts/build-gcc.sh` | 首次构建 1-2 小时 |
 
 ### 3.2 完整使用流程（以 Pass 开发为例）
@@ -202,7 +202,7 @@ bash scripts/verify-pass.sh \
 │ 步骤 1: 创建 GCC 工作区                                          │
 ├─────────────────────────────────────────────────────────────────┤
 │ 👤 cd ~/hgcc && git worktree add ../hgcc-worktree master       │
-│ 👤 cd ~/hgcc-worktree && claude                                │
+│ 👤 cd ~/hgcc-worktree && codex                                │
 └─────────────────────────────────────────────────────────────────┘
                               │
                               ▼
@@ -215,7 +215,7 @@ bash scripts/verify-pass.sh \
 │    • x*2 → x+x → 你的 GIMPLE 变换模式                            │
 │    • 插入位置 → 你的 pass 在 pipeline 中的正确位置                │
 │    • 测试用例 → 你自己的测试文件                                  │
-│ 👤 将改写后的 prompt 粘贴到 Claude Code 会话中                     │
+│ 👤 将改写后的 prompt 粘贴到 Codex 会话中                     │
 └─────────────────────────────────────────────────────────────────┘
                               │
                               ▼
@@ -266,7 +266,7 @@ bash scripts/verify-pass.sh \
 │ 步骤 7 (可选): 编译时间优化                                       │
 ├─────────────────────────────────────────────────────────────────┤
 │ 仅在 pass 开销 >5% 总编译时间时才需要                             │
-│ 👤 改写 prompts/gcc-pass-dev/optimize.md，粘贴到 Claude Code      │
+│ 👤 改写 prompts/gcc-pass-dev/optimize.md，粘贴到 Codex      │
 │ 🤖 Agent 依次尝试：gate 收紧 → 提前退出 → 减少分析 → perf 热点    │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -276,7 +276,7 @@ bash scripts/verify-pass.sh \
 | 步骤 | 用户做什么 | Agent 做什么 |
 |------|-----------|-------------|
 | **改写 prompt** | 👤 替换示例为自己的需求 | — |
-| **粘贴 prompt** | 👤 粘贴到 Claude Code | — |
+| **粘贴 prompt** | 👤 粘贴到 Codex | — |
 | **调研** | — | 🤖 通过 GCCWiki 学习相关知识 |
 | **起草** | 👤 审查 draft.md | 🤖 编写 docs/draft.md |
 | **生成计划** | 👤 执行 `/humanize:gen-plan` | — |
@@ -284,7 +284,7 @@ bash scripts/verify-pass.sh \
 | **最终审查** | 👤 审查补丁，决定是否提交 | 🤖 输出格式化补丁 |
 
 ### 3.4 用户必须手动执行的操作
-1. `claude` — 启动 Claude Code 会话
+1. `codex` — 启动 Codex 会话
 2. **改写 prompt** — 将模板替换为自己的实际需求
 3. **粘贴 prompt** — 将改写后的 prompt 粘贴到会话中
 4. `/humanize:gen-plan` — 生成详细实现计划

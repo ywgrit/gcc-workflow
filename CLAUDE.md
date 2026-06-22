@@ -61,7 +61,7 @@ This repository is the GCC Workflow Agents prompt and workflow release for autom
 
 ## Humanize Integration
 
-This workflow depends on the Humanize Claude Code plugin:
+This workflow depends on the Humanize Codex plugin:
 
 - `/humanize:gen-idea` — (optional) generate initial idea draft from loose thoughts
 - `/humanize:gen-plan` — convert `docs/draft.md` into a detailed implementation plan
@@ -74,7 +74,7 @@ This workflow depends on the Humanize Claude Code plugin:
 
 ## Skills
 
-Install these into `~/.claude/skills/`:
+Install these into `skills/`:
 
 | Skill | Status | Purpose |
 |-------|--------|---------|
@@ -85,9 +85,9 @@ Install these into `~/.claude/skills/`:
 Installation:
 
 ```bash
-ln -sfn "$PWD/skills/GCCWiki" ~/.claude/skills/GCCWiki
-ln -sfn "$PWD/skills/gcc-analysis-skill" ~/.claude/skills/gcc-analysis-skill
-ln -sfn "$PWD/skills/creduce-skill" ~/.claude/skills/creduce-skill
+ln -sfn "$PWD/skills/GCCWiki" skills/GCCWiki
+ln -sfn "$PWD/skills/gcc-analysis-skill" skills/gcc-analysis-skill
+ln -sfn "$PWD/skills/creduce-skill" skills/creduce-skill
 ```
 
 ## Target

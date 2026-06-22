@@ -63,7 +63,7 @@ See `gap-analysis.md` for the full rationale.
 
 ## Skill Design
 
-Three skills, symlinked to `~/.claude/skills/`:
+Three skills, symlinked to `skills/`:
 
 | Skill | Status | Contents |
 |-------|--------|----------|

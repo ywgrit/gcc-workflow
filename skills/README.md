@@ -13,11 +13,11 @@ Three domain-specific skills complement the prompt workflow.
 ## Installation
 
 ```bash
-mkdir -p ~/.claude/skills
+mkdir -p skills
 
-ln -sfn "$PWD/GCCWiki" ~/.claude/skills/GCCWiki
-ln -sfn "$PWD/gcc-analysis-skill" ~/.claude/skills/gcc-analysis-skill
-ln -sfn "$PWD/creduce-skill" ~/.claude/skills/creduce-skill
+ln -sfn "$PWD/GCCWiki" skills/GCCWiki
+ln -sfn "$PWD/gcc-analysis-skill" skills/gcc-analysis-skill
+ln -sfn "$PWD/creduce-skill" skills/creduce-skill
 
 # GCCWiki Python dependencies
 pip install pyyaml

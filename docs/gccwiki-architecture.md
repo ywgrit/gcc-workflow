@@ -15,7 +15,7 @@ GCCWiki 把这份手册重新组织为**三层结构**：原始参考 → 合成
 ```
 skills/GCCWiki/
 │
-├── SKILL.md                    ← Claude Code 技能入口
+├── SKILL.md                    ← Codex 技能入口
 ├── CLAUDE.md                   ← Schema 定义 + 三层架构说明
 ├── index.md                    ← 人工策划的顶级导航页
 │
@@ -111,7 +111,7 @@ skills/GCCWiki/
 
 ## 三种搜索路径
 
-### 路径 1：Skill 自动触发（面向 Claude Code Agent）
+### 路径 1：Skill 自动触发（面向 Codex Agent）
 
 当对话中出现 GIMPLE/RTL/IPA/pass 开发等关键词时，`SKILL.md` 自动加载。Agent 被告知按以下路线导航：
 

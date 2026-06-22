@@ -189,7 +189,7 @@ prompts/gcc-bug-fix/
 
 ```
 gcc-analysis-skill/
-├── SKILL.md                          ← Claude Code 技能入口
+├── SKILL.md                          ← Codex 技能入口
 ├── ftime-report/
 │   └── key-metrics.md                ← -ftime-report 关键指标解读
 │       - 各列含义（usertime, wall time, mem ggc, overhead）
@@ -207,7 +207,7 @@ gcc-analysis-skill/
 
 ```
 creduce-skill/
-├── SKILL.md                          ← Claude Code 技能入口
+├── SKILL.md                          ← Codex 技能入口
 ├── templates/
 │   ├── interestingness-ice.sh        ← ICE 复现模板
 │   └── interestingness-wrong-code.sh ← 错误代码复现模板

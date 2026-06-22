@@ -9,10 +9,10 @@
 | 仓库 | 位置 | 放什么 | 谁产生 |
 |------|------|--------|--------|
 | **gcc-workflow-agents** | `~/gcc-workflow-agents` | prompt 模板、GCCWiki 知识库、技能、验证脚本 | 人工维护 |
-| **GCC 源码工作区** | `~/hgcc-worktree` | pass 源码、draft.md、benchmark.csv、patch-log.jsonl | **Agent 在 Claude Code 会话中产生** |
+| **GCC 源码工作区** | `~/hgcc-worktree` | pass 源码、draft.md、benchmark.csv、patch-log.jsonl | **Agent 在 Codex 会话中产生** |
 
 GCC Workflow Agents **不需要拷贝到 `~/hgcc` 下**。它独立存放，通过以下方式被引用：
-- `SKILL.md` 和 `CLAUDE.md` 被 Claude Code 自动读取
+- `SKILL.md` 和 `CLAUDE.md` 被 Codex 自动读取
 - GCCWiki 等技能通过符号链接安装
 - 验证脚本通过绝对路径调用
 
@@ -48,9 +48,9 @@ Prompt 的作用是提供一个**结构骨架**。用户拿到后把自己的实
 | GCC 源码 | `~/hgcc`，GCC trunk，已配置并构建 |
 | GCC 构建目录 | 如 `~/hgcc/build` |
 | GCC Workflow Agents | 克隆到 `~/gcc-workflow-agents` |
-| Claude Code | 已安装 |
+| Codex | 已安装 |
 | Humanize 插件 | 已安装（`/plugin install humanize@PolyArch`） |
-| GCCWiki 技能 | 已链接到 `~/.claude/skills/GCCWiki` |
+| GCCWiki 技能 | 已链接到 `skills/GCCWiki` |
 
 ---
 
@@ -75,12 +75,12 @@ bash ~/gcc-workflow-agents/scripts/build-gcc.sh \
 ### 1.2 安装技能
 
 ```bash
-ln -sfn ~/gcc-workflow-agents/skills/GCCWiki ~/.claude/skills/GCCWiki
-ln -sfn ~/gcc-workflow-agents/skills/gcc-analysis-skill ~/.claude/skills/gcc-analysis-skill
-ln -sfn ~/gcc-workflow-agents/skills/creduce-skill ~/.claude/skills/creduce-skill
+ln -sfn ~/gcc-workflow-agents/skills/GCCWiki skills/GCCWiki
+ln -sfn ~/gcc-workflow-agents/skills/gcc-analysis-skill skills/gcc-analysis-skill
+ln -sfn ~/gcc-workflow-agents/skills/creduce-skill skills/creduce-skill
 ```
 
-这是一次性操作。之后 Claude Code 检测到对话涉及 GIMPLE/RTL/pass 开发等关键词时，自动加载对应技能。
+这是一次性操作。之后 Codex 检测到对话涉及 GIMPLE/RTL/pass 开发等关键词时，自动加载对应技能。
 
 ### 1.3 创建 GCC 源码工作区
 
@@ -90,11 +90,11 @@ cd ~/hgcc
 git worktree add ../hgcc-worktree master
 ```
 
-### 1.4 进入工作区，启动 Claude Code
+### 1.4 进入工作区，启动 Codex
 
 ```bash
 cd ~/hgcc-worktree
-claude
+codex
 ```
 
 ---
@@ -109,9 +109,9 @@ claude
 - 插入位置（确认在 pipeline 中的正确位置）
 - 测试用例（用自己的测试文件）
 
-### 2.2 粘贴到 Claude Code
+### 2.2 粘贴到 Codex
 
-将改写后的 prompt 粘贴到 Claude Code 会话中。
+将改写后的 prompt 粘贴到 Codex 会话中。
 
 ---
 
@@ -255,7 +255,7 @@ abc123,tree-canon,12.34s,0.12s,0.97%
 
 仅当 pass 的编译时间开销 >5% 总时间时才需要。
 
-**改写** `prompts/gcc-pass-dev/optimize.md`，粘贴到 Claude Code。Agent 会：
+**改写** `prompts/gcc-pass-dev/optimize.md`，粘贴到 Codex。Agent 会：
 1. 测量 baseline 编译时间
 2. 依次尝试：gate 函数收紧 → 提前退出 → 减少冗余分析 → perf 热点修复
 3. 每步记录 before/after 到 benchmark.csv
@@ -300,11 +300,11 @@ creduce-skill 在 bug 修复中的使用：
 │                         阶段 0：环境准备（一次性）                              │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │  👤 克隆 gcc-workflow-agents                                                 │
-│  👤 安装技能: ln -sfn .../GCCWiki ~/.claude/skills/GCCWiki                   │
+│  👤 安装技能: ln -sfn .../GCCWiki skills/GCCWiki                   │
 │  👤 安装 Humanize: /plugin install humanize@PolyArch                         │
 │  👤 确认 GCC 构建: ~/hgcc/build/gcc/xgcc --version                           │
 │  👤 创建工作区: cd ~/hgcc && git worktree add ../hgcc-worktree               │
-│  👤 cd ~/hgcc-worktree && claude                                             │
+│  👤 cd ~/hgcc-worktree && codex                                             │
 └──────────────────────────────────────────────────────────────────────────────┘
                                     │
                                     ▼
@@ -312,7 +312,7 @@ creduce-skill 在 bug 修复中的使用：
 │                     Pass 开发：调研与草案                                      │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │  👤 改写 prompts/gcc-pass-dev/main.md 为自己的实际需求                         │
-│  👤 粘贴改写后的 prompt 到 Claude Code                                        │
+│  👤 粘贴改写后的 prompt 到 Codex                                        │
 │                         │                                                    │
 │                         ▼                                                    │
 │  🤖 Agent 调研                                                                 │
@@ -389,8 +389,8 @@ creduce-skill 在 bug 修复中的使用：
 | 步骤 | 操作 | 说明 |
 |------|------|------|
 | 环境准备 | `git clone`、`ln -sfn`、`/plugin install` | 一次性 |
-| 创建工作区 | `git worktree add`、`cd`、`claude` | 每次任务 |
-| Pass 开发 | **改写** `main.md`，**粘贴** 到 Claude Code | 启动调研 |
+| 创建工作区 | `git worktree add`、`cd`、`codex` | 每次任务 |
+| Pass 开发 | **改写** `main.md`，**粘贴** 到 Codex | 启动调研 |
 | Pass 开发 | **执行** `/humanize:gen-plan` | 生成详细计划 |
 | Pass 开发 | **执行** `/humanize:start-rlcr-loop` | 启动实现循环 |
 | 编译时间优化 | **改写** `optimize.md`，**粘贴** | 可选，仅当开销大时 |
@@ -428,7 +428,7 @@ creduce-skill 在 bug 修复中的使用：
 │   │   └── creduce-skill/             ← 测试用例简化
 │   └── scripts/                       ← 验证工具
 │
-└── .claude/skills/                     ← 技能符号链接
+└── .codex/skills/                     ← 技能符号链接
     ├── GCCWiki → ~/gcc-workflow-agents/skills/GCCWiki
     ├── gcc-analysis-skill → ...
     └── creduce-skill → ...
