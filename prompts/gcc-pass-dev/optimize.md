@@ -1,84 +1,25 @@
-# GCC Pass Development — Compile-Time Optimization (Optional)
+# GCC Pass Development — Compile-Time Optimization
 
-This is an **optional** follow-up to `main.md`. Only use this prompt if your pass introduces measurable compile-time overhead (>5% of total compilation time in `-ftime-report`) that you want to reduce.
+Reduce compile-time overhead of an existing pass. Only use this when the pass takes >5% of total compile time.
 
 ## Context
 
-You already have a correct pass implementation from the main prompt. The pass passes bootstrap and testsuite. Now the goal is to reduce its compile-time cost.
+You have a correct pass from `main.md`. Record its current overhead from `benchmark.csv`.
 
-## Current State
+## Diagnosis
 
-- Pass name, IR level, and insertion position: same as defined in your `main.md` prompt.
-- Baseline compile time: record from `benchmark.csv`.
-- Target: reduce pass overhead to <2% of total compilation time, or explain why this is infeasible.
+Use `gcc-analysis-skill` to find the bottleneck:
+1. Run `-ftime-report` → `reference/01-ftime-report.md`
+2. Match against diagnosis patterns → `reference/04-diagnosis-playbook.md`
+3. Use `helpers/extract_pass_times.py` to quantify
 
-## Optimization Directions
+## Optimization Directions (try in order)
 
-Evaluate each of these in order. Stop when the target is reached or all directions are exhausted:
+1. **Gate tightening** — can the pass skip more often? → GCCWiki: `wiki/techniques/pass-gating.md`
+2. **Early exit** — skip BBs without relevant statement kinds
+3. **Reduce redundant analysis** — check for recomputed results
+4. **Perf hotspots** → `reference/03-perf-profiling.md`
 
-### 1. Gate Function Tightening
+## Verify
 
-Can the pass skip entire functions where the pattern cannot possibly appear?
-
-```c
-bool gate() {
-  // Example: skip if no MULT_EXPR or BIT_IOR_EXPR in function
-  return optimize > 0;
-}
-```
-
-Use GCCWiki: `wiki/techniques/pass-gating.md`
-
-### 2. Early Exit Heuristics
-
-Can the pass exit early per basic block or per statement?
-
-- Check statement kind before attempting full pattern match
-- Skip blocks with no assignments
-- Skip types where the transformation is not applicable
-
-### 3. Reduce Redundant Analysis
-
-- Are you scanning operands the pass manager already scanned?
-- Can you cache results that are recomputed?
-- Are you building data structures you don't need?
-
-### 4. Profile-Guided Hotspot Fixes
-
-```bash
-# Build cc1 with -pg, run on a representative file, analyze with gprof
-# Or use perf:
-perf record ~/hgcc/build/gcc/cc1 -O2 -quiet test.c
-perf report
-```
-
-Use `gcc-analysis-skill` for interpreting `-ftime-report` and perf output.
-
-## Verification
-
-Same tiered approach as main prompt:
-
-```bash
-# Quick: measure compile time on representative files
-time ~/hgcc/build/gcc/xgcc -B~/hgcc/build/gcc -O2 -c test-large.c
-
-# Standard: compare -ftime-report before/after
-~/hgcc/build/gcc/xgcc -B~/hgcc/build/gcc -O2 -c test-large.c -ftime-report 2>after.txt
-diff before.txt after.txt
-
-# Full: bootstrap + full testsuite (run once when done)
-make bootstrap && make check-gcc
-```
-
-## Workflow
-
-1. Measure baseline compile time → record in `benchmark.csv`
-2. Apply one optimization direction
-3. Quick tier verify (correctness + timing)
-4. Record result in `benchmark.csv` and `patch-log.jsonl`
-5. If target reached → done. Otherwise → try next direction.
-6. If all directions exhausted without reaching target → document why in `benchmark.csv`
-
-## Goal
-
-Reduce pass compile-time overhead to an acceptable level (<2% of total) or produce concrete evidence explaining why further reduction is infeasible without sacrificing correctness. The agent should not silently give up — every optimization attempt should be recorded with before/after measurements.
+Measure before/after with `helpers/compare_ftime.py`. Record in `benchmark.csv`. Stop when overhead <2% or all directions exhausted with evidence.

@@ -12,18 +12,18 @@
 
 两个 Wiki 都遵循 sources → wiki → queries 三层架构，脚本工具也基本对应：
 
-| 维度 | KernelWiki | GCCWiki | 状态 |
-|------|-----------|---------|------|
-| SKILL.md | ✅ 完整 | ✅ 完整 | 对齐 |
-| CLAUDE.md | ✅ 完整 | ✅ 完整 | 对齐 |
-| index.md | ✅ 完整 | ✅ 完整 | 对齐 |
-| validate.py | ✅ | ✅ | 对齐 |
-| query.py | ✅ | ✅ | 对齐 |
-| get_page.py | ✅ | ✅ | 对齐 |
-| grep_wiki.py | ✅ | ✅ | 对齐 |
-| generate-indices.py | ✅ | ✅ | 对齐 |
-| tags.yaml | ✅ 80+ 标签 | ✅ 较少标签 | ⚠️ |
-| aliases.yaml | ✅ 有 | ❌ 无 | 缺失 |
+| 维度                  | KernelWiki | GCCWiki | 状态  |
+| ------------------- | ---------- | ------- | --- |
+| SKILL.md            | ✅ 完整       | ✅ 完整    | 对齐  |
+| CLAUDE.md           | ✅ 完整       | ✅ 完整    | 对齐  |
+| index.md            | ✅ 完整       | ✅ 完整    | 对齐  |
+| validate.py         | ✅          | ✅       | 对齐  |
+| query.py            | ✅          | ✅       | 对齐  |
+| get_page.py         | ✅          | ✅       | 对齐  |
+| grep_wiki.py        | ✅          | ✅       | 对齐  |
+| generate-indices.py | ✅          | ✅       | 对齐  |
+| tags.yaml           | ✅ 80+ 标签   | ✅ 较少标签  | ⚠️  |
+| aliases.yaml        | ✅ 有        | ❌ 无     | 缺失  |
 
 ### 1.2 Layer 1 的数据来源：人工 vs 自动
 

@@ -102,11 +102,11 @@ Prompt 中应该强制执行这个分层策略：Agent 在快速层通过之前�
 
 ## 第四部分：Skills 生态差距
 
-| Skill | KDA 状态 | GCC 状态 | 差距 |
-|-------|---------|---------|------|
-| **知识库** | KernelWiki：2265 页面，2179 PR 参考，完整查询脚本 | GCCWiki：60 页面，12 个 source 参考，5 个查询脚本 | 规模差距大但架构对齐 |
-| **分析 Skill** | ncu-report-skill：有实际内容，能解读 NCU 报告 | gcc-analysis-skill：只有目录结构规格 | ❌ **不存在** |
-| **简化 Skill** | 无（不需要） | creduce-skill：只有目录结构规格 | ❌ **不存在** |
+| Skill        | KDA 状态                               | GCC 状态                               | 差距         |
+| ------------ | ------------------------------------ | ------------------------------------ | ---------- |
+| **知识库**      | KernelWiki：2265 页面，2179 PR 参考，完整查询脚本 | GCCWiki：60 页面，12 个 source 参考，5 个查询脚本 | 规模差距大但架构对齐 |
+| **分析 Skill** | ncu-report-skill：有实际内容，能解读 NCU 报告    | gcc-analysis-skill：只有目录结构规格          | ❌ **不存在**  |
+| **简化 Skill** | 无（不需要）                               | creduce-skill：只有目录结构规格               | ❌ **不存在**  |
 
 **gcc-analysis-skill 的缺失是严重问题。** KDA 的 Phase 2 严重依赖 ncu-report-skill 解读性能数据。GCC 的 Phase 2 同样需要解读 `-ftime-report` 输出、perf 数据、callgrind 报告——但没有对应的 skill。
 
