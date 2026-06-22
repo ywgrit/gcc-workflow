@@ -29,6 +29,15 @@ import sys
 from collections import defaultdict
 
 
+# Operations where operand order doesn't matter
+COMMUTATIVE_OPS = {
+    '+', '-',  # PLUS_EXPR, MINUS_EXPR — note: MINUS is not commutative, kept for pattern matching
+    '*', '&', '|', '^',
+    '==', '!=',
+    'min', 'max',
+}
+
+
 def normalize_ssa(line):
     """Replace SSA version numbers with _X to enable structural comparison."""
     # Replace _N (SSA versions) with _X
@@ -36,6 +45,45 @@ def normalize_ssa(line):
     # Replace .MEM_X with .MEM (normalize virtual SSA)
     line = re.sub(r'\.MEM_X', '.MEM', line)
     return line
+
+
+def normalize_commutative(stmt):
+    """For commutative operations, sort operands so a+b and b+a compare equal.
+
+    Recognizes patterns like:
+      _X = _X + _X;        → already normalized
+      _X = _X * 2;         → non-commutative with constant
+      _X = _X & _X;        → commutative, sort operands
+    """
+    # Match: _X = _X OP _X;
+    m = re.match(r'(_X)\s*=\s*(_X)\s*([+\-*/&|^])\s*(.+);', stmt)
+    if not m:
+        # Try: _X = _X OP _X OP _X; (chained, e.g. COND_EXPR)
+        m = re.match(r'(_X)\s*=\s*(.+);', stmt)
+        if not m:
+            return stmt
+        lhs = m.group(1)
+        rhs = m.group(2)
+        # Check if rhs contains a commutative op
+        for op in ['+', '&', '|', '^']:
+            if f' {op} ' in rhs:
+                parts = rhs.split(f' {op} ')
+                parts_sorted = sorted(parts)
+                rhs = f' {op} '.join(parts_sorted)
+                return f'{lhs} = {rhs};'
+        return stmt
+
+    lhs, op1, op, rest = m.groups()
+    op = op.strip()
+
+    # Only normalize truly commutative ops
+    if op not in ['+', '*', '&', '|', '^']:
+        return stmt
+
+    # Split rest by the same op (for multi-operand expressions)
+    parts = [op1] + [p.strip() for p in rest.split(f' {op} ')]
+    parts_sorted = sorted(parts)
+    return f'{lhs} = {f" {op} ".join(parts_sorted)};'
 
 
 def strip_noise(line):
@@ -106,6 +154,7 @@ def parse_dump(filepath):
                 cleaned = strip_noise(line)
                 if cleaned:
                     normalized = normalize_ssa(cleaned)
+                    normalized = normalize_commutative(normalized)
                     current_bb['statements'].append(normalized)
                     functions[current_func]['stmt_count'] += 1
 
@@ -230,8 +279,8 @@ def main():
             total_issues += len(all_func_issues)
         else:
             # Quick normalized diff to catch subtle differences
-            norm_a = [normalize_ssa(s) for bb in bbs_a for s in bb['statements']]
-            norm_b = [normalize_ssa(s) for bb in bbs_b for s in bb['statements']]
+            norm_a = [normalize_commutative(normalize_ssa(s)) for bb in bbs_a for s in bb['statements']]
+            norm_b = [normalize_commutative(normalize_ssa(s)) for bb in bbs_b for s in bb['statements']]
             if norm_a != norm_b:
                 print(f"  ⚠  Same structure but normalized statements differ — agent review needed")
                 print(f"     Statement count: {len(norm_a)} vs {len(norm_b)}")

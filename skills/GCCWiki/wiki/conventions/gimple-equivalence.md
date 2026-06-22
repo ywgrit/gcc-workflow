@@ -197,3 +197,19 @@ When developing a pass that replicates a source-level optimization:
 1. The pass should be inserted at a position where, after the pass runs, the GIMPLE IR matches the source-modified version at some **anchor pass** downstream
 2. Structural equivalence at the anchor pass is the primary correctness criterion for pass insertion position
 3. Semantic equivalence (verified via testsuite) is the primary correctness criterion for the pass implementation
+
+## Script Automation
+
+`helpers/compare_gimple_dumps.py` automates ~70% of structural checks:
+- SSA normalization (`_N → _X`)
+- Commutative operation normalization (`a+b` ↔ `b+a` for +, *, &, |, ^)
+- BB count, statement count, GIMPLE code sequence comparison
+- PHI node structure comparison
+
+The remaining ~30% requires Agent judgment:
+- Whether a code difference (PLUS vs NEGATE) is semantically valid
+- SSA def-use chain isomorphism
+- Memory model (VDEF/VUSE) equivalence
+- Control flow equivalence with different structure
+
+See `docs/gimple-equivalence-implementation.md` for full analysis.
