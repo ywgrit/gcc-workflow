@@ -1,6 +1,6 @@
 # Agent Instructions
 
-GCC Workflow Agents — automated GCC pass development and bug fixing. Runtime: **Codex CLI** + **Humanize**.
+GCC Workflow Agents — automated GCC pass development and bug fixing. Runtime: **Codex CLI**.
 
 ## Repository Rules
 
@@ -11,56 +11,56 @@ GCC Workflow Agents — automated GCC pass development and bug fixing. Runtime: 
 - Study existing passes for patterns; reuse GPL-compatible patterns with attribution.
 - **Never** submit to gcc-patches or Bugzilla unattended. Upstream requires explicit human approval.
 
-## Workflow
+## Expected Agent Workflow
 
 ### Pass Development
 
-Read the prompt at `prompts/gcc-pass-dev/main.md` (user has customized it).
-
-```
-Research → Write docs/draft.md → /humanize:gen-plan → /humanize:start-rlcr-loop
-```
-
-Before writing the draft:
-- Use GCCWiki (`wiki/techniques/gsi-iteration.md`, `wiki/techniques/ssa-update.md`, `wiki/components/passes.md`) for GIMPLE pass patterns
-- Use `gcc-analysis-skill` (`reference/06-pass-insertion.md`) to determine insertion position — never hardcode
-- Study similar passes via GCCWiki (`wiki/passes/`) and GCC source
-
-Tiered verification: **Quick** (30s, every change) → **Standard** (10-30min, when stable) → **Full** (2-4h, final only). Never skip tiers.
-
-If compile-time overhead >5%, use `prompts/gcc-pass-dev/optimize.md`.
+1. Create a fresh GCC source checkout per task.
+2. Read the task prompt under `prompts/gcc-pass-dev/`.
+3. Use GCCWiki for research on GIMPLE, RTL, IPA, pass manager, and GCC coding conventions.
+4. Use gcc-analysis-skill for determining pass insertion position and analyzing compilation performance.
+5. Determine the pass insertion position — never hardcode. Verify with dump file comparison.
+6. Study existing similar passes in the GCC source tree for patterns and idioms.
+7. Draft the implementation plan in `docs/draft.md` inside the active workspace.
+8. Implement the pass following the plan. Verify at each tier (Quick → Standard → Full).
+9. Record every candidate patch in `patch-log.jsonl` with parent links.
+10. Record compile-time measurements in `benchmark.csv`.
+11. If compile-time overhead exceeds 5%, use `prompts/gcc-pass-dev/optimize.md`.
 
 ### Bug Fixing
 
-Read `prompts/gcc-bug-fix/triage.md` (diagnose, no code changes), then `fix.md` (implement fix), then `upstream.md` (prepare patch).
+1. Create a fresh GCC source checkout per task.
+2. Read the task prompt under `prompts/gcc-bug-fix/triage.md`.
+3. Reproduce the bug. Validate the test oracle.
+4. Identify the triggering pass. Create a minimal reproducer.
+5. Analyze the root cause using GDB, dump files, and source inspection.
+6. Write the diagnosis report to `docs/triage.md`. Do NOT modify code in this phase.
+7. Read `prompts/gcc-bug-fix/fix.md`. Develop and test the fix.
+8. Record every attempt in `patch-log.jsonl`. Verify via tiered testing.
+9. For upstream preparation, use `prompts/gcc-bug-fix/upstream.md`.
 
-## Humanize
+## Skills
 
-- `/humanize:gen-plan` — convert `docs/draft.md` into detailed plan
-- `/humanize:start-rlcr-loop` — start implementation + Codex review loop
-- `/humanize:ask-codex` — consult Codex as independent expert
+Skills provide domain knowledge. Use them — don't guess.
 
-**User invokes these; agent does NOT invoke autonomously.**
-
-## Knowledge
-
-Detailed "how to" knowledge lives in skills and wiki — use them, don't guess.
-
-| Where | What |
-|-------|------|
-| `skills/GCCWiki/` | GIMPLE, RTL, IPA, pass manager, APIs, conventions. Start at `index.md`. |
-| `skills/gcc-analysis-skill/` | `-ftime-report`, dump files, perf, pass insertion, diagnosis playbook. Start at `SKILL.md`. |
-| `skills/creduce-skill/` | C-Reduce/CVise, interestingness templates. Start at `SKILL.md`. |
+| Skill | Purpose |
+|-------|---------|
+| **GCCWiki** | GCC internals: GIMPLE, RTL, IPA, pass manager, APIs, conventions |
+| **gcc-analysis-skill** | Compilation profiling, pass insertion, diagnosis playbook |
+| **creduce-skill** | Test case reduction: C-Reduce/CVise |
 
 ## Target
 
-x86_64-linux-gnu (primary), aarch64-linux-gnu (secondary). GCC trunk. `--enable-languages=c,c++ --enable-checking=yes --disable-multilib`.
+- Primary: x86_64-linux-gnu
+- Secondary: aarch64-linux-gnu
+- GCC version: trunk (`https://gcc.gnu.org/git/gcc.git`)
+- Build config: `--enable-languages=c,c++ --enable-checking=yes --disable-multilib`
 
 ## Quality Gates
 
-- Quick: compile single file, run, check dump output
-- Standard: relevant testsuite subset, no regressions
-- Full: bootstrap + `make check-gcc` + aarch64 smoke test
+- Quick (every change): compile single file, run, check dump output
+- Standard (when stable): relevant testsuite subset, no regressions
+- Full (final only): bootstrap + `make check-gcc` + aarch64 smoke
 - No new `-Wall -Wextra` warnings
 - Changelog follows GCC conventions
 - Pass: compile-time overhead measured in `benchmark.csv`
