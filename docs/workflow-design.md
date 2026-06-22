@@ -127,11 +127,11 @@ Columns: commit hash (40-char), ISO 8601 timestamp, compile time in seconds, com
 ### patch-log.jsonl (DAG)
 
 ```jsonl
-{"id":"c001","parent":null,"phase":1,"description":"Initial correct pass","commit":"abc1234","status":"correct"}
-{"id":"c002","parent":"c001","phase":2,"description":"Add early exit heuristic","commit":"def5678","status":"faster"}
+{"id":"c001","parent":null,"description":"Initial correct pass","commit":"abc1234","status":"correct"}
+{"id":"c002","parent":"c001","description":"Add early exit heuristic","commit":"def5678","status":"faster"}
 ```
 
-Fields: id (unique string), parent (null or another patch id), phase (1/2/3), description, commit hash, status (correct/faster/regression/rejected), optional delta fields for compile-time and benchmark.
+Fields: id (unique string), parent (null or another patch id), description, commit hash, status (correct/faster/regression/rejected), optional delta fields for compile-time and benchmark.
 
 Validate records with:
 
