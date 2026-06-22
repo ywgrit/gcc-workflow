@@ -50,7 +50,7 @@ check "smoke-test.sh"      bash -n scripts/smoke-test.sh
 echo ""
 echo "── Python Helpers ──"
 
-H="$ROOT/skills/gcc-analysis-skill/helpers"
+H="$ROOT/skills/gcc-skill/helpers"
 check "extract_pass_times.py"    python3 -m py_compile "$H/extract_pass_times.py"
 check "compare_ftime.py"         python3 -m py_compile "$H/compare_ftime.py"
 check "compare_gimple_dumps.py"  python3 -m py_compile "$H/compare_gimple_dumps.py"
@@ -76,7 +76,7 @@ check ".gitignore"     test -s "$ROOT/.gitignore"
 echo ""
 echo "── Skill AGENTS.md ──"
 
-for skill in GCCWiki gcc-analysis-skill creduce-skill; do
+for skill in GCCWiki gcc-skill creduce-skill; do
     check "skills/$skill/AGENTS.md" test -s "$ROOT/skills/$skill/AGENTS.md"
 done
 

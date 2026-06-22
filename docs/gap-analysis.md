@@ -105,10 +105,10 @@ Prompt 中应该强制执行这个分层策略：Agent 在快速层通过之前�
 | Skill        | KDA 状态                               | GCC 状态                               | 差距         |
 | ------------ | ------------------------------------ | ------------------------------------ | ---------- |
 | **知识库**      | KernelWiki：2265 页面，2179 PR 参考，完整查询脚本 | GCCWiki：60 页面，12 个 source 参考，5 个查询脚本 | 规模差距大但架构对齐 |
-| **分析 Skill** | ncu-report-skill：有实际内容，能解读 NCU 报告    | gcc-analysis-skill：只有目录结构规格          | ❌ **不存在**  |
+| **分析 Skill** | ncu-report-skill：有实际内容，能解读 NCU 报告    | gcc-skill：只有目录结构规格          | ❌ **不存在**  |
 | **简化 Skill** | 无（不需要）                               | creduce-skill：只有目录结构规格               | ❌ **不存在**  |
 
-**gcc-analysis-skill 的缺失是严重问题。** KDA 的 Phase 2 严重依赖 ncu-report-skill 解读性能数据。GCC 的 Phase 2 同样需要解读 `-ftime-report` 输出、perf 数据、callgrind 报告——但没有对应的 skill。
+**gcc-skill 的缺失是严重问题。** KDA 的 Phase 2 严重依赖 ncu-report-skill 解读性能数据。GCC 的 Phase 2 同样需要解读 `-ftime-report` 输出、perf 数据、callgrind 报告——但没有对应的 skill。
 
 **creduce-skill 的缺失影响 bug 修复流程。** Bug 修复的 Phase 1 需要创建最小复现用例——creduce-skill 应该提供 interestingness 测试模板和 CVise 配置。
 
@@ -183,12 +183,12 @@ prompts/gcc-bug-fix/
 
 ### 6.3 补齐缺失的 Skills
 
-#### gcc-analysis-skill 最小可用版本
+#### gcc-skill 最小可用版本
 
-在 `skills/` 下创建 `gcc-analysis-skill/`，至少包含：
+在 `skills/` 下创建 `gcc-skill/`，至少包含：
 
 ```
-gcc-analysis-skill/
+gcc-skill/
 ├── SKILL.md                          ← Codex 技能入口
 ├── ftime-report/
 │   └── key-metrics.md                ← -ftime-report 关键指标解读
@@ -243,7 +243,7 @@ gcc-workflow-agents/
 │
 ├── skills/
 │   ├── GCCWiki/                      ← GCC 知识库（89 文件，完整）
-│   ├── gcc-analysis-skill/           ← 编译性能分析（待实现）
+│   ├── gcc-skill/           ← 编译性能分析（待实现）
 │   │   ├── SKILL.md
 │   │   ├── ftime-report/
 │   │   ├── dump-files/
@@ -280,7 +280,7 @@ gcc-workflow-agents/
 | **P0** | Bug 修复合并 Phase 1+2 | 小（重写 prompt） | 核心架构修正 |
 | **P0** | 删除 `docs/gccint.md`（与 `sources/gccint.md` 重复） | 极小 | 清理垃圾 |
 | **P0** | 清理 `docs/` 下未引用的 PNG 文件 | 极小 | 清理垃圾 |
-| **P1** | 补齐 gcc-analysis-skill（最小可用版） | 中（写 4-5 个页面） | 解除 Phase 2 的关键依赖 |
+| **P1** | 补齐 gcc-skill（最小可用版） | 中（写 4-5 个页面） | 解除 Phase 2 的关键依赖 |
 | **P1** | 补齐 creduce-skill（最小可用版） | 中（写 3-4 个文件） | 解除 Bug 修复流程的关键依赖 |
 | **P1** | Prompt 中强制分层验证策略 | 小（修改 prompt） | 让 RLCR 循环实际可用 |
 | **P1** | 更新 CLAUDE.md 反映新工作流 | 小 | Agent 行为一致性 |
@@ -309,7 +309,7 @@ git status 显示 30+ 个未跟踪文件——GCCWiki 扩展的新页面、sourc
 
 ### 7.4 skills/README.md 内容过时
 
-GCCWiki 描述仍然是旧 30 页结构，未反映扩展到 60 页的现状。gcc-analysis-skill 和 creduce-skill 仍标注为"规格说明"。
+GCCWiki 描述仍然是旧 30 页结构，未反映扩展到 60 页的现状。gcc-skill 和 creduce-skill 仍标注为"规格说明"。
 
 ### 7.5 workflow-design.md 内容过时
 
@@ -317,7 +317,7 @@ GCCWiki 描述仍然是旧 30 页结构，未反映扩展到 60 页的现状。g
 
 ### 7.6 CLAUDE.md 引用不存在的 skill
 
-第 8 行引用 `gcc-analysis-skill` 但该 skill 尚不存在。第 14 步要求记录 `-ftime-report`、perf、callgrind——对 pass 开发主流程是多余的。
+第 8 行引用 `gcc-skill` 但该 skill 尚不存在。第 14 步要求记录 `-ftime-report`、perf、callgrind——对 pass 开发主流程是多余的。
 
 ### 7.7 缺少 prompt 改写指南
 

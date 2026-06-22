@@ -20,7 +20,7 @@ Your job is to produce a thorough `docs/draft.md`. The user reviews the draft, t
 When the user asks to develop a GCC pass:
 
 1. **Brainstorm** — use the brainstorming skill. Explore requirements, ask clarifying questions one at a time, propose 2-3 approaches with trade-offs. Ensure these GCC-specific concerns are covered in the design:
-   - Insertion position — use gcc-analysis-skill. Never hardcode. Verify with dump comparison.
+   - Insertion position — use gcc-skill. Never hardcode. Verify with dump comparison.
    - Existing coverage — check match.pd and existing passes (use GCCWiki).
    - Transformation legality — types, side effects, volatile, overflow, EH.
    - SSA update strategy — `update_stmt()` vs `TODO_update_ssa`.
@@ -48,7 +48,7 @@ When the user asks to fix a GCC bug:
 
 1. **Triage** — reproduce on trunk. Validate oracle (confirm compiler bug, not UB). Identify failing pass via `-fdisable-*`. Create minimal reproducer (≤50 lines). Use GCCWiki patterns and creduce-skill.
 
-2. **Diagnose** — root cause analysis via GDB and dump comparison (use gcc-analysis-skill). Write `docs/triage.md`. Do NOT modify code.
+2. **Diagnose** — root cause analysis via GDB and dump comparison (use gcc-skill). Write `docs/triage.md`. Do NOT modify code.
 
 3. **Stop here.** The user reviews `docs/triage.md`. If they want to proceed, they'll ask you to implement the fix or start a new session for the fix phase.
 
@@ -57,7 +57,7 @@ When the user asks to fix a GCC bug:
 | Skill | Purpose |
 |-------|---------|
 | **GCCWiki** | GCC internals: GIMPLE, RTL, IPA, pass manager, APIs, conventions |
-| **gcc-analysis-skill** | Pass insertion, compilation profiling, diagnosis playbook |
+| **gcc-skill** | Pass insertion, compilation profiling, diagnosis playbook |
 | **creduce-skill** | Test case reduction: C-Reduce/CVise |
 
 ## Target

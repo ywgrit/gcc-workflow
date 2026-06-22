@@ -62,6 +62,6 @@ Codex 有 `codex review` 子命令用于代码审查，但 RLCR 循环的编排�
 
 1. **创建 `AGENTS.md`**：从 CLAUDE.md 改写，移除 Humanize 引用
 2. **保留 `CLAUDE.md`**：作为历史参考，标记为 deprecated
-3. **为每个 skill 添加 `AGENTS.md`**：GCCWiki、gcc-analysis-skill、creduce-skill
+3. **为每个 skill 添加 `AGENTS.md`**：GCCWiki、gcc-skill、creduce-skill
 4. **更新所有 prompt**：移除 `/humanize:*` 引用，改为纯 prompt 驱动
 5. **更新 README.md 和 docs/**：反映 Codex 工作流

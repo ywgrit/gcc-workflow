@@ -64,7 +64,7 @@ wiki/patterns/wrong-code.md        → Agent 学习正确性检查模式
 wiki/conventions/gimple-equivalence.md → Agent 学习如何验证 GIMPLE 等价性
 ```
 
-**gcc-analysis-skill 中固化的方法论**：
+**gcc-skill 中固化的方法论**：
 
 ```
 reference/06-pass-insertion.md     → Agent 学习如何确定插入位置
@@ -99,7 +99,7 @@ Write docs/draft.md before implementing.
 
 **解决方案**：
 
-1. **AGENTS.md 定义"检查点"**：在 write draft 前 → 查 Wiki 的 pass 页面 → 查 gcc-analysis 的插入位置方法论 → 写 draft → 自检 draft 是否完整 → 然后才到 humanize
+1. **AGENTS.md 定义"检查点"**：在 write draft 前 → 查 Wiki 的 pass 页面 → 查 gcc-skill 的插入位置方法论 → 写 draft → 自检 draft 是否完整 → 然后才到 humanize
 
 2. **Wiki 页面增加"反面示例"**：不只告诉 Agent 怎么做，也告诉常见的错误做法和后果
 

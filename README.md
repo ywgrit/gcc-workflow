@@ -10,7 +10,7 @@
 gcc-workflow-agents/
 ├── skills/                    ← 领域知识（Agent 的知识来源）
 │   ├── GCCWiki/               ← GCC 内部知识库（三层架构，60 页）
-│   ├── gcc-analysis-skill/    ← 编译性能分析 + pass 插入 + 诊断 playbook
+│   ├── gcc-skill/    ← 编译性能分析 + pass 插入 + 诊断 playbook
 │   └── creduce-skill/         ← 测试用例简化
 │
 ├── scripts/                   ← 验证和构建工具
@@ -58,7 +58,7 @@ cd ~/hgcc-worktree && codex
 #   "我要写一个 GIMPLE pass, 把 x*2 变成 x+x"
 ```
 
-Agent 使用 brainstorming skill → 参考 GCCWiki 和 gcc-analysis-skill → 写 `docs/draft.md`。
+Agent 使用 brainstorming skill → 参考 GCCWiki 和 gcc-skill → 写 `docs/draft.md`。
 
 用户审查 `docs/draft.md`，确认后启动 humanize：
 
@@ -88,7 +88,7 @@ Agent 只负责到 `docs/draft.md`。后续由用户和 humanize 驱动。
 | Skill | 用途 |
 |------|------|
 | **GCCWiki** | GCC 内部：GIMPLE, RTL, IPA, pass 管理器, API, 编码规范 |
-| **gcc-analysis-skill** | 编译性能分析, pass 插入位置, 诊断 playbook |
+| **gcc-skill** | Pass 开发, bug 修复, 性能分析, pass 插入, 诊断 playbook |
 | **creduce-skill** | 测试用例简化: C-Reduce/CVise |
 
 ## 目标平台

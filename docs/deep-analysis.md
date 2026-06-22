@@ -97,13 +97,13 @@ GCCWiki 的 wiki 页面数（60）实际上比 KernelWiki（48）多。差距主
 
 ---
 
-## 第二部分：gcc-analysis-skill vs ncu-report-skill
+## 第二部分：gcc-skill vs ncu-report-skill
 
 ### 2.1 差距是全方位的
 
 ncu-report-skill 不是一个"说明文档"，而是一套**完整的可执行方法**。对比：
 
-| 维度 | ncu-report-skill | gcc-analysis-skill | 差距 |
+| 维度 | ncu-report-skill | gcc-skill | 差距 |
 |------|-----------------|-------------------|------|
 | **文件数** | 18 个（不含 .git） | 5 个 | 3.6x |
 | **SKILL.md** | 详细的工作流指令（93 行） | 基础触发条件 + 导航 | ⚠️ |
@@ -130,15 +130,15 @@ Pattern A — Small grid / SM idle
 
 Agent 拿到 NCU 报告后，可以**逐模式匹配**，找到对应的修复方向。这不是"给你一份 perf 教程"，而是"看到这个信号→做这个修复"。
 
-**gcc-analysis-skill 的当前内容**：
+**gcc-skill 的当前内容**：
 
 - `ftime-report/key-metrics.md`：列了 `-ftime-report` 的列含义和"看什么"，但**没有诊断模式**
 - `dump-files/tree-dumps.md`：说明 dump 文件怎么读，但**没有"看到哪种差异意味着什么 bug"**
 - `perf-profiling/profiling-cc1.md`：说明 perf 怎么跑，但**没有"这个热点函数意味着什么优化方向"**
 
-**gcc-analysis-skill 缺少的核心内容**：
+**gcc-skill 缺少的核心内容**：
 
-1. **诊断模式库**：类似 ncu-report-skill 的 Pattern A-J，gcc-analysis 应该有：
+1. **诊断模式库**：类似 ncu-report-skill 的 Pattern A-J，gcc-skill 应该有：
    - "pass 消耗 >5% 总时间" → 信号 + 原因 + 修复方向
    - "GGC 内存尖峰" → 原因 + 修复方向
    - "某个基础设施函数（domwalk/update_ssa）成为热点" → 意味着你的 pass 触发了过多维护工作
@@ -149,14 +149,14 @@ Agent 拿到 NCU 报告后，可以**逐模式匹配**，找到对应的修复�
    - `compare_ftime.py`：对比两个版本的 `-ftime-report` 输出，高亮差异
    - 不需要 harness 模板（因为 GCC 本身就是"harness"），但需要**分析命令模板**
 
-3. **结构化工作流**：ncu-report-skill 有清晰的 golden rule（Profile → Diagnose → Plan），gcc-analysis 也应该有
+3. **结构化工作流**：ncu-report-skill 有清晰的 golden rule（Profile → Diagnose → Plan），gcc-skill 也应该有
 
-### 2.3 gcc-analysis-skill 的改进方案
+### 2.3 gcc-skill 的改进方案
 
 **新的目录结构**：
 
 ```
-gcc-analysis-skill/
+gcc-skill/
 ├── SKILL.md                           ← 结构化工作流指令
 ├── reference/
 │   ├── 01-ftime-report.md             ← -ftime-report 完整解读
@@ -263,7 +263,7 @@ KDA 的三个外部依赖都以独立 git 仓库管理：
 
 GCC 的当前做法：
 - `GCCWiki` — 嵌入在项目中
-- `gcc-analysis-skill` — 嵌入在项目中
+- `gcc-skill` — 嵌入在项目中
 - `creduce-skill` — 嵌入在项目中
 
 两种方式的优劣：
@@ -276,7 +276,7 @@ GCC 的当前做法：
 | **开发迭代** | 直接修改 | 需要在子仓库中 commit 再更新主仓库 |
 | **KDA 的一致性** | 不一致 | 一致 |
 
-**建议**：GCCWiki 规模足够大（89 个文件），且有独立的使用价值（可被不依赖 gcc-workflow-agents 的其他项目使用），应该独立为 git 仓库。gcc-analysis-skill 和 creduce-skill 如果内容丰富到一定程度，也应该独立。
+**建议**：GCCWiki 规模足够大（89 个文件），且有独立的使用价值（可被不依赖 gcc-workflow-agents 的其他项目使用），应该独立为 git 仓库。gcc-skill 和 creduce-skill 如果内容丰富到一定程度，也应该独立。
 
 ---
 
@@ -285,8 +285,8 @@ GCC 的当前做法：
 | 优先级 | 问题 | 说明 |
 |--------|------|------|
 | **P0** | diagnose.md 拆分为 triage.md + fix.md | 用户明确要求，诊断和修复是不同的思维模式 |
-| **P1** | gcc-analysis-skill 添加诊断模式库 | 对照 ncu-report-skill 的 playbook，这是最核心的缺失 |
-| **P1** | gcc-analysis-skill 添加 SKILL.md 结构化工作流 | 当前的 SKILL.md 只是触发条件 + 导航，缺少方法论 |
+| **P1** | gcc-skill 添加诊断模式库 | 对照 ncu-report-skill 的 playbook，这是最核心的缺失 |
+| **P1** | gcc-skill 添加 SKILL.md 结构化工作流 | 当前的 SKILL.md 只是触发条件 + 导航，缺少方法论 |
 | **P2** | GCCWiki 添加 aliases.yaml | 映射术语同义词，提升搜索体验 |
 | **P2** | 添加 helper 脚本 | extract_pass_times.py, compare_ftime.py 等 |
 | **P3** | GCCWiki 独立为 git 仓库 | 与 KDA 保持一致，便于独立维护和复用 |
@@ -299,7 +299,7 @@ GCC 的当前做法：
 | KDA 组件 | GCC 组件 | 对齐度 | 关键差距 |
 |----------|---------|--------|---------|
 | KernelWiki (submodule, 2265页) | GCCWiki (嵌入, 89文件) | ⚠️ | 规模合理但缺 aliases、版本检查、独立仓库 |
-| ncu-report-skill (18文件, 含诊断playbook) | gcc-analysis-skill (5文件, 无诊断模式) | ❌ | **核心缺失**：无诊断模式库、无结构化工作流 |
+| ncu-report-skill (18文件, 含诊断playbook) | gcc-skill (5文件, 无诊断模式) | ❌ | **核心缺失**：无诊断模式库、无结构化工作流 |
 | prompts/*/phase1-3.md (5 kernel × 3) | prompts/*/main+optimize / diagnose+upstream | ⚠️ | diagnose 应拆分，其余已对齐 |
 | Skills 管理 (git submodule) | Skills 管理 (嵌入) | ⚠️ | GCCWiki 规模足够独立但未独立 |
 | verify.py + download_data.sh | verify-pass.sh + verify-bug-fix.sh + build-gcc.sh | ✅ | 对齐 |

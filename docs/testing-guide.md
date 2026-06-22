@@ -68,15 +68,15 @@ cd ~/gcc-workflow-agents
 python3 -m py_compile scripts/verify-records.py
 python3 -m py_compile skills/GCCWiki/scripts/query.py
 python3 -m py_compile skills/GCCWiki/scripts/validate.py
-python3 -m py_compile skills/gcc-analysis-skill/helpers/extract_pass_times.py
-python3 -m py_compile skills/gcc-analysis-skill/helpers/compare_ftime.py
-python3 -m py_compile skills/gcc-analysis-skill/helpers/compare_gimple_dumps.py
+python3 -m py_compile skills/gcc-skill/helpers/extract_pass_times.py
+python3 -m py_compile skills/gcc-skill/helpers/compare_ftime.py
+python3 -m py_compile skills/gcc-skill/helpers/compare_gimple_dumps.py
 
 # Shell 语法检查
 bash -n scripts/build-gcc.sh
 bash -n scripts/verify-pass.sh
 bash -n scripts/verify-bug-fix.sh
-bash -n skills/gcc-analysis-skill/helpers/find_first_divergence.sh
+bash -n skills/gcc-skill/helpers/find_first_divergence.sh
 
 echo "All syntax checks passed"
 ```
@@ -259,7 +259,7 @@ bash -n scripts/verify-pass.sh 2>&1 && echo "PASS" || echo "FAIL"
 
 # 6. Helpers
 echo -n "Helper syntax... "
-python3 -m py_compile skills/gcc-analysis-skill/helpers/compare_gimple_dumps.py 2>&1 && echo "PASS" || echo "FAIL"
+python3 -m py_compile skills/gcc-skill/helpers/compare_gimple_dumps.py 2>&1 && echo "PASS" || echo "FAIL"
 
 # 7. Prompt files
 echo -n "Prompt files... "

@@ -26,7 +26,7 @@ gcc-workflow-agents/
 │
 ├── skills/                         ← Codex 技能（Agent 的知识来源）
 │   ├── GCCWiki/                    ← GCC 内部知识库（三层架构）
-│   ├── gcc-analysis-skill/         ← 编译性能分析（诊断 playbook + helpers）
+│   ├── gcc-skill/         ← 编译性能分析（诊断 playbook + helpers）
 │   └── creduce-skill/              ← 测试用例简化
 │
 ├── scripts/                        ← 验证和构建工具
@@ -63,7 +63,7 @@ Layer 2: wiki/             ← 60 个合成知识页，含代码示例和交叉�
 Layer 1: sources/          ← 13 个消化后的 gccint 手册专题参考
 ```
 
-**gcc-analysis-skill（性能分析时使用）**
+**gcc-skill（性能分析时使用）**
 Agent 需要解读 `-ftime-report` 输出或分析编译性能时，加载此技能获取：
 - `-ftime-report` 指标含义和快速分析命令
 - dump 文件对比方法
@@ -314,13 +314,13 @@ Agent 必须严格按照 Quick → Standard → Full 的顺序执行，不能跳
 
 ### 3.7 产物位置
 
-| 产物 | 位置 | 说明 |
-|------|------|------|
-| Pass 源码 | `~/hgcc-worktree/gcc/tree-ssa-xxx.cc` | 在 GCC 工作区中 |
-| 实现草案 | `~/hgcc-worktree/docs/draft.md` | Agent 编写 |
-| 编译时间记录 | `~/hgcc-worktree/benchmark.csv` | Agent 记录 |
-| 补丁历史 | `~/hgcc-worktree/patch-log.jsonl` | Agent 记录 |
-| 格式化补丁 | `~/hgcc-worktree/*.patch` | `git format-patch` 输出 |
+| 产物      | 位置                                    | 说明                    |
+| ------- | ------------------------------------- | --------------------- |
+| Pass 源码 | `~/hgcc-worktree/gcc/tree-ssa-xxx.cc` | 在 GCC 工作区中            |
+| 实现草案    | `~/hgcc-worktree/docs/draft.md`       | Agent 编写              |
+| 编译时间记录  | `~/hgcc-worktree/benchmark.csv`       | Agent 记录              |
+| 补丁历史    | `~/hgcc-worktree/patch-log.jsonl`     | Agent 记录              |
+| 格式化补丁   | `~/hgcc-worktree/*.patch`             | `git format-patch` 输出 |
 
 所有产物在 GCC 源码工作区中，不在 gcc-workflow-agents 仓库中。
 

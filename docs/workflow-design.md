@@ -15,7 +15,7 @@ GCC Workflow Agents is a prompt-driven AI agent workflow for GCC pass developmen
 | flashinfer-bench | GCC testsuite (DejaGnu) + open benchmarks |
 | NCU profiling | `-ftime-report`, `perf`, `callgrind`, dump files |
 | KernelWiki | GCCWiki |
-| ncu-report-skill | gcc-analysis-skill |
+| ncu-report-skill | gcc-skill |
 | *(none)* | creduce-skill |
 | benchmark.csv + solutions.jsonl (DAG) | benchmark.csv + patch-log.jsonl (DAG) |
 | 3-phase prompts (per kernel) | main.md + optional optimize.md (pass dev) / diagnose.md + upstream.md (bug fix) |
@@ -68,7 +68,7 @@ Three skills, symlinked to `skills/`:
 | Skill | Status | Contents |
 |-------|--------|----------|
 | **GCCWiki** | Complete (89 files) | 3-layer architecture: 13 sources + 60 wiki pages + 4 query indices |
-| **gcc-analysis-skill** | Minimal | `-ftime-report` metrics, dump file analysis, perf profiling |
+| **gcc-skill** | Minimal | `-ftime-report` metrics, dump file analysis, perf profiling |
 | **creduce-skill** | Minimal | Interestingness templates, CVise strategies for GCC bugs |
 
 ---

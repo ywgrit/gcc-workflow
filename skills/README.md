@@ -7,7 +7,7 @@ Three domain-specific skills complement the prompt workflow.
 | Skill | Status | Purpose |
 |-------|--------|---------|
 | GCCWiki | **Complete** (89 files) | GCC internals: GIMPLE, RTL, IPA, pass manager, internal APIs, conventions |
-| gcc-analysis-skill | **Minimal** | Compilation profiling: `-ftime-report`, dump files, perf |
+| gcc-skill | **Minimal** | Compilation profiling: `-ftime-report`, dump files, perf |
 | creduce-skill | **Minimal** | Test case reduction: C-Reduce / CVise workflows |
 
 ## Installation
@@ -16,7 +16,7 @@ Three domain-specific skills complement the prompt workflow.
 mkdir -p skills
 
 ln -sfn "$PWD/GCCWiki" skills/GCCWiki
-ln -sfn "$PWD/gcc-analysis-skill" skills/gcc-analysis-skill
+ln -sfn "$PWD/gcc-skill" skills/gcc-skill
 ln -sfn "$PWD/creduce-skill" skills/creduce-skill
 
 # GCCWiki Python dependencies
@@ -41,12 +41,12 @@ See `GCCWiki/README.md` for full documentation.
 
 ---
 
-## gcc-analysis-skill
+## gcc-skill
 
 Compilation performance analysis for GCC pass development. Follows the ncu-report-skill pattern: structured workflow + diagnosis playbook + helper scripts.
 
 ```
-gcc-analysis-skill/
+gcc-skill/
 ├── SKILL.md                       ← Structured workflow (Profile → Diagnose → Plan)
 ├── reference/
 │   ├── 01-ftime-report.md         ← -ftime-report interpretation

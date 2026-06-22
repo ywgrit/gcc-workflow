@@ -107,7 +107,7 @@ Your `docs/draft.md` Pass Ordering section must include:
 ```markdown
 ### Pass Ordering
 
-**Methodology**: Anchor-pass GIMPLE matching (gcc-analysis-skill: reference/06-pass-insertion.md)
+**Methodology**: Anchor-pass GIMPLE matching (gcc-skill: reference/06-pass-insertion.md)
 
 **Insertion point**: Before pass_XXX (because ...)
 

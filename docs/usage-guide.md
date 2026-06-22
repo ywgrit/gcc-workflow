@@ -76,7 +76,7 @@ bash ~/gcc-workflow-agents/scripts/build-gcc.sh \
 
 ```bash
 ln -sfn ~/gcc-workflow-agents/skills/GCCWiki skills/GCCWiki
-ln -sfn ~/gcc-workflow-agents/skills/gcc-analysis-skill skills/gcc-analysis-skill
+ln -sfn ~/gcc-workflow-agents/skills/gcc-skill skills/gcc-skill
 ln -sfn ~/gcc-workflow-agents/skills/creduce-skill skills/creduce-skill
 ```
 
@@ -265,7 +265,7 @@ GCCWiki 在此阶段的使用：
 - `wiki/techniques/dump-output.md` — `-ftime-report` 解读
 - `wiki/patterns/compile-time-regression.md` — 诊断流程
 
-gcc-analysis-skill 在此阶段的使用：
+gcc-skill 在此阶段的使用：
 - `ftime-report/key-metrics.md` — 指标解读
 - `perf-profiling/profiling-cc1.md` — perf 分析 cc1
 
@@ -373,7 +373,7 @@ creduce-skill 在 bug 修复中的使用：
 │                         ▼                                                    │
 │  🤖 依次尝试: gate 收紧 → 提前退出 → 减少分析 → perf 热点                      │
 │     ├──→ 📚 wiki/techniques/pass-gating.md                                   │
-│     └──→ 📚 gcc-analysis-skill: ftime-report, perf-profiling                 │
+│     └──→ 📚 gcc-skill: ftime-report, perf-profiling                 │
 │                         │                                                    │
 │                         ▼                                                    │
 │  👤 /humanize:gen-plan                                                       │
@@ -424,12 +424,12 @@ creduce-skill 在 bug 修复中的使用：
 │   │       └── upstream.md            ← 上游准备
 │   ├── skills/
 │   │   ├── GCCWiki/                   ← GCC 知识库（89 文件）
-│   │   ├── gcc-analysis-skill/        ← 编译性能分析
+│   │   ├── gcc-skill/        ← 编译性能分析
 │   │   └── creduce-skill/             ← 测试用例简化
 │   └── scripts/                       ← 验证工具
 │
 └── .codex/skills/                     ← 技能符号链接
     ├── GCCWiki → ~/gcc-workflow-agents/skills/GCCWiki
-    ├── gcc-analysis-skill → ...
+    ├── gcc-skill → ...
     └── creduce-skill → ...
 ```

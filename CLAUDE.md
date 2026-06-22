@@ -21,7 +21,7 @@ This repository is the GCC Workflow Agents prompt and workflow release for autom
 2. Create a fresh GCC source checkout per task (analogous to KDA's fresh workspace from starter-kit).
 3. Read the task prompt under `prompts/gcc-pass-dev/main.md` (user has already customized it for their specific pass).
 4. Understand the pass requirements: the IR level (GIMPLE, RTL, IPA) and the optimization pattern.
-5. **Determine the pass insertion position** using the anchor-pass GIMPLE matching methodology. Use `gcc-analysis-skill`: `reference/06-pass-insertion.md`. Do NOT hardcode a position — verify with dump file comparison.
+5. **Determine the pass insertion position** using the anchor-pass GIMPLE matching methodology. Use `gcc-skill`: `reference/06-pass-insertion.md`. Do NOT hardcode a position — verify with dump file comparison.
 6. Study existing similar passes in the GCC source tree for patterns and idioms.
 7. Use GCCWiki for research on GIMPLE, RTL, IPA, pass manager, target hooks, and GCC coding conventions.
 8. Draft the implementation plan in `docs/draft.md` inside the active agent workspace.
@@ -79,14 +79,14 @@ Install these into `skills/`:
 | Skill | Status | Purpose |
 |-------|--------|---------|
 | **GCCWiki** | Included in `skills/GCCWiki/` | GCC internals: GIMPLE, RTL, IPA, pass manager, internal APIs, coding conventions |
-| **gcc-analysis-skill** | Included in `skills/gcc-analysis-skill/` | Compilation profiling: `-ftime-report` interpretation, dump file analysis, perf profiling |
+| **gcc-skill** | Included in `skills/gcc-skill/` | Compilation profiling: `-ftime-report` interpretation, dump file analysis, perf profiling |
 | **creduce-skill** | Included in `skills/creduce-skill/` | Automated test case reduction: C-Reduce / CVise workflows, interestingness templates |
 
 Installation:
 
 ```bash
 ln -sfn "$PWD/skills/GCCWiki" skills/GCCWiki
-ln -sfn "$PWD/skills/gcc-analysis-skill" skills/gcc-analysis-skill
+ln -sfn "$PWD/skills/gcc-skill" skills/gcc-skill
 ln -sfn "$PWD/skills/creduce-skill" skills/creduce-skill
 ```
 
