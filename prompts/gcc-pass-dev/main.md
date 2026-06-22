@@ -6,7 +6,8 @@ Develop a new GCC GIMPLE optimization pass that folds canonical patterns to simp
 
 - **Pass name**: `tree-canon` (GIMPLE canonicalization — example seed, replace with your actual pass)
 - **IR level**: GIMPLE (tree SSA)
-- **Pass type**: `GIMPLE_PASS`, inserted after `pass_ccp` and before `pass_forwprop`
+- **Pass type**: `GIMPLE_PASS`
+- **Insertion position**: **Determine using the anchor-pass GIMPLE matching methodology.** Do NOT hardcode an insertion position. Use `gcc-analysis-skill`: `reference/06-pass-insertion.md` to find the correct position. The pass should be placed where, after it runs, the GIMPLE IR matches the source-modified version at the first downstream anchor pass.
 - **Variable axes**:
   - `program_size` (lines of code: 15 to 50,000+)
   - `loop_nest_depth` (0 to 4)
@@ -130,7 +131,7 @@ Structure the draft as:
 ### Pattern Recognition Strategy
 ### Transformation Legality Checks
 ### SSA Update Strategy
-### Pass Ordering: why this position in the pipeline?
+### Pass Ordering: determined via anchor-pass GIMPLE matching (see gcc-analysis-skill: reference/06-pass-insertion.md)
 
 ## Implementation Plan
 ### Files to create/modify
@@ -141,4 +142,4 @@ Structure the draft as:
 ## Open Questions
 ```
 
-Prepare to run `/humanize:gen-plan` on that draft to generate the detailed implementation plan.
+The draft serves as the implementation blueprint. Proceed to implement following the draft, verifying at each tier before advancing.

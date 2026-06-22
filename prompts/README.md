@@ -23,27 +23,28 @@ Each prompt contains an **example seed** (a concrete but fictional task) that de
 |---------|-------------|-------------|
 | Pass name | `tree-canon` | Your pass name |
 | Transformation rules | `x * 2` → `x + x` | Your actual GIMPLE patterns |
-| Pass insertion position | after `pass_ccp`, before `pass_forwprop` | Correct position for your pass |
 | Test programs | `test-mul2-1.c` etc. | Your test cases |
 | Bug report details | Example VRP wrong-code | Your actual bug |
+
+Note: **Pass insertion position is NOT specified by the user.** The Agent determines it using the anchor-pass GIMPLE matching methodology (`gcc-analysis-skill: reference/06-pass-insertion.md`).
 
 ### What the user SHOULD NOT change:
 
 - Tiered verification strategy (Quick → Standard → Full)
 - `docs/draft.md` structure template
 - GCCWiki usage requirements
-- Humanize command flow (`/humanize:gen-plan` → `/humanize:start-rlcr-loop`)
 - Record-keeping requirements (`benchmark.csv`, `patch-log.jsonl`)
 
-## Common Workflow
+## Common Workflow (Codex)
 
 1. Start from a fresh GCC source checkout.
 2. **Customize the prompt**: replace example seed with your actual task.
-3. Paste the customized prompt into the Claude Code session.
+3. Paste the customized prompt into the Codex session.
 4. Agent researches (using GCCWiki), writes `docs/draft.md`.
-5. User runs `/humanize:gen-plan` to generate detailed plan.
-6. User runs `/humanize:start-rlcr-loop` to start implementation + Codex review.
-7. Record patches in `patch-log.jsonl`, compile times in `benchmark.csv`.
+5. Agent implements following the plan, verifying at each tier.
+6. User may run `codex review --uncommitted` for independent code review.
+7. Agent fixes issues found in review.
+8. Record patches in `patch-log.jsonl`, compile times in `benchmark.csv`.
 
 ## Pass Development: Why Only One Main Prompt
 

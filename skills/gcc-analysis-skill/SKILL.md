@@ -87,6 +87,7 @@ python3 helpers/compare_ftime.py before.txt after.txt
 | [`reference/03-perf-profiling.md`](reference/03-perf-profiling.md) | Profiling cc1 with perf, flame graphs, callgrind |
 | [`reference/04-diagnosis-playbook.md`](reference/04-diagnosis-playbook.md) | **Read this first when diagnosing.** Signal → cause → fix playbook |
 | [`reference/05-pass-interaction.md`](reference/05-pass-interaction.md) | `-fdisable-*` systematic testing matrix |
+| [`reference/06-pass-insertion.md`](reference/06-pass-insertion.md) | **Determining where to insert a new pass** — anchor-pass GIMPLE matching |
 
 ## Helpers
 
@@ -95,6 +96,7 @@ python3 helpers/compare_ftime.py before.txt after.txt
 | [`helpers/extract_pass_times.py`](helpers/extract_pass_times.py) | Extract pass times from `-ftime-report`, sort by overhead |
 | [`helpers/compare_ftime.py`](helpers/compare_ftime.py) | Compare two `-ftime-report` outputs, highlight differences |
 | [`helpers/find_first_divergence.sh`](helpers/find_first_divergence.sh) | Find the first pass where dump files diverge |
+| [`helpers/compare_gimple_dumps.py`](helpers/compare_gimple_dumps.py) | Compare two GIMPLE dumps for structural equivalence |
 
 ## Output Pattern
 

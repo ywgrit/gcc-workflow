@@ -94,7 +94,7 @@ Step 1: 调研阶段
 
 Step 2: 起草阶段
 └── 编写 docs/draft.md
-    ├── Design（模式识别、安全检查、SSA 更新、pass 排序）
+    ├── Design（模式识别、安全检查、SSA更新、pass排序）
     ├── Implementation Plan（文件清单、API 列表、测试策略）
     └── Open Questions
 
@@ -110,7 +110,6 @@ Step 3: 实现阶段（用户执行 /humanize:gen-plan 和 /humanize:start-rlcr-
 #### Bug 修复流程
 
 Agent 收到用户粘贴的 `diagnose.md` 后：
-
 ```
 Step 1: 复现与分类
 ├── 在 GCC trunk 上复现 bug
@@ -137,7 +136,6 @@ Step 3: 上游准备（粘贴 upstream.md 后）
 Agent 使用 GCCWiki 的三种路径：
 
 **路径 1：导航式**
-
 ```
 index.md → queries/by-{ir-level,problem,technique}.md → wiki 页面
 ```
@@ -150,7 +148,6 @@ index.md → queries/by-{ir-level,problem,technique}.md → wiki 页面
 5. 需要手册原文 → 跟随 `sources: [gccint-pass-manager]` → 读 `sources/gccint-pass-manager.md`
 
 **路径 2：脚本搜索**
-
 ```bash
 python3 scripts/query.py "gsi_replace" --type technique --ir-level gimple
 python3 scripts/get_page.py pass-ccp --follow-sources
@@ -287,7 +284,6 @@ bash scripts/verify-pass.sh \
 | **最终审查** | 👤 审查补丁，决定是否提交 | 🤖 输出格式化补丁 |
 
 ### 3.4 用户必须手动执行的操作
-
 1. `claude` — 启动 Claude Code 会话
 2. **改写 prompt** — 将模板替换为自己的实际需求
 3. **粘贴 prompt** — 将改写后的 prompt 粘贴到会话中

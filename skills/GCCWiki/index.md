@@ -6,12 +6,12 @@
 
 ## Quick Navigation
 
-| I want to... | Go to |
-|---|---|
-| Write a GIMPLE pass | [queries/by-ir-level.md](queries/by-ir-level.md) |
-| Debug an ICE | [queries/by-problem.md](queries/by-problem.md) |
+| I want to...               | Go to                                              |
+| -------------------------- | -------------------------------------------------- |
+| Write a GIMPLE pass        | [queries/by-ir-level.md](queries/by-ir-level.md)   |
+| Debug an ICE               | [queries/by-problem.md](queries/by-problem.md)     |
 | Learn a specific technique | [queries/by-technique.md](queries/by-technique.md) |
-| Study an existing pass | [queries/by-pass-type.md](queries/by-pass-type.md) |
+| Study an existing pass     | [queries/by-pass-type.md](queries/by-pass-type.md) |
 
 ## IR Levels
 

@@ -1,4 +1,6 @@
-# Agent Instructions
+# Agent Instructions (Deprecated — see AGENTS.md)
+
+> **Note**: This file is kept for reference. The primary agent runtime is Codex CLI. See `AGENTS.md` for the current agent instructions.
 
 This repository is the GCC Workflow Agents prompt and workflow release for automated GCC pass development and GCC bug fixing.
 
@@ -18,10 +20,11 @@ This repository is the GCC Workflow Agents prompt and workflow release for autom
 1. Set up the GCC build environment from `README.md`.
 2. Create a fresh GCC source checkout per task (analogous to KDA's fresh workspace from starter-kit).
 3. Read the task prompt under `prompts/gcc-pass-dev/main.md` (user has already customized it for their specific pass).
-4. Understand the pass requirements: the IR level (GIMPLE, RTL, IPA), the optimization pattern, and correctness constraints.
-5. Study existing similar passes in the GCC source tree for patterns and idioms.
-6. Use GCCWiki for research on GIMPLE, RTL, IPA, pass manager, target hooks, and GCC coding conventions.
-7. Draft the implementation plan in `docs/draft.md` inside the active agent workspace.
+4. Understand the pass requirements: the IR level (GIMPLE, RTL, IPA) and the optimization pattern.
+5. **Determine the pass insertion position** using the anchor-pass GIMPLE matching methodology. Use `gcc-analysis-skill`: `reference/06-pass-insertion.md`. Do NOT hardcode a position — verify with dump file comparison.
+6. Study existing similar passes in the GCC source tree for patterns and idioms.
+7. Use GCCWiki for research on GIMPLE, RTL, IPA, pass manager, target hooks, and GCC coding conventions.
+8. Draft the implementation plan in `docs/draft.md` inside the active agent workspace.
 8. Run `/humanize:gen-plan` to convert the draft into a detailed implementation plan.
 9. Run `/humanize:start-rlcr-loop` to start the implementation and Codex review loop.
    - **Must follow tiered verification**: Quick tier (single file compile+run) after every change → Standard tier (testsuite subset) when stable → Full tier (bootstrap + full testsuite) only for final validation.
