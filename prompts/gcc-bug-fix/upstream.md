@@ -1,15 +1,13 @@
 # GCC Bug Fix — Upstream Preparation
 
-Prepare a verified fix for upstream submission (dry-run only — no unattended submission).
+Prepare a verified fix for submission. Dry-run only — no unattended submission.
 
 ## Steps
 
-1. **Full regression test** — bootstrap + `make check-gcc` + aarch64 smoke test.
-2. **Integrate test case** into `gcc/testsuite/`. → GCCWiki: `wiki/conventions/test-naming.md`
-3. **Write ChangeLog**. → GCCWiki: `wiki/conventions/changelog.md`
-4. **Format patch** — `git format-patch`. → GCCWiki: `wiki/conventions/patch-format.md`
-5. **Review checklist**. → GCCWiki: `wiki/conventions/review-checklist.md`
+1. **Full regression** — bootstrap + `make check-gcc` + aarch64 smoke.
+2. **Integrate test case** into `gcc/testsuite/` (see GCCWiki conventions).
+3. **Write ChangeLog** (see GCCWiki conventions).
+4. **Format patch** — `git format-patch` (see GCCWiki conventions).
+5. **Review checklist** (see GCCWiki conventions).
 
-## What NOT to do
-
-Do NOT submit to gcc-patches or Bugzilla. Upstream submission requires explicit human approval.
+Never submit unattended. Upstream requires explicit human approval.

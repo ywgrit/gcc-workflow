@@ -10,18 +10,18 @@ Develop a new GCC optimization pass.
 
 ## Before Implementing
 
-1. **Determine insertion position** — use `gcc-analysis-skill`: `reference/06-pass-insertion.md`. Never hardcode.
+1. **Determine insertion position** — use `gcc-analysis-skill` for anchor-pass GIMPLE matching. Never hardcode.
 2. **Check existing coverage** — verify the pattern is not already handled by `match.pd` or existing passes.
-3. **Study similar passes** — read their GCCWiki pages (`wiki/passes/`) and source files.
-4. **Research how to write GIMPLE passes** — GCCWiki: `wiki/techniques/gsi-iteration.md`, `wiki/techniques/ssa-update.md`, `wiki/components/passes.md`.
+3. **Study similar passes** — use GCCWiki to find and read relevant pass pages.
+4. **Research how to write passes at this IR level** — use GCCWiki (start at `index.md`).
 5. **Write `docs/draft.md`** — design, implementation plan, open questions.
 6. Run `/humanize:gen-plan`.
 
 ## Verification
 
-Follow tiered verification (see AGENTS.md for details):
-- **Quick** (every change): compile single file + run + check dump
-- **Standard** (when stable): relevant testsuite subset
-- **Full** (final only): bootstrap + full testsuite + aarch64 smoke test
+Follow tiered verification (see AGENTS.md):
+- **Quick** (every change): compile + run + check dump
+- **Standard** (when stable): testsuite subset
+- **Full** (final only): bootstrap + full testsuite + aarch64 smoke
 
-Record measurements in `benchmark.csv` and patches in `patch-log.jsonl`.
+Record in `benchmark.csv` and `patch-log.jsonl`.
