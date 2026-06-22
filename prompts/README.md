@@ -35,16 +35,21 @@ Note: **Pass insertion position is NOT specified by the user.** The Agent determ
 - GCCWiki usage requirements
 - Record-keeping requirements (`benchmark.csv`, `patch-log.jsonl`)
 
-## Common Workflow (Codex)
+- Tiered verification strategy (Quick → Standard → Full)
+- `docs/draft.md` structure template
+- GCCWiki usage requirements
+- Humanize command flow (`/humanize:gen-plan` → `/humanize:start-rlcr-loop`)
+- Record-keeping requirements (`benchmark.csv`, `patch-log.jsonl`)
+
+## Common Workflow
 
 1. Start from a fresh GCC source checkout.
 2. **Customize the prompt**: replace example seed with your actual task.
 3. Paste the customized prompt into the Codex session.
 4. Agent researches (using GCCWiki), writes `docs/draft.md`.
-5. Agent implements following the plan, verifying at each tier.
-6. User may run `codex review --uncommitted` for independent code review.
-7. Agent fixes issues found in review.
-8. Record patches in `patch-log.jsonl`, compile times in `benchmark.csv`.
+5. User runs `/humanize:gen-plan` to generate detailed plan.
+6. User runs `/humanize:start-rlcr-loop` to start implementation + Codex review.
+7. Record patches in `patch-log.jsonl`, compile times in `benchmark.csv`.
 
 ## Pass Development: Why Only One Main Prompt
 

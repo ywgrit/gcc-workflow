@@ -22,13 +22,13 @@ This repository is the GCC Workflow Agents prompt and workflow release for autom
 5. **Determine the pass insertion position** using the anchor-pass GIMPLE matching methodology. Use `gcc-analysis-skill`: `reference/06-pass-insertion.md`. Do NOT hardcode a position.
 6. Study existing similar passes in the GCC source tree for patterns and idioms.
 7. Use GCCWiki for research on GIMPLE, RTL, IPA, pass manager, target hooks, and GCC coding conventions.
-8. **Write the implementation plan** to `docs/draft.md` in the active workspace BEFORE implementing. Structure it with Design, Implementation Plan, and Open Questions sections.
-9. **Implement the pass** following the plan. After each change, run Quick tier verification: compile single file + run + check dump output.
-10. **Self-review**: after implementation, run relevant testsuite subsets. If the user requests, they will run `codex review` for independent review. Fix any issues found.
-11. **Must follow tiered verification**: Quick tier (single file compile+run, 30s) after every change → Standard tier (testsuite subset, 10-30min) when stable → Full tier (bootstrap + full testsuite, 2-4h) only for final validation.
-12. Record every candidate patch in `patch-log.jsonl` with parent links as a DAG.
-13. Record compile-time measurements in `benchmark.csv`.
-14. If compile-time overhead exceeds 5% of total compilation time and the user wants to optimize, use `prompts/gcc-pass-dev/optimize.md`.
+8. **Write the implementation plan** to `docs/draft.md` in the active workspace BEFORE implementing.
+9. **User runs `/humanize:gen-plan`** to convert the draft into a detailed implementation plan.
+10. **User runs `/humanize:start-rlcr-loop`** to start the implementation and Codex review loop.
+    - **Must follow tiered verification**: Quick tier (single file compile+run, 30s) after every change → Standard tier (testsuite subset, 10-30min) when stable → Full tier (bootstrap + full testsuite, 2-4h) only for final validation.
+11. Record every candidate patch in `patch-log.jsonl` with parent links as a DAG.
+12. Record compile-time measurements in `benchmark.csv`.
+13. If compile-time overhead exceeds 5% of total compilation time and the user wants to optimize, use `prompts/gcc-pass-dev/optimize.md`.
 
 ### For GCC Bug Fixing
 
@@ -56,25 +56,27 @@ This repository is the GCC Workflow Agents prompt and workflow release for autom
 
 15. Use `prompts/gcc-bug-fix/upstream.md`.
 
+## Humanize Integration
+
+This workflow depends on the Humanize plugin for plan generation and RLCR loop orchestration:
+
+- `/humanize:gen-idea` — (optional) generate initial idea draft from loose thoughts
+- `/humanize:gen-plan` — convert `docs/draft.md` into a detailed implementation plan
+- `/humanize:refine-plan` — (optional) refine an annotated plan before implementation
+- `/humanize:start-rlcr-loop` — start the implementation and Codex review loop
+- `/humanize:ask-codex` — consult Codex as an independent expert for analysis tasks
+
+**User invokes these commands; the agent does NOT invoke them autonomously.**
+
 ## Skills
 
-Skills are in `skills/` and provide domain knowledge. Codex loads them based on `SKILL.md` frontmatter when the conversation context matches.
+Skills are in `skills/` and provide domain knowledge.
 
 | Skill | Purpose |
 |-------|---------|
 | **GCCWiki** (`skills/GCCWiki/`) | GCC internals: GIMPLE, RTL, IPA, pass manager, internal APIs, coding conventions |
 | **gcc-analysis-skill** (`skills/gcc-analysis-skill/`) | Compilation profiling: `-ftime-report`, dump files, perf, pass insertion, diagnosis playbook |
 | **creduce-skill** (`skills/creduce-skill/`) | Test case reduction: C-Reduce/CVise workflows, interestingness templates |
-
-## Review
-
-For independent code review, the user may run:
-
-```bash
-codex review --uncommitted
-```
-
-When review feedback is provided, address each finding and re-verify.
 
 ## Target
 

@@ -142,4 +142,4 @@ Structure the draft as:
 ## Open Questions
 ```
 
-The draft serves as the implementation blueprint. Proceed to implement following the draft, verifying at each tier before advancing.
+Prepare to run `/humanize:gen-plan` on that draft to generate the detailed implementation plan.
