@@ -15,29 +15,31 @@ GCC Workflow Agents — automated GCC pass development and bug fixing. Runtime: 
 
 ### Pass Development
 
-1. Create a fresh GCC source checkout per task.
-2. Read the task prompt under `prompts/gcc-pass-dev/`.
-3. Use GCCWiki for research on GIMPLE, RTL, IPA, pass manager, and GCC coding conventions.
-4. Use gcc-analysis-skill for determining pass insertion position and analyzing compilation performance.
-5. Determine the pass insertion position — never hardcode. Verify with dump file comparison.
-6. Study existing similar passes in the GCC source tree for patterns and idioms.
-7. Draft the implementation plan in `docs/draft.md` inside the active workspace.
-8. Implement the pass following the plan. Verify at each tier (Quick → Standard → Full).
-9. Record every candidate patch in `patch-log.jsonl` with parent links.
-10. Record compile-time measurements in `benchmark.csv`.
-11. If compile-time overhead exceeds 5%, use `prompts/gcc-pass-dev/optimize.md`.
+When the user asks to develop a GCC pass:
+
+1. Read the prompt at `~/gcc-workflow-agents/prompts/gcc-pass-dev/main.md` — it defines the task structure and standards.
+2. Create a fresh GCC source checkout per task.
+3. Use GCCWiki for research on GIMPLE, RTL, IPA, pass manager, and conventions.
+4. Use gcc-analysis-skill for determining pass insertion position and performance analysis.
+5. Determine the insertion position — never hardcode. Verify with dump comparison.
+6. Study existing similar passes in the GCC source tree.
+7. Draft the implementation plan in `docs/draft.md`.
+8. Implement following the plan. Verify at each tier (Quick → Standard → Full).
+9. Record every patch in `patch-log.jsonl`, compile times in `benchmark.csv`.
+10. If overhead exceeds 5%, use `~/gcc-workflow-agents/prompts/gcc-pass-dev/optimize.md`.
 
 ### Bug Fixing
 
-1. Create a fresh GCC source checkout per task.
-2. Read the task prompt under `prompts/gcc-bug-fix/triage.md`.
+When the user asks to fix a GCC bug:
+
+1. Read the prompt at `~/gcc-workflow-agents/prompts/gcc-bug-fix/triage.md`.
+2. Create a fresh GCC source checkout.
 3. Reproduce the bug. Validate the test oracle.
 4. Identify the triggering pass. Create a minimal reproducer.
-5. Analyze the root cause using GDB, dump files, and source inspection.
-6. Write the diagnosis report to `docs/triage.md`. Do NOT modify code in this phase.
-7. Read `prompts/gcc-bug-fix/fix.md`. Develop and test the fix.
-8. Record every attempt in `patch-log.jsonl`. Verify via tiered testing.
-9. For upstream preparation, use `prompts/gcc-bug-fix/upstream.md`.
+5. Analyze the root cause. Write `docs/triage.md`. Do NOT modify code yet.
+6. Read `~/gcc-workflow-agents/prompts/gcc-bug-fix/fix.md`. Develop the fix.
+7. Record every attempt in `patch-log.jsonl`. Verify via tiered testing.
+8. For upstream prep, read `~/gcc-workflow-agents/prompts/gcc-bug-fix/upstream.md`.
 
 ## Skills
 

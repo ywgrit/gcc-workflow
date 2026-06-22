@@ -2,16 +2,13 @@
 
 Implement a fix based on `docs/triage.md`.
 
-## Context
+## Workflow
 
-Read `docs/triage.md` for root cause and minimal reproducer.
-
-## Steps
-
-1. **Design the fix** — minimal, defensive, edge cases covered.
-2. **Implement** — follow GCC conventions (see GCCWiki conventions).
-3. **Verify** — tiered: Quick → Standard → Full.
-4. **Record** — every attempt in `patch-log.jsonl`.
+1. **Read** `docs/triage.md` for root cause and minimal reproducer.
+2. **Design the fix** — minimal, defensive, edge cases covered.
+3. **Implement** — follow GCC conventions (see GCCWiki).
+4. **Verify** — tiered: Quick → Standard → Full.
+5. **Record** — every attempt in `patch-log.jsonl`.
 
 ## Acceptance
 
@@ -20,4 +17,4 @@ Read `docs/triage.md` for root cause and minimal reproducer.
 - [ ] Bootstrap + full testsuite pass
 - [ ] No new warnings
 
-After verification, use `upstream.md` for patch prep.
+After verification, use `upstream.md`.

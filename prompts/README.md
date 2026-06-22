@@ -41,15 +41,25 @@ Note: **Pass insertion position is NOT specified by the user.** The Agent determ
 - Humanize command flow (`/humanize:gen-plan` → `/humanize:start-rlcr-loop`)
 - Record-keeping requirements (`benchmark.csv`, `patch-log.jsonl`)
 
-## Common Workflow
+## How Prompts Are Used
 
-1. Start from a fresh GCC source checkout.
-2. **Customize the prompt**: replace example seed with your actual task.
-3. Paste the customized prompt into the Codex session.
-4. Agent researches (using GCCWiki), writes `docs/draft.md`.
-5. User runs `/humanize:gen-plan` to generate detailed plan.
-6. User runs `/humanize:start-rlcr-loop` to start implementation + Codex review.
-7. Record patches in `patch-log.jsonl`, compile times in `benchmark.csv`.
+Prompts are NOT pasted by the user. The Agent reads them directly:
+
+1. User starts a Codex session in the GCC workspace and says: "I want to develop a pass that folds x*2 to x+x"
+2. Agent reads `~/gcc-workflow-agents/prompts/gcc-pass-dev/main.md` to get the task structure
+3. Agent combines the prompt structure with the user's specific requirements
+4. Agent researches → writes draft → implements → verifies → records
+
+The user does NOT need to edit prompt files or copy-paste anything. The prompts provide the structural template; the user provides the task-specific content conversationally.
+
+## Humanize Integration (User-Facing)
+
+Humanize is an optional orchestration layer:
+
+- `/humanize:gen-plan` — convert `docs/draft.md` into detailed plan
+- `/humanize:start-rlcr-loop` — start implementation + Codex review loop
+
+User may invoke these to add structure, but the Agent does NOT invoke them.
 
 ## Pass Development: Why Only One Main Prompt
 
