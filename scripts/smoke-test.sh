@@ -58,15 +58,12 @@ check "find_first_divergence.sh" bash -n "$H/find_first_divergence.sh"
 
 check "verify-records.py" python3 -m py_compile "$ROOT/scripts/verify-records.py"
 
-# ── Prompt files ─────────────────────────────────────────
+# ── Prompt philosophy ───────────────────────────────────
 echo ""
-echo "── Prompt Files ──"
+echo "── Design ──"
 
-for f in prompts/gcc-pass-dev/main.md prompts/gcc-pass-dev/optimize.md \
-         prompts/gcc-bug-fix/triage.md prompts/gcc-bug-fix/fix.md \
-         prompts/gcc-bug-fix/upstream.md; do
-    check "$f" test -s "$ROOT/$f"
-done
+check "prompts/README.md" test -s "$ROOT/prompts/README.md"
+check "docs/testing-guide.md" test -s "$ROOT/docs/testing-guide.md"
 
 # ── AGENTS.md ────────────────────────────────────────────
 echo ""
