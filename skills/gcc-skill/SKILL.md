@@ -1,43 +1,80 @@
 ---
 name: gcc-skill
-description: Use when developing GCC passes, fixing GCC bugs, analyzing compilation performance, determining pass insertion position, comparing GIMPLE dumps, or diagnosing compile-time issues. Covers pass development methodology, bug fixing workflow, performance analysis, and GIMPLE equivalence verification.
-argument-hint: "[natural-language-question]"
-allowed-tools: "Bash Read Grep Glob"
+description: Use when designing or implementing GCC passes, fixing GCC bugs, selecting pass insertion points, comparing GIMPLE dumps, diagnosing pass interactions, measuring compile-time cost, preparing Humanize gen-plan handoff from draft or triage, or auditing GCC evidence retention.
 ---
 
 # gcc-skill — GCC Development Skills
 
-Methodologies for GCC pass development, bug fixing, and performance analysis.
+GCC development requires evidence before implementation. Use this skill with
+`gccwiki`: GCCWiki supplies internals evidence; gcc-skill supplies the workflow
+for turning that evidence into a draft, triage note, or implementation plan.
 
-## Pass Development
+## Pass Development Flow
 
-| Task | Reference |
-|------|-----------|
-| Pass insertion position | `reference/pass-insertion.md` — anchor-pass GIMPLE matching |
-| GIMPLE equivalence | `reference/gimple-equivalence.md` — structural vs semantic |
-| Writing GIMPLE passes | GCCWiki: `wiki/techniques/gsi-iteration.md`, `wiki/techniques/ssa-update.md` |
+When designing a GCC pass:
 
-## Bug Fixing
+1. Check whether `match.pd` or an existing pass already handles the
+   transformation. Use GCCWiki pages such as `wiki/techniques/match-pd.md` and
+   relevant `wiki/passes/*.md` pages.
+2. Identify required IR form and legality checks: types, side effects,
+   volatile accesses, trapping behavior, overflow semantics, EH, aliasing, and
+   target dependence.
+3. Select pass placement with `reference/pass-insertion.md`. Never hardcode a
+   position from intuition. Use anchor-pass GIMPLE matching when a
+   source-modified reference exists; otherwise document candidate positions,
+   required information, and downstream consumers.
+4. Document the SSA maintenance strategy with the GCCWiki SSA references. Keep
+   the draft at the design level unless the local evidence already requires a
+   specific API or TODO flag.
+5. Write `docs/draft.md`. The draft must cite GCCWiki page IDs and gcc-skill
+   references, including pass insertion evidence and test strategy.
 
-| Task | Reference |
-|------|-----------|
+## Bug-Fixing Flow
+
+When triaging a GCC bug:
+
+1. Reproduce on trunk and validate the oracle before assuming a compiler bug.
+2. Reduce or isolate the failure; use `creduce-skill` for large reproducers.
+3. Find the failing pass with dump comparison or pass disabling. Use
+   `reference/dump-analysis.md` and `helpers/find_first_divergence.sh`.
+4. Diagnose root cause with GCCWiki problem pages and
+   `reference/diagnosis-playbook.md`.
+5. Write `docs/triage.md` and stop unless the user explicitly starts a fix
+   phase.
+
+## Humanize Handoff
+
+Prepare to run `/humanize:gen-plan` on `docs/draft.md` or `docs/triage.md`.
+The generated plan is for user review before implementation.
+
+Humanize plans must keep a `GCC Evidence Pack` alive:
+
+- GCCWiki page IDs and paths read
+- gcc-skill references read
+- pass insertion or bug-isolation evidence
+- dump comparison method and helper scripts
+- Quick/Standard/Full verification gates
+
+If a generated or refined plan drops this evidence, fix the plan before asking
+the user to review or start implementation.
+
+## Reference Map
+
+| Task | Read |
+|---|---|
+| Pass insertion position | `reference/pass-insertion.md` |
 | Dump file analysis | `reference/dump-analysis.md` |
-| Finding divergences | `helpers/find_first_divergence.sh` |
-
-## Performance Analysis
-
-| Task | Reference |
-|------|-----------|
-| `-ftime-report` interpretation | `reference/ftime-report.md` |
-| Diagnosis playbook | `reference/diagnosis-playbook.md` — Signal→Cause→Fix |
-| Profiling with perf | `reference/perf-profiling.md` |
 | Pass interaction testing | `reference/pass-interaction.md` |
+| Compile-time diagnosis | `reference/diagnosis-playbook.md` |
+| `-ftime-report` interpretation | `reference/ftime-report.md` |
+| Perf profiling | `reference/perf-profiling.md` |
+| First dump divergence | `helpers/find_first_divergence.sh` |
+| GIMPLE dump equivalence | `helpers/compare_gimple_dumps.py` |
+| Compare `-ftime-report` output | `helpers/compare_ftime.py` |
 
-## Helpers
+## Common Mistakes
 
-| Script | Purpose |
-|--------|---------|
-| `helpers/extract_pass_times.py` | Sort pass times from -ftime-report |
-| `helpers/compare_ftime.py` | Before/after -ftime-report comparison |
-| `helpers/compare_gimple_dumps.py` | Structural GIMPLE equivalence check |
-| `helpers/find_first_divergence.sh` | Find first pass where dumps diverge |
+- Adding a pass without checking `match.pd` and existing passes.
+- Choosing a pass insertion point without dump evidence or candidate analysis.
+- Treating structural GIMPLE equivalence as semantic proof; still run tests.
+- Losing GCCWiki and gcc-skill evidence during Humanize plan generation.

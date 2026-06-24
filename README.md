@@ -9,8 +9,8 @@
 ```
 gcc-workflow-agents/
 ├── skills/                    ← 领域知识（Agent 的知识来源）
-│   ├── GCCWiki/               ← GCC 内部知识库（三层架构，60 页）
-│   ├── gcc-skill/    ← 编译性能分析 + pass 插入 + 诊断 playbook
+│   ├── gccwiki/               ← GCC 内部知识库（三层架构，61 页）
+│   ├── gcc-skill/             ← 编译性能分析 + pass 插入 + 诊断 playbook
 │   └── creduce-skill/         ← 测试用例简化
 │
 ├── scripts/                   ← 验证和构建工具
@@ -18,6 +18,7 @@ gcc-workflow-agents/
 │   ├── verify-pass.sh
 │   ├── verify-bug-fix.sh
 │   ├── verify-records.py
+│   ├── verify-workflow-task.py
 │   └── smoke-test.sh
 │
 ├── docs/                      ← 设计和使用文档
@@ -52,7 +53,18 @@ pip install pyyaml
 
 ```bash
 cd ~/hgcc && git worktree add ../hgcc-worktree master
-cd ~/hgcc-worktree && codex
+
+# 将 workflow 接入 GCC worktree
+cp ~/gcc-workflow-agents/AGENTS.md ~/hgcc-worktree/AGENTS.md
+
+# 将 skills 接入 canonical Codex 配置
+ln -sfn ~/gcc-workflow-agents/skills/gccwiki ~/.codex-config/agents/skills/gccwiki
+ln -sfn ~/gcc-workflow-agents/skills/gcc-skill ~/.codex-config/agents/skills/gcc-skill
+ln -sfn ~/gcc-workflow-agents/skills/creduce-skill ~/.codex-config/agents/skills/creduce-skill
+~/.codex-config/scripts/bootstrap.sh
+
+cd ~/hgcc-worktree
+codex
 
 # 口头描述你的需求:
 #   "我要写一个 GIMPLE pass, 把 x*2 变成 x+x"
@@ -87,7 +99,7 @@ Agent 只负责到 `docs/draft.md`。后续由用户和 humanize 驱动。
 
 | Skill | 用途 |
 |------|------|
-| **GCCWiki** | GCC 内部：GIMPLE, RTL, IPA, pass 管理器, API, 编码规范 |
+| **gccwiki** | GCC 内部：GIMPLE, RTL, IPA, pass 管理器, API, 编码规范 |
 | **gcc-skill** | Pass 开发, bug 修复, 性能分析, pass 插入, 诊断 playbook |
 | **creduce-skill** | 测试用例简化: C-Reduce/CVise |
 

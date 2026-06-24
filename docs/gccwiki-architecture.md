@@ -13,7 +13,7 @@ GCCWiki 把这份手册重新组织为**三层结构**：原始参考 → 合成
 ## 目录结构
 
 ```
-skills/GCCWiki/
+skills/gccwiki/
 │
 ├── SKILL.md                    ← Codex 技能入口
 ├── CLAUDE.md                   ← Schema 定义 + 三层架构说明
@@ -37,7 +37,7 @@ skills/GCCWiki/
 │   ├── gccint-static-analyzer.md← Ch.28 静态分析器内部
 │   └── gccint-diagnostics.md   ← Ch.29 诊断与 UX 指南
 │
-├── wiki/                       ← Layer 2 — 合成知识页（60 个页面）
+├── wiki/                       ← Layer 2 — 合成知识页（61 个页面）
 │   ├── passes/                 ← 20 个优化 pass：ccp, vrp, dom, vect, ira...
 │   ├── techniques/             ← 10 个实现技术：gsi-iteration, ssa-update...
 │   ├── patterns/               ← 5 个诊断模式：ICE, wrong-code, bisection...
@@ -101,7 +101,7 @@ skills/GCCWiki/
 
 ### Layer 3 — queries/（为什么需要它）
 
-**缘由**: 60 个 wiki 页面散落在 6 个目录中，Agent 需要快速按"我想写 GIMPLE pass"或"我遇到了 ICE"找到正确的入口。
+**缘由**: 61 个 wiki 页面散落在 6 个目录中，Agent 需要快速按"我想写 GIMPLE pass"或"我遇到了 ICE"找到正确的入口。
 
 **做法**: `generate-indices.py` 扫描所有 wiki 页面的 frontmatter，按 type、ir_level、tags 自动分组，生成 4 个索引文件。**不可手动编辑**——每次新增/修改 wiki 页面后运行脚本重新生成。
 
@@ -115,13 +115,13 @@ skills/GCCWiki/
 
 当对话中出现 GIMPLE/RTL/IPA/pass 开发等关键词时，`SKILL.md` 自动加载。Agent 被告知按以下路线导航：
 
-| 我想... | 从这里开始 |
-|---------|-----------|
+| 我想...           | 从这里开始                                                   |
+| --------------- | ------------------------------------------------------- |
 | 写一个 GIMPLE pass | `index.md` → `queries/by-ir-level.md` → GIMPLE → pass 页 |
-| 调试 ICE | `index.md` → `queries/by-problem.md` → ice-diagnosis |
-| 学某个技术 | `index.md` → `queries/by-technique.md` → technique 页 |
-| 研究现有 pass | `index.md` → `queries/by-pass-type.md` → pass 页 |
-| 追踪到源码 | 任意 wiki 页 → `sources:` → Layer 1 |
+| 调试 ICE          | `index.md` → `queries/by-problem.md` → ice-diagnosis    |
+| 学某个技术           | `index.md` → `queries/by-technique.md` → technique 页    |
+| 研究现有 pass       | `index.md` → `queries/by-pass-type.md` → pass 页         |
+| 追踪到源码           | 任意 wiki 页 → `sources:` → Layer 1                        |
 
 ### 路径 2：Python 脚本（面向终端用户）
 
@@ -162,7 +162,7 @@ python3 scripts/grep_wiki.py "gimple_build" --only wiki
 - **受控词汇**: `data/tags.yaml` 是标签的唯一注册源，validator 拒绝未知标签
 - **置信度分级**: `verified`（手册+源码） > `source-reported`（wiki/邮件列表） > `inferred`（综合推断）
 - **交叉引用**: 每个页面通过 `sources:`（→ Layer 1）和 `related:`（→ Layer 2）形成引用网络
-- **自动校验**: `validate.py` 检查 ID 前缀、必需字段、标签合法性、YAML 语法、重复 ID
+- **自动校验**: `validate.py` 检查 ID 前缀、必需字段、标签合法性、YAML 语法、重复 ID、`sources:` 断链和 `related:` 断链
 - **自动索引**: `generate-indices.py` 从 frontmatter 生成 queries/，保持索引与页面同步
 
 ## 当前规模
@@ -170,7 +170,10 @@ python3 scripts/grep_wiki.py "gimple_build" --only wiki
 | 层级 | 文件数 | 说明 |
 |------|--------|------|
 | Layer 1 sources/ | 13 | 1 个完整手册 + 12 个专题参考 |
-| Layer 2 wiki/ | 60 | pass 20 + technique 10 + pattern 5 + convention 5 + component 16 + migration 3 |
+| Layer 2 wiki/ | 61 | pass 20 + technique 10 + pattern 5 + convention 6 + component 16 + migration 3 |
 | Layer 3 queries/ | 4 | 自动生成，按 IR/类型/问题/技术四个维度 |
 | scripts/ | 5 | query, get_page, grep_wiki, validate, generate-indices |
-| 总计 | 89 | validator 60/60 通过，零死链 |
+| data/ | 2 | 标签词表和 alias 映射 |
+| references/ | 3 | primer、schema、examples |
+| root files | 5 | README、SKILL、AGENTS、CLAUDE、index 等入口文件 |
+| 总计 | 93 | validator 61/61 通过，零死链 |

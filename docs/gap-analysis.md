@@ -297,7 +297,7 @@ gcc-workflow-agents/
 
 ### 7.1 gccint.md 重复存储
 
-`docs/gccint.md` 和 `skills/GCCWiki/sources/gccint.md` 是完全相同的文件（64,490 行，各约 3MB）。原始文件在 `docs/` 下，后来拷贝到 `sources/` 但原始文件未删除。应删除 `docs/gccint.md`。
+`docs/gccint.md` 和 `skills/gccwiki/sources/gccint.md` 是完全相同的文件（64,490 行，各约 3MB）。原始文件在 `docs/` 下，后来拷贝到 `sources/` 但原始文件未删除。应删除 `docs/gccint.md`。
 
 ### 7.2 未引用的 PNG 文件
 

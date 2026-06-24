@@ -1,23 +1,22 @@
 # Skills for GCC Workflow Agents
 
-Three domain-specific skills complement the prompt workflow.
+Three domain-specific skills support the draft-first GCC workflow.
 
 ## Skill Overview
 
 | Skill | Status | Purpose |
 |-------|--------|---------|
-| GCCWiki | **Complete** (89 files) | GCC internals: GIMPLE, RTL, IPA, pass manager, internal APIs, conventions |
-| gcc-skill | **Minimal** | Compilation profiling: `-ftime-report`, dump files, perf |
-| creduce-skill | **Minimal** | Test case reduction: C-Reduce / CVise workflows |
+| gccwiki | **Active** (93 files) | GCC internals: GIMPLE, RTL, IPA, pass manager, internal APIs, conventions |
+| gcc-skill | **Active** | Compilation profiling, pass insertion, dump comparison, perf |
+| creduce-skill | **Active** | Test case reduction: C-Reduce / CVise workflows |
 
 ## Installation
 
 ```bash
-mkdir -p skills
-
-ln -sfn "$PWD/GCCWiki" skills/GCCWiki
-ln -sfn "$PWD/gcc-skill" skills/gcc-skill
-ln -sfn "$PWD/creduce-skill" skills/creduce-skill
+ln -sfn "$PWD/gccwiki" ~/.codex-config/agents/skills/gccwiki
+ln -sfn "$PWD/gcc-skill" ~/.codex-config/agents/skills/gcc-skill
+ln -sfn "$PWD/creduce-skill" ~/.codex-config/agents/skills/creduce-skill
+~/.codex-config/scripts/bootstrap.sh
 
 # GCCWiki Python dependencies
 pip install pyyaml
@@ -30,14 +29,14 @@ Structured LLM-native knowledge base following the KernelWiki + Karpathy LLM-wik
 | Layer | Directory | Contents |
 |-------|-----------|----------|
 | Sources | `sources/` | 13 digested gccint manual references |
-| Wiki | `wiki/` | 60 cross-referenced knowledge pages |
+| Wiki | `wiki/` | 61 cross-referenced knowledge pages |
 | Queries | `queries/` | 4 auto-generated indices |
 
-**Wiki contents**: 20 passes, 10 techniques, 5 patterns, 5 conventions, 16 components, 3 migration guides.
+**Wiki contents**: 20 passes, 10 techniques, 5 patterns, 6 conventions, 16 components, 3 migration guides.
 
 **Query tools**: `scripts/query.py`, `scripts/get_page.py`, `scripts/grep_wiki.py`, `scripts/validate.py`, `scripts/generate-indices.py`.
 
-See `GCCWiki/README.md` for full documentation.
+See `gccwiki/README.md` for full documentation.
 
 ---
 
@@ -49,14 +48,16 @@ Compilation performance analysis for GCC pass development. Follows the ncu-repor
 gcc-skill/
 ├── SKILL.md                       ← Structured workflow (Profile → Diagnose → Plan)
 ├── reference/
-│   ├── 01-ftime-report.md         ← -ftime-report interpretation
-│   ├── 02-dump-files.md           ← Tree/rtl dump analysis
-│   ├── 03-perf-profiling.md       ← Profiling cc1 with perf
-│   ├── 04-diagnosis-playbook.md   ← ★ Signal → cause → fix playbook (7 patterns)
-│   └── 05-pass-interaction.md     ← Pass interaction testing
+│   ├── ftime-report.md            ← -ftime-report interpretation
+│   ├── dump-analysis.md           ← Tree/RTL dump analysis
+│   ├── perf-profiling.md          ← Profiling cc1 with perf
+│   ├── diagnosis-playbook.md      ← Signal → cause → fix playbook
+│   ├── pass-insertion.md          ← Anchor-pass GIMPLE matching
+│   └── pass-interaction.md        ← Pass interaction testing
 └── helpers/
     ├── extract_pass_times.py       ← Sort pass times from -ftime-report
     ├── compare_ftime.py            ← Compare two -ftime-report outputs
+    ├── compare_gimple_dumps.py     ← Compare normalized GIMPLE dumps
     └── find_first_divergence.sh    ← Find first pass where dumps diverge
 ```
 

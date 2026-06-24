@@ -1,8 +1,6 @@
 ---
 name: creduce-skill
 description: Use when reducing GCC test cases with C-Reduce or CVise — writing interestingness tests, choosing reduction strategies, or diagnosing why reduction stalls. Do NOT use for general C debugging or non-GCC compilers.
-argument-hint: "[natural-language-question]"
-allowed-tools: "Bash Read Grep Glob"
 ---
 
 # creduce-skill — GCC Test Case Reduction

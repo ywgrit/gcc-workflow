@@ -1,0 +1,208 @@
+# GCC Workflow Repair Plan
+
+## Goal Description
+
+修复 GCC workflow，使普通 GCC pass 开发和 bug 修复任务能够透明使用 `gccwiki` 与 `gcc-skill`。同时通过测试证明：draft 生成、Humanize gen-plan、RLCR 每一轮，以及 `gccwiki` 检索路径，都能保留或重新读取必要的 GCC 开发上下文。
+
+## Acceptance Criteria
+
+每条验收标准都包含正向测试和反向测试，便于确定性验证。
+
+- AC-1: `AGENTS.md` 只包含 GCC pass 和 bug-fix workflow 层面的指令。
+  - Positive Tests (expected to PASS):
+    - `rg "## Target|Quality Gates|update_stmt|TODO_update_ssa|benchmark.csv|aarch64" AGENTS.md` 无匹配。
+    - `AGENTS.md` 仍明确 GCC pass 和 bug-fix 工作必须使用 `gccwiki` 与 `gcc-skill`。
+    - `AGENTS.md` 仍明确 agent 需要准备 `/humanize:gen-plan`，生成的 plan 交给用户 review。
+  - Negative Tests (expected to FAIL):
+    - 重新加入 `## Target` 或 `## Quality Gates` 会被 `rg` 检查发现。
+    - 重新加入 `update_stmt()` 或 `TODO_update_ssa` 这类 API 级 SSA 指令会被 `rg` 检查发现。
+
+- AC-2: `gccwiki` 与 `gcc-skill` 的 trigger description 只描述真实 GCC 开发任务，不描述 workflow 审计手段。
+  - Positive Tests (expected to PASS):
+    - `skills/gccwiki/SKILL.md` frontmatter 包含真实 GCC 触发词，例如 GCC internals、pass development、bug triage、GIMPLE/RTL/IPA、pass manager、GCC APIs、optimization legality、dump analysis、conventions。
+    - `skills/gcc-skill/SKILL.md` frontmatter 包含真实 GCC 触发词，例如 pass insertion、dump comparison、pass interaction、compile-time diagnosis、GCC draft 或 plan development context。
+    - 两个 description 都不需要测试专用术语才能触发 skill。
+  - Negative Tests (expected to FAIL):
+    - `rg "RLCR evidence audit|evidence retention audit|workflow-debug|workflow audit" skills/gccwiki/SKILL.md skills/gcc-skill/SKILL.md` 在 frontmatter trigger 文本中命中。
+    - description 过窄，导致普通 GCC pass 任务无法触发 skill。
+
+- AC-3: `gccwiki` 能够通过自然语言查询快速定位所需 GCC internals 页面。
+  - Positive Tests (expected to PASS):
+    - `python3 -m py_compile skills/gccwiki/scripts/query.py` 成功。
+    - `python3 skills/gccwiki/scripts/validate.py` 成功。
+    - `python3 skills/gccwiki/scripts/query.py "GIMPLE statement iterator" --compact --limit 5` 第一条结果是 `technique-gsi-iteration`。
+    - `python3 skills/gccwiki/scripts/query.py "pass insertion" --compact --limit 5` 第一条结果是 `component-passes`。
+    - `python3 skills/gccwiki/scripts/query.py "x + x" --compact --limit 5` 第一条结果是 `technique-match-pd`。
+  - Negative Tests (expected to FAIL):
+    - 只搜索正文会导致 `GIMPLE statement iterator` 无结果，或把 `technique-gsi-iteration` 排在无关页面后面。
+    - 缺少 alias 会导致 `pass insertion` 找不到 `component-passes`。
+    - 缺少代数表达式 alias 会导致 `x + x` 找不到 `technique-match-pd`。
+
+- AC-4: 审计用 evidence 检查不能变成正常用户输出格式要求。
+  - Positive Tests (expected to PASS):
+    - 正常 workflow 不要求 `docs/draft.md`、`docs/triage.md` 或 Humanize plan 包含字面量 `GCC Evidence Pack` 章节。
+    - workflow 测试文档可以使用 evidence-pack 风格检查作为审计标准。
+  - Negative Tests (expected to FAIL):
+    - `AGENTS.md` 要求用户可见 draft 或 plan 包含字面量 `GCC Evidence Pack` 标题。
+    - `gccwiki` 或 `gcc-skill` description 使用审计专用术语作为正常触发条件。
+
+- AC-5: 共享 Codex skill 配置必须从 canonical 文件同步。
+  - Positive Tests (expected to PASS):
+    - `~/.codex-config/agents/skills/gccwiki` 解析到本仓库的 `skills/gccwiki`。
+    - `~/.codex-config/agents/skills/gcc-skill` 解析到本仓库的 `skills/gcc-skill`。
+    - `~/.codex-config/scripts/bootstrap.sh` 运行成功。
+    - `~/.codex/skills/gccwiki` 与 `~/.codex/skills/gcc-skill` 通过共享 skill 配置解析到正确位置。
+  - Negative Tests (expected to FAIL):
+    - 过期的 `~/.codex/skills/GCCWiki` 软链指向旧路径并被当成 active skill。
+    - 只修改 `~/.codex*` 下的软链副本，而没有修改 canonical 仓库文件。
+
+- AC-6: 单独测试 session 在没有显式提示的情况下，生成 `docs/draft.md` 时会使用 `gccwiki` 和 `gcc-skill`。
+  - Positive Tests (expected to PASS):
+    - 从真实 GCC 仓库 `~/Documents/github/compiler/gcc` 创建新的 GCC worktree。
+    - 测试任务是普通 GCC pass 或 bug-fix 任务，不提 `gccworkflow`、`gccwiki`、`gcc-skill` 或预期 evidence。
+    - 生成的 `docs/draft.md` 引用了具体 `gccwiki` 页面或路径。
+    - 生成的 `docs/draft.md` 引用了具体 `gcc-skill` reference 或方法。
+  - Negative Tests (expected to FAIL):
+    - 测试直接在 `~/Documents/github/compiler/gcc` 中运行。
+    - 测试 prompt 泄漏了预期 workflow 或 skill 名称。
+    - `docs/draft.md` 内容泛泛而谈，没有具体 GCC internals reference。
+
+- AC-7: Humanize gen-plan 必须保留 `docs/draft.md` 中的 GCC 开发依据。
+  - Positive Tests (expected to PASS):
+    - 测试 session 或操作者从 draft 运行 Humanize gen-plan。
+    - 生成的 plan 保留相关 GCC internals references、pass placement 或 bug-isolation 依据、dump strategy、testsuite basis。
+    - plan 不要求字面量审计专用 evidence-pack 章节。
+  - Negative Tests (expected to FAIL):
+    - draft 包含具体 GCC references，但生成的 plan 丢掉这些 references。
+    - plan 用泛泛的 compiler-development 描述替代 task-specific GCC evidence。
+
+- AC-8: Humanize RLCR 每一轮都必须参考相关 `gccwiki` 和 `gcc-skill` 材料。
+  - Positive Tests (expected to PASS):
+    - 每个 RLCR implementation 或 review round 都能从 transcript、log 或 output 看出，它查阅、引用或继承了相关 `gccwiki` 与 `gcc-skill` 材料。
+    - 后续 rounds 在需要 GCC internals 事实时，不只依赖记忆。
+  - Negative Tests (expected to FAIL):
+    - 某一 round 在没有读取、引用或继承相关 GCC references 的情况下执行 implementation 或 review。
+    - review round 只用泛泛的 compiler 假设来批准或拒绝 GCC 变更。
+
+- AC-9: 任何失败都必须按层诊断，并在验收前修复。
+  - Positive Tests (expected to PASS):
+    - 如果 draft 生成阶段没有携带 GCC references，修复目标是 `AGENTS.md`、`gcc-skill` 或 `gccwiki` navigation。
+    - 如果 gen-plan 丢失 references，修复目标是 gen-plan 输入要求或 plan schema guidance。
+    - 如果 plan 正确但 RLCR 丢失 references，优先修复 plan task wording；只有确认必要时才修改 Humanize prompt。
+    - 如果 `gccwiki` search 找不到目标页面，修复目标是 `query.py`、aliases、Fast Paths、query indices 或缺失 wiki content。
+    - 如果 skill 没触发，修复目标是对应 skill description，并且只能加入真实 GCC 开发触发词。
+  - Negative Tests (expected to FAIL):
+    - workflow 测试失败后没有定位失败层就接受结果。
+    - 没检查 `gccwiki` query 行为，就把 retrieval failure 误判成 Humanize failure。
+
+## Path Boundaries
+
+### Upper Bound (Maximum Acceptable Scope)
+
+实现可以更新 `AGENTS.md`、两个 GCC skills、`gccwiki` 检索脚本与 aliases、共享 skill 同步流程，以及一个可重复的 workflow 测试。它需要证明从 draft generation 到 gen-plan 再到 RLCR 的完整路径，并包含足够诊断信息用于按层修复失败。
+
+### Lower Bound (Minimum Acceptable Scope)
+
+最低可接受实现必须删除 `AGENTS.md` 中错误的 target、quality gate 和 API 级 SSA 约束；修正 skill trigger 文案；让 baseline `gccwiki` 自然语言查询返回正确 top result；并记录一个可重复 workflow 测试，能够区分 draft、gen-plan、RLCR、skill trigger 和 retrieval failure。
+
+### Allowed Choices
+
+- Can use: 现有 Codex skill 文件、`apply_patch`、shell 验证命令、`rg`、Python 脚本修改、现有 bootstrap 脚本创建的软链、独立 GCC git worktree、Humanize gen-plan/RLCR logs 或 transcripts。
+- Cannot use: 只修改 `~/.codex*` 下的软链副本、直接在 canonical GCC checkout 中测试、向测试 session 泄漏预期 workflow 的 prompt、强制用户可见输出包含 `GCC Evidence Pack`、在分层诊断指向 Humanize 之前修改 Humanize implementation。
+
+## Feasibility Hints and Suggestions
+
+### Conceptual Approach
+
+先修复正常 workflow 表面，再让 retrieval 足够确定、可测试。直接 query 验证通过后，在真实 GCC worktree 中用单独 Codex session 测试 workflow。每次失败都按层判断：draft、gen-plan、RLCR、skill trigger，或 `gccwiki` retrieval。
+
+### Relevant References
+
+- `AGENTS.md` - 本仓库 Codex session 的顶层 GCC workflow 行为。
+- `skills/gccwiki/SKILL.md` - GCC internals skill trigger 与 navigation rules。
+- `skills/gccwiki/scripts/query.py` - wiki page 自然语言检索工具。
+- `skills/gccwiki/data/aliases.yaml` - 常见 GCC task phrase 的 alias expansion。
+- `skills/gcc-skill/SKILL.md` - GCC development workflow references 与 Humanize handoff guidance。
+- `~/.codex-config/scripts/bootstrap.sh` - 共享 Codex 配置同步脚本。
+- `docs/gccworkflow-fix-plan.md` - 本 plan 的源 draft。
+
+## Dependencies and Sequence
+
+### Milestones
+
+1. Clean workflow instructions
+   - Phase A: 删除错误的 top-level target、quality gate 和 API 级 SSA 约束。
+   - Phase B: 验证 `AGENTS.md` 只保留 workflow 层面的 GCC pass 和 bug-fix 指令。
+2. Correct skill trigger and navigation behavior
+   - Phase A: 用真实 GCC 开发触发词重写 `gccwiki` 与 `gcc-skill` descriptions。
+   - Phase B: 保持正常 workflow 干净，不把 audit-only 概念写入 trigger descriptions。
+3. Make `gccwiki` retrieval fast and testable
+   - Phase A: 修改 `query.py`，让它用加权排序搜索 metadata 和 body。
+   - Phase B: 为常见 GCC pass 和 bug-fix 路径补 aliases 与 Fast Paths。
+   - Phase C: 运行 baseline query tests，并修复 miss。
+4. Sync shared skill configuration
+   - Phase A: 确认 symlink targets。
+   - Phase B: 运行 bootstrap 并检查 status。
+5. Build and run workflow test
+   - Phase A: 创建 fresh GCC worktree。
+   - Phase B: 用普通 GCC task 运行单独 Codex session。
+   - Phase C: 检查 draft、gen-plan 和 RLCR evidence use。
+6. Diagnose and repair failures
+   - Phase A: 按层分类失败。
+   - Phase B: patch 责任层。
+   - Phase C: 重跑失败测试，直到 acceptance criteria 通过。
+
+## Task Breakdown
+
+每个 task 必须包含一个 routing tag：
+- `coding`: 由 Claude 实现。
+- `analyze`: 通过 Codex 执行，即 `/humanize:ask-codex`。
+
+| Task ID | Description | Target AC | Tag (`coding`/`analyze`) | Depends On |
+|---------|-------------|-----------|----------------------------|------------|
+| task1 | 删除 `AGENTS.md` 中的 target、quality gate 和 API 级 SSA 约束，同时保留 staged GCC workflow 语言。 | AC-1 | coding | - |
+| task2 | 重写 `gccwiki` 和 `gcc-skill` trigger descriptions，使其只覆盖真实 GCC 开发任务。 | AC-2 | coding | task1 |
+| task3 | 修改 `gccwiki` query search/ranking 与 aliases，支持自然语言 GCC task lookup。 | AC-3 | coding | task2 |
+| task4 | 移除任何强制用户可见 evidence-pack 输出格式的要求，同时保留测试文档中的 audit criteria。 | AC-4 | coding | task2 |
+| task5 | 运行 `AGENTS.md`、`gccwiki`、`query.py` 的直接验证，并修复 baseline query failures。 | AC-1, AC-3, AC-4 | coding | task3, task4 |
+| task6 | 运行共享 Codex bootstrap，验证 symlink targets 和 repository status。 | AC-5 | coding | task5 |
+| task7 | 创建真实 GCC test worktree，并准备调整后的 workflow instructions 与 skill availability。 | AC-6 | coding | task6 |
+| task8 | 启动单独测试 session，给它普通 GCC task，并检查生成的 `docs/draft.md` 是否真实使用 `gccwiki` 和 `gcc-skill`。 | AC-6 | analyze | task7 |
+| task9 | 从测试 draft 生成 Humanize plan，并检查 GCC development context 是否保留。 | AC-7 | analyze | task8 |
+| task10 | 启动或检查 Humanize RLCR rounds，确认每一轮都参考相关 `gccwiki` 和 `gcc-skill` 材料。 | AC-8 | analyze | task9 |
+| task11 | 对任何失败的 acceptance criterion 按层诊断，并 patch 责任层。 | AC-9 | coding | task8, task9, task10 |
+| task12 | 重跑失败 checks，并记录最终验收结果。 | AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-9 | analyze | task11 |
+
+## Claude-Codex Deliberation
+
+### Agreements
+
+- `AGENTS.md` 应保持 workflow 层面，不应包含 target matrix、完整 quality gates 或 API 级 SSA 细节。
+- `gccwiki` 必须能从真实任务语言快速检索，而不是只依赖精确 tag。
+- audit evidence 检查适合用于测试 workflow，但不应成为强制用户可见输出格式。
+- 在检查 draft、gen-plan、plan wording、skill trigger 和 `gccwiki` retrieval 之前，不应修改 Humanize RLCR implementation。
+
+### Resolved Disagreements
+
+- Topic: Whether to include `RLCR evidence audit` in skill descriptions.
+  - Resolution: 不加入 audit-only 术语。Descriptions 应只由真实 GCC 开发任务触发。
+- Topic: Whether to require a literal `GCC Evidence Pack` section.
+  - Resolution: 正常输出不要求该章节。只在 workflow 测试中做等价检查。
+- Topic: Whether `gccwiki` lookup is a side check or core acceptance criterion.
+  - Resolution: 将快速 `gccwiki` lookup 作为硬验收标准；验收前必须诊断并修复失败。
+
+### Convergence Status
+
+- Final Status: `converged`
+
+## Pending User Decisions
+
+- None.
+
+## Implementation Notes
+
+### Code Style Requirements
+
+- 实现代码和注释不得包含 plan-specific terminology，例如 "AC-"、"Milestone"、"Step"、"Phase" 或类似 workflow markers。
+- 这些术语只用于 plan 文档，不用于最终代码。
+- 代码中使用符合领域的描述性命名。

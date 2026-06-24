@@ -63,7 +63,7 @@ python3 helpers/compare_gimple_dumps.py \
 ```
 
 If final optimized matches → position confirmed.
-If not → check pass interaction (run `reference/05-pass-interaction.md` diagnostics).
+If not → check pass interaction (run `reference/pass-interaction.md` diagnostics).
 
 ### Case B: No source-modified reference (from-scratch design)
 
@@ -107,7 +107,7 @@ Your `docs/draft.md` Pass Ordering section must include:
 ```markdown
 ### Pass Ordering
 
-**Methodology**: Anchor-pass GIMPLE matching (gcc-skill: reference/06-pass-insertion.md)
+**Methodology**: Anchor-pass GIMPLE matching (gcc-skill: reference/pass-insertion.md)
 
 **Insertion point**: Before pass_XXX (because ...)
 
@@ -127,7 +127,7 @@ Your `docs/draft.md` Pass Ordering section must include:
 |---------|---------|-----|
 | Inserted too early | Pass can't find patterns (IR not simplified yet) | Move later, after relevant simplification passes |
 | Inserted too late | Patterns already consumed by other passes | Move earlier |
-| Pass breaks later pass | Tests fail in pass after yours | Check pass interaction (reference/05) |
+| Pass breaks later pass | Tests fail in pass after yours | Check pass interaction (`reference/pass-interaction.md`) |
 | Multiple passes do the same thing | Redundant work, compile time increase | Check match.pd and existing passes first |
 | Anchor matches but semantics differ | compare_gimple_dumps.py passes but tests fail | Structural ≠ semantic — verify with testsuite |
 
@@ -136,6 +136,6 @@ Your `docs/draft.md` Pass Ordering section must include:
 - GCCWiki: `wiki/conventions/gimple-equivalence.md` — structural vs semantic equivalence
 - GCCWiki: `sources/gccint-pass-manager.md` — full pass list and pipeline order
 - GCCWiki: `wiki/components/passes.md` — pass registration and lifecycle
-- `reference/05-pass-interaction.md` — diagnosing pass conflicts
+- `reference/pass-interaction.md` — diagnosing pass conflicts
 - `helpers/find_first_divergence.sh` — automated divergence detection
 - `helpers/compare_gimple_dumps.py` — structural equivalence checker

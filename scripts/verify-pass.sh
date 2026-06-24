@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Verify a GCC pass implementation.
-# Usage: ./verify-pass.sh --gcc /path/to/gcc [--test-file FILE] [--expect-output STRING] [--dump-flag FLAG] [--dump-must-contain STRING] [--testsuite]
+# Usage: ./verify-pass.sh --gcc /path/to/gcc [--build-dir DIR] [--test-file FILE] [--expect-output STRING] [--dump-flag FLAG] [--dump-must-contain STRING] [--testsuite]
 set -euo pipefail
 
 GCC=""
+BUILD_DIR=""
 TEST_FILE=""
 EXPECT_OUTPUT=""
 DUMP_FLAG=""
@@ -18,6 +19,7 @@ Required:
   --gcc PATH             Path to the GCC binary under test
 
 Options:
+  --build-dir DIR        GCC build gcc/ directory for xgcc -B lookup
   --test-file FILE       Compile and run a single test file
   --expect-output STRING Assert that the compiled program's stdout contains STRING
   --dump-flag FLAG       GCC dump flag (e.g. -fdump-tree-canon)
@@ -30,6 +32,7 @@ EOF
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --gcc)                GCC="$2"; shift ;;
+        --build-dir)          BUILD_DIR="$2"; shift ;;
         --test-file)          TEST_FILE="$2"; shift ;;
         --expect-output)      EXPECT_OUTPUT="$2"; shift ;;
         --dump-flag)          DUMP_FLAG="$2"; shift ;;
@@ -60,6 +63,15 @@ echo "=== Verifying GCC Pass ==="
 echo "GCC: $GCC"
 "$GCC" --version 2>/dev/null | head -1 || true
 
+GCC_CMD=("$GCC")
+if [[ -n "$BUILD_DIR" ]]; then
+    if [[ ! -d "$BUILD_DIR" ]]; then
+        echo "ERROR: build dir not found: $BUILD_DIR"
+        exit 1
+    fi
+    GCC_CMD+=("-B$BUILD_DIR")
+fi
+
 pass_count=0
 fail_count=0
 
@@ -74,7 +86,7 @@ if [[ -n "$TEST_FILE" ]]; then
     echo "--- Compiling: $TEST_FILE ---"
 
     # With optimization (pass enabled)
-    if "$GCC" -O2 -c "$TEST_FILE" -o "$WORKDIR/test_O2.o" 2>"$WORKDIR/O2_compile_err"; then
+    if "${GCC_CMD[@]}" -O2 -c "$TEST_FILE" -o "$WORKDIR/test_O2.o" 2>"$WORKDIR/O2_compile_err"; then
         echo "  -O2 compile: PASS"
         pass_count=$((pass_count + 1))
     else
@@ -84,7 +96,7 @@ if [[ -n "$TEST_FILE" ]]; then
     fi
 
     # At -O0 (should always work)
-    if "$GCC" -O0 -c "$TEST_FILE" -o "$WORKDIR/test_O0.o" 2>"$WORKDIR/O0_compile_err"; then
+    if "${GCC_CMD[@]}" -O0 -c "$TEST_FILE" -o "$WORKDIR/test_O0.o" 2>"$WORKDIR/O0_compile_err"; then
         echo "  -O0 compile: PASS"
         pass_count=$((pass_count + 1))
     else
@@ -95,7 +107,7 @@ if [[ -n "$TEST_FILE" ]]; then
 
     # Link and run (only when the test file is executable; skip for compile-only tests)
     if [[ -f "$WORKDIR/test_O2.o" ]]; then
-        if "$GCC" -O2 "$WORKDIR/test_O2.o" -o "$WORKDIR/test_O2_exe" 2>"$WORKDIR/link_err"; then
+        if "${GCC_CMD[@]}" -O2 "$WORKDIR/test_O2.o" -o "$WORKDIR/test_O2_exe" 2>"$WORKDIR/link_err"; then
             set +e
             actual_output=$("$WORKDIR/test_O2_exe" 2>&1)
             runtime_exit=$?
@@ -137,16 +149,15 @@ if [[ -n "$DUMP_FLAG" && -n "$TEST_FILE" ]]; then
     if [[ -z "$DUMP_MUST_CONTAIN" ]]; then
         echo "  ERROR: --dump-must-contain is required when --dump-flag is used"
         fail_count=$((fail_count + 1))
-    elif "$GCC" -O2 "$DUMP_FLAG" -c "$TEST_FILE" -o "$WORKDIR/dump_test.o" 2>"$WORKDIR/dump_err"; then
-        # Dump files land in workdir when we compile there
-        test_basename=$(basename "$TEST_FILE" .c)
+    else
+        test_basename=$(basename "$TEST_FILE")
+        dumpbase="$WORKDIR/$test_basename"
+        if "${GCC_CMD[@]}" -O2 "$DUMP_FLAG" -dumpbase "$dumpbase" -c "$TEST_FILE" -o "$WORKDIR/dump_test.o" 2>"$WORKDIR/dump_err"; then
+        # Dump files land under WORKDIR through -dumpbase.
+        test_stem=$(basename "$TEST_FILE" .c)
         # GCC dump naming: <basename>.c.<NNN>t.<passname>
-        dump_pattern="${test_basename}.c.*t.*"
+        dump_pattern="${test_stem}.c.*t.*"
         dump_files=$(find "$WORKDIR" -name "$dump_pattern" -type f 2>/dev/null || true)
-        if [[ -z "$dump_files" ]]; then
-            # Also check CWD (older GCC puts dumps in cwd)
-            dump_files=$(find . -maxdepth 1 -name "$dump_pattern" -type f -newer "$WORKDIR/dump_test.o" 2>/dev/null || true)
-        fi
         if [[ -n "$dump_files" ]]; then
             dump_file=$(echo "$dump_files" | head -1)
             if grep -qF "$DUMP_MUST_CONTAIN" "$dump_file" 2>/dev/null; then
@@ -160,10 +171,11 @@ if [[ -n "$DUMP_FLAG" && -n "$TEST_FILE" ]]; then
             echo "  dump file not found (flag: $DUMP_FLAG, pattern: $dump_pattern)"
             fail_count=$((fail_count + 1))
         fi
-    else
+        else
         echo "  dump compilation failed"
         cat "$WORKDIR/dump_err"
         fail_count=$((fail_count + 1))
+        fi
     fi
 fi
 
@@ -171,7 +183,7 @@ fi
 if [[ -n "$TEST_FILE" ]]; then
     echo ""
     echo "--- Compile-time profile ---"
-    "$GCC" -O2 -ftime-report -c "$TEST_FILE" -o /dev/null 2>&1 | grep -E '(TOTAL|phase opt)' || true
+    "${GCC_CMD[@]}" -O2 -ftime-report -c "$TEST_FILE" -o /dev/null 2>&1 | grep -E '(TOTAL|phase opt)' || true
 fi
 
 # 4. Testsuite (optional)

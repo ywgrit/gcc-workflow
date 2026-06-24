@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Verify that a workflow task preserves GCC evidence through Humanize.
+
+This is a repository-level guard. It does not judge whether a GCC design is
+correct; it checks that the draft, generated plan, and Humanize loop artifacts
+keep using GCCWiki and gcc-skill as concrete inputs instead of drifting into a
+generic implementation plan.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+GCCWIKI = ROOT / "skills" / "gccwiki"
+
+
+DRAFT_SECTIONS = [
+    "## Design",
+    "### Pattern Recognition Strategy",
+    "### Transformation Legality Checks",
+    "### SSA Update Strategy",
+    "### Pass Ordering",
+    "## Implementation Plan",
+    "### Files to create/modify",
+    "### Key GCC APIs",
+    "### Testing Strategy",
+    "## Open Questions",
+]
+
+PLAN_SECTIONS = [
+    "## Goal Description",
+    "## Acceptance Criteria",
+    "## Positive Tests",
+    "## Negative Tests",
+    "## Path Boundaries",
+]
+
+GCC_SPECIFIC_TOPICS = {
+    "existing coverage": [r"\bmatch\.pd\b", r"\bexisting pass", r"\bexisting coverage"],
+    "legality": [r"\blegality\b", r"\bside effects?\b", r"\bvolatile\b", r"\boverflow\b"],
+    "SSA update": [r"\bSSA\b", r"\bTODO_update_ssa\b", r"\bupdate_stmt\b"],
+    "pass ordering": [r"\bpass ordering\b", r"\binsertion\b", r"\banchor pass\b"],
+    "dump evidence": [r"\bdump\b", r"\b-fdump-", r"\bcompare_gimple_dumps\.py\b"],
+    "tests": [r"\btests?\b", r"\bpositive\b", r"\bnegative\b"],
+}
+
+GCC_SKILL_PATTERNS = [
+    r"\bgcc-skill\b",
+    r"skills/gcc-skill",
+    r"reference/pass-insertion\.md",
+    r"helpers/find_first_divergence\.sh",
+    r"helpers/compare_gimple_dumps\.py",
+    r"verify-pass\.sh",
+]
+
+
+def read(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SystemExit(f"failed to read {path}: {exc}") from exc
+
+
+def load_wiki_ids() -> set[str]:
+    ids: set[str] = set()
+    for md_file in GCCWIKI.rglob("*.md"):
+        text = read(md_file)
+        match = re.search(r"^id:\s*([A-Za-z0-9_.-]+)\s*$", text, re.MULTILINE)
+        if match:
+            ids.add(match.group(1))
+    return ids
+
+
+def find_wiki_refs(text: str, wiki_ids: set[str]) -> set[str]:
+    refs = {page_id for page_id in wiki_ids if re.search(rf"(?<![A-Za-z0-9_.-]){re.escape(page_id)}(?![A-Za-z0-9_.-])", text)}
+    refs.update(re.findall(r"skills/gccwiki/(?:wiki|sources)/[A-Za-z0-9_./-]+\.md", text))
+    return refs
+
+
+def count_pattern_refs(text: str, patterns: list[str]) -> int:
+    return sum(1 for pattern in patterns if re.search(pattern, text, re.IGNORECASE))
+
+
+def has_any(text: str, patterns: list[str]) -> bool:
+    return any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
+
+
+def validate_draft(text: str, wiki_ids: set[str], errors: list[str]) -> set[str]:
+    for section in DRAFT_SECTIONS:
+        if section not in text:
+            errors.append(f"draft missing required section: {section}")
+
+    wiki_refs = find_wiki_refs(text, wiki_ids)
+    if len(wiki_refs) < 3:
+        errors.append("draft must cite at least 3 GCCWiki pages")
+
+    if count_pattern_refs(text, GCC_SKILL_PATTERNS) < 2:
+        errors.append("draft must cite at least 2 gcc-skill references or helpers")
+
+    for topic, patterns in GCC_SPECIFIC_TOPICS.items():
+        if not has_any(text, patterns):
+            errors.append(f"draft missing GCC-specific topic: {topic}")
+
+    return wiki_refs
+
+
+def validate_plan(text: str, draft_wiki_refs: set[str], wiki_ids: set[str], errors: list[str]) -> None:
+    for section in PLAN_SECTIONS:
+        if section not in text:
+            errors.append(f"plan missing required section: {section}")
+
+    if not re.search(r"\bAC-\d+\b", text):
+        errors.append("plan acceptance criteria must use AC-N identifiers")
+
+    plan_wiki_refs = find_wiki_refs(text, wiki_ids)
+    if len(plan_wiki_refs) < 2 or not (plan_wiki_refs & draft_wiki_refs):
+        errors.append("plan must carry GCCWiki evidence from the draft")
+
+    if count_pattern_refs(text, GCC_SKILL_PATTERNS) < 2:
+        errors.append("plan must carry gcc-skill evidence from the draft")
+
+    ordering_terms = [r"\bbefore implementation\b", r"\bbefore code changes\b", r"\bresearch\b", r"\bevidence\b"]
+    if not has_any(text, ordering_terms):
+        errors.append("plan must require GCC evidence before implementation")
+
+
+def validate_humanize_dir(path: Path, errors: list[str]) -> None:
+    if not path.exists():
+        errors.append(f"humanize directory does not exist: {path}")
+        return
+
+    md_files = sorted(file for file in path.rglob("*.md") if file.is_file())
+    if not md_files:
+        errors.append("humanize directory must contain markdown artifacts")
+        return
+
+    combined = "\n\n".join(read(file) for file in md_files)
+    names = {file.name for file in md_files}
+
+    if "goal-tracker.md" not in names:
+        errors.append("humanize artifacts must include goal-tracker.md")
+
+    if not re.search(r"\bGCCWiki\b|skills/gccwiki|technique-[A-Za-z0-9_.-]+|pass-[A-Za-z0-9_.-]+", combined):
+        errors.append("humanize artifacts must mention GCCWiki")
+
+    if count_pattern_refs(combined, GCC_SKILL_PATTERNS) < 2:
+        errors.append("humanize artifacts must mention gcc-skill references")
+
+    if not re.search(r"\bAC-\d+\b", combined):
+        errors.append("humanize artifacts must track AC-N acceptance criteria")
+
+    if not has_any(combined, [r"\bcompare_gimple_dumps\.py\b", r"\bfind_first_divergence\.sh\b", r"\bverify-pass\.sh\b"]):
+        errors.append("humanize artifacts must preserve GCC verification helper usage")
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--task", required=True, type=Path, help="Task description markdown")
+    parser.add_argument("--draft", required=True, type=Path, help="Generated docs/draft.md")
+    parser.add_argument("--plan", required=True, type=Path, help="Humanize generated plan.md")
+    parser.add_argument("--humanize-dir", type=Path, help="Optional .humanize directory to validate")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str]) -> int:
+    args = parse_args(argv)
+    errors: list[str] = []
+    wiki_ids = load_wiki_ids()
+
+    task_text = read(args.task)
+    draft_text = read(args.draft)
+    plan_text = read(args.plan)
+
+    if not task_text.strip():
+        errors.append("task description is empty")
+
+    draft_wiki_refs = validate_draft(draft_text, wiki_ids, errors)
+    validate_plan(plan_text, draft_wiki_refs, wiki_ids, errors)
+
+    if args.humanize_dir:
+        validate_humanize_dir(args.humanize_dir, errors)
+
+    if errors:
+        print("FAIL workflow task")
+        for error in errors:
+            print(f"- {error}")
+        return 1
+
+    print("PASS workflow task")
+    print(f"- draft GCCWiki refs: {len(draft_wiki_refs)}")
+    print(f"- draft gcc-skill refs: {count_pattern_refs(draft_text, GCC_SKILL_PATTERNS)}")
+    print(f"- plan GCCWiki refs: {len(find_wiki_refs(plan_text, wiki_ids))}")
+    if args.humanize_dir:
+        print(f"- humanize artifacts: {len(list(args.humanize_dir.rglob('*.md')))} markdown files")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

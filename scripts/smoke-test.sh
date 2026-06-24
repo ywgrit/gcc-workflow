@@ -29,7 +29,7 @@ echo ""
 # ── GCCWiki ──────────────────────────────────────────────
 echo "── GCCWiki ──"
 
-cd "$ROOT/skills/GCCWiki"
+cd "$ROOT/skills/gccwiki"
 check "validate.py"        python3 scripts/validate.py
 check "query.py"           python3 scripts/query.py --type pass --compact
 check "get_page.py"        python3 scripts/get_page.py pass-ccp --body-only
@@ -57,6 +57,19 @@ check "compare_gimple_dumps.py"  python3 -m py_compile "$H/compare_gimple_dumps.
 check "find_first_divergence.sh" bash -n "$H/find_first_divergence.sh"
 
 check "verify-records.py" python3 -m py_compile "$ROOT/scripts/verify-records.py"
+check "verify-workflow-task.py" python3 -m py_compile "$ROOT/scripts/verify-workflow-task.py"
+
+# ── Regression tests ────────────────────────────────────
+echo ""
+echo "── Regression Tests ──"
+
+cd "$ROOT"
+check "workflow quality" python3 -m unittest tests/test_workflow_quality.py
+check "workflow task fixture" python3 scripts/verify-workflow-task.py \
+    --task tests/fixtures/workflow-task/gimple-mul2/task.md \
+    --draft tests/fixtures/workflow-task/gimple-mul2/draft.good.md \
+    --plan tests/fixtures/workflow-task/gimple-mul2/plan.good.md \
+    --humanize-dir tests/fixtures/workflow-task/gimple-mul2/.humanize
 
 # ── Docs ────────────────────────────────────────────────
 echo ""
@@ -76,7 +89,7 @@ check ".gitignore"     test -s "$ROOT/.gitignore"
 echo ""
 echo "── Skill AGENTS.md ──"
 
-for skill in GCCWiki gcc-skill creduce-skill; do
+for skill in gccwiki gcc-skill creduce-skill; do
     check "skills/$skill/AGENTS.md" test -s "$ROOT/skills/$skill/AGENTS.md"
 done
 

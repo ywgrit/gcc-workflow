@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Verify a GCC bug fix.
-# Usage: ./verify-bug-fix.sh --gcc /path/to/gcc --test minimal.c [--testsuite]
+# Usage: ./verify-bug-fix.sh --gcc /path/to/gcc --test minimal.c [--build-dir DIR] [--testsuite]
 set -euo pipefail
 
 GCC=""
+BUILD_DIR=""
 TEST_FILE=""
 RUN_TESTSUITE=false
 EXPECT_OUTPUT=""
@@ -17,6 +18,7 @@ Required:
   --test FILE    The minimal test case
 
 Options:
+  --build-dir DIR        GCC build gcc/ directory for xgcc -B lookup
   --expect-output STRING  Assert the compiled program's stdout contains STRING
   --testsuite    Run full testsuite regression check
   -h, --help     Show this help
@@ -26,6 +28,7 @@ EOF
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --gcc)             GCC="$2"; shift ;;
+        --build-dir)       BUILD_DIR="$2"; shift ;;
         --test)            TEST_FILE="$2"; shift ;;
         --expect-output)   EXPECT_OUTPUT="$2"; shift ;;
         --testsuite)       RUN_TESTSUITE=true ;;
@@ -66,6 +69,15 @@ echo "GCC: $GCC"
 echo "Test: $TEST_FILE"
 "$GCC" --version 2>/dev/null | head -1 || true
 
+GCC_CMD=("$GCC")
+if [[ -n "$BUILD_DIR" ]]; then
+    if [[ ! -d "$BUILD_DIR" ]]; then
+        echo "ERROR: build dir not found: $BUILD_DIR"
+        exit 1
+    fi
+    GCC_CMD+=("-B$BUILD_DIR")
+fi
+
 pass_count=0
 fail_count=0
 
@@ -74,7 +86,7 @@ echo ""
 echo "--- Bug Fix Check ---"
 
 # Compile the minimal test case at -O2
-if "$GCC" -O2 -c "$TEST_FILE" -o "$WORKDIR/bug_O2.o" 2>"$WORKDIR/O2_log"; then
+if "${GCC_CMD[@]}" -O2 -c "$TEST_FILE" -o "$WORKDIR/bug_O2.o" 2>"$WORKDIR/O2_log"; then
     echo "  compile (-O2): OK"
     pass_count=$((pass_count + 1))
 else
@@ -88,7 +100,7 @@ else
 fi
 
 # Also compile at -O0
-if "$GCC" -O0 -c "$TEST_FILE" -o "$WORKDIR/bug_O0.o" 2>/dev/null; then
+if "${GCC_CMD[@]}" -O0 -c "$TEST_FILE" -o "$WORKDIR/bug_O0.o" 2>/dev/null; then
     echo "  compile (-O0): OK"
     pass_count=$((pass_count + 1))
 else
@@ -98,7 +110,7 @@ fi
 
 # 2. Runtime check (for wrong-code bugs)
 if [[ -f "$WORKDIR/bug_O2.o" ]]; then
-    if "$GCC" -O2 "$WORKDIR/bug_O2.o" -o "$WORKDIR/bug_O2_exe" 2>"$WORKDIR/link_err"; then
+    if "${GCC_CMD[@]}" -O2 "$WORKDIR/bug_O2.o" -o "$WORKDIR/bug_O2_exe" 2>"$WORKDIR/link_err"; then
         set +e
         actual_output=$("$WORKDIR/bug_O2_exe" 2>&1)
         runtime_exit=$?
@@ -123,7 +135,7 @@ if [[ -f "$WORKDIR/bug_O2.o" ]]; then
 
         # Re-validate test oracle: compare -O2 vs -O0 output and exit status
         if [[ -f "$WORKDIR/bug_O0.o" ]]; then
-            "$GCC" -O0 "$WORKDIR/bug_O0.o" -o "$WORKDIR/bug_O0_exe" 2>/dev/null || true
+            "${GCC_CMD[@]}" -O0 "$WORKDIR/bug_O0.o" -o "$WORKDIR/bug_O0_exe" 2>/dev/null || true
             if [[ -x "$WORKDIR/bug_O0_exe" ]]; then
                 set +e
                 o0_output=$("$WORKDIR/bug_O0_exe" 2>&1)

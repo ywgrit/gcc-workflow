@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""Regression checks for workflow documentation and GCCWiki integrity."""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[1]
+GCCWIKI = ROOT / "skills" / "gccwiki"
+SKILLS = {
+    "gccwiki": ROOT / "skills" / "gccwiki",
+    "gcc-skill": ROOT / "skills" / "gcc-skill",
+    "creduce-skill": ROOT / "skills" / "creduce-skill",
+}
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+class WorkflowQualityTests(unittest.TestCase):
+    def test_operational_docs_do_not_reference_prompt_templates(self) -> None:
+        docs = [
+            ROOT / "README.md",
+            ROOT / "docs" / "README.md",
+            ROOT / "docs" / "usage-guide.md",
+            ROOT / "docs" / "testing-guide.md",
+            ROOT / "docs" / "workflow-design.md",
+        ]
+        offenders: list[str] = []
+        for path in docs:
+            text = read(path)
+            if re.search(r"prompts/|main\.md|optimize\.md|diagnose\.md|upstream\.md", text):
+                offenders.append(str(path.relative_to(ROOT)))
+
+        self.assertEqual([], offenders)
+
+    def test_operational_docs_describe_canonical_skill_installation(self) -> None:
+        docs = [
+            ROOT / "README.md",
+            ROOT / "docs" / "usage-guide.md",
+        ]
+
+        for path in docs:
+            text = read(path)
+            self.assertIn(".codex-config/agents/skills", text, path)
+            self.assertIn(".codex-config/scripts/bootstrap.sh", text, path)
+            self.assertNotIn("bootstrap-workflow.sh", text, path)
+            self.assertNotIn("~/.codex/skills", text, path)
+
+    def test_skill_entrypoints_have_valid_trigger_metadata(self) -> None:
+        for name, skill_root in SKILLS.items():
+            text = read(skill_root / "SKILL.md")
+            match = re.match(r"^---\s*\n(.*?)\n---", text, re.DOTALL)
+            self.assertIsNotNone(match, name)
+
+            frontmatter = yaml.safe_load(match.group(1)) or {}
+            self.assertEqual({"name", "description"}, set(frontmatter), name)
+            self.assertEqual(name, frontmatter["name"])
+            self.assertRegex(frontmatter["name"], r"^[a-z0-9-]+$")
+            self.assertTrue(frontmatter["description"].startswith("Use when"), name)
+            self.assertLessEqual(
+                len(frontmatter["description"]),
+                500,
+                f"{name} description should stay trigger-focused",
+            )
+
+    def test_skill_entrypoints_navigate_to_existing_files(self) -> None:
+        prefixes_by_skill = {
+            "gccwiki": ("index.md", "queries/", "references/", "wiki/", "sources/"),
+            "gcc-skill": ("reference/", "helpers/"),
+            "creduce-skill": ("templates/", "gcc-specific/"),
+        }
+        missing: list[str] = []
+
+        for name, skill_root in SKILLS.items():
+            text = read(skill_root / "SKILL.md")
+            refs = re.findall(r"`([^`]+)`", text)
+            for ref in refs:
+                if ref == "index.md" or ref.startswith(prefixes_by_skill[name]):
+                    if not (skill_root / ref).exists():
+                        missing.append(f"{name}: {ref}")
+
+        self.assertEqual([], missing)
+
+    def test_gccwiki_skill_mentions_only_existing_page_ids(self) -> None:
+        all_ids = self.gccwiki_ids()
+        text = read(GCCWIKI / "SKILL.md")
+        cited_ids = set(
+            re.findall(
+                r"`((?:pass|technique|component|convention|pattern|migration)-[A-Za-z0-9_.-]+)`",
+                text,
+            )
+        )
+
+        self.assertIn("technique-gsi-iteration", cited_ids)
+        self.assertTrue(cited_ids)
+        self.assertEqual(set(), cited_ids - all_ids)
+
+    def test_verify_pass_supports_build_dir_and_dump_dir(self) -> None:
+        script = read(ROOT / "scripts" / "verify-pass.sh")
+
+        self.assertIn("--build-dir DIR", script)
+        self.assertIn("-B$BUILD_DIR", script)
+        self.assertIn("-dumpbase", script)
+
+    def test_verify_bug_fix_supports_build_dir(self) -> None:
+        script = read(ROOT / "scripts" / "verify-bug-fix.sh")
+
+        self.assertIn("--build-dir DIR", script)
+        self.assertIn("-B$BUILD_DIR", script)
+
+    def test_gcc_skill_references_existing_files(self) -> None:
+        skill_root = ROOT / "skills" / "gcc-skill"
+        missing: list[str] = []
+        for md_file in skill_root.rglob("*.md"):
+            text = read(md_file)
+            refs = re.findall(r"`((?:reference|helpers)/[^`]+)`", text)
+            for ref in refs:
+                if not (skill_root / ref).exists():
+                    missing.append(f"{md_file.relative_to(skill_root)} -> {ref}")
+
+        self.assertEqual([], missing)
+
+    def test_gccwiki_validate_rejects_dead_references(self) -> None:
+        result = subprocess.run(
+            [sys.executable, "scripts/validate.py"],
+            cwd=GCCWIKI,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_gccwiki_follow_sources_finds_gsi_sources(self) -> None:
+        result = subprocess.run(
+            [sys.executable, "scripts/get_page.py", "technique-gsi-iteration", "--follow-sources"],
+            cwd=GCCWIKI,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("Source not found", result.stdout)
+
+    def test_gccwiki_get_page_formats_metadata_on_separate_lines(self) -> None:
+        result = subprocess.run(
+            [sys.executable, "scripts/get_page.py", "technique-gsi-iteration"],
+            cwd=GCCWIKI,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("# GIMPLE Statement Iteration Patterns\nid: technique-gsi-iteration", result.stdout)
+
+    def test_gccwiki_query_uses_aliases(self) -> None:
+        result = subprocess.run(
+            [sys.executable, "scripts/query.py", "gimple_stmt_iterator", "--compact"],
+            cwd=GCCWIKI,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("technique-gsi-iteration", result.stdout)
+
+    def test_gsi_replace_description_matches_gccint_signature(self) -> None:
+        page = read(GCCWIKI / "wiki" / "techniques" / "gsi-iteration.md")
+        source = read(GCCWIKI / "sources" / "gccint-gimple.md")
+        gccint = read(GCCWIKI / "sources" / "gccint.md")
+        start = gccint.index("void gsi_replace")
+        excerpt = gccint[start : start + 500]
+
+        self.assertIn("void gsi_replace", excerpt)
+        self.assertIn("update_eh_info", excerpt.lower())
+        for text in (page, source):
+            self.assertNotIn("return value is a new iterator", text)
+            self.assertNotIn("return new iterator position", text)
+            self.assertNotIn("true = update SSA", text)
+            self.assertNotIn("true = release SSA operands", text)
+            self.assertNotIn("true = release operands", text)
+            self.assertIn("true = move EH information", text)
+
+    def gccwiki_ids(self) -> set[str]:
+        all_ids: set[str] = set()
+        for md_file in GCCWIKI.rglob("*.md"):
+            text = read(md_file)
+            match = re.match(r"^---\s*\n(.*?)\n---", text, re.DOTALL)
+            if not match:
+                continue
+            frontmatter = yaml.safe_load(match.group(1)) or {}
+            page_id = frontmatter.get("id")
+            if page_id:
+                all_ids.add(page_id)
+        return all_ids
+
+    def test_all_wiki_related_and_source_ids_resolve(self) -> None:
+        all_ids = self.gccwiki_ids()
+
+        missing: list[str] = []
+        for md_file in (GCCWIKI / "wiki").rglob("*.md"):
+            text = read(md_file)
+            match = re.match(r"^---\s*\n(.*?)\n---", text, re.DOTALL)
+            self.assertIsNotNone(match, md_file)
+            frontmatter = yaml.safe_load(match.group(1)) or {}
+            for field in ("sources", "related"):
+                for ref_id in frontmatter.get(field, []) or []:
+                    if ref_id not in all_ids:
+                        missing.append(f"{md_file.relative_to(GCCWIKI)} {field}:{ref_id}")
+
+        self.assertEqual([], missing)
+
+    def test_workflow_task_fixture_passes(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        result = subprocess.run(
+            [
+                sys.executable,
+                "scripts/verify-workflow-task.py",
+                "--task",
+                str(fixture / "task.md"),
+                "--draft",
+                str(fixture / "draft.good.md"),
+                "--plan",
+                str(fixture / "plan.good.md"),
+                "--humanize-dir",
+                str(fixture / ".humanize"),
+            ],
+            cwd=ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("PASS workflow task", result.stdout)
+
+    def test_workflow_task_verifier_rejects_missing_skill_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            task = tmpdir / "task.md"
+            draft = tmpdir / "draft.md"
+            plan = tmpdir / "plan.md"
+            humanize = tmpdir / ".humanize" / "rlcr" / "20260624-000000"
+            humanize.mkdir(parents=True)
+
+            task.write_text("Design a small GCC pass.\n", encoding="utf-8")
+            draft.write_text(
+                """# Draft
+
+## Design
+### Pattern Recognition Strategy
+Find x * 2.
+### Transformation Legality Checks
+Handle integer types.
+### SSA Update Strategy
+Update SSA.
+### Pass Ordering
+Run near optimization.
+## Implementation Plan
+### Files to create/modify
+gcc/tree-pass.cc
+### Key GCC APIs
+gimple_build_assign
+### Testing Strategy
+Compile a file.
+## Open Questions
+None.
+""",
+                encoding="utf-8",
+            )
+            plan.write_text(
+                """# Plan
+
+## Goal Description
+Implement the pass.
+
+## Acceptance Criteria
+- AC-1: It works.
+
+## Positive Tests
+- Compile a sample.
+
+## Negative Tests
+- Avoid bad cases.
+
+## Path Boundaries
+- GCC only.
+
+## Dependencies/Sequence
+- Implement then test.
+""",
+                encoding="utf-8",
+            )
+            (humanize / "goal-tracker.md").write_text(
+                "# Goal Tracker\n\n- Implement pass.\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(task),
+                    "--draft",
+                    str(draft),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(tmpdir / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("draft must cite at least 3 GCCWiki pages", result.stdout)
+        self.assertIn("plan must carry GCCWiki evidence", result.stdout)
+        self.assertIn("humanize artifacts must mention GCCWiki", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
