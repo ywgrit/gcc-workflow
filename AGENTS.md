@@ -37,6 +37,14 @@ prefer the active GCC trunk ref or an explicit base commit that matches the
 tested worktree. The draft and generated plan should make that review base
 visible so later RLCR review audits only the task-specific diff.
 
+If GCC evidence shows the requested pass or transformation is already handled
+by current GCC, make the no-pass/no-code conclusion a complete workflow result.
+Optional follow-ups, such as a testsuite-only patch for existing behavior, must
+be labeled non-blocking unless the user has already explicitly requested that
+follow-up. Do not let `/humanize:gen-plan` convert optional follow-ups into
+blocking user-decision tasks, acceptance criteria, or unresolved decisions; the
+default RLCR outcome should preserve the evidence and stop without a patch.
+
 ## Pass Development
 When the user asks to develop a GCC pass:
 1. **Brainstorm** — use the brainstorming skill. Explore requirements, ask clarifying questions one at a time, propose 2-3 approaches with trade-offs. Ensure these GCC-specific concerns are covered in the design:
@@ -60,6 +68,12 @@ When the user asks to develop a GCC pass:
    ### Testing Strategy
    ## Open Questions
    ```
+
+   Use `## Open Questions` only for blockers that prevent the next plan from
+   being generated. If existing GCC behavior already satisfies the request,
+   document the evidence as the final no-pass recommendation and move optional
+   follow-ups to a non-blocking section instead of asking whether to implement a
+   redundant pass.
 
 3. **Stop here.** The user reviews `docs/draft.md` and decides next steps.
 

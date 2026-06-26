@@ -362,3 +362,147 @@ The repair after this rerun adds review-base handoff guidance to `AGENTS.md`
 and `skills/gcc-skill/SKILL.md`: GCC drafts/plans should record the intended
 Humanize review base, and GCC worktrees should prefer the active trunk ref or
 an explicit base commit rather than silently defaulting to stale `master`.
+
+## No-Pass Handoff Rerun Evidence
+
+After commit `35e1975`, the outer session found one more workflow gap: when
+current GCC already handles a requested transformation, the generated draft and
+plan could still leave an optional testsuite-only follow-up as a blocking user
+decision. The repair updated `AGENTS.md` and `skills/gcc-skill/SKILL.md` so a
+no-pass/no-code conclusion is a complete workflow result, and optional
+follow-ups remain non-blocking unless the user explicitly requested them.
+
+The outer session then ran another clean real GCC worktree test:
+
+```text
+/home/wx/.config/superpowers/worktrees/gcc-workflow-agents/gcc-workflow-nopass-20260626-1
+```
+
+The worktree started from GCC trunk commit `5b0da09f0ed`. The copied workflow
+instructions were committed in the GCC worktree as:
+
+```text
+320072b4d5c chore: add gcc workflow instructions
+```
+
+A local base branch was created for the inner RLCR review scope:
+
+```text
+gcc-workflow-nopass-base-20260626-1 -> 320072b4d5c13facd0506755726313f8433a4ddc
+```
+
+Draft session:
+
+```text
+019f028b-b114-71f3-b517-f49bf950ca13
+/home/wx/.codex/sessions/2026/06/26/rollout-2026-06-26T14-08-57-019f028b-b114-71f3-b517-f49bf950ca13.jsonl
+```
+
+The prompt was again a plain scalar integer `x - 0` pass request and did not
+mention workflow, skills, draft files, Humanize, RLCR, or evidence. The fresh
+session used `gcc-skill` and `gccwiki`, inspected `match.pd`, `gimple-fold.cc`,
+`passes.def`, `fold-const.cc`, and `tree-ssa-forwprop.cc`, and generated
+`docs/draft.md`.
+
+The generated draft made the no-pass/no-code result the complete outcome:
+
+- `docs/draft.md` states that current GCC already handles scalar integer
+  `x - 0` through `gcc/match.pd:260-263`.
+- Optional testsuite-only work is under `Non-Blocking Follow-Ups`.
+- `Open Questions` is `None`.
+- The draft lists GCCWiki page IDs and gcc-skill references for any optional
+  future Humanize work.
+
+Gen-plan session:
+
+```text
+019f0290-a3c0-7253-8491-4787d4f4bd44
+/home/wx/.codex/sessions/2026/06/26/rollout-2026-06-26T14-14-21-019f0290-a3c0-7253-8491-4787d4f4bd44.jsonl
+```
+
+The test session was handed only the gen-plan command. The direct
+`humanize-gen-plan` wrapper was still not on `PATH`, so the session used the
+installed Humanize gen-plan skill flow and generated `docs/humanize-plan.md`.
+The plan retained GCCWiki/gcc-skill references and, critically, stated:
+
+- `Pending User Decisions`: `None`.
+- No GCC implementation files should be modified.
+- Testsuite-only work is optional and non-blocking.
+- Every optional future RLCR implementation or review round must re-open the
+  task-relevant GCCWiki pages and gcc-skill references.
+
+Inner RLCR session:
+
+```text
+019f0293-290e-7502-bbf0-c988b3293576
+/home/wx/.codex/sessions/2026/06/26/rollout-2026-06-26T14-17-06-019f0293-290e-7502-bbf0-c988b3293576.jsonl
+```
+
+The current session handed only this command to the test session:
+
+```bash
+export HUMANIZE_RUNTIME_ROOT="${HUMANIZE_RUNTIME_ROOT:-/home/wx/.agents/skills/humanize}"
+"$HUMANIZE_RUNTIME_ROOT/scripts/setup-rlcr-loop.sh" docs/humanize-plan.md --yolo --base-branch gcc-workflow-nopass-base-20260626-1 --max 4
+```
+
+The test session ran setup, round work, commits, and gates itself. Inner RLCR
+artifact directory:
+
+```text
+/home/wx/.config/superpowers/worktrees/gcc-workflow-agents/gcc-workflow-nopass-20260626-1/.humanize/rlcr/2026-06-26_14-17-26
+```
+
+`complete-state.md` records:
+
+```text
+base_branch: gcc-workflow-nopass-base-20260626-1
+base_commit: 320072b4d5c13facd0506755726313f8433a4ddc
+review_started: true
+```
+
+Round 0 completed the plan's three analyze tasks through Humanize
+`ask-codex.sh`:
+
+- task1 verified the no-pass/no-code conclusion and GCC evidence.
+- task2 verified testsuite-only work is optional and non-blocking.
+- task3 verified future RLCR context refresh requirements and intended review
+  base are explicit.
+
+Round 0 review correctly caught an overclaim in task2 wording: the optional
+testsuite-only follow-up is not literally absent from acceptance criteria
+because it is mentioned as a guard against making it required. Round 1 corrected
+that to a qualified PASS. The Round 1 review returned:
+
+```text
+COMPLETE
+ACs: 3/3 addressed | Forgotten items: 0 | Unjustified deferrals: 0
+```
+
+Final inner RLCR commits:
+
+```text
+2818d00396c Record RLCR no-pass verification
+3c373821e7c Qualify RLCR task2 verification
+43309f1cc5f Finalize RLCR no-pass run
+```
+
+Final result:
+
+```text
+ALLOW: stop gate passed.
+```
+
+No GCC implementation files changed in this accepted run. The diff against the
+explicit base branch contains only Humanize RLCR artifacts under `.humanize/`.
+
+Layer diagnosis for this rerun:
+
+- Draft generation: passes; it used `gccwiki` and `gcc-skill` and produced a
+  concrete no-pass/no-code draft with no blocking open questions.
+- Gen-plan: passes; it preserved GCC references and did not create a blocking
+  user decision.
+- Inner RLCR: passes; it was started by the test session, used the explicit
+  review base, completed gate review, and did not touch GCC implementation
+  files.
+- GCCWiki lookup: direct query checks still pass for pass registration, adding
+  an optimization, GIMPLE iterator, and algebraic expression lookup.

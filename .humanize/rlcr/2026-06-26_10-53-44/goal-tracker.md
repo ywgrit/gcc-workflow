@@ -143,13 +143,13 @@ RULES:
 | 0 | Initial plan | - | - |
 | 2 | Reclassified completed workflow-surface work and the real failure-finding test run; kept only unresolved proof tasks active | Round 1 and Round 2 evidence now distinguishes baseline fixes and diagnosis work from the still-missing post-fix rerun | Clarifies remaining work for AC-5, AC-8, and AC-9 without changing acceptance criteria |
 | 3 | Recorded the partial post-fix rerun, closed the stale external-note-path issue, and kept the proof tasks active until a clean rerun from current HEAD proves the new wording survives plan generation and later RLCR rounds | Round 3 evidence adds real progress after `302e4d4`, but the only generated post-fix plan still models refresh as one-time `task1`, and review can now access the notes-path symlink directly | Keeps AC-5 open for independently reviewable bootstrap execution and AC-8/AC-9 open for current-HEAD rerun proof |
+| 4 | Recorded current-HEAD proof, review-base failure, no-pass handoff repair, and accepted no-pass rerun | The first current-HEAD proof passed draft/gen-plan/per-round refresh but failed on stale `master` review base; the later no-pass rerun used an explicit base branch, avoided blocking optional follow-up decisions, and passed the inner RLCR final gate | Completes AC-5, AC-8, and AC-9 with clean real GCC worktree evidence |
 
 #### Active Tasks
 <!-- Map each task to its target Acceptance Criterion and routing tag -->
 | Task | Target AC | Status | Tag | Owner | Notes |
 |------|-----------|--------|-----|-------|-------|
-| task6: sync shared Codex skill configuration | AC-5 | in_progress | coding | claude | Symlink targets are verified and the external notes-path mirror is now reviewable, but the bootstrap execution itself is still not independently reproducible in this review environment. |
-| task12: rerun failing checks and record final result | AC-1..AC-9 | pending | analyze | codex | Run one clean GCC worktree session from current HEAD `83cad30` and verify that the newly generated plan itself states the repeated per-round preflight rule and that a later RLCR round beyond Round 0 explicitly re-opens GCCWiki and gcc-skill materials. |
+| None | - | - | - | - | All planned tasks are complete pending outer stop-gate verification. |
 
 ### Completed and Verified
 <!-- Only move tasks here after Codex verification -->
@@ -165,6 +165,8 @@ RULES:
 | AC-7 | task9: hand gen-plan command to test session and audit result | 1 | 2 | The same clean session generated and committed `docs/humanize-plan.md`, and the retained GCC evidence was verified from the produced plan and transcript. |
 | AC-8 | task10: hand inner RLCR command to test session and audit every round | 1 | 2 | The inner RLCR artifact directory exists and was audited as a failure-finding run that exposed missing per-round GCC context refresh before the Round 1 repair. |
 | AC-9 | task11: diagnose and patch any failing layer | 1 | 2 | `docs/real-gcc-worktree-test-evidence.md` diagnoses the RLCR handoff layer, and the current tree contains the corresponding context-refresh repairs in `AGENTS.md`, `skills/gcc-skill/SKILL.md`, and `skills/gccwiki/SKILL.md`. |
+| AC-5 | task6: sync shared Codex skill configuration | 4 | pending gate | `docs/evidence/bootstrap-sync-2026-06-26.txt` records bootstrap output, codex-config status, and shared skill symlink targets after the workflow skill changes. |
+| AC-1..AC-9 | task12: rerun failing checks and record final result | 4 | pending gate | `docs/real-gcc-worktree-test-evidence.md` records the accepted no-pass rerun in a real GCC worktree. Draft generation used `gccwiki`/`gcc-skill`, gen-plan preserved references with no pending user decisions, the test session started inner RLCR itself with explicit base branch `gcc-workflow-nopass-base-20260626-1`, and the inner stop gate returned `ALLOW: stop gate passed`. |
 
 ### Explicitly Deferred
 <!-- Items here require strong justification -->
@@ -175,4 +177,4 @@ RULES:
 <!-- Issues discovered during implementation -->
 | Issue | Discovered Round | Blocking AC | Resolution Path |
 |-------|-----------------|-------------|-----------------|
-| A partial post-fix rerun exists, but no clean rerun from current HEAD `83cad30` proves that newly generated plans encode repeated per-round GCC context refresh or that later RLCR rounds beyond Round 0 follow it | 3 | AC-8, AC-9 | Re-run the clean GCC worktree workflow from current HEAD, inspect the regenerated `docs/humanize-plan.md` for an explicit repeated preflight rule, then audit a later RLCR round for explicit re-opening of task-relevant GCCWiki and gcc-skill materials. |
+| None | - | - | The accepted no-pass rerun closed the remaining clean-rerun, explicit-review-base, and blocking optional-follow-up issues. |

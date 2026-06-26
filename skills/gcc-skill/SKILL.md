@@ -59,6 +59,15 @@ triage note without requiring a fixed section title:
 If a generated or refined plan drops this evidence, fix the plan before asking
 the user to review or start implementation.
 
+When the evidence shows that current GCC already handles the requested pass
+behavior, the handoff must treat the no-pass/no-code result as complete. The
+generated plan may mention optional follow-ups, such as a focused testsuite-only
+patch, but those options must not become blocking user-decision tasks,
+acceptance criteria, or unresolved decisions unless the user has explicitly
+requested that follow-up before plan generation. In unattended or `--yolo`
+Humanize runs, the default outcome is to preserve the evidence and stop without
+a patch.
+
 For Humanize RLCR implementation, the plan must include a repeated preflight
 rule, not a one-time setup task: every coding or review round must re-open the
 task-relevant GCCWiki pages and gcc-skill references before making or approving
