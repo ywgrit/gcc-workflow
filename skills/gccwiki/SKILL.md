@@ -84,4 +84,7 @@ pattern. For pass bisection, include `wiki/patterns/pass-bisection.md` and
   - gcc-skill references read
   - pass insertion or bug-isolation evidence
   - dump and testsuite strategy
+- For work that will continue in Humanize RLCR, include a concise context
+  refresh list naming the GCCWiki pages and gcc-skill references that should be
+  re-opened before later implementation or review rounds.
 - Do not answer from memory when a GCCWiki page covers the topic; read the page.

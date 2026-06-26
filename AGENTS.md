@@ -16,6 +16,16 @@ that draft to generate the detailed implementation plan. The generated plan is
 for user review; the user decides whether and when to start Humanize
 implementation.
 
+Drafts and triage notes must include enough concrete GCC context for the
+generated Humanize plan to refresh that context in every implementation or
+review round:
+- task-relevant GCCWiki page IDs and paths read;
+- gcc-skill references or helpers read;
+- the pass-placement or bug-isolation evidence gathered;
+- dump and testsuite strategy;
+- a short list of pages/references that Humanize should re-open before coding
+  or reviewing GCC internals decisions.
+
 ## Pass Development
 When the user asks to develop a GCC pass:
 1. **Brainstorm** — use the brainstorming skill. Explore requirements, ask clarifying questions one at a time, propose 2-3 approaches with trade-offs. Ensure these GCC-specific concerns are covered in the design:
@@ -32,6 +42,7 @@ When the user asks to develop a GCC pass:
 	   ### Transformation Legality Checks
 	   ### IR and Data-Flow Invariants
 	   ### Pass Ordering (with evidence from anchor-pass matching)
+	   ### GCC Context to Refresh During Humanize
 	   ## Implementation Plan
 	   ### Files to create/modify
    ### Key GCC APIs
@@ -46,7 +57,7 @@ When the user asks to develop a GCC pass:
 When the user asks to fix a GCC bug:
 1. **Triage** — reproduce on trunk. Validate oracle (confirm compiler bug, not UB). Identify failing pass via `-fdisable-*`. Create minimal reproducer (≤50 lines). Use GCCWiki patterns and creduce-skill.
 
-2. **Diagnose** — root cause analysis via GDB and dump comparison (use gcc-skill). Write `docs/triage.md`. Do NOT modify code.
+2. **Diagnose** — root cause analysis via GDB and dump comparison (use gcc-skill). Write `docs/triage.md`. Include a GCC context refresh list for the generated Humanize plan. Do NOT modify code.
 
 3. **Stop here.** The user reviews `docs/triage.md`. If they want to proceed, they'll ask you to implement the fix or start a new session for the fix phase.
 
