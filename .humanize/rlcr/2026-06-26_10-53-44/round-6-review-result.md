@@ -1,0 +1,14 @@
+- [P1] Remove committed active RLCR state before merging — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/.humanize/rlcr/2026-06-26_10-53-44/state.md:1-16
+  Committing this live `state.md` leaves the repository looking like it already has an active Humanize loop. `setup-rlcr-loop.sh` calls `find_active_loop($PROJECT_ROOT/.humanize/rlcr)` and aborts as soon as the newest loop directory contains `state.md`; in this checkout it already fails with `Error: An RLCR loop is already active`. That means anyone trying to start a new RLCR run in this repo will be blocked until they manually delete or rename these artifacts.
+
+- [P2] Don't force match.pd pages for non-GIMPLE optimization queries — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/skills/gccwiki/scripts/query.py:24-35
+  These unconditional boosts ignore the rest of the query, so any search containing `add optimization`/`new optimization` now promotes GIMPLE `match.pd` pages even when the user is explicitly asking about another IR. For example, `python3 skills/gccwiki/scripts/query.py "new optimization rtl" --compact --limit 5` now ranks `technique-match-pd` above RTL pages, whereas the base revision returned `pass-combine`/`pass-fwprop-rtl` first. That regression will misdirect users looking for RTL or IPA guidance.
+The patch introduces one workflow-blocking issue by committing an active Humanize RLCR session, and it regresses GCCWiki retrieval for RTL/IPA optimization queries by over-boosting GIMPLE match.pd pages. Those issues make the patch unsafe to merge as-is.
+
+Full review comments:
+
+- [P1] Remove committed active RLCR state before merging — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/.humanize/rlcr/2026-06-26_10-53-44/state.md:1-16
+  Committing this live `state.md` leaves the repository looking like it already has an active Humanize loop. `setup-rlcr-loop.sh` calls `find_active_loop($PROJECT_ROOT/.humanize/rlcr)` and aborts as soon as the newest loop directory contains `state.md`; in this checkout it already fails with `Error: An RLCR loop is already active`. That means anyone trying to start a new RLCR run in this repo will be blocked until they manually delete or rename these artifacts.
+
+- [P2] Don't force match.pd pages for non-GIMPLE optimization queries — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/skills/gccwiki/scripts/query.py:24-35
+  These unconditional boosts ignore the rest of the query, so any search containing `add optimization`/`new optimization` now promotes GIMPLE `match.pd` pages even when the user is explicitly asking about another IR. For example, `python3 skills/gccwiki/scripts/query.py "new optimization rtl" --compact --limit 5` now ranks `technique-match-pd` above RTL pages, whereas the base revision returned `pass-combine`/`pass-fwprop-rtl` first. That regression will misdirect users looking for RTL or IPA guidance.
