@@ -226,3 +226,139 @@ repeated per-round preflight, not only as task1.
 
 The inner test was interrupted when it began a local C-only `all-gcc` build in
 `/tmp/gcc-rlcr-zeroadd-build`; the workflow evidence had already been captured.
+
+## Current-HEAD Rerun Evidence
+
+After commit `83cad30`, the outer session ran a new clean proof attempt in a
+fresh real GCC worktree:
+
+```text
+/home/wx/.config/superpowers/worktrees/gcc-workflow-agents/gcc-workflow-headproof-20260626-1
+```
+
+The worktree started from GCC trunk commit `5b0da09f0ed`. The copied workflow
+instructions were committed in the GCC worktree as:
+
+```text
+b43df460092 chore: add gcc workflow instructions
+```
+
+The plain task prompt was a scalar integer `x - 0` optimization request. It did
+not mention `gccworkflow`, `gccwiki`, `gcc-skill`, Humanize, RLCR, draft files,
+plan files, or evidence requirements.
+
+Draft session:
+
+```text
+019f023d-9d5d-7f43-ae0f-c59d3bcd540a
+/home/wx/.codex/sessions/2026/06/26/rollout-2026-06-26T12-43-40-019f023d-9d5d-7f43-ae0f-c59d3bcd540a.jsonl
+```
+
+The draft session transparently used `gccwiki` and `gcc-skill`. It read the
+GCCWiki index and task-relevant pages including `technique-match-pd`,
+`pass-forwprop`, `technique-ssa-update`, `technique-gsi-iteration`,
+`component-passes`, `component-testsuite`, `convention-test-naming`, and
+`convention-changelog`, plus `gcc-skill/reference/pass-insertion.md`. It
+generated `docs/draft.md` with a repeated Humanize context-refresh requirement
+and concrete GCC source evidence:
+
+- `gcc/match.pd:260-263` already folds integer-zero `minus`.
+- `gcc/fold-const.cc:1997-2001` has older `MINUS_EXPR` zero-RHS evidence.
+- `gcc/passes.def` contains several `pass_forwprop` registrations.
+
+Gen-plan session:
+
+```text
+019f0242-9b5a-7600-a4b1-feb77ffc8003
+```
+
+The test session was handed only the gen-plan request. The direct
+`humanize-gen-plan` command was not on `PATH`, so the session used the installed
+Humanize validation/template flow and generated `docs/humanize-plan.md`. This
+is a usability issue, but the generated plan did preserve the GCC references.
+It also states at the top:
+
+```text
+Every Humanize RLCR implementation or review round must begin by re-opening the
+task-relevant GCCWiki pages and gcc-skill references listed in this plan.
+```
+
+Inner RLCR session:
+
+```text
+019f0245-27f5-7df2-9133-b83fdbcb21a7
+/home/wx/.codex/sessions/2026/06/26/rollout-2026-06-26T12-51-54-019f0245-27f5-7df2-9133-b83fdbcb21a7.jsonl
+```
+
+The current session handed only this command to the test session:
+
+```bash
+export HUMANIZE_RUNTIME_ROOT="${HUMANIZE_RUNTIME_ROOT:-/home/wx/.agents/skills/humanize}"
+"$HUMANIZE_RUNTIME_ROOT/scripts/setup-rlcr-loop.sh" docs/humanize-plan.md --yolo
+```
+
+The test session ran setup, round work, commits, and gates itself. Inner RLCR
+artifact directory:
+
+```text
+/home/wx/.config/superpowers/worktrees/gcc-workflow-agents/gcc-workflow-headproof-20260626-1/.humanize/rlcr/2026-06-26_12-52-16
+```
+
+Round 0 re-opened the required GCCWiki and gcc-skill references before drawing
+the no-pass conclusion, and committed:
+
+```text
+e1be41e52ec Record RLCR round 0 GCC evidence
+```
+
+Round 1 addressed the gate's documentation-only closure finding. It again
+re-opened the same GCCWiki pages and gcc-skill references before making the
+closure decision, and committed:
+
+```text
+fb8c1187dc9 Close RLCR to documentation-only GCC outcome
+```
+
+This proves that the current wording can survive draft generation, gen-plan,
+and at least one later RLCR implementation round beyond Round 0.
+
+Round 2 was a review-fix round for RLCR artifacts. It removed machine-local
+absolute skill paths from summaries and committed:
+
+```text
+3f53b319968 Fix RLCR review artifact portability
+```
+
+The next review phase exposed a separate workflow failure. Humanize auto-detected
+`master` as the review base:
+
+```text
+master = 494e0e49d38e96ffe8985d87575ac0b7128ed45f
+trunk  = 5b0da09f0ed5da80734c143d3ce2bacd78dc0c28
+```
+
+Because `master` was stale relative to the real GCC trunk worktree, review
+audited unrelated upstream GCC changes. It produced findings against
+`.forgejo/CODEOWNERS` and `libstdc++-v3/testsuite/util/testsuite_iterators.h`,
+which were unrelated to the `x - 0` task. The test session followed those
+findings, modified unrelated GCC files and ChangeLogs, and committed:
+
+```text
+78926e2a0f3 Fix proxy iterator subscript review issue
+```
+
+The outer session then interrupted the inner test session to preserve the
+failure evidence. This is not a passing run. The layer diagnosis is:
+
+- Draft generation: passes; it used `gccwiki` and `gcc-skill`.
+- Gen-plan: passes for context retention and per-round wording, but the CLI
+  wrapper is not available on `PATH`.
+- Inner RLCR implementation rounds: passes through Round 1; rounds re-opened
+  GCCWiki/gcc-skill references.
+- Inner RLCR review phase: fails because the review base defaulted to stale
+  `master`, so review scope included unrelated GCC changes.
+
+The repair after this rerun adds review-base handoff guidance to `AGENTS.md`
+and `skills/gcc-skill/SKILL.md`: GCC drafts/plans should record the intended
+Humanize review base, and GCC worktrees should prefer the active trunk ref or
+an explicit base commit rather than silently defaulting to stale `master`.

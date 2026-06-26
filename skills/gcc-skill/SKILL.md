@@ -68,6 +68,12 @@ rules must keep the refresh active for each later round. Every round summary
 should name the refreshed page IDs and reference paths. This keeps GCC
 development context current without requiring a special output section name.
 
+For GCC checkouts, include the intended Humanize review base in the handoff
+notes. Many local GCC worktrees have a stale `master` while active development
+tracks `trunk`; a wrong review base can cause RLCR review to audit unrelated
+upstream changes instead of the task diff. Prefer the active trunk ref or an
+explicit base commit matching the worktree under test.
+
 ## Reference Map
 
 | Task | Read |

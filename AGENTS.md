@@ -31,6 +31,12 @@ task. It must state that every RLCR implementation or review round starts by
 re-opening the task-relevant GCCWiki pages and gcc-skill references, and that
 each round summary names the refreshed page IDs and paths.
 
+For GCC worktrees, also record the intended Humanize review base before handoff.
+Do not let implementation review silently default to a stale local `master`;
+prefer the active GCC trunk ref or an explicit base commit that matches the
+tested worktree. The draft and generated plan should make that review base
+visible so later RLCR review audits only the task-specific diff.
+
 ## Pass Development
 When the user asks to develop a GCC pass:
 1. **Brainstorm** — use the brainstorming skill. Explore requirements, ask clarifying questions one at a time, propose 2-3 approaches with trade-offs. Ensure these GCC-specific concerns are covered in the design:
