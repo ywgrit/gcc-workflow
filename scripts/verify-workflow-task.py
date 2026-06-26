@@ -23,12 +23,15 @@ DRAFT_SECTIONS = [
     "## Design",
     "### Pattern Recognition Strategy",
     "### Transformation Legality Checks",
-    "### SSA Update Strategy",
+    "### IR and Data-Flow Invariants",
     "### Pass Ordering",
+    "### GCC Context to Refresh During Humanize",
+    "### Humanize Handoff",
     "## Implementation Plan",
     "### Files to create/modify",
     "### Key GCC APIs",
     "### Testing Strategy",
+    "## Non-Blocking Follow-Ups",
     "## Open Questions",
 ]
 
@@ -43,10 +46,10 @@ PLAN_SECTIONS = [
 GCC_SPECIFIC_TOPICS = {
     "existing coverage": [r"\bmatch\.pd\b", r"\bexisting pass", r"\bexisting coverage"],
     "legality": [r"\blegality\b", r"\bside effects?\b", r"\bvolatile\b", r"\boverflow\b"],
-    "SSA update": [r"\bSSA\b", r"\bTODO_update_ssa\b", r"\bupdate_stmt\b"],
+    "IR/data-flow": [r"\bIR\b", r"\bdata-flow\b", r"\bSSA\b", r"\bTODO_update_ssa\b", r"\bupdate_stmt\b"],
     "pass ordering": [r"\bpass ordering\b", r"\binsertion\b", r"\banchor pass\b"],
     "dump evidence": [r"\bdump\b", r"\b-fdump-", r"\bcompare_gimple_dumps\.py\b"],
-    "tests": [r"\btests?\b", r"\bpositive\b", r"\bnegative\b"],
+    "tests": [r"\btests?\b", r"\bpositive\b", r"\bnegative\b", r"\bverification\b", r"\bdump evidence\b"],
 }
 
 GCC_SKILL_PATTERNS = [
@@ -90,6 +93,44 @@ def has_any(text: str, patterns: list[str]) -> bool:
     return any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
 
 
+def is_no_pass_result(text: str) -> bool:
+    return has_any(
+        text,
+        [
+            r"\bno-pass\b",
+            r"\bno-code\b",
+            r"\bno new pass\b",
+            r"\bcurrent GCC already handles\b",
+            r"\bexisting coverage is sufficient\b",
+        ],
+    )
+
+
+def has_review_base(text: str) -> bool:
+    return has_any(
+        text,
+        [
+            r"\bbase_branch\s*[:=]\s*\S+",
+            r"\bbase_commit\s*[:=]\s*\S+",
+            r"\breview base\s*:\s*\S+",
+            r"\bbase branch\s*:\s*\S+",
+            r"\bbase commit\s*:\s*\S+",
+            r"\bcurrent worktree commit\s*:\s*\S+",
+        ],
+    )
+
+
+def has_per_round_refresh(text: str) -> bool:
+    return (
+        has_any(text, [r"\bGCCWiki\b", r"skills/gccwiki", r"technique-[A-Za-z0-9_.-]+", r"pass-[A-Za-z0-9_.-]+"])
+        and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0
+    )
+
+
+def explicitly_no_gcc_decision(text: str) -> bool:
+    return has_any(text, [r"\bno GCC internals decision\b", r"\bno GCC implementation files were modified\b"])
+
+
 def validate_draft(text: str, wiki_ids: set[str], errors: list[str]) -> set[str]:
     for section in DRAFT_SECTIONS:
         if section not in text:
@@ -128,16 +169,19 @@ def validate_plan(text: str, draft_wiki_refs: set[str], wiki_ids: set[str], erro
     if not has_any(text, ordering_terms):
         errors.append("plan must require GCC evidence before implementation")
 
+    if not has_any(text, [r"\bevery (?:Humanize )?RLCR .*round.*re-open", r"\bevery .*round.*GCCWiki.*gcc-skill"]):
+        errors.append("plan must require per-round GCC context refresh")
 
-def validate_humanize_dir(path: Path, errors: list[str]) -> None:
+
+def validate_humanize_dir(path: Path, errors: list[str]) -> str:
     if not path.exists():
         errors.append(f"humanize directory does not exist: {path}")
-        return
+        return ""
 
     md_files = sorted(file for file in path.rglob("*.md") if file.is_file())
     if not md_files:
         errors.append("humanize directory must contain markdown artifacts")
-        return
+        return ""
 
     combined = "\n\n".join(read(file) for file in md_files)
     names = {file.name for file in md_files}
@@ -154,8 +198,17 @@ def validate_humanize_dir(path: Path, errors: list[str]) -> None:
     if not re.search(r"\bAC-\d+\b", combined):
         errors.append("humanize artifacts must track AC-N acceptance criteria")
 
-    if not has_any(combined, [r"\bcompare_gimple_dumps\.py\b", r"\bfind_first_divergence\.sh\b", r"\bverify-pass\.sh\b"]):
+    if not is_no_pass_result(combined) and not has_any(combined, [r"\bcompare_gimple_dumps\.py\b", r"\bfind_first_divergence\.sh\b", r"\bverify-pass\.sh\b"]):
         errors.append("humanize artifacts must preserve GCC verification helper usage")
+
+    for summary in sorted(path.rglob("round-*-summary.md")):
+        summary_text = read(summary)
+        if not has_per_round_refresh(summary_text) and not explicitly_no_gcc_decision(summary_text):
+            errors.append(
+                f"round summary missing per-round GCC context refresh: {summary.relative_to(path)}"
+            )
+
+    return combined
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -182,8 +235,12 @@ def main(argv: list[str]) -> int:
     draft_wiki_refs = validate_draft(draft_text, wiki_ids, errors)
     validate_plan(plan_text, draft_wiki_refs, wiki_ids, errors)
 
+    humanize_text = ""
     if args.humanize_dir:
-        validate_humanize_dir(args.humanize_dir, errors)
+        humanize_text = validate_humanize_dir(args.humanize_dir, errors)
+
+    if not has_review_base("\n\n".join([draft_text, plan_text, humanize_text])):
+        errors.append("workflow must record a Humanize review base")
 
     if errors:
         print("FAIL workflow task")

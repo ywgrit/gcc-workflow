@@ -46,6 +46,10 @@ scoped to the `x * 2` to `x + x` GIMPLE rewrite for legal integral cases.
 
 ## Dependencies/Sequence
 
+Review base: `base_commit: fixture-base`.
+Every RLCR implementation or review round must re-open GCCWiki pages and
+gcc-skill references before GCC internals decisions.
+
 1. Research GCCWiki and gcc-skill evidence, then update the goal tracker with
    links to `technique-gsi-iteration`, `technique-match-pd`,
    `technique-ssa-update`, and `reference/pass-insertion.md`.

@@ -34,6 +34,13 @@ and a pass-level `TODO_update_ssa`. A simple in-place RHS replacement should
 prefer `update_stmt()` after building the new RHS; a rewrite that creates new
 SSA names must explicitly request `TODO_update_ssa` and verify the result.
 
+### IR and Data-Flow Invariants
+
+The draft must preserve GIMPLE SSA form, avoid duplicating side effects, and
+record whether the rewrite changes data-flow facts or requires pass-level SSA
+maintenance. The default local RHS rewrite should keep existing SSA names unless
+the implementation evidence proves new names are required.
+
 ### Pass Ordering
 
 Do not hardcode insertion by intuition. Use
@@ -42,6 +49,20 @@ Do not hardcode insertion by intuition. Use
 around `pass-forwprop`, `pass-ccp`, and the optimized dump. The draft should
 record the anchor pass, dump command, and whether `x * 2` is still present
 before the proposed insertion point.
+
+### GCC Context to Refresh During Humanize
+
+Every RLCR implementation or review round must re-open GCCWiki page IDs
+`technique-gsi-iteration`, `technique-match-pd`, `technique-ssa-update`,
+`component-passes`, and gcc-skill `reference/pass-insertion.md` before GCC
+internals decisions.
+
+### Humanize Handoff (review base and no-pass default)
+
+Review base: `base_commit: fixture-base`.
+If `match.pd` or existing passes already cover the requested transformation,
+the no-pass/no-code result is complete and optional testsuite-only work remains
+non-blocking.
 
 ## Implementation Plan
 
@@ -80,3 +101,8 @@ run the relevant tree-SSA testsuite subset.
   insertion surface?
 - Is this rewrite profitable on the primary target `x86_64-linux-gnu`, or is it
   only useful as a pass-development exercise?
+
+## Non-Blocking Follow-Ups
+
+- If existing GCC coverage is sufficient, consider a testsuite-only patch only
+  when explicitly requested.
