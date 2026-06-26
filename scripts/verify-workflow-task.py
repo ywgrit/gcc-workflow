@@ -184,8 +184,8 @@ def has_plan_per_round_refresh(text: str) -> bool:
     return (
         has_any(flattened, [r"\b(?:every|each|before each|before every)\b.*\bround\b"])
         and has_any(flattened, [r"\b(?:re-open|revisit|refresh|reload|read)\b"])
-        and has_any(flattened, [r"\bGCCWiki\b", r"skills/gccwiki"])
-        and has_any(flattened, [r"\bgcc-skill\b", r"skills/gcc-skill"])
+        and has_any(flattened, GCCWIKI_CONTEXT_PATTERNS)
+        and count_pattern_refs(flattened, GCC_SKILL_PATTERNS) > 0
     )
 
 
@@ -262,10 +262,24 @@ def sort_rlcr_runs(runs) -> list[Path]:
     return sorted(runs, key=lambda run: (parse_rlcr_timestamp(run), run.name))
 
 
+def round_summary_number(path: Path) -> int:
+    match = re.search(r"round-(\d+)-summary\.md$", path.name)
+    if not match:
+        return -1
+    return int(match.group(1))
+
+
 def is_scope_terminal_no_pass(scope: Path) -> bool:
-    candidates = list(scope.rglob("round-*-summary.md"))
-    candidates.extend(scope / marker for marker in RLCR_TERMINAL_FILES)
-    return any(file.is_file() and is_terminal_no_pass_result(read(file)) for file in candidates)
+    terminal_files = [scope / marker for marker in RLCR_TERMINAL_FILES]
+    existing_terminal_files = [file for file in terminal_files if file.is_file()]
+    if existing_terminal_files:
+        return any(is_terminal_no_pass_result(read(file)) for file in existing_terminal_files)
+
+    summaries = sorted(
+        (file for file in scope.rglob("round-*-summary.md") if file.is_file()),
+        key=lambda file: (round_summary_number(file), file.name),
+    )
+    return bool(summaries) and is_terminal_no_pass_result(read(summaries[-1]))
 
 
 def validate_humanize_dir(path: Path, errors: list[str]) -> str:
@@ -337,8 +351,9 @@ def main(argv: list[str]) -> int:
     draft_wiki_refs = validate_draft(draft_text, wiki_ids, errors)
     validate_plan(plan_text, draft_wiki_refs, wiki_ids, errors)
 
+    humanize_text = ""
     if args.humanize_dir:
-        validate_humanize_dir(args.humanize_dir, errors)
+        humanize_text = validate_humanize_dir(args.humanize_dir, errors)
 
     handoff_text = "\n\n".join([draft_text, plan_text])
     review_bases = extract_review_base_values(handoff_text)
@@ -351,6 +366,10 @@ def main(argv: list[str]) -> int:
         errors.append("workflow must record a Humanize review base in draft or plan")
     elif review_bases & {clean_token(head) for head in current_heads if head}:
         errors.append("workflow must record a Humanize review base before the current HEAD")
+
+    humanize_bases = extract_review_base_values(humanize_text)
+    if humanize_bases and review_bases and not (humanize_bases & review_bases):
+        errors.append("humanize artifacts must use the recorded Humanize review base")
 
     if errors:
         print("FAIL workflow task")
