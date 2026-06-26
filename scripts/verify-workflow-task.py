@@ -65,7 +65,7 @@ GCC_SKILL_PATTERNS = [
 GCCWIKI_CONTEXT_PATTERNS = [
     r"\bGCCWiki\b",
     r"skills/gccwiki",
-    r"\b(?:technique|pass|component|convention|pattern|migration)-[A-Za-z0-9_.-]+",
+    r"(?<![A-Za-z0-9_./-])(?:technique|pass|component|convention|pattern|migration)-[A-Za-z0-9_.-]+(?![A-Za-z0-9_./-])",
 ]
 
 
@@ -131,6 +131,8 @@ REVIEW_BASE_PATTERNS = [
     r"\bbase_commit\s*[:=]\s*`?([A-Za-z0-9_./:-]+)",
     r"\bbase branch\s*:\s*`?([A-Za-z0-9_./:-]+)",
     r"\bbase commit\s*:\s*`?([A-Za-z0-9_./:-]+)",
+    r"\buse (?:branch|commit|ref)\s+`?([A-Za-z0-9_./:-]+)`?\s+as (?:the )?(?:Humanize )?review base",
+    r"\b(?:Humanize )?review base (?:is|should be|uses?) (?:branch|commit|ref)\s+`?([A-Za-z0-9_./:-]+)",
     r"\breview base\s*:\s*`?([A-Za-z0-9_./:-]+)",
 ]
 
@@ -167,6 +169,16 @@ def has_per_round_refresh(text: str) -> bool:
     return (
         has_any(text, GCCWIKI_CONTEXT_PATTERNS)
         and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0
+    )
+
+
+def has_plan_per_round_refresh(text: str) -> bool:
+    flattened = flatten_whitespace(text)
+    return (
+        has_any(flattened, [r"\b(?:every|each|before each|before every)\b.*\bround\b"])
+        and has_any(flattened, [r"\b(?:re-open|revisit|refresh|reload|read)\b"])
+        and has_any(flattened, [r"\bGCCWiki\b", r"skills/gccwiki"])
+        and has_any(flattened, [r"\bgcc-skill\b", r"skills/gcc-skill"])
     )
 
 
@@ -208,8 +220,7 @@ def validate_plan(text: str, draft_wiki_refs: set[str], wiki_ids: set[str], erro
     if not has_any(text, ordering_terms):
         errors.append("plan must require GCC evidence before implementation")
 
-    flattened_text = flatten_whitespace(text)
-    if not has_any(flattened_text, [r"\bevery (?:Humanize )?RLCR .*round.*re-open", r"\bevery .*round.*GCCWiki.*gcc-skill"]):
+    if not has_plan_per_round_refresh(text):
         errors.append("plan must require per-round GCC context refresh")
 
 
