@@ -1,6 +1,6 @@
 ---
 name: gccwiki
-description: Use when researching GCC internals for GCC pass development, bug triage, GIMPLE/RTL/IPA IR, pass manager behavior, GCC APIs, optimization legality, dump analysis, conventions, Humanize plan review, GCC evidence packs, or RLCR evidence audits.
+description: Use when researching GCC internals for GCC pass development, bug triage, GIMPLE/RTL/IPA IR, pass manager behavior, GCC APIs, optimization legality, dump analysis, or GCC conventions.
 ---
 
 # GCCWiki — GCC Internals Knowledge Base
@@ -78,8 +78,8 @@ pattern. For pass bisection, include `wiki/patterns/pass-bisection.md` and
   `pass-forwprop`; do not cite only filenames.
 - Prefer `confidence: verified` pages. If using inferred guidance, say it is
   inferred from the cited pages.
-- Carry a `GCC Evidence Pack` into `docs/draft.md`, `docs/triage.md`, and
-  Humanize plans:
+- Preserve concrete GCC evidence in `docs/draft.md`, `docs/triage.md`, and
+  Humanize plans without requiring a fixed section title:
   - GCCWiki page IDs and paths read
   - gcc-skill references read
   - pass insertion or bug-isolation evidence

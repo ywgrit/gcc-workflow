@@ -1,6 +1,6 @@
 ---
 name: gcc-skill
-description: Use when designing or implementing GCC passes, fixing GCC bugs, selecting pass insertion points, comparing GIMPLE dumps, diagnosing pass interactions, measuring compile-time cost, preparing Humanize gen-plan handoff from draft or triage, or auditing GCC evidence retention.
+description: Use when designing or implementing GCC passes, fixing GCC bugs, selecting pass insertion points, comparing GIMPLE dumps, diagnosing pass interactions, measuring compile-time cost, or preparing Humanize gen-plan handoff from draft or triage.
 ---
 
 # gcc-skill — GCC Development Skills
@@ -47,7 +47,8 @@ When triaging a GCC bug:
 Prepare to run `/humanize:gen-plan` on `docs/draft.md` or `docs/triage.md`.
 The generated plan is for user review before implementation.
 
-Humanize plans must keep a `GCC Evidence Pack` alive:
+Humanize plans must preserve the GCC development evidence from the draft or
+triage note without requiring a fixed section title:
 
 - GCCWiki page IDs and paths read
 - gcc-skill references read
