@@ -106,6 +106,18 @@ def is_no_pass_result(text: str) -> bool:
     )
 
 
+def is_terminal_no_pass_result(text: str) -> bool:
+    return is_no_pass_result(text) and has_any(
+        text,
+        [
+            r"\bno GCC implementation files (?:were|should be) (?:modified|changed)\b",
+            r"\bno required GCC source changes\b",
+            r"\bno implementation patch\b",
+            r"\bstop without a patch\b",
+        ],
+    )
+
+
 def has_review_base(text: str) -> bool:
     return has_any(
         text,
@@ -115,7 +127,6 @@ def has_review_base(text: str) -> bool:
             r"\breview base\s*:\s*\S+",
             r"\bbase branch\s*:\s*\S+",
             r"\bbase commit\s*:\s*\S+",
-            r"\bcurrent worktree commit\s*:\s*\S+",
         ],
     )
 
@@ -173,12 +184,25 @@ def validate_plan(text: str, draft_wiki_refs: set[str], wiki_ids: set[str], erro
         errors.append("plan must require per-round GCC context refresh")
 
 
+def select_humanize_scope(path: Path) -> Path:
+    rlcr_root = path / "rlcr"
+    if rlcr_root.is_dir():
+        runs = sorted(
+            child for child in rlcr_root.iterdir()
+            if child.is_dir() and any(child.rglob("*.md"))
+        )
+        if runs:
+            return runs[-1]
+    return path
+
+
 def validate_humanize_dir(path: Path, errors: list[str]) -> str:
     if not path.exists():
         errors.append(f"humanize directory does not exist: {path}")
         return ""
 
-    md_files = sorted(file for file in path.rglob("*.md") if file.is_file())
+    scope = select_humanize_scope(path)
+    md_files = sorted(file for file in scope.rglob("*.md") if file.is_file())
     if not md_files:
         errors.append("humanize directory must contain markdown artifacts")
         return ""
@@ -198,10 +222,10 @@ def validate_humanize_dir(path: Path, errors: list[str]) -> str:
     if not re.search(r"\bAC-\d+\b", combined):
         errors.append("humanize artifacts must track AC-N acceptance criteria")
 
-    if not is_no_pass_result(combined) and not has_any(combined, [r"\bcompare_gimple_dumps\.py\b", r"\bfind_first_divergence\.sh\b", r"\bverify-pass\.sh\b"]):
+    if not is_terminal_no_pass_result(combined) and not has_any(combined, [r"\bcompare_gimple_dumps\.py\b", r"\bfind_first_divergence\.sh\b", r"\bverify-pass\.sh\b"]):
         errors.append("humanize artifacts must preserve GCC verification helper usage")
 
-    for summary in sorted(path.rglob("round-*-summary.md")):
+    for summary in sorted(scope.rglob("round-*-summary.md")):
         summary_text = read(summary)
         if not has_per_round_refresh(summary_text) and not explicitly_no_gcc_decision(summary_text):
             errors.append(

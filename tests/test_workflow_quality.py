@@ -327,7 +327,7 @@ References include gcc-skill `reference/pass-insertion.md` and
                 encoding="utf-8",
             )
             (humanize / "round-0-summary.md").write_text(
-                "# Round 0 Summary\n\nRefreshed GCCWiki `technique-match-pd` and gcc-skill `reference/pass-insertion.md`.\n",
+                "# Round 0 Summary\n\nRefreshed GCCWiki `technique-match-pd` and gcc-skill `reference/pass-insertion.md`. No GCC implementation files were modified.\n",
                 encoding="utf-8",
             )
 
@@ -420,6 +420,114 @@ References include gcc-skill `reference/pass-insertion.md` and
 
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("round summary missing per-round GCC context refresh", result.stdout)
+
+    def test_workflow_task_verifier_rejects_implementation_with_only_no_pass_mention(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            tracker = humanize / "rlcr" / "20260624-000000" / "goal-tracker.md"
+            text = read(tracker)
+            text = re.sub(r"helpers/find_first_divergence\.sh|helpers/compare_gimple_dumps\.py|scripts/verify-pass\.sh", "helper-removed", text)
+            text += "\nMentioned no-pass as fallback only; implementation still proceeds.\n"
+            tracker.write_text(text, encoding="utf-8")
+            summary = humanize / "rlcr" / "20260624-000000" / "round-1-summary.md"
+            summary.write_text(re.sub(r"helpers/find_first_divergence\.sh|helpers/compare_gimple_dumps\.py|scripts/verify-pass\.sh", "helper-removed", read(summary)), encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("humanize artifacts must preserve GCC verification helper usage", result.stdout)
+
+    def test_workflow_task_verifier_ignores_abandoned_older_rlcr_run(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            old_run = humanize / "rlcr" / "20200101-000000"
+            old_run.mkdir(parents=True)
+            (old_run / "goal-tracker.md").write_text("# Goal Tracker\n\nStale abandoned run.\n", encoding="utf-8")
+            (old_run / "round-1-summary.md").write_text("# Round 1 Summary\n\nSkipped refresh.\n", encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_workflow_task_verifier_rejects_current_worktree_commit_as_review_base(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            draft = tmpdir / "draft.md"
+            plan = tmpdir / "plan.md"
+            humanize = tmpdir / ".humanize"
+            draft_text = read(fixture / "draft.good.md").replace("Review base: `base_commit: fixture-base`.", "Current worktree commit: `fixture-head`.")
+            plan_text = read(fixture / "plan.good.md").replace("Review base: `base_commit: fixture-base`.", "Current worktree commit: `fixture-head`.")
+            draft.write_text(draft_text, encoding="utf-8")
+            plan.write_text(plan_text, encoding="utf-8")
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            tracker = humanize / "rlcr" / "20260624-000000" / "goal-tracker.md"
+            tracker.write_text(read(tracker).replace("`base_commit: fixture-base`", "`fixture-head`"), encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(draft),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("workflow must record a Humanize review base", result.stdout)
 
     def test_workflow_task_verifier_rejects_missing_skill_evidence(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
