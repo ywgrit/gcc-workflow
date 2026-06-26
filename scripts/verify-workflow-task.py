@@ -57,10 +57,15 @@ GCC_SPECIFIC_TOPICS = {
 GCC_SKILL_PATTERNS = [
     r"\bgcc-skill\b",
     r"skills/gcc-skill",
-    r"reference/pass-insertion\.md",
-    r"helpers/find_first_divergence\.sh",
-    r"helpers/compare_gimple_dumps\.py",
+    r"reference/[A-Za-z0-9_.-]+\.md",
+    r"helpers/[A-Za-z0-9_.-]+\.(?:sh|py)",
     r"verify-pass\.sh",
+]
+
+GCCWIKI_CONTEXT_PATTERNS = [
+    r"\bGCCWiki\b",
+    r"skills/gccwiki",
+    r"\b(?:technique|pass|component|convention|pattern|migration)-[A-Za-z0-9_.-]+",
 ]
 
 
@@ -154,15 +159,15 @@ def extract_current_head_values(text: str) -> set[str]:
     return extract_pattern_values(text, CURRENT_HEAD_PATTERNS)
 
 
+def flatten_whitespace(text: str) -> str:
+    return re.sub(r"\s+", " ", text)
+
+
 def has_per_round_refresh(text: str) -> bool:
     return (
-        has_any(text, [r"\bGCCWiki\b", r"skills/gccwiki", r"technique-[A-Za-z0-9_.-]+", r"pass-[A-Za-z0-9_.-]+"])
+        has_any(text, GCCWIKI_CONTEXT_PATTERNS)
         and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0
     )
-
-
-def explicitly_no_gcc_decision(text: str) -> bool:
-    return has_any(text, [r"\bno GCC internals decision\b", r"\bno GCC implementation files were modified\b"])
 
 
 def validate_draft(text: str, wiki_ids: set[str], errors: list[str]) -> set[str]:
@@ -203,7 +208,8 @@ def validate_plan(text: str, draft_wiki_refs: set[str], wiki_ids: set[str], erro
     if not has_any(text, ordering_terms):
         errors.append("plan must require GCC evidence before implementation")
 
-    if not has_any(text, [r"\bevery (?:Humanize )?RLCR .*round.*re-open", r"\bevery .*round.*GCCWiki.*gcc-skill"]):
+    flattened_text = flatten_whitespace(text)
+    if not has_any(flattened_text, [r"\bevery (?:Humanize )?RLCR .*round.*re-open", r"\bevery .*round.*GCCWiki.*gcc-skill"]):
         errors.append("plan must require per-round GCC context refresh")
 
 
@@ -270,7 +276,7 @@ def validate_humanize_dir(path: Path, errors: list[str]) -> str:
 
     for summary in sorted(scope.rglob("round-*-summary.md")):
         summary_text = read(summary)
-        if not has_per_round_refresh(summary_text) and not explicitly_no_gcc_decision(summary_text):
+        if not has_per_round_refresh(summary_text):
             errors.append(
                 f"round summary missing per-round GCC context refresh: {summary.relative_to(path)}"
             )
