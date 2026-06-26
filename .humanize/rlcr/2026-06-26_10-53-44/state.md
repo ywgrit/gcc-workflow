@@ -1,5 +1,5 @@
 ---
-current_round: 4
+current_round: 5
 max_iterations: 42
 codex_model: gpt-5.4
 codex_effort: high
@@ -11,7 +11,7 @@ plan_tracked: true
 start_branch: master
 base_branch: master
 base_commit: 9aa008a7b505be86dcc0db61ab6b53de12b3cf1e
-review_started: false
+review_started: true
 ask_codex_question: true
 session_id:
 agent_teams: false

@@ -62,10 +62,12 @@ When the user asks to develop a GCC pass:
 	   ### IR and Data-Flow Invariants
 	   ### Pass Ordering (with evidence from anchor-pass matching)
 	   ### GCC Context to Refresh During Humanize
+	   ### Humanize Handoff (review base and no-pass default)
 	   ## Implementation Plan
 	   ### Files to create/modify
    ### Key GCC APIs
    ### Testing Strategy
+   ## Non-Blocking Follow-Ups
    ## Open Questions
    ```
 

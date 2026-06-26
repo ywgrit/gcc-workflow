@@ -21,6 +21,20 @@ WIKI_ROOT = Path(__file__).resolve().parent.parent
 WIKI_DIR = WIKI_ROOT / "wiki"
 ALIASES_FILE = WIKI_ROOT / "data" / "aliases.yaml"
 
+FAST_PATH_BOOSTS = [
+    (
+        re.compile(
+            r"\b(how do i add my own optimization|add my own optimization|add optimization|new optimization)\b",
+            re.IGNORECASE,
+        ),
+        {
+            "component-passes": 100,
+            "technique-match-pd": 95,
+            "component-match-pd": 90,
+        },
+    ),
+]
+
 
 def parse_frontmatter(filepath):
     """Extract YAML frontmatter from a markdown file."""
@@ -81,6 +95,15 @@ def expand_keywords(keywords, aliases):
             expanded.add(canonical)
 
     return sorted(expanded)
+
+
+def fast_path_boosts(query):
+    """Return page-id score boosts for common task-shaped queries."""
+    boosts = {}
+    for pattern, page_boosts in FAST_PATH_BOOSTS:
+        if pattern.search(query):
+            boosts.update(page_boosts)
+    return boosts
 
 
 def read_body(filepath):
@@ -168,7 +191,9 @@ def main():
 
     pages = load_all_pages()
     aliases = load_aliases()
+    raw_query = " ".join(args.keywords)
     keywords = expand_keywords(args.keywords, aliases)
+    boosts = fast_path_boosts(raw_query)
     scored_results = []
 
     for fm in pages:
@@ -187,6 +212,7 @@ def main():
         if keywords:
             filepath = WIKI_ROOT / fm["_path"]
             score = score_page(fm, filepath, keywords)
+            score += boosts.get(fm.get("id"), 0)
             if score == 0:
                 continue
         else:

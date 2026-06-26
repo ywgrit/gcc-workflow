@@ -149,7 +149,7 @@ RULES:
 <!-- Map each task to its target Acceptance Criterion and routing tag -->
 | Task | Target AC | Status | Tag | Owner | Notes |
 |------|-----------|--------|-----|-------|-------|
-| None | - | - | - | - | All planned tasks are complete pending outer stop-gate verification. |
+| None | - | - | - | - | All planned tasks are complete and verified. |
 
 ### Completed and Verified
 <!-- Only move tasks here after Codex verification -->
@@ -165,8 +165,8 @@ RULES:
 | AC-7 | task9: hand gen-plan command to test session and audit result | 1 | 2 | The same clean session generated and committed `docs/humanize-plan.md`, and the retained GCC evidence was verified from the produced plan and transcript. |
 | AC-8 | task10: hand inner RLCR command to test session and audit every round | 1 | 2 | The inner RLCR artifact directory exists and was audited as a failure-finding run that exposed missing per-round GCC context refresh before the Round 1 repair. |
 | AC-9 | task11: diagnose and patch any failing layer | 1 | 2 | `docs/real-gcc-worktree-test-evidence.md` diagnoses the RLCR handoff layer, and the current tree contains the corresponding context-refresh repairs in `AGENTS.md`, `skills/gcc-skill/SKILL.md`, and `skills/gccwiki/SKILL.md`. |
-| AC-5 | task6: sync shared Codex skill configuration | 4 | pending gate | `docs/evidence/bootstrap-sync-2026-06-26.txt` records bootstrap output, codex-config status, and shared skill symlink targets after the workflow skill changes. |
-| AC-1..AC-9 | task12: rerun failing checks and record final result | 4 | pending gate | `docs/real-gcc-worktree-test-evidence.md` records the accepted no-pass rerun in a real GCC worktree. Draft generation used `gccwiki`/`gcc-skill`, gen-plan preserved references with no pending user decisions, the test session started inner RLCR itself with explicit base branch `gcc-workflow-nopass-base-20260626-1`, and the inner stop gate returned `ALLOW: stop gate passed`. |
+| AC-5 | task6: sync shared Codex skill configuration | 4 | 4 | `docs/evidence/bootstrap-sync-2026-06-26.txt` records two successful `/home/wx/.codex-config/scripts/bootstrap.sh` runs, the resulting `/home/wx/.codex-config` `git status --short`, and the shared-skill symlink targets. This review also re-verified the four `readlink -f` targets against the current repository paths. |
+| AC-1..AC-9 | task12: rerun failing checks and record final result | 4 | 4 | `docs/real-gcc-worktree-test-evidence.md` records both the current-HEAD proof that later RLCR rounds re-opened GCCWiki/gcc-skill references and the accepted no-pass rerun that used explicit base branch `gcc-workflow-nopass-base-20260626-1`, kept `Pending User Decisions: None`, and reached `ALLOW: stop gate passed` without changing GCC implementation files. |
 
 ### Explicitly Deferred
 <!-- Items here require strong justification -->
