@@ -68,6 +68,13 @@ GCCWIKI_CONTEXT_PATTERNS = [
     r"(?<![A-Za-z0-9_./-])(?:technique|pass|component|convention|pattern|migration)-[A-Za-z0-9_.-]+(?![A-Za-z0-9_./-])",
 ]
 
+RLCR_TERMINAL_FILES = [
+    "complete-state.md",
+    "finalize-summary.md",
+    "cancel-state.md",
+    "maxiter-state.md",
+]
+
 
 def read(path: Path) -> str:
     try:
@@ -231,13 +238,12 @@ def select_humanize_scope(path: Path) -> Path:
             child for child in rlcr_root.iterdir()
             if child.is_dir() and any(child.rglob("*.md"))
         )
-        completed_runs = [
+        terminal_runs = [
             run for run in runs
-            if (run / "complete-state.md").is_file()
-            or (run / "finalize-summary.md").is_file()
+            if any((run / marker).is_file() for marker in RLCR_TERMINAL_FILES)
         ]
-        if completed_runs:
-            return completed_runs[-1]
+        if terminal_runs:
+            return terminal_runs[-1]
         if runs:
             return runs[-1]
     return path
@@ -254,6 +260,12 @@ def parse_rlcr_timestamp(path: Path) -> datetime:
 
 def sort_rlcr_runs(runs) -> list[Path]:
     return sorted(runs, key=lambda run: (parse_rlcr_timestamp(run), run.name))
+
+
+def is_scope_terminal_no_pass(scope: Path) -> bool:
+    candidates = list(scope.rglob("round-*-summary.md"))
+    candidates.extend(scope / marker for marker in RLCR_TERMINAL_FILES)
+    return any(file.is_file() and is_terminal_no_pass_result(read(file)) for file in candidates)
 
 
 def validate_humanize_dir(path: Path, errors: list[str]) -> str:
@@ -273,7 +285,7 @@ def validate_humanize_dir(path: Path, errors: list[str]) -> str:
     if "goal-tracker.md" not in names:
         errors.append("humanize artifacts must include goal-tracker.md")
 
-    if not re.search(r"\bGCCWiki\b|skills/gccwiki|technique-[A-Za-z0-9_.-]+|pass-[A-Za-z0-9_.-]+", combined):
+    if not has_any(combined, GCCWIKI_CONTEXT_PATTERNS):
         errors.append("humanize artifacts must mention GCCWiki")
 
     if count_pattern_refs(combined, GCC_SKILL_PATTERNS) < 2:
@@ -282,7 +294,7 @@ def validate_humanize_dir(path: Path, errors: list[str]) -> str:
     if not re.search(r"\bAC-\d+\b", combined):
         errors.append("humanize artifacts must track AC-N acceptance criteria")
 
-    if not is_terminal_no_pass_result(combined) and not has_any(combined, [r"\bcompare_gimple_dumps\.py\b", r"\bfind_first_divergence\.sh\b", r"\bverify-pass\.sh\b"]):
+    if not is_scope_terminal_no_pass(scope) and not has_any(combined, [r"\bcompare_gimple_dumps\.py\b", r"\bfind_first_divergence\.sh\b", r"\bverify-pass\.sh\b"]):
         errors.append("humanize artifacts must preserve GCC verification helper usage")
 
     for summary in sorted(scope.rglob("round-*-summary.md")):

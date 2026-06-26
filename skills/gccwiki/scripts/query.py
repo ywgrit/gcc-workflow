@@ -45,6 +45,13 @@ PASS_REGISTRATION_QUERY = re.compile(
     re.IGNORECASE,
 )
 
+EXPLICIT_MATCH_PD_QUERY = re.compile(
+    r"\b(match\.pd|gimple_simplify|match and simplify)\b",
+    re.IGNORECASE,
+)
+
+NON_GIMPLE_SUPPRESSED_PAGES = {"technique-match-pd", "component-match-pd"}
+
 
 def parse_frontmatter(filepath):
     """Extract YAML frontmatter from a markdown file."""
@@ -118,6 +125,15 @@ def fast_path_boosts(query):
         if pattern.search(query):
             boosts.update(page_boosts)
     return boosts
+
+
+def suppress_for_non_gimple_query(query, page_id):
+    """Avoid routing RTL/IPA tasks to GIMPLE-only match.pd pages."""
+    return (
+        page_id in NON_GIMPLE_SUPPRESSED_PAGES
+        and NON_GIMPLE_OPT_QUERY.search(query)
+        and not EXPLICIT_MATCH_PD_QUERY.search(query)
+    )
 
 
 def read_body(filepath):
@@ -227,6 +243,8 @@ def main():
             filepath = WIKI_ROOT / fm["_path"]
             score = score_page(fm, filepath, keywords)
             score += boosts.get(fm.get("id"), 0)
+            if suppress_for_non_gimple_query(raw_query, fm.get("id")):
+                continue
             if score == 0:
                 continue
         else:

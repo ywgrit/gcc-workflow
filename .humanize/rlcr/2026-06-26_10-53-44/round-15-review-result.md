@@ -1,0 +1,20 @@
+- [P1] Validate the newest terminal RLCR run instead of the last successful one — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/scripts/verify-workflow-task.py:234-240
+  When `.humanize/rlcr` contains an older successful run plus a newer terminal retry such as `cancel-state.md` or `maxiter-state.md`, `select_humanize_scope()` skips the newer run because only `complete-state.md` and `finalize-summary.md` count as "completed" here. In that case `validate_humanize_dir()` still reports `PASS` from the stale older artifacts, so a failed/cancelled latest workflow attempt is silently ignored by the quality gate.
+
+- [P1] Don't waive helper checks on any incidental no-pass wording — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/scripts/verify-workflow-task.py:285-286
+  This helper-usage check is now skipped whenever the combined Humanize markdown contains both a no-pass phrase and a "no implementation patch" phrase anywhere, even if those lines are just fallback guidance in the plan/prompt and the run actually proceeded with implementation. Reproducing with the fixture plus a stray `no-pass/no-code ... no implementation patch` sentence lets `verify-workflow-task.py` pass after removing every `compare_gimple_dumps.py`/`verify-pass.sh` reference, so the new gate can no longer reliably catch missing GCC verification helpers.
+
+- [P2] Avoid mapping RTL simplification queries back to `match.pd` — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/skills/gccwiki/data/aliases.yaml:19-19
+  Adding `"add simplification"` as a `match-pd` alias reintroduces the exact non-GIMPLE misrouting this patch is trying to avoid. For example, `python3 skills/gccwiki/scripts/query.py "how do I add simplification in rtl" --type technique --compact --limit 5` now ranks `technique-match-pd` first even though the query explicitly asks about RTL, so users get a GIMPLE-only page for an RTL task.
+The new verifier can pass on stale or misclassified Humanize artifacts, and the query alias change reintroduces wrong GCCWiki routing for RTL simplification searches. Those issues make the workflow guardrails and retrieval behavior unreliable.
+
+Full review comments:
+
+- [P1] Validate the newest terminal RLCR run instead of the last successful one — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/scripts/verify-workflow-task.py:234-240
+  When `.humanize/rlcr` contains an older successful run plus a newer terminal retry such as `cancel-state.md` or `maxiter-state.md`, `select_humanize_scope()` skips the newer run because only `complete-state.md` and `finalize-summary.md` count as "completed" here. In that case `validate_humanize_dir()` still reports `PASS` from the stale older artifacts, so a failed/cancelled latest workflow attempt is silently ignored by the quality gate.
+
+- [P1] Don't waive helper checks on any incidental no-pass wording — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/scripts/verify-workflow-task.py:285-286
+  This helper-usage check is now skipped whenever the combined Humanize markdown contains both a no-pass phrase and a "no implementation patch" phrase anywhere, even if those lines are just fallback guidance in the plan/prompt and the run actually proceeded with implementation. Reproducing with the fixture plus a stray `no-pass/no-code ... no implementation patch` sentence lets `verify-workflow-task.py` pass after removing every `compare_gimple_dumps.py`/`verify-pass.sh` reference, so the new gate can no longer reliably catch missing GCC verification helpers.
+
+- [P2] Avoid mapping RTL simplification queries back to `match.pd` — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/skills/gccwiki/data/aliases.yaml:19-19
+  Adding `"add simplification"` as a `match-pd` alias reintroduces the exact non-GIMPLE misrouting this patch is trying to avoid. For example, `python3 skills/gccwiki/scripts/query.py "how do I add simplification in rtl" --type technique --compact --limit 5` now ranks `technique-match-pd` first even though the query explicitly asks about RTL, so users get a GIMPLE-only page for an RTL task.

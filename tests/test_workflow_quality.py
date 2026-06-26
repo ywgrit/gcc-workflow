@@ -219,6 +219,28 @@ class WorkflowQualityTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertNotIn("technique-match-pd", result.stdout)
 
+    def test_gccwiki_query_does_not_route_rtl_simplification_to_match_pd(self) -> None:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "scripts/query.py",
+                "how do I add simplification in rtl",
+                "--type",
+                "technique",
+                "--compact",
+                "--limit",
+                "5",
+            ],
+            cwd=GCCWIKI,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("technique-match-pd", result.stdout)
+
     def test_gsi_replace_description_matches_gccint_signature(self) -> None:
         page = read(GCCWIKI / "wiki" / "techniques" / "gsi-iteration.md")
         source = read(GCCWIKI / "sources" / "gccint-gimple.md")
@@ -365,7 +387,7 @@ References include gcc-skill `reference/pass-insertion.md` and
                 encoding="utf-8",
             )
             (humanize / "round-0-summary.md").write_text(
-                "# Round 0 Summary\n\nRefreshed GCCWiki `technique-match-pd` and gcc-skill `reference/pass-insertion.md`. No GCC implementation files were modified.\n",
+                "# Round 0 Summary\n\nRefreshed GCCWiki `technique-match-pd` and gcc-skill `reference/pass-insertion.md`. This is a no-pass/no-code result; no GCC implementation files were modified.\n",
                 encoding="utf-8",
             )
 
@@ -738,6 +760,43 @@ References include gcc-skill `reference/pass-insertion.md` and
             )
 
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_workflow_task_verifier_checks_newer_terminal_cancel_run(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            completed = humanize / "rlcr" / "20260624-000000"
+            (completed / "complete-state.md").write_text("complete: true\n", encoding="utf-8")
+            cancelled = humanize / "rlcr" / "2026-06-26_10-53-44"
+            cancelled.mkdir(parents=True)
+            (cancelled / "cancel-state.md").write_text("cancelled: true\n", encoding="utf-8")
+            (cancelled / "goal-tracker.md").write_text("# Goal Tracker\n\nCancelled retry.\n", encoding="utf-8")
+            (cancelled / "round-1-summary.md").write_text("# Round 1 Summary\n\nSkipped refresh.\n", encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("humanize artifacts must mention GCCWiki", result.stdout)
 
     def test_workflow_task_verifier_orders_mixed_rlcr_formats_by_timestamp(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
