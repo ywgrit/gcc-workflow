@@ -97,6 +97,7 @@ def load_wiki_ids() -> set[str]:
 def find_wiki_refs(text: str, wiki_ids: set[str]) -> set[str]:
     refs = {page_id for page_id in wiki_ids if re.search(rf"(?<![A-Za-z0-9_.-]){re.escape(page_id)}(?![A-Za-z0-9_.-])", text)}
     refs.update(re.findall(r"skills/gccwiki/(?:wiki|sources)/[A-Za-z0-9_./-]+\.md", text))
+    refs.update(re.findall(r"(?<![A-Za-z0-9_./-])(?:wiki|sources)/[A-Za-z0-9_./-]+\.md(?![A-Za-z0-9_./-])", text))
     return refs
 
 
@@ -212,15 +213,31 @@ def has_allowed_branch_to_sha_resolution(
     return False
 
 
-def extract_pattern_values(text: str, patterns: list[str]) -> set[str]:
+def is_negated_review_base_chunk(text: str) -> bool:
+    return has_any(
+        text,
+        [
+            r"\bdo not\b.*\breview base\b",
+            r"\bdon't\b.*\breview base\b",
+            r"\b(?:must|should) not\b.*\breview base\b",
+            r"\bnot use\b.*\breview base\b",
+        ],
+    )
+
+
+def extract_pattern_values(text: str, patterns: list[str], *, ignore_negated_review_base: bool = False) -> set[str]:
     values: set[str] = set()
-    for pattern in patterns:
-        values.update(clean_token(match) for match in re.findall(pattern, text, re.IGNORECASE))
+    chunks = semantic_chunks(text) if ignore_negated_review_base else [text]
+    for chunk in chunks:
+        if ignore_negated_review_base and is_negated_review_base_chunk(chunk):
+            continue
+        for pattern in patterns:
+            values.update(clean_token(match) for match in re.findall(pattern, chunk, re.IGNORECASE))
     return {value for value in values if value and not is_placeholder_base(value)}
 
 
 def extract_review_base_values(text: str) -> set[str]:
-    return extract_pattern_values(text, HANDOFF_REVIEW_BASE_PATTERNS)
+    return extract_pattern_values(text, HANDOFF_REVIEW_BASE_PATTERNS, ignore_negated_review_base=True)
 
 
 def extract_state_review_base_values(text: str) -> set[str]:
@@ -262,6 +279,9 @@ def has_per_round_refresh(text: str) -> bool:
             r"\bprior notes?\b",
             r"\bprevious notes?\b",
             r"\bexisting notes?\b",
+            r"\bearlier rounds?\b",
+            r"\bprevious rounds?\b",
+            r"\b(?:read|queried|refreshed|re-opened|reopened|revisited|loaded|consulted|used)\b.*\b(?:in|during|from) round [0-9]+\b",
         ],
     ):
         return False
@@ -507,6 +527,8 @@ def main(argv: list[str]) -> int:
         errors.append("workflow must record a Humanize review base before the current HEAD")
 
     humanize_bases = extract_humanize_actual_review_bases(args.humanize_dir) if args.humanize_dir else set()
+    if args.humanize_dir and not humanize_bases:
+        errors.append("humanize artifacts must record the actual Humanize review base")
     if (
         humanize_bases
         and review_bases
