@@ -86,5 +86,7 @@ pattern. For pass bisection, include `wiki/patterns/pass-bisection.md` and
   - dump and testsuite strategy
 - For work that will continue in Humanize RLCR, include a concise context
   refresh list naming the GCCWiki pages and gcc-skill references that should be
-  re-opened before later implementation or review rounds.
+  re-opened at the start of every later implementation or review round. Do not
+  describe this as a one-time setup step; later round summaries should name the
+  refreshed page IDs and paths.
 - Do not answer from memory when a GCCWiki page covers the topic; read the page.

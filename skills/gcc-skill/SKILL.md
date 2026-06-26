@@ -59,12 +59,14 @@ triage note without requiring a fixed section title:
 If a generated or refined plan drops this evidence, fix the plan before asking
 the user to review or start implementation.
 
-For Humanize RLCR implementation, the plan must include a normal pre-work item
-for each coding or review round: re-open the task-relevant GCCWiki pages and
-gcc-skill references before making or approving GCC internals decisions. The
-round summary should name the refreshed page IDs and reference paths. This
-keeps GCC development context current without requiring a special output
-section name.
+For Humanize RLCR implementation, the plan must include a repeated preflight
+rule, not a one-time setup task: every coding or review round must re-open the
+task-relevant GCCWiki pages and gcc-skill references before making or approving
+GCC internals decisions. The task breakdown may include an initial refresh
+task, but that is not sufficient by itself; the implementation notes or round
+rules must keep the refresh active for each later round. Every round summary
+should name the refreshed page IDs and reference paths. This keeps GCC
+development context current without requiring a special output section name.
 
 ## Reference Map
 

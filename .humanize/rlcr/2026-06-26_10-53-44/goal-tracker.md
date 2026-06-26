@@ -141,28 +141,29 @@ RULES:
 | Round | Change | Reason | Impact on AC |
 |-------|--------|--------|--------------|
 | 0 | Initial plan | - | - |
+| 2 | Reclassified completed workflow-surface work and the real failure-finding test run; kept only unresolved proof tasks active | Round 1 and Round 2 evidence now distinguishes baseline fixes and diagnosis work from the still-missing post-fix rerun | Clarifies remaining work for AC-5, AC-8, and AC-9 without changing acceptance criteria |
 
 #### Active Tasks
 <!-- Map each task to its target Acceptance Criterion and routing tag -->
 | Task | Target AC | Status | Tag | Owner | Notes |
 |------|-----------|--------|-----|-------|-------|
-| task1: clean `AGENTS.md` workflow scope | AC-1 | pending | coding | claude | Remove target/quality/API-level constraints while preserving staged GCC workflow language. |
-| task2: correct `gccwiki` and `gcc-skill` trigger descriptions | AC-2 | pending | coding | claude | Keep descriptions tied to real GCC development tasks, not audit-only terms. |
-| task3: improve `gccwiki` natural-language retrieval | AC-3 | pending | coding | claude | Update ranking, aliases, or indices; reference `llm-wiki-agent` only if retrieval remains weak. |
-| task4: remove user-visible evidence-pack requirements | AC-4 | pending | coding | claude | Keep audit checks in tests without forcing normal draft/plan headings. |
-| task5: run direct validation checks | AC-1, AC-3, AC-4 | pending | coding | claude | Verify `AGENTS.md`, `gccwiki`, and query baselines. |
-| task6: sync shared Codex skill configuration | AC-5 | pending | coding | claude | Update canonical config first if needed, run bootstrap, and inspect status. |
-| task7: create real GCC test worktree | AC-6 | pending | coding | claude | Use a fresh worktree from `~/Documents/github/compiler/gcc`, not the canonical checkout. |
-| task8: run clean test session for draft generation | AC-6 | pending | analyze | codex | Give a normal GCC task without mentioning workflow, skills, or expected evidence. |
-| task9: hand gen-plan command to test session and audit result | AC-7 | pending | analyze | codex | Test session runs gen-plan from `docs/draft.md`; current session audits retained context. |
-| task10: hand inner RLCR command to test session and audit every round | AC-8 | pending | analyze | codex | Test session runs setup/round/summary/gate; current session audits evidence use. |
-| task11: diagnose and patch any failing layer | AC-9 | pending | coding | claude | Classify failures by draft, gen-plan, RLCR, skill trigger, or retrieval before patching. |
-| task12: rerun failing checks and record final result | AC-1..AC-9 | pending | analyze | codex | Repeat only the failing scope until all acceptance criteria are verified. |
+| task6: sync shared Codex skill configuration | AC-5 | in_progress | coding | claude | Symlink targets are verified and repo-local bootstrap output was recorded, but the bootstrap execution itself is not independently reproducible in this review environment yet. |
+| task12: rerun failing checks and record final result | AC-1..AC-9 | pending | analyze | codex | Run one clean post-fix GCC worktree session after commit `302e4d4` and record whether later RLCR rounds explicitly re-open GCCWiki and gcc-skill materials. |
 
 ### Completed and Verified
 <!-- Only move tasks here after Codex verification -->
 | AC | Task | Completed Round | Verified Round | Evidence |
 |----|------|-----------------|----------------|----------|
+| AC-1 | task1: clean `AGENTS.md` workflow scope | 1 | 2 | `AGENTS.md` now requires GCC workflow-only drafting and context refresh evidence without the removed target/quality/API-level constraints. |
+| AC-2 | task2: correct `gccwiki` and `gcc-skill` trigger descriptions | 1 | 2 | `skills/gccwiki/SKILL.md` and `skills/gcc-skill/SKILL.md` use GCC development trigger language and omit audit-only trigger terms. |
+| AC-3 | task3: improve `gccwiki` natural-language retrieval | 1 | 2 | `python3 -m py_compile skills/gccwiki/scripts/query.py`, `python3 skills/gccwiki/scripts/validate.py`, and baseline natural-language queries passed in Round 2 review. |
+| AC-4 | task4: remove user-visible evidence-pack requirements | 1 | 2 | `AGENTS.md`, `skills/gccwiki/SKILL.md`, and `skills/gcc-skill/SKILL.md` preserve GCC evidence requirements without forcing a literal `GCC Evidence Pack` heading. |
+| AC-1, AC-3, AC-4 | task5: run direct validation checks | 1 | 2 | Round 2 review reran the `AGENTS.md`/skill wording checks plus the baseline `query.py` and validation commands successfully. |
+| AC-6 | task7: create real GCC test worktree | 1 | 2 | `docs/real-gcc-worktree-test-evidence.md` records a fresh worktree under `/home/wx/.config/superpowers/worktrees/gcc-workflow-agents/gcc-workflow-round1-20260626`, and the worktree plus commits were verified in Round 2 review. |
+| AC-6 | task8: run clean test session for draft generation | 1 | 2 | The recorded test prompt is an ordinary GCC pass request, and the resulting committed draft cites concrete GCCWiki pages and gcc-skill references. |
+| AC-7 | task9: hand gen-plan command to test session and audit result | 1 | 2 | The same clean session generated and committed `docs/humanize-plan.md`, and the retained GCC evidence was verified from the produced plan and transcript. |
+| AC-8 | task10: hand inner RLCR command to test session and audit every round | 1 | 2 | The inner RLCR artifact directory exists and was audited as a failure-finding run that exposed missing per-round GCC context refresh before the Round 1 repair. |
+| AC-9 | task11: diagnose and patch any failing layer | 1 | 2 | `docs/real-gcc-worktree-test-evidence.md` diagnoses the RLCR handoff layer, and the current tree contains the corresponding context-refresh repairs in `AGENTS.md`, `skills/gcc-skill/SKILL.md`, and `skills/gccwiki/SKILL.md`. |
 
 ### Explicitly Deferred
 <!-- Items here require strong justification -->
@@ -173,3 +174,5 @@ RULES:
 <!-- Issues discovered during implementation -->
 | Issue | Discovered Round | Blocking AC | Resolution Path |
 |-------|-----------------|-------------|-----------------|
+| A clean post-fix rerun is still missing, so the existing real GCC worktree run remains only a pre-fix failure sample | 2 | AC-8, AC-9 | Re-run the clean GCC worktree workflow after commit `302e4d4` and audit later RLCR rounds for explicit re-opening of task-relevant GCCWiki and gcc-skill materials. |
+| The external running-log path cited in Round 2 evidence is absent in the current review environment, so it cannot be used as durable review evidence | 2 | None | Treat `docs/real-gcc-worktree-test-evidence.md` and the accessible worktree/transcript artifacts as the authoritative evidence set unless the external note is recreated at a reviewable path. |

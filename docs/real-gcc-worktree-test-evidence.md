@@ -61,8 +61,8 @@ draft, then committed:
 ```
 
 The plan retained task-specific GCC references, pass-placement evidence,
-dump-comparison strategy, testsuite strategy, and gcc-skill helper references.
-It did not require a literal `GCC Evidence Pack` section.
+dump-comparison strategy, testsuite strategy, and gcc-skill helper references
+without requiring a special evidence section name.
 
 ## Inner Humanize RLCR
 
@@ -150,3 +150,79 @@ The external running log required by the user is:
 ```text
 /home/wx/Documents/github/notes/hygon/orz-llm/projects/gcc/gcc-workflow-agent/测试增强/真实任务测试.md
 ```
+
+## Post-Fix Rerun Evidence
+
+After commit `302e4d4`, the outer session ran a clean post-fix test in another
+real GCC worktree:
+
+```text
+/home/wx/.config/superpowers/worktrees/gcc-workflow-agents/gcc-workflow-postfix-20260626-1
+```
+
+The plain pass task was a scalar integer zero-addition task. It did not mention
+`gccworkflow`, `gccwiki`, `gcc-skill`, Humanize, RLCR, draft files, or evidence
+requirements.
+
+Draft session:
+
+```text
+019f021f-3bf8-7861-abfd-0998b46851e1
+/home/wx/.codex/sessions/2026/06/26/rollout-2026-06-26T12-10-29-019f021f-3bf8-7861-abfd-0998b46851e1.jsonl
+```
+
+The draft session read `gcc-skill`, `gccwiki`, the GCCWiki index, and
+task-relevant pages such as `pass-forwprop` and `technique-match-pd`. It created
+`docs/draft.md` with a `GCC Context to Refresh During Humanize` section naming
+GCCWiki page paths and `gcc-skill/reference/pass-insertion.md`.
+
+Gen-plan session:
+
+```text
+019f0224-9b45-7893-b016-3ccbadcc916f
+/home/wx/.codex/sessions/2026/06/26/rollout-2026-06-26T12-16-21-019f0224-9b45-7893-b016-3ccbadcc916f.jsonl
+```
+
+The gen-plan session generated `docs/humanize-plan.md` and preserved GCC source
+references plus GCCWiki/gcc-skill paths. It also created `task1` to re-open
+GCCWiki and gcc-skill references, but modeled the refresh as an initial
+one-time analyze task rather than an explicit per-round preflight rule.
+
+Inner RLCR session:
+
+```text
+019f0226-edb8-7b93-a954-0620cd23166a
+RLCR directory:
+/home/wx/.config/superpowers/worktrees/gcc-workflow-agents/gcc-workflow-postfix-20260626-1/.humanize/rlcr/2026-06-26_12-19-13
+```
+
+The test session started inner Humanize RLCR itself with:
+
+```bash
+export HUMANIZE_RUNTIME_ROOT="${HUMANIZE_RUNTIME_ROOT:-/home/wx/.agents/skills/humanize}"
+"$HUMANIZE_RUNTIME_ROOT/scripts/setup-rlcr-loop.sh" docs/humanize-plan.md --yolo
+```
+
+Round 0 executed `task1` through `ask-codex.sh`, passing the full draft refresh
+set. The task1 result explicitly reported re-opening:
+
+- `technique-match-pd`
+- `component-match-pd`
+- `pass-forwprop`
+- `technique-gsi-iteration`
+- `technique-ssa-update`
+- `component-passes`
+- `component-testsuite`
+- `convention-test-naming`
+- `convention-changelog`
+- `gcc-skill/reference/pass-insertion.md`
+
+This proves the post-fix workflow can make an inner RLCR round re-open
+gccwiki/gcc-skill references. It also exposed a remaining plan wording issue:
+the generated plan did not make the refresh an every-round rule. The fix after
+this rerun tightens `AGENTS.md`, `skills/gcc-skill/SKILL.md`, and
+`skills/gccwiki/SKILL.md` so generated plans must express context refresh as a
+repeated per-round preflight, not only as task1.
+
+The inner test was interrupted when it began a local C-only `all-gcc` build in
+`/tmp/gcc-rlcr-zeroadd-build`; the workflow evidence had already been captured.

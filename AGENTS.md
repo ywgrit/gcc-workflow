@@ -26,6 +26,11 @@ review round:
 - a short list of pages/references that Humanize should re-open before coding
   or reviewing GCC internals decisions.
 
+The Humanize plan must not reduce that refresh requirement to a one-time setup
+task. It must state that every RLCR implementation or review round starts by
+re-opening the task-relevant GCCWiki pages and gcc-skill references, and that
+each round summary names the refreshed page IDs and paths.
+
 ## Pass Development
 When the user asks to develop a GCC pass:
 1. **Brainstorm** — use the brainstorming skill. Explore requirements, ask clarifying questions one at a time, propose 2-3 approaches with trade-offs. Ensure these GCC-specific concerns are covered in the design:
