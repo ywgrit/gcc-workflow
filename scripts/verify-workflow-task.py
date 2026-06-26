@@ -176,6 +176,17 @@ def values_overlap(left_values: set[str], right_values: set[str]) -> bool:
     return any(values_match(left, right) for left in left_values for right in right_values)
 
 
+GCC_TRUNK_ALIASES = {"trunk"}
+
+
+def has_allowed_branch_to_sha_resolution(recorded_bases: set[str], actual_bases: set[str], current_heads: set[str]) -> bool:
+    return (
+        any(base in GCC_TRUNK_ALIASES for base in recorded_bases)
+        and any(is_hex_sha(base) for base in actual_bases)
+        and not values_overlap(actual_bases, current_heads)
+    )
+
+
 def extract_pattern_values(text: str, patterns: list[str]) -> set[str]:
     values: set[str] = set()
     for pattern in patterns:
@@ -221,6 +232,8 @@ def has_per_round_refresh(text: str) -> bool:
             r"\bskipped? (?:the )?refresh\b",
             r"\bwithout (?:a )?refresh\b",
             r"\bused memory instead\b",
+            r"\bremembered notes?\b",
+            r"\bfrom remembered\b",
         ],
     ):
         return False
@@ -445,6 +458,7 @@ def main(argv: list[str]) -> int:
         humanize_bases
         and review_bases
         and not values_overlap(humanize_bases, review_bases)
+        and not has_allowed_branch_to_sha_resolution(review_bases, humanize_bases, {clean_token(head) for head in current_heads if head})
     ):
         errors.append("humanize artifacts must use the recorded Humanize review base")
 
