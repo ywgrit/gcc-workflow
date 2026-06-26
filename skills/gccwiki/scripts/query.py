@@ -40,6 +40,11 @@ NON_GIMPLE_OPT_QUERY = re.compile(
     re.IGNORECASE,
 )
 
+PASS_REGISTRATION_QUERY = re.compile(
+    r"\b(register|registration|passes\.def|where do i register)\b",
+    re.IGNORECASE,
+)
+
 
 def parse_frontmatter(filepath):
     """Extract YAML frontmatter from a markdown file."""
@@ -105,6 +110,8 @@ def expand_keywords(keywords, aliases):
 def fast_path_boosts(query):
     """Return page-id score boosts for common task-shaped queries."""
     if NON_GIMPLE_OPT_QUERY.search(query):
+        if PASS_REGISTRATION_QUERY.search(query):
+            return {"component-passes": 100}
         return {}
     boosts = {}
     for pattern, page_boosts in FAST_PATH_BOOSTS:
