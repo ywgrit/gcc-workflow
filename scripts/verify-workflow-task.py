@@ -191,6 +191,13 @@ def select_humanize_scope(path: Path) -> Path:
             child for child in rlcr_root.iterdir()
             if child.is_dir() and any(child.rglob("*.md"))
         )
+        completed_runs = [
+            run for run in runs
+            if (run / "complete-state.md").is_file()
+            or (run / "finalize-summary.md").is_file()
+        ]
+        if completed_runs:
+            return completed_runs[-1]
         if runs:
             return runs[-1]
     return path
@@ -263,8 +270,8 @@ def main(argv: list[str]) -> int:
     if args.humanize_dir:
         humanize_text = validate_humanize_dir(args.humanize_dir, errors)
 
-    if not has_review_base("\n\n".join([draft_text, plan_text, humanize_text])):
-        errors.append("workflow must record a Humanize review base")
+    if not has_review_base("\n\n".join([draft_text, plan_text])):
+        errors.append("workflow must record a Humanize review base in draft or plan")
 
     if errors:
         print("FAIL workflow task")

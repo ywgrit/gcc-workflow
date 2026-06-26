@@ -363,8 +363,6 @@ References include gcc-skill `reference/pass-insertion.md` and
             draft.write_text(read(fixture / "draft.good.md").replace("Review base: `base_commit: fixture-base`.", ""), encoding="utf-8")
             plan.write_text(read(fixture / "plan.good.md").replace("Review base: `base_commit: fixture-base`.", ""), encoding="utf-8")
             subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
-            tracker = humanize / "rlcr" / "20260624-000000" / "goal-tracker.md"
-            tracker.write_text(read(tracker).replace("- AC-5: Humanize review base is `base_commit: fixture-base`.\n", ""), encoding="utf-8")
 
             result = subprocess.run(
                 [
@@ -468,6 +466,41 @@ References include gcc-skill `reference/pass-insertion.md` and
             old_run.mkdir(parents=True)
             (old_run / "goal-tracker.md").write_text("# Goal Tracker\n\nStale abandoned run.\n", encoding="utf-8")
             (old_run / "round-1-summary.md").write_text("# Round 1 Summary\n\nSkipped refresh.\n", encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_workflow_task_verifier_prefers_completed_run_over_newer_partial(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            completed = humanize / "rlcr" / "20260624-000000"
+            (completed / "complete-state.md").write_text("complete: true\n", encoding="utf-8")
+            newer_partial = humanize / "rlcr" / "20990101-000000"
+            newer_partial.mkdir(parents=True)
+            (newer_partial / "goal-tracker.md").write_text("# Goal Tracker\n\nPartial retry.\n", encoding="utf-8")
+            (newer_partial / "round-1-summary.md").write_text("# Round 1 Summary\n\nSkipped refresh.\n", encoding="utf-8")
 
             result = subprocess.run(
                 [
