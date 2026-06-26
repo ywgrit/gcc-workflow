@@ -133,15 +133,19 @@ def is_terminal_no_pass_result(text: str) -> bool:
     )
 
 
-REVIEW_BASE_PATTERNS = [
+HANDOFF_REVIEW_BASE_PATTERNS = [
     r"\breview base\s*:\s*`?\s*(?:base_commit|base_branch)\s*[:=]\s*([A-Za-z0-9_./:-]+)",
+    r"\buse (?:branch|commit|ref)\s+`?([A-Za-z0-9_./:-]+)`?\s+as (?:the )?(?:Humanize )?review base",
+    r"\b(?:Humanize )?review base (?:is|should be|uses?) (?:branch|commit|ref)\s+`?([A-Za-z0-9_./:-]+)",
+    r"\breview base\s*:\s*`?([A-Za-z0-9_./:-]+)",
+]
+
+STATE_REVIEW_BASE_PATTERNS = [
+    *HANDOFF_REVIEW_BASE_PATTERNS,
     r"\bbase_branch\s*[:=]\s*`?([A-Za-z0-9_./:-]+)",
     r"\bbase_commit\s*[:=]\s*`?([A-Za-z0-9_./:-]+)",
     r"\bbase branch\s*:\s*`?([A-Za-z0-9_./:-]+)",
     r"\bbase commit\s*:\s*`?([A-Za-z0-9_./:-]+)",
-    r"\buse (?:branch|commit|ref)\s+`?([A-Za-z0-9_./:-]+)`?\s+as (?:the )?(?:Humanize )?review base",
-    r"\b(?:Humanize )?review base (?:is|should be|uses?) (?:branch|commit|ref)\s+`?([A-Za-z0-9_./:-]+)",
-    r"\breview base\s*:\s*`?([A-Za-z0-9_./:-]+)",
 ]
 
 CURRENT_HEAD_PATTERNS = [
@@ -172,13 +176,6 @@ def values_overlap(left_values: set[str], right_values: set[str]) -> bool:
     return any(values_match(left, right) for left in left_values for right in right_values)
 
 
-GCC_TRUNK_ALIASES = {"trunk"}
-
-
-def has_branch_to_sha_resolution(recorded_bases: set[str], actual_bases: set[str]) -> bool:
-    return any(base in GCC_TRUNK_ALIASES for base in recorded_bases) and any(is_hex_sha(base) for base in actual_bases)
-
-
 def extract_pattern_values(text: str, patterns: list[str]) -> set[str]:
     values: set[str] = set()
     for pattern in patterns:
@@ -187,7 +184,11 @@ def extract_pattern_values(text: str, patterns: list[str]) -> set[str]:
 
 
 def extract_review_base_values(text: str) -> set[str]:
-    return extract_pattern_values(text, REVIEW_BASE_PATTERNS)
+    return extract_pattern_values(text, HANDOFF_REVIEW_BASE_PATTERNS)
+
+
+def extract_state_review_base_values(text: str) -> set[str]:
+    return extract_pattern_values(text, STATE_REVIEW_BASE_PATTERNS)
 
 
 def extract_current_head_values(text: str) -> set[str]:
@@ -210,7 +211,18 @@ def has_per_round_refresh(text: str) -> bool:
     flattened = flatten_whitespace(text)
     if not (has_any(text, GCCWIKI_CONTEXT_PATTERNS) and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0):
         return False
-    if has_any(flattened, [r"\bthis round\b.*\bfrom memory\b", r"\bimplemented from memory\b"]):
+    if has_any(
+        flattened,
+        [
+            r"\bthis round\b.*\bfrom memory\b",
+            r"\bimplemented from memory\b",
+            r"\bdid not refresh\b",
+            r"\bdidn't refresh\b",
+            r"\bskipped? (?:the )?refresh\b",
+            r"\bwithout (?:a )?refresh\b",
+            r"\bused memory instead\b",
+        ],
+    ):
         return False
     if has_any(flattened, [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|used|consulted)\b"]):
         return True
@@ -223,6 +235,7 @@ def has_plan_per_round_refresh(text: str) -> bool:
     has_instruction = any(
         has_any(chunk, [r"\b(?:every|each|before each|before every)\b.*\bround\b"])
         and has_any(chunk, [r"\b(?:re-open|revisit|refresh|reload|read)\b"])
+        and not has_any(chunk, [r"\bdo not\b", r"\bdon't\b", r"\bwithout\b", r"\bskip(?:s|ped|ping)?\b"])
         for chunk in semantic_chunks(text)
     )
     return (
@@ -333,13 +346,13 @@ def extract_humanize_actual_review_bases(path: Path) -> set[str]:
     terminal_combined = "\n\n".join(
         read(scope / marker) for marker in RLCR_TERMINAL_FILES if (scope / marker).is_file()
     )
-    terminal_bases = extract_review_base_values(terminal_combined)
+    terminal_bases = extract_state_review_base_values(terminal_combined)
     if terminal_bases:
         return terminal_bases
 
     state_file = scope / "state.md"
     if state_file.is_file():
-        return extract_review_base_values(read(state_file))
+        return extract_state_review_base_values(read(state_file))
     return set()
 
 
@@ -432,7 +445,6 @@ def main(argv: list[str]) -> int:
         humanize_bases
         and review_bases
         and not values_overlap(humanize_bases, review_bases)
-        and not has_branch_to_sha_resolution(review_bases, humanize_bases)
     ):
         errors.append("humanize artifacts must use the recorded Humanize review base")
 
