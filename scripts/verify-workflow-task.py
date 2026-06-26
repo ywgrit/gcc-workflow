@@ -172,8 +172,11 @@ def values_overlap(left_values: set[str], right_values: set[str]) -> bool:
     return any(values_match(left, right) for left in left_values for right in right_values)
 
 
+GCC_TRUNK_ALIASES = {"trunk"}
+
+
 def has_branch_to_sha_resolution(recorded_bases: set[str], actual_bases: set[str]) -> bool:
-    return any(not is_hex_sha(base) for base in recorded_bases) and any(is_hex_sha(base) for base in actual_bases)
+    return any(base in GCC_TRUNK_ALIASES for base in recorded_bases) and any(is_hex_sha(base) for base in actual_bases)
 
 
 def extract_pattern_values(text: str, patterns: list[str]) -> set[str]:
@@ -217,12 +220,15 @@ def has_per_round_refresh(text: str) -> bool:
 
 
 def has_plan_per_round_refresh(text: str) -> bool:
-    return any(
+    has_instruction = any(
         has_any(chunk, [r"\b(?:every|each|before each|before every)\b.*\bround\b"])
         and has_any(chunk, [r"\b(?:re-open|revisit|refresh|reload|read)\b"])
-        and has_any(chunk, GCCWIKI_CONTEXT_PATTERNS)
-        and count_pattern_refs(chunk, GCC_SKILL_PATTERNS) > 0
         for chunk in semantic_chunks(text)
+    )
+    return (
+        has_instruction
+        and has_any(text, GCCWIKI_CONTEXT_PATTERNS)
+        and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0
     )
 
 

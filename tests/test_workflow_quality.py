@@ -837,6 +837,44 @@ References include gcc-skill `reference/pass-insertion.md` and
 
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_workflow_task_verifier_accepts_bullet_listed_plan_refresh_evidence(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            plan = tmpdir / "plan.md"
+            plan.write_text(
+                read(fixture / "plan.good.md").replace(
+                    "Every RLCR implementation or review round must re-open GCCWiki pages and\n"
+                    "gcc-skill references before GCC internals decisions.",
+                    "Before every round, refresh GCC context before GCC internals decisions.\n"
+                    "- Re-open `technique-match-pd` and `component-passes`.\n"
+                    "- Re-open `reference/pass-insertion.md`.",
+                ),
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(fixture / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_workflow_task_verifier_rejects_disconnected_plan_refresh_words(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
         with tempfile.TemporaryDirectory() as tmp:
@@ -1300,6 +1338,49 @@ References include gcc-skill `reference/pass-insertion.md` and
             )
 
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_workflow_task_verifier_rejects_non_trunk_branch_to_sha_mismatch(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            draft = tmpdir / "draft.md"
+            plan = tmpdir / "plan.md"
+            humanize = tmpdir / ".humanize"
+            full_sha = "abcdef1234567890abcdef1234567890abcdef12"
+            draft.write_text(
+                read(fixture / "draft.good.md").replace("Review base: `base_commit: fixture-base`.", "Review base: `base_branch: master`."),
+                encoding="utf-8",
+            )
+            plan.write_text(
+                read(fixture / "plan.good.md").replace("Review base: `base_commit: fixture-base`.", "Review base: `base_branch: master`."),
+                encoding="utf-8",
+            )
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            run = humanize / "rlcr" / "20260624-000000"
+            (run / "complete-state.md").write_text(f"base_commit: {full_sha}\n", encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(draft),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("humanize artifacts must use the recorded Humanize review base", result.stdout)
 
     def test_workflow_task_verifier_accepts_prose_review_base(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
