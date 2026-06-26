@@ -4,6 +4,15 @@
 
 修复 GCC workflow，使普通 GCC pass 开发和 bug 修复任务能够透明使用 `gccwiki` 与 `gcc-skill`。同时通过测试证明：draft 生成、Humanize gen-plan、RLCR 每一轮，以及 `gccwiki` 检索路径，都能保留或重新读取必要的 GCC 开发上下文。
 
+## Test Topology
+
+- 当前 session 运行外层 Humanize RLCR，用来修复 `gcc-workflow-agents` 本身。
+- 当前 session 启动一个全新的测试 session。测试 session 不继承当前对话上下文，只能依赖目标 worktree 中的 `AGENTS.md`、可用 skills、文件系统和收到的普通 GCC 任务。
+- 测试 session 使用 gccworkflow 生成 `docs/draft.md`；当前 session 只把 Humanize gen-plan 命令交给测试 session，测试 session 自己根据 `docs/draft.md` 运行 Humanize gen-plan，生成内层实现 plan。
+- 当前 session 只把内层 Humanize RLCR 启动命令交给测试 session；测试 session 自己执行内层 Humanize RLCR setup、round work、summary 和 gate。
+- 当前 session 事后审计测试 session 的 transcript、log、输出和生成文件，检查 draft、gen-plan、内层 RLCR 每一轮以及 `gccwiki` 查询是否满足验收标准。
+- 如果任何一层不满足，当前 session 负责按层分析原因并修改 `AGENTS.md`、`gccwiki`、`gcc-skill`、查询脚本、aliases 或 plan wording。必要时参考 `/home/wx/Documents/github/llm-agent/llm-wiki-agent` 改进 `gccwiki`。
+
 ## Acceptance Criteria
 
 每条验收标准都包含正向测试和反向测试，便于确定性验证。
@@ -32,10 +41,13 @@
     - `python3 skills/gccwiki/scripts/validate.py` 成功。
     - `python3 skills/gccwiki/scripts/query.py "GIMPLE statement iterator" --compact --limit 5` 第一条结果是 `technique-gsi-iteration`。
     - `python3 skills/gccwiki/scripts/query.py "pass insertion" --compact --limit 5` 第一条结果是 `component-passes`。
+    - `python3 skills/gccwiki/scripts/query.py "where do I register a pass" --compact --limit 5` 前两条结果包含 `component-passes` 或 pass manager/registration 对应页面。
+    - `python3 skills/gccwiki/scripts/query.py "how do I add my own optimization" --compact --limit 5` 前两条结果包含 `component-passes`、`technique-match-pd` 或 pass development 对应页面。
     - `python3 skills/gccwiki/scripts/query.py "x + x" --compact --limit 5` 第一条结果是 `technique-match-pd`。
   - Negative Tests (expected to FAIL):
     - 只搜索正文会导致 `GIMPLE statement iterator` 无结果，或把 `technique-gsi-iteration` 排在无关页面后面。
     - 缺少 alias 会导致 `pass insertion` 找不到 `component-passes`。
+    - 自然语言 pass 注册或新增优化查询不能快速命中 pass manager、pass development 或 match.pd 路径。
     - 缺少代数表达式 alias 会导致 `x + x` 找不到 `technique-match-pd`。
 
 - AC-4: 审计用 evidence 检查不能变成正常用户输出格式要求。
@@ -69,19 +81,25 @@
 
 - AC-7: Humanize gen-plan 必须保留 `docs/draft.md` 中的 GCC 开发依据。
   - Positive Tests (expected to PASS):
-    - 测试 session 或操作者从 draft 运行 Humanize gen-plan。
+    - 测试 session 生成 `docs/draft.md` 后，当前 session 只把 Humanize gen-plan 命令交给测试 session。
+    - 测试 session 自己根据 `docs/draft.md` 运行 Humanize gen-plan。
     - 生成的 plan 保留相关 GCC internals references、pass placement 或 bug-isolation 依据、dump strategy、testsuite basis。
     - plan 不要求字面量审计专用 evidence-pack 章节。
   - Negative Tests (expected to FAIL):
+    - 当前 session 代替测试 session 执行 Humanize gen-plan。
     - draft 包含具体 GCC references，但生成的 plan 丢掉这些 references。
     - plan 用泛泛的 compiler-development 描述替代 task-specific GCC evidence。
 
 - AC-8: Humanize RLCR 每一轮都必须参考相关 `gccwiki` 和 `gcc-skill` 材料。
   - Positive Tests (expected to PASS):
-    - 每个 RLCR implementation 或 review round 都能从 transcript、log 或 output 看出，它查阅、引用或继承了相关 `gccwiki` 与 `gcc-skill` 材料。
+    - 当前 session/测试控制者只把内层 Humanize RLCR 启动命令交给被测测试 session。
+    - 被测测试 session 自己执行 Humanize RLCR setup、round work、summary 和 gate。
+    - 每个 RLCR implementation 或 review round 都能从 transcript、log 或 output 看出，它读取、查询或明确引用了 task-relevant `gccwiki` 与 `gcc-skill` 材料。
     - 后续 rounds 在需要 GCC internals 事实时，不只依赖记忆。
   - Negative Tests (expected to FAIL):
-    - 某一 round 在没有读取、引用或继承相关 GCC references 的情况下执行 implementation 或 review。
+    - 当前 session 代替被测测试 session 执行内层 Humanize RLCR setup 或 gate。
+    - 把"gccworkflow 在 draft/gen-plan 后无需外部命令就必须自动启动 RLCR"作为验收条件。
+    - 某一 round 只继承前序上下文，没有重新读取、查询或明确引用相关 GCC references，却继续执行 implementation 或 review。
     - review round 只用泛泛的 compiler 假设来批准或拒绝 GCC 变更。
 
 - AC-9: 任何失败都必须按层诊断，并在验收前修复。
@@ -89,7 +107,7 @@
     - 如果 draft 生成阶段没有携带 GCC references，修复目标是 `AGENTS.md`、`gcc-skill` 或 `gccwiki` navigation。
     - 如果 gen-plan 丢失 references，修复目标是 gen-plan 输入要求或 plan schema guidance。
     - 如果 plan 正确但 RLCR 丢失 references，优先修复 plan task wording；只有确认必要时才修改 Humanize prompt。
-    - 如果 `gccwiki` search 找不到目标页面，修复目标是 `query.py`、aliases、Fast Paths、query indices 或缺失 wiki content。
+    - 如果 `gccwiki` search 找不到目标页面，修复目标是 `query.py`、aliases、Fast Paths、query indices 或缺失 wiki content；必要时参考 `/home/wx/Documents/github/llm-agent/llm-wiki-agent` 的索引组织方式。
     - 如果 skill 没触发，修复目标是对应 skill description，并且只能加入真实 GCC 开发触发词。
   - Negative Tests (expected to FAIL):
     - workflow 测试失败后没有定位失败层就接受结果。
@@ -108,13 +126,13 @@
 ### Allowed Choices
 
 - Can use: 现有 Codex skill 文件、`apply_patch`、shell 验证命令、`rg`、Python 脚本修改、现有 bootstrap 脚本创建的软链、独立 GCC git worktree、Humanize gen-plan/RLCR logs 或 transcripts。
-- Cannot use: 只修改 `~/.codex*` 下的软链副本、直接在 canonical GCC checkout 中测试、向测试 session 泄漏预期 workflow 的 prompt、强制用户可见输出包含 `GCC Evidence Pack`、在分层诊断指向 Humanize 之前修改 Humanize implementation。
+- Cannot use: 只修改 `~/.codex*` 下的软链副本、直接在 canonical GCC checkout 中测试、向测试 session 泄漏预期 workflow 的 prompt、把"gccworkflow 必须自动启动 RLCR"作为当前 workflow 验收条件、由当前 session 代替测试 session 执行 Humanize gen-plan 或内层 RLCR setup/gate、强制用户可见输出包含 `GCC Evidence Pack`、在分层诊断指向 Humanize 之前修改 Humanize implementation。
 
 ## Feasibility Hints and Suggestions
 
 ### Conceptual Approach
 
-先修复正常 workflow 表面，再让 retrieval 足够确定、可测试。直接 query 验证通过后，在真实 GCC worktree 中用单独 Codex session 测试 workflow。每次失败都按层判断：draft、gen-plan、RLCR、skill trigger，或 `gccwiki` retrieval。
+先修复正常 workflow 表面，再让 retrieval 足够确定、可测试。直接 query 验证通过后，在真实 GCC worktree 中用单独 Codex session 测试 workflow。测试 session 负责普通 GCC task 到 `docs/draft.md`、Humanize plan 和内层 RLCR 的链路；当前 session/测试控制者只把 Humanize gen-plan 与内层 Humanize RLCR 启动命令交给测试 session，并在测试 session 运行后审计 transcript、log 和输出。每次失败都按层判断：draft、gen-plan、RLCR、skill trigger，或 `gccwiki` retrieval。
 
 ### Relevant References
 
@@ -124,6 +142,7 @@
 - `skills/gccwiki/data/aliases.yaml` - 常见 GCC task phrase 的 alias expansion。
 - `skills/gcc-skill/SKILL.md` - GCC development workflow references 与 Humanize handoff guidance。
 - `~/.codex-config/scripts/bootstrap.sh` - 共享 Codex 配置同步脚本。
+- `/home/wx/Documents/github/llm-agent/llm-wiki-agent` - 可参考的 wiki 索引与检索组织方式；只在 `gccwiki` 快速定位不达标时使用。
 - `docs/gccworkflow-fix-plan.md` - 本 plan 的源 draft。
 
 ## Dependencies and Sequence
@@ -139,7 +158,8 @@
 3. Make `gccwiki` retrieval fast and testable
    - Phase A: 修改 `query.py`，让它用加权排序搜索 metadata 和 body。
    - Phase B: 为常见 GCC pass 和 bug-fix 路径补 aliases 与 Fast Paths。
-   - Phase C: 运行 baseline query tests，并修复 miss。
+   - Phase C: 对比 `/home/wx/Documents/github/llm-agent/llm-wiki-agent` 的索引组织方式，判断是否需要调整 `gccwiki` page metadata、query indices 或 routing。
+   - Phase D: 运行 baseline query tests，并修复 miss。
 4. Sync shared skill configuration
    - Phase A: 确认 symlink targets。
    - Phase B: 运行 bootstrap 并检查 status。
@@ -158,20 +178,20 @@
 - `coding`: 由 Claude 实现。
 - `analyze`: 通过 Codex 执行，即 `/humanize:ask-codex`。
 
-| Task ID | Description | Target AC | Tag (`coding`/`analyze`) | Depends On |
-|---------|-------------|-----------|----------------------------|------------|
-| task1 | 删除 `AGENTS.md` 中的 target、quality gate 和 API 级 SSA 约束，同时保留 staged GCC workflow 语言。 | AC-1 | coding | - |
-| task2 | 重写 `gccwiki` 和 `gcc-skill` trigger descriptions，使其只覆盖真实 GCC 开发任务。 | AC-2 | coding | task1 |
-| task3 | 修改 `gccwiki` query search/ranking 与 aliases，支持自然语言 GCC task lookup。 | AC-3 | coding | task2 |
-| task4 | 移除任何强制用户可见 evidence-pack 输出格式的要求，同时保留测试文档中的 audit criteria。 | AC-4 | coding | task2 |
-| task5 | 运行 `AGENTS.md`、`gccwiki`、`query.py` 的直接验证，并修复 baseline query failures。 | AC-1, AC-3, AC-4 | coding | task3, task4 |
-| task6 | 运行共享 Codex bootstrap，验证 symlink targets 和 repository status。 | AC-5 | coding | task5 |
-| task7 | 创建真实 GCC test worktree，并准备调整后的 workflow instructions 与 skill availability。 | AC-6 | coding | task6 |
-| task8 | 启动单独测试 session，给它普通 GCC task，并检查生成的 `docs/draft.md` 是否真实使用 `gccwiki` 和 `gcc-skill`。 | AC-6 | analyze | task7 |
-| task9 | 从测试 draft 生成 Humanize plan，并检查 GCC development context 是否保留。 | AC-7 | analyze | task8 |
-| task10 | 启动或检查 Humanize RLCR rounds，确认每一轮都参考相关 `gccwiki` 和 `gcc-skill` 材料。 | AC-8 | analyze | task9 |
-| task11 | 对任何失败的 acceptance criterion 按层诊断，并 patch 责任层。 | AC-9 | coding | task8, task9, task10 |
-| task12 | 重跑失败 checks，并记录最终验收结果。 | AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-9 | analyze | task11 |
+| Task ID | Description                                                                         | Target AC                                            | Tag (`coding`/`analyze`) | Depends On           |
+| ------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------ | -------------------- |
+| task1   | 删除 `AGENTS.md` 中的 target、quality gate 和 API 级 SSA 约束，同时保留 staged GCC workflow 语言。   | AC-1                                                 | coding                   | -                    |
+| task2   | 重写 `gccwiki` 和 `gcc-skill` trigger descriptions，使其只覆盖真实 GCC 开发任务。                   | AC-2                                                 | coding                   | task1                |
+| task3   | 修改 `gccwiki` query search/ranking 与 aliases，支持自然语言 GCC task lookup；必要时参考 `llm-wiki-agent` 的索引组织方式。 | AC-3                                                 | coding                   | task2                |
+| task4   | 移除任何强制用户可见 evidence-pack 输出格式的要求，同时保留测试文档中的 audit criteria。                         | AC-4                                                 | coding                   | task2                |
+| task5   | 运行 `AGENTS.md`、`gccwiki`、`query.py` 的直接验证，并修复 baseline query failures。              | AC-1, AC-3, AC-4                                     | coding                   | task3, task4         |
+| task6   | 运行共享 Codex bootstrap，验证 symlink targets 和 repository status。                        | AC-5                                                 | coding                   | task5                |
+| task7   | 创建真实 GCC test worktree，并准备调整后的 workflow instructions 与 skill availability。          | AC-6                                                 | coding                   | task6                |
+| task8   | 启动单独测试 session，给它普通 GCC task，并检查生成的 `docs/draft.md` 是否真实使用 `gccwiki` 和 `gcc-skill`。 | AC-6                                                 | analyze                  | task7                |
+| task9   | 当前 session/测试控制者把 Humanize gen-plan 命令交给测试 session；测试 session 自己从 `docs/draft.md` 生成 Humanize plan，当前 session 审计 GCC development context 是否保留。 | AC-7                                                 | analyze                  | task8                |
+| task10  | 当前 session/测试控制者把内层 Humanize RLCR 启动命令交给测试 session；测试 session 自己运行 loop 和 gate，当前 session 审计每一轮是否读取、查询或明确引用相关 `gccwiki` 和 `gcc-skill` 材料。 | AC-8                                                 | analyze                  | task9                |
+| task11  | 对任何失败的 acceptance criterion 按层诊断，并 patch 责任层。                                       | AC-9                                                 | coding                   | task8, task9, task10 |
+| task12  | 重跑失败 checks，并记录最终验收结果。                                                              | AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-9 | analyze                  | task11               |
 
 ## Claude-Codex Deliberation
 
