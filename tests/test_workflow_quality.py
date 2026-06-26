@@ -386,6 +386,7 @@ References include gcc-skill `reference/pass-insertion.md` and
                 "# Goal Tracker\n\n- AC-1: no-pass/no-code result with `base_commit: abc123`.\n",
                 encoding="utf-8",
             )
+            (humanize / "complete-state.md").write_text("complete: true\nbase_commit: abc123\n", encoding="utf-8")
             (humanize / "round-0-summary.md").write_text(
                 "# Round 0 Summary\n\nRefreshed GCCWiki `technique-match-pd` and gcc-skill `reference/pass-insertion.md`. This is a no-pass/no-code result; no GCC implementation files were modified.\n",
                 encoding="utf-8",
@@ -489,6 +490,42 @@ References include gcc-skill `reference/pass-insertion.md` and
             summary.write_text(
                 "# Round 1 Summary\n\nNext round should refresh `technique-match-pd` "
                 "and `reference/pass-insertion.md`; this round implemented from memory.\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("round summary missing per-round GCC context refresh", result.stdout)
+
+    def test_workflow_task_verifier_rejects_next_step_refresh_claim(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            summary = humanize / "rlcr" / "20260624-000000" / "round-1-summary.md"
+            summary.write_text(
+                "# Round 1 Summary\n\nWill use GCCWiki `technique-match-pd` and "
+                "gcc-skill `reference/pass-insertion.md` in the next step.\n",
                 encoding="utf-8",
             )
 
@@ -1159,6 +1196,7 @@ References include gcc-skill `reference/pass-insertion.md` and
             humanize = tmpdir / ".humanize"
             subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
             run = humanize / "rlcr" / "20260624-000000"
+            (run / "state.md").write_text("base_commit: fixture-base\n", encoding="utf-8")
             (run / "complete-state.md").write_text("base_branch: master\n", encoding="utf-8")
 
             result = subprocess.run(

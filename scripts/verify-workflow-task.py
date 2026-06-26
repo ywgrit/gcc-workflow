@@ -205,13 +205,16 @@ def has_per_round_refresh(text: str) -> bool:
         flattened,
         [
             r"\bnext round\b.*\b(?:refresh|re-open|revisit|read|query|consult)\b",
+            r"\bwill (?:use|refresh|re-open|revisit|read|query|consult)\b",
+            r"\bin the next step\b",
             r"\bthis round\b.*\bfrom memory\b",
             r"\bimplemented from memory\b",
         ],
     ):
         return False
     return (
-        has_any(text, GCCWIKI_CONTEXT_PATTERNS)
+        has_any(flattened, [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|query|used|use|consulted)\b"])
+        and has_any(text, GCCWIKI_CONTEXT_PATTERNS)
         and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0
     )
 
@@ -309,8 +312,8 @@ def round_summary_number(path: Path) -> int:
 def is_scope_terminal_no_pass(scope: Path) -> bool:
     terminal_files = [scope / marker for marker in RLCR_TERMINAL_FILES]
     existing_terminal_files = [file for file in terminal_files if file.is_file()]
-    if existing_terminal_files:
-        return any(is_terminal_no_pass_result(read(file)) for file in existing_terminal_files)
+    if any(is_terminal_no_pass_result(read(file)) for file in existing_terminal_files):
+        return True
 
     summaries = sorted(
         (file for file in scope.rglob("round-*-summary.md") if file.is_file()),
@@ -324,9 +327,17 @@ def extract_humanize_actual_review_bases(path: Path) -> set[str]:
         return set()
 
     scope = select_humanize_scope(path)
-    base_files = [scope / "state.md", *(scope / marker for marker in RLCR_TERMINAL_FILES)]
-    combined = "\n\n".join(read(file) for file in base_files if file.is_file())
-    return extract_review_base_values(combined)
+    terminal_combined = "\n\n".join(
+        read(scope / marker) for marker in RLCR_TERMINAL_FILES if (scope / marker).is_file()
+    )
+    terminal_bases = extract_review_base_values(terminal_combined)
+    if terminal_bases:
+        return terminal_bases
+
+    state_file = scope / "state.md"
+    if state_file.is_file():
+        return extract_review_base_values(read(state_file))
+    return set()
 
 
 def validate_humanize_dir(path: Path, errors: list[str]) -> str:
