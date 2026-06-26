@@ -65,6 +65,7 @@ GCC_SKILL_PATTERNS = [
 GCCWIKI_CONTEXT_PATTERNS = [
     r"\bGCCWiki\b",
     r"skills/gccwiki",
+    r"(?<![A-Za-z0-9_./-])(?:wiki|sources)/[A-Za-z0-9_./-]+\.md(?![A-Za-z0-9_./-])",
     r"(?<![A-Za-z0-9_./-])(?:technique|pass|component|convention|pattern|migration)-[A-Za-z0-9_.-]+(?![A-Za-z0-9_./-])",
 ]
 
@@ -153,6 +154,24 @@ def clean_token(token: str) -> str:
     return token.strip("`'\".,;)")
 
 
+def is_hex_sha(value: str) -> bool:
+    return bool(re.fullmatch(r"[0-9a-fA-F]{7,40}", value))
+
+
+def values_match(left: str, right: str) -> bool:
+    left = clean_token(left)
+    right = clean_token(right)
+    if is_hex_sha(left) and is_hex_sha(right):
+        left_lower = left.lower()
+        right_lower = right.lower()
+        return left_lower.startswith(right_lower) or right_lower.startswith(left_lower)
+    return left == right
+
+
+def values_overlap(left_values: set[str], right_values: set[str]) -> bool:
+    return any(values_match(left, right) for left in left_values for right in right_values)
+
+
 def extract_pattern_values(text: str, patterns: list[str]) -> set[str]:
     values: set[str] = set()
     for pattern in patterns:
@@ -181,6 +200,16 @@ def semantic_chunks(text: str) -> list[str]:
 
 
 def has_per_round_refresh(text: str) -> bool:
+    flattened = flatten_whitespace(text)
+    if has_any(
+        flattened,
+        [
+            r"\bnext round\b.*\b(?:refresh|re-open|revisit|read|query|consult)\b",
+            r"\bthis round\b.*\bfrom memory\b",
+            r"\bimplemented from memory\b",
+        ],
+    ):
+        return False
     return (
         has_any(text, GCCWIKI_CONTEXT_PATTERNS)
         and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0
@@ -381,11 +410,11 @@ def main(argv: list[str]) -> int:
 
     if not review_bases:
         errors.append("workflow must record a Humanize review base in draft or plan")
-    elif review_bases & {clean_token(head) for head in current_heads if head}:
+    elif values_overlap(review_bases, {clean_token(head) for head in current_heads if head}):
         errors.append("workflow must record a Humanize review base before the current HEAD")
 
     humanize_bases = extract_humanize_actual_review_bases(args.humanize_dir) if args.humanize_dir else set()
-    if humanize_bases and review_bases and not (humanize_bases & review_bases):
+    if humanize_bases and review_bases and not values_overlap(humanize_bases, review_bases):
         errors.append("humanize artifacts must use the recorded Humanize review base")
 
     if errors:
