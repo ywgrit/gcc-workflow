@@ -10,8 +10,10 @@ generic implementation plan.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 
@@ -118,17 +120,38 @@ def is_terminal_no_pass_result(text: str) -> bool:
     )
 
 
-def has_review_base(text: str) -> bool:
-    return has_any(
-        text,
-        [
-            r"\bbase_branch\s*[:=]\s*\S+",
-            r"\bbase_commit\s*[:=]\s*\S+",
-            r"\breview base\s*:\s*\S+",
-            r"\bbase branch\s*:\s*\S+",
-            r"\bbase commit\s*:\s*\S+",
-        ],
-    )
+REVIEW_BASE_PATTERNS = [
+    r"\breview base\s*:\s*`?\s*(?:base_commit|base_branch)\s*[:=]\s*([A-Za-z0-9_./:-]+)",
+    r"\bbase_branch\s*[:=]\s*`?([A-Za-z0-9_./:-]+)",
+    r"\bbase_commit\s*[:=]\s*`?([A-Za-z0-9_./:-]+)",
+    r"\bbase branch\s*:\s*`?([A-Za-z0-9_./:-]+)",
+    r"\bbase commit\s*:\s*`?([A-Za-z0-9_./:-]+)",
+    r"\breview base\s*:\s*`?([A-Za-z0-9_./:-]+)",
+]
+
+CURRENT_HEAD_PATTERNS = [
+    r"\bcurrent(?: worktree)? (?:HEAD|head|commit)\s*[:=]\s*`?([A-Za-z0-9_./:-]+)",
+    r"\bhead_commit\s*[:=]\s*`?([A-Za-z0-9_./:-]+)",
+]
+
+
+def clean_token(token: str) -> str:
+    return token.strip("`'\".,;)")
+
+
+def extract_pattern_values(text: str, patterns: list[str]) -> set[str]:
+    values: set[str] = set()
+    for pattern in patterns:
+        values.update(clean_token(match) for match in re.findall(pattern, text, re.IGNORECASE))
+    return {value for value in values if value}
+
+
+def extract_review_base_values(text: str) -> set[str]:
+    return extract_pattern_values(text, REVIEW_BASE_PATTERNS)
+
+
+def extract_current_head_values(text: str) -> set[str]:
+    return extract_pattern_values(text, CURRENT_HEAD_PATTERNS)
 
 
 def has_per_round_refresh(text: str) -> bool:
@@ -187,7 +210,7 @@ def validate_plan(text: str, draft_wiki_refs: set[str], wiki_ids: set[str], erro
 def select_humanize_scope(path: Path) -> Path:
     rlcr_root = path / "rlcr"
     if rlcr_root.is_dir():
-        runs = sorted(
+        runs = sort_rlcr_runs(
             child for child in rlcr_root.iterdir()
             if child.is_dir() and any(child.rglob("*.md"))
         )
@@ -201,6 +224,19 @@ def select_humanize_scope(path: Path) -> Path:
         if runs:
             return runs[-1]
     return path
+
+
+def parse_rlcr_timestamp(path: Path) -> datetime:
+    for fmt in ("%Y-%m-%d_%H-%M-%S", "%Y%m%d-%H%M%S"):
+        try:
+            return datetime.strptime(path.name, fmt)
+        except ValueError:
+            pass
+    return datetime.fromtimestamp(path.stat().st_mtime)
+
+
+def sort_rlcr_runs(runs) -> list[Path]:
+    return sorted(runs, key=lambda run: (parse_rlcr_timestamp(run), run.name))
 
 
 def validate_humanize_dir(path: Path, errors: list[str]) -> str:
@@ -248,6 +284,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--draft", required=True, type=Path, help="Generated docs/draft.md")
     parser.add_argument("--plan", required=True, type=Path, help="Humanize generated plan.md")
     parser.add_argument("--humanize-dir", type=Path, help="Optional .humanize directory to validate")
+    parser.add_argument(
+        "--current-head",
+        action="append",
+        default=[],
+        help="Current worktree HEAD commit to reject as a Humanize review base",
+    )
     return parser.parse_args(argv)
 
 
@@ -266,12 +308,20 @@ def main(argv: list[str]) -> int:
     draft_wiki_refs = validate_draft(draft_text, wiki_ids, errors)
     validate_plan(plan_text, draft_wiki_refs, wiki_ids, errors)
 
-    humanize_text = ""
     if args.humanize_dir:
-        humanize_text = validate_humanize_dir(args.humanize_dir, errors)
+        validate_humanize_dir(args.humanize_dir, errors)
 
-    if not has_review_base("\n\n".join([draft_text, plan_text])):
+    handoff_text = "\n\n".join([draft_text, plan_text])
+    review_bases = extract_review_base_values(handoff_text)
+    current_heads = set(args.current_head)
+    if env_current_head := os.environ.get("GCC_WORKFLOW_CURRENT_HEAD"):
+        current_heads.add(env_current_head)
+    current_heads.update(extract_current_head_values(handoff_text))
+
+    if not review_bases:
         errors.append("workflow must record a Humanize review base in draft or plan")
+    elif review_bases & {clean_token(head) for head in current_heads if head}:
+        errors.append("workflow must record a Humanize review base before the current HEAD")
 
     if errors:
         print("FAIL workflow task")

@@ -181,6 +181,44 @@ class WorkflowQualityTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("technique-gsi-iteration", result.stdout)
 
+    def test_gccwiki_query_routes_generic_optimization_to_onboarding_pages(self) -> None:
+        result = subprocess.run(
+            [sys.executable, "scripts/query.py", "how do I add my own optimization", "--compact", "--limit", "3"],
+            cwd=GCCWIKI,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        lines = result.stdout.splitlines()
+        self.assertTrue(lines, result.stdout)
+        self.assertIn("[component-passes]", lines[0])
+        self.assertIn("technique-match-pd", result.stdout)
+
+    def test_gccwiki_query_does_not_route_rtl_optimization_to_match_pd(self) -> None:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "scripts/query.py",
+                "how do i add my own optimization in rtl",
+                "--type",
+                "technique",
+                "--compact",
+                "--limit",
+                "5",
+            ],
+            cwd=GCCWIKI,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("technique-match-pd", result.stdout)
+
     def test_gsi_replace_description_matches_gccint_signature(self) -> None:
         page = read(GCCWIKI / "wiki" / "techniques" / "gsi-iteration.md")
         source = read(GCCWIKI / "sources" / "gccint-gimple.md")
@@ -524,6 +562,41 @@ References include gcc-skill `reference/pass-insertion.md` and
 
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_workflow_task_verifier_orders_mixed_rlcr_formats_by_timestamp(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            old_completed = humanize / "rlcr" / "20260624-000000"
+            newer_completed = humanize / "rlcr" / "2026-06-26_10-53-44"
+            subprocess.run(["cp", "-R", str(old_completed), str(newer_completed)], check=True)
+            (old_completed / "complete-state.md").write_text("complete: true\n", encoding="utf-8")
+            (newer_completed / "complete-state.md").write_text("complete: true\n", encoding="utf-8")
+            (old_completed / "round-1-summary.md").write_text("# Round 1 Summary\n\nSkipped refresh.\n", encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_workflow_task_verifier_rejects_current_worktree_commit_as_review_base(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
         with tempfile.TemporaryDirectory() as tmp:
@@ -561,6 +634,48 @@ References include gcc-skill `reference/pass-insertion.md` and
 
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("workflow must record a Humanize review base", result.stdout)
+
+    def test_workflow_task_verifier_rejects_current_head_review_base_value(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            draft = tmpdir / "draft.md"
+            plan = tmpdir / "plan.md"
+            humanize = tmpdir / ".humanize"
+            draft.write_text(
+                read(fixture / "draft.good.md").replace("Review base: `base_commit: fixture-base`.", "Review base: `base_commit: fixture-head`."),
+                encoding="utf-8",
+            )
+            plan.write_text(
+                read(fixture / "plan.good.md").replace("Review base: `base_commit: fixture-base`.", "Review base: `base_commit: fixture-head`."),
+                encoding="utf-8",
+            )
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(draft),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(humanize),
+                    "--current-head",
+                    "fixture-head",
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("workflow must record a Humanize review base before the current HEAD", result.stdout)
 
     def test_workflow_task_verifier_rejects_missing_skill_evidence(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
