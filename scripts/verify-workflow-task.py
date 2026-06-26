@@ -182,6 +182,7 @@ def values_overlap(left_values: set[str], right_values: set[str]) -> bool:
 
 
 GCC_TRUNK_ALIASES = {"trunk"}
+DISALLOWED_REVIEW_BASE_RESOLUTION_REFS = {"master", "main"}
 
 
 def parse_review_base_resolutions(values: list[str]) -> dict[str, set[str]]:
@@ -205,7 +206,7 @@ def has_allowed_branch_to_sha_resolution(
     resolutions: dict[str, set[str]],
 ) -> bool:
     for recorded in recorded_bases:
-        if recorded not in GCC_TRUNK_ALIASES:
+        if recorded in DISALLOWED_REVIEW_BASE_RESOLUTION_REFS:
             continue
         for resolved in resolutions.get(recorded, set()):
             if values_overlap({resolved}, actual_bases) and not values_overlap(actual_bases, current_heads):
@@ -213,14 +214,22 @@ def has_allowed_branch_to_sha_resolution(
     return False
 
 
-def is_negated_review_base_chunk(text: str) -> bool:
+def expanded_review_base_values(review_bases: set[str], resolutions: dict[str, set[str]]) -> set[str]:
+    expanded = set(review_bases)
+    for review_base in review_bases:
+        expanded.update(resolutions.get(review_base, set()))
+    return expanded
+
+
+def is_negated_review_base_match(text: str, match_start: int) -> bool:
+    prefix = text[max(0, match_start - 80) : match_start]
     return has_any(
-        text,
+        prefix,
         [
-            r"\bdo not\b.*\breview base\b",
-            r"\bdon't\b.*\breview base\b",
-            r"\b(?:must|should) not\b.*\breview base\b",
-            r"\bnot use\b.*\breview base\b",
+            r"\bdo not\s+$",
+            r"\bdon't\s+$",
+            r"\b(?:must|should) not\s+$",
+            r"\bnot\s+$",
         ],
     )
 
@@ -229,10 +238,11 @@ def extract_pattern_values(text: str, patterns: list[str], *, ignore_negated_rev
     values: set[str] = set()
     chunks = semantic_chunks(text) if ignore_negated_review_base else [text]
     for chunk in chunks:
-        if ignore_negated_review_base and is_negated_review_base_chunk(chunk):
-            continue
         for pattern in patterns:
-            values.update(clean_token(match) for match in re.findall(pattern, chunk, re.IGNORECASE))
+            for match in re.finditer(pattern, chunk, re.IGNORECASE):
+                if ignore_negated_review_base and is_negated_review_base_match(chunk, match.start()):
+                    continue
+                values.add(clean_token(match.group(1)))
     return {value for value in values if value and not is_placeholder_base(value)}
 
 
@@ -521,9 +531,11 @@ def main(argv: list[str]) -> int:
         resolution_values.append(env_resolutions)
     review_base_resolutions = parse_review_base_resolutions(resolution_values)
 
+    expanded_review_bases = expanded_review_base_values(review_bases, review_base_resolutions)
+
     if not review_bases:
         errors.append("workflow must record a Humanize review base in draft or plan")
-    elif values_overlap(review_bases, {clean_token(head) for head in current_heads if head}):
+    elif values_overlap(expanded_review_bases, {clean_token(head) for head in current_heads if head}):
         errors.append("workflow must record a Humanize review base before the current HEAD")
 
     humanize_bases = extract_humanize_actual_review_bases(args.humanize_dir) if args.humanize_dir else set()
