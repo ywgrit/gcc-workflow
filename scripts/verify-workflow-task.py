@@ -204,6 +204,8 @@ def has_allowed_branch_to_sha_resolution(
     resolutions: dict[str, set[str]],
 ) -> bool:
     for recorded in recorded_bases:
+        if recorded not in GCC_TRUNK_ALIASES:
+            continue
         for resolved in resolutions.get(recorded, set()):
             if values_overlap({resolved}, actual_bases) and not values_overlap(actual_bases, current_heads):
                 return True
@@ -257,14 +259,17 @@ def has_per_round_refresh(text: str) -> bool:
             r"\bused memory instead\b",
             r"\bremembered notes?\b",
             r"\bfrom remembered\b",
+            r"\bprior notes?\b",
+            r"\bprevious notes?\b",
+            r"\bexisting notes?\b",
         ],
     ):
         return False
-    if has_any(flattened, [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|used|consulted)\b"]):
+    if has_any(flattened, [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|query|loaded|reloaded)\b"]):
         return True
     if has_any(flattened, [r"\bnext round\b", r"\bwill (?:use|refresh|re-open|revisit|read|query|consult)\b", r"\bin the next step\b"]):
         return False
-    return has_any(flattened, [r"\b(?:query|use|consult)\b"])
+    return False
 
 
 def has_plan_per_round_refresh(text: str) -> bool:

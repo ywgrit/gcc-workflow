@@ -590,6 +590,42 @@ References include gcc-skill `reference/pass-insertion.md` and
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("round summary missing per-round GCC context refresh", result.stdout)
 
+    def test_workflow_task_verifier_rejects_prior_notes_refresh(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            summary = humanize / "rlcr" / "20260624-000000" / "round-1-summary.md"
+            summary.write_text(
+                "# Round 1 Summary\n\nUsed prior GCCWiki notes about "
+                "`technique-match-pd` and gcc-skill `reference/pass-insertion.md` this round.\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("round summary missing per-round GCC context refresh", result.stdout)
+
     def test_workflow_task_verifier_rejects_next_step_refresh_claim(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
         with tempfile.TemporaryDirectory() as tmp:
@@ -1610,6 +1646,8 @@ References include gcc-skill `reference/pass-insertion.md` and
                     str(plan),
                     "--humanize-dir",
                     str(humanize),
+                    "--review-base-resolution",
+                    f"master={full_sha}",
                 ],
                 cwd=ROOT,
                 text=True,
