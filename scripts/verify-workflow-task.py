@@ -172,6 +172,10 @@ def values_overlap(left_values: set[str], right_values: set[str]) -> bool:
     return any(values_match(left, right) for left in left_values for right in right_values)
 
 
+def has_branch_to_sha_resolution(recorded_bases: set[str], actual_bases: set[str]) -> bool:
+    return any(not is_hex_sha(base) for base in recorded_bases) and any(is_hex_sha(base) for base in actual_bases)
+
+
 def extract_pattern_values(text: str, patterns: list[str]) -> set[str]:
     values: set[str] = set()
     for pattern in patterns:
@@ -201,22 +205,15 @@ def semantic_chunks(text: str) -> list[str]:
 
 def has_per_round_refresh(text: str) -> bool:
     flattened = flatten_whitespace(text)
-    if has_any(
-        flattened,
-        [
-            r"\bnext round\b.*\b(?:refresh|re-open|revisit|read|query|consult)\b",
-            r"\bwill (?:use|refresh|re-open|revisit|read|query|consult)\b",
-            r"\bin the next step\b",
-            r"\bthis round\b.*\bfrom memory\b",
-            r"\bimplemented from memory\b",
-        ],
-    ):
+    if not (has_any(text, GCCWIKI_CONTEXT_PATTERNS) and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0):
         return False
-    return (
-        has_any(flattened, [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|query|used|use|consulted)\b"])
-        and has_any(text, GCCWIKI_CONTEXT_PATTERNS)
-        and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0
-    )
+    if has_any(flattened, [r"\bthis round\b.*\bfrom memory\b", r"\bimplemented from memory\b"]):
+        return False
+    if has_any(flattened, [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|used|consulted)\b"]):
+        return True
+    if has_any(flattened, [r"\bnext round\b", r"\bwill (?:use|refresh|re-open|revisit|read|query|consult)\b", r"\bin the next step\b"]):
+        return False
+    return has_any(flattened, [r"\b(?:query|use|consult)\b"])
 
 
 def has_plan_per_round_refresh(text: str) -> bool:
@@ -425,7 +422,12 @@ def main(argv: list[str]) -> int:
         errors.append("workflow must record a Humanize review base before the current HEAD")
 
     humanize_bases = extract_humanize_actual_review_bases(args.humanize_dir) if args.humanize_dir else set()
-    if humanize_bases and review_bases and not values_overlap(humanize_bases, review_bases):
+    if (
+        humanize_bases
+        and review_bases
+        and not values_overlap(humanize_bases, review_bases)
+        and not has_branch_to_sha_resolution(review_bases, humanize_bases)
+    ):
         errors.append("humanize artifacts must use the recorded Humanize review base")
 
     if errors:

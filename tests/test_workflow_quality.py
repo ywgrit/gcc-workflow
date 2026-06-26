@@ -552,6 +552,42 @@ References include gcc-skill `reference/pass-insertion.md` and
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("round summary missing per-round GCC context refresh", result.stdout)
 
+    def test_workflow_task_verifier_accepts_completed_refresh_with_next_step_note(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            summary = humanize / "rlcr" / "20260624-000000" / "round-1-summary.md"
+            summary.write_text(
+                "# Round 1 Summary\n\nRefreshed GCCWiki `technique-match-pd` and "
+                "gcc-skill `reference/pass-insertion.md`; will use the same references "
+                "again in the next step.\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_workflow_task_verifier_rejects_no_pass_round_without_refresh(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
         with tempfile.TemporaryDirectory() as tmp:
@@ -1289,6 +1325,8 @@ References include gcc-skill `reference/pass-insertion.md` and
             subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
             tracker = humanize / "rlcr" / "20260624-000000" / "goal-tracker.md"
             tracker.write_text(read(tracker).replace("base_commit: fixture-base", "base_branch: trunk"), encoding="utf-8")
+            complete_state = humanize / "rlcr" / "20260624-000000" / "complete-state.md"
+            complete_state.write_text("base_commit: abcdef1234567890abcdef1234567890abcdef12\n", encoding="utf-8")
 
             result = subprocess.run(
                 [
