@@ -172,6 +172,14 @@ def flatten_whitespace(text: str) -> str:
     return re.sub(r"\s+", " ", text)
 
 
+def semantic_chunks(text: str) -> list[str]:
+    chunks: list[str] = []
+    for paragraph in re.split(r"\n\s*\n", text):
+        flattened = flatten_whitespace(paragraph)
+        chunks.extend(chunk.strip() for chunk in re.split(r"(?<=[.!?。])\s+", flattened) if chunk.strip())
+    return chunks
+
+
 def has_per_round_refresh(text: str) -> bool:
     return (
         has_any(text, GCCWIKI_CONTEXT_PATTERNS)
@@ -180,12 +188,12 @@ def has_per_round_refresh(text: str) -> bool:
 
 
 def has_plan_per_round_refresh(text: str) -> bool:
-    flattened = flatten_whitespace(text)
-    return (
-        has_any(flattened, [r"\b(?:every|each|before each|before every)\b.*\bround\b"])
-        and has_any(flattened, [r"\b(?:re-open|revisit|refresh|reload|read)\b"])
-        and has_any(flattened, GCCWIKI_CONTEXT_PATTERNS)
-        and count_pattern_refs(flattened, GCC_SKILL_PATTERNS) > 0
+    return any(
+        has_any(chunk, [r"\b(?:every|each|before each|before every)\b.*\bround\b"])
+        and has_any(chunk, [r"\b(?:re-open|revisit|refresh|reload|read)\b"])
+        and has_any(chunk, GCCWIKI_CONTEXT_PATTERNS)
+        and count_pattern_refs(chunk, GCC_SKILL_PATTERNS) > 0
+        for chunk in semantic_chunks(text)
     )
 
 
@@ -282,6 +290,16 @@ def is_scope_terminal_no_pass(scope: Path) -> bool:
     return bool(summaries) and is_terminal_no_pass_result(read(summaries[-1]))
 
 
+def extract_humanize_actual_review_bases(path: Path) -> set[str]:
+    if not path.exists():
+        return set()
+
+    scope = select_humanize_scope(path)
+    base_files = [scope / "state.md", *(scope / marker for marker in RLCR_TERMINAL_FILES)]
+    combined = "\n\n".join(read(file) for file in base_files if file.is_file())
+    return extract_review_base_values(combined)
+
+
 def validate_humanize_dir(path: Path, errors: list[str]) -> str:
     if not path.exists():
         errors.append(f"humanize directory does not exist: {path}")
@@ -351,9 +369,8 @@ def main(argv: list[str]) -> int:
     draft_wiki_refs = validate_draft(draft_text, wiki_ids, errors)
     validate_plan(plan_text, draft_wiki_refs, wiki_ids, errors)
 
-    humanize_text = ""
     if args.humanize_dir:
-        humanize_text = validate_humanize_dir(args.humanize_dir, errors)
+        validate_humanize_dir(args.humanize_dir, errors)
 
     handoff_text = "\n\n".join([draft_text, plan_text])
     review_bases = extract_review_base_values(handoff_text)
@@ -367,7 +384,7 @@ def main(argv: list[str]) -> int:
     elif review_bases & {clean_token(head) for head in current_heads if head}:
         errors.append("workflow must record a Humanize review base before the current HEAD")
 
-    humanize_bases = extract_review_base_values(humanize_text)
+    humanize_bases = extract_humanize_actual_review_bases(args.humanize_dir) if args.humanize_dir else set()
     if humanize_bases and review_bases and not (humanize_bases & review_bases):
         errors.append("humanize artifacts must use the recorded Humanize review base")
 

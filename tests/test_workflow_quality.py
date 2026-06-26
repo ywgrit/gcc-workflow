@@ -693,6 +693,45 @@ References include gcc-skill `reference/pass-insertion.md` and
 
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_workflow_task_verifier_rejects_disconnected_plan_refresh_words(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            plan = tmpdir / "plan.md"
+            plan.write_text(
+                read(fixture / "plan.good.md").replace(
+                    "Every RLCR implementation or review round must re-open GCCWiki pages and\n"
+                    "gcc-skill references before GCC internals decisions.",
+                    "Every round summary should list progress. GCCWiki page "
+                    "`technique-match-pd` and gcc-skill `reference/pass-insertion.md` "
+                    "were read during research.",
+                ),
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(fixture / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("plan must require per-round GCC context refresh", result.stdout)
+
     def test_workflow_task_verifier_rejects_implementation_with_only_no_pass_mention(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
         with tempfile.TemporaryDirectory() as tmp:
@@ -1006,8 +1045,8 @@ References include gcc-skill `reference/pass-insertion.md` and
             tmpdir = Path(tmp)
             humanize = tmpdir / ".humanize"
             subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
-            tracker = humanize / "rlcr" / "20260624-000000" / "goal-tracker.md"
-            tracker.write_text(read(tracker).replace("base_commit: fixture-base", "base_branch: master"), encoding="utf-8")
+            run = humanize / "rlcr" / "20260624-000000"
+            (run / "complete-state.md").write_text("base_branch: master\n", encoding="utf-8")
 
             result = subprocess.run(
                 [
