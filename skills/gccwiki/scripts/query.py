@@ -41,7 +41,7 @@ NON_GIMPLE_OPT_QUERY = re.compile(
 )
 
 PASS_REGISTRATION_QUERY = re.compile(
-    r"\b(register|registration|passes\.def|where do i register)\b",
+    r"\b(where do i register|pass registration|passes\.def|register (?:a |an |the )?(?:[a-z0-9_-]+ )*pass)\b",
     re.IGNORECASE,
 )
 
