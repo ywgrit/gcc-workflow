@@ -158,6 +158,10 @@ def clean_token(token: str) -> str:
     return token.strip("`'\".,;)")
 
 
+def is_placeholder_base(value: str) -> bool:
+    return clean_token(value).lower() in {"base_commit", "base_commit:", "base_branch", "base_branch:"}
+
+
 def is_hex_sha(value: str) -> bool:
     return bool(re.fullmatch(r"[0-9a-fA-F]{7,40}", value))
 
@@ -179,19 +183,38 @@ def values_overlap(left_values: set[str], right_values: set[str]) -> bool:
 GCC_TRUNK_ALIASES = {"trunk"}
 
 
-def has_allowed_branch_to_sha_resolution(recorded_bases: set[str], actual_bases: set[str], current_heads: set[str]) -> bool:
-    return (
-        any(base in GCC_TRUNK_ALIASES for base in recorded_bases)
-        and any(is_hex_sha(base) for base in actual_bases)
-        and not values_overlap(actual_bases, current_heads)
-    )
+def parse_review_base_resolutions(values: list[str]) -> dict[str, set[str]]:
+    resolutions: dict[str, set[str]] = {}
+    for value in values:
+        for item in value.split(","):
+            if not item.strip() or "=" not in item:
+                continue
+            name, resolved = item.split("=", 1)
+            name = clean_token(name.strip())
+            resolved = clean_token(resolved.strip())
+            if name and resolved:
+                resolutions.setdefault(name, set()).add(resolved)
+    return resolutions
+
+
+def has_allowed_branch_to_sha_resolution(
+    recorded_bases: set[str],
+    actual_bases: set[str],
+    current_heads: set[str],
+    resolutions: dict[str, set[str]],
+) -> bool:
+    for recorded in recorded_bases:
+        for resolved in resolutions.get(recorded, set()):
+            if values_overlap({resolved}, actual_bases) and not values_overlap(actual_bases, current_heads):
+                return True
+    return False
 
 
 def extract_pattern_values(text: str, patterns: list[str]) -> set[str]:
     values: set[str] = set()
     for pattern in patterns:
         values.update(clean_token(match) for match in re.findall(pattern, text, re.IGNORECASE))
-    return {value for value in values if value}
+    return {value for value in values if value and not is_placeholder_base(value)}
 
 
 def extract_review_base_values(text: str) -> set[str]:
@@ -245,17 +268,31 @@ def has_per_round_refresh(text: str) -> bool:
 
 
 def has_plan_per_round_refresh(text: str) -> bool:
-    has_instruction = any(
-        has_any(chunk, [r"\b(?:every|each|before each|before every)\b.*\bround\b"])
-        and has_any(chunk, [r"\b(?:re-open|revisit|refresh|reload|read)\b"])
-        and not has_any(chunk, [r"\bdo not\b", r"\bdon't\b", r"\bwithout\b", r"\bskip(?:s|ped|ping)?\b"])
-        for chunk in semantic_chunks(text)
-    )
-    return (
-        has_instruction
-        and has_any(text, GCCWIKI_CONTEXT_PATTERNS)
-        and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0
-    )
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if not line.strip():
+            continue
+        evidence_lines = [line]
+        for next_line in lines[index + 1 :]:
+            stripped = next_line.strip()
+            if not stripped or stripped.startswith("#"):
+                break
+            if stripped.startswith(("-", "*")) or re.match(r"\d+[.)]\s+", stripped) or not line.rstrip().endswith((".", "!", "?")):
+                evidence_lines.append(next_line)
+                continue
+            break
+        evidence_window = flatten_whitespace("\n".join(evidence_lines))
+        has_instruction = any(
+            has_any(chunk, [r"\b(?:every|each|before each|before every)\b.*\bround\b"])
+            and has_any(chunk, [r"\b(?:re-open|revisit|refresh|reload|read)\b"])
+            and not has_any(chunk, [r"\bdo not\b", r"\bdon't\b", r"\bwithout\b", r"\bskip(?:s|ped|ping)?\b"])
+            for chunk in semantic_chunks(evidence_window)
+        )
+        if not has_instruction:
+            continue
+        if has_any(evidence_window, GCCWIKI_CONTEXT_PATTERNS) and count_pattern_refs(evidence_window, GCC_SKILL_PATTERNS) > 0:
+            return True
+    return False
 
 
 def validate_draft(text: str, wiki_ids: set[str], errors: list[str]) -> set[str]:
@@ -420,6 +457,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=[],
         help="Current worktree HEAD commit to reject as a Humanize review base",
     )
+    parser.add_argument(
+        "--review-base-resolution",
+        action="append",
+        default=[],
+        metavar="REF=SHA",
+        help="Allowed resolved review base mapping, for example trunk=<base sha>",
+    )
     return parser.parse_args(argv)
 
 
@@ -447,6 +491,10 @@ def main(argv: list[str]) -> int:
     if env_current_head := os.environ.get("GCC_WORKFLOW_CURRENT_HEAD"):
         current_heads.add(env_current_head)
     current_heads.update(extract_current_head_values(handoff_text))
+    resolution_values = list(args.review_base_resolution)
+    if env_resolutions := os.environ.get("GCC_WORKFLOW_REVIEW_BASE_RESOLUTIONS"):
+        resolution_values.append(env_resolutions)
+    review_base_resolutions = parse_review_base_resolutions(resolution_values)
 
     if not review_bases:
         errors.append("workflow must record a Humanize review base in draft or plan")
@@ -458,7 +506,12 @@ def main(argv: list[str]) -> int:
         humanize_bases
         and review_bases
         and not values_overlap(humanize_bases, review_bases)
-        and not has_allowed_branch_to_sha_resolution(review_bases, humanize_bases, {clean_token(head) for head in current_heads if head})
+        and not has_allowed_branch_to_sha_resolution(
+            review_bases,
+            humanize_bases,
+            {clean_token(head) for head in current_heads if head},
+            review_base_resolutions,
+        )
     ):
         errors.append("humanize artifacts must use the recorded Humanize review base")
 
