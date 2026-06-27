@@ -228,6 +228,7 @@ def is_negated_review_base_match(text: str, match_start: int) -> bool:
         [
             r"\bdo not\s+$",
             r"\bdon't\s+$",
+            r"\bnever\s+$",
             r"\b(?:must|should) not\s+$",
             r"\bnot\s+$",
         ],
@@ -289,8 +290,6 @@ def has_per_round_refresh(text: str) -> bool:
             r"\bprior notes?\b",
             r"\bprevious notes?\b",
             r"\bexisting notes?\b",
-            r"\bearlier rounds?\b",
-            r"\bprevious rounds?\b",
             r"\b(?:read|queried|refreshed|re-opened|reopened|revisited|loaded|consulted|used)\b.*\b(?:in|during|from) round [0-9]+\b",
         ],
     ):
@@ -305,18 +304,32 @@ def has_per_round_refresh(text: str) -> bool:
 def has_plan_per_round_refresh(text: str) -> bool:
     lines = text.splitlines()
     for index, line in enumerate(lines):
-        if not line.strip():
+        if not line.strip() or line.strip().startswith("#"):
             continue
         evidence_lines = [line]
+        instruction_block_lines = [line]
         for next_line in lines[index + 1 :]:
             stripped = next_line.strip()
             if not stripped or stripped.startswith("#"):
                 break
-            if stripped.startswith(("-", "*")) or re.match(r"\d+[.)]\s+", stripped) or not line.rstrip().endswith((".", "!", "?")):
-                evidence_lines.append(next_line)
+            instruction_block_lines.append(next_line)
+            if line.rstrip().endswith((".", "!", "?")):
+                break
+        blank_count = 0
+        for next_line in lines[index + 1 : index + 10]:
+            stripped = next_line.strip()
+            if stripped.startswith("#"):
+                break
+            if not stripped:
+                blank_count += 1
+                if blank_count > 1:
+                    break
                 continue
-            break
+            blank_count = 0
+            evidence_lines.append(next_line)
         evidence_window = flatten_whitespace("\n".join(evidence_lines))
+        instruction_block = flatten_whitespace("\n".join(instruction_block_lines))
+        attached_evidence = flatten_whitespace("\n".join(evidence_lines[len(instruction_block_lines) :]))
         has_instruction = any(
             has_any(chunk, [r"\b(?:every|each|before each|before every)\b.*\bround\b"])
             and has_any(chunk, [r"\b(?:re-open|revisit|refresh|reload|read)\b"])
@@ -325,7 +338,20 @@ def has_plan_per_round_refresh(text: str) -> bool:
         )
         if not has_instruction:
             continue
-        if has_any(evidence_window, GCCWIKI_CONTEXT_PATTERNS) and count_pattern_refs(evidence_window, GCC_SKILL_PATTERNS) > 0:
+        instruction_names_sources = (
+            has_any(instruction_block, GCCWIKI_CONTEXT_PATTERNS)
+            and count_pattern_refs(instruction_block, GCC_SKILL_PATTERNS) > 0
+        )
+        attached_refreshes_sources = (
+            has_any(attached_evidence, [r"\b(?:refresh list|context to refresh|references to re-open|re-open|revisit|refresh|reload|read|query)\b"])
+            and has_any(attached_evidence, GCCWIKI_CONTEXT_PATTERNS)
+            and count_pattern_refs(attached_evidence, GCC_SKILL_PATTERNS) > 0
+        )
+        if (
+            has_any(evidence_window, GCCWIKI_CONTEXT_PATTERNS)
+            and count_pattern_refs(evidence_window, GCC_SKILL_PATTERNS) > 0
+            and (instruction_names_sources or attached_refreshes_sources)
+        ):
             return True
     return False
 
