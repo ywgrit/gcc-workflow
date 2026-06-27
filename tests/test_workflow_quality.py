@@ -922,6 +922,42 @@ References include gcc-skill `reference/pass-insertion.md` and
 
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_workflow_task_verifier_accepts_refreshed_summary_with_round_zero_notes(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            summary = humanize / "rlcr" / "20260624-000000" / "round-1-summary.md"
+            summary.write_text(
+                "# Round 1 Summary\n\nThis round I re-opened GCCWiki "
+                "`technique-match-pd` and read gcc-skill "
+                "`reference/pass-insertion.md`, then compared them with notes from round 0.\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_workflow_task_verifier_rejects_no_pass_round_without_refresh(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
         with tempfile.TemporaryDirectory() as tmp:
@@ -1258,6 +1294,52 @@ References include gcc-skill `reference/pass-insertion.md` and
                     "gcc-skill references before GCC internals decisions.",
                     "Every RLCR implementation or review round must re-open the task context before GCC internals decisions.\n"
                     "- GCCWiki refs: `technique-match-pd` and `component-passes`.\n"
+                    "- Skill refs: gcc-skill `reference/pass-insertion.md`.",
+                ),
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(fixture / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_workflow_task_verifier_accepts_long_plan_refresh_list(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            plan = tmpdir / "plan.md"
+            plan.write_text(
+                read(fixture / "plan.good.md").replace(
+                    "Every RLCR implementation or review round must re-open GCCWiki pages and\n"
+                    "gcc-skill references before GCC internals decisions.",
+                    "Every RLCR implementation or review round must re-open the task context before GCC internals decisions.\n"
+                    "- GCCWiki refs: `technique-match-pd`.\n"
+                    "- GCCWiki refs: `technique-gsi-iteration`.\n"
+                    "- GCCWiki refs: `technique-ssa-update`.\n"
+                    "- GCCWiki refs: `component-passes`.\n"
+                    "- GCCWiki refs: `wiki/components/match-pd.md`.\n"
+                    "- GCCWiki refs: `wiki/passes/forwprop.md`.\n"
+                    "- GCCWiki refs: `wiki/passes/ccp.md`.\n"
+                    "- GCCWiki refs: `wiki/conventions/test-naming.md`.\n"
+                    "- GCCWiki refs: `wiki/conventions/changelog.md`.\n"
                     "- Skill refs: gcc-skill `reference/pass-insertion.md`.",
                 ),
                 encoding="utf-8",

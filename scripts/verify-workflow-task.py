@@ -272,9 +272,12 @@ def stale_round_refresh_claim(text: str, current_round: int | None) -> bool:
         r"\b(?:read|queried|refreshed|re-opened|reopened|revisited|loaded|consulted|used)\b.*\b(?:in|during|from) round ([0-9]+)\b",
         re.IGNORECASE,
     )
-    for match in pattern.finditer(text):
-        if current_round is None or int(match.group(1)) != current_round:
-            return True
+    for chunk in semantic_chunks(text):
+        if has_any(chunk, [r"\bthis round\b"]):
+            continue
+        for match in pattern.finditer(chunk):
+            if current_round is None or int(match.group(1)) != current_round:
+                return True
     return False
 
 
@@ -327,7 +330,7 @@ def has_plan_per_round_refresh(text: str) -> bool:
                 break
             instruction_block_lines.append(next_line)
         blank_count = 0
-        for next_line in lines[index + 1 : index + 10]:
+        for next_line in lines[index + 1 :]:
             stripped = next_line.strip()
             if stripped.startswith("#"):
                 break
