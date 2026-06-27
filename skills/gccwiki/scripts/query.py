@@ -127,13 +127,13 @@ def fast_path_boosts(query):
     return boosts
 
 
-def suppress_for_non_gimple_query(query, page_id):
-    """Avoid routing RTL/IPA tasks to GIMPLE-only match.pd pages."""
-    return (
-        page_id in NON_GIMPLE_SUPPRESSED_PAGES
-        and NON_GIMPLE_OPT_QUERY.search(query)
-        and not EXPLICIT_MATCH_PD_QUERY.search(query)
-    )
+def suppress_for_non_gimple_query(query, fm):
+    """Avoid routing RTL/IPA tasks to GIMPLE-only technique pages."""
+    if not NON_GIMPLE_OPT_QUERY.search(query) or EXPLICIT_MATCH_PD_QUERY.search(query):
+        return False
+    if fm.get("id") in NON_GIMPLE_SUPPRESSED_PAGES:
+        return True
+    return fm.get("type") == "technique" and fm.get("ir_level") == "gimple"
 
 
 def read_body(filepath):
@@ -243,7 +243,7 @@ def main():
             filepath = WIKI_ROOT / fm["_path"]
             score = score_page(fm, filepath, keywords)
             score += boosts.get(fm.get("id"), 0)
-            if suppress_for_non_gimple_query(raw_query, fm.get("id")):
+            if suppress_for_non_gimple_query(raw_query, fm):
                 continue
             if score == 0:
                 continue

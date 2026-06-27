@@ -218,6 +218,9 @@ class WorkflowQualityTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertNotIn("technique-match-pd", result.stdout)
+        self.assertNotIn("technique-dom-walk", result.stdout)
+        self.assertNotIn("technique-scev", result.stdout)
+        self.assertNotIn("technique-gsi-iteration", result.stdout)
 
     def test_gccwiki_query_does_not_route_rtl_simplification_to_match_pd(self) -> None:
         result = subprocess.run(
@@ -486,6 +489,55 @@ class WorkflowQualityTests(unittest.TestCase):
             )
 
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_workflow_task_verifier_rejects_suffixed_pseudo_paths(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        replacements = {
+            "technique-gsi-iteration": "wiki/techniques/gsi-iteration.md.old",
+            "technique-match-pd": "wiki/techniques/match-pd.md.bak",
+            "technique-ssa-update": "wiki/techniques/ssa-update.md.tmp",
+            "component-passes": "wiki/components/passes.md.old",
+            "pass-forwprop": "wiki/passes/forwprop.md.bak",
+            "reference/pass-insertion.md": "reference/pass-insertion.md.bak",
+            "reference/dump-analysis.md": "reference/dump-analysis.md.old",
+            "helpers/find_first_divergence.sh": "helpers/find_first_divergence.sh.bak",
+            "helpers/compare_gimple_dumps.py": "helpers/compare_gimple_dumps.py.old",
+            "scripts/verify-pass.sh": "scripts/verify-pass.sh.tmp",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            draft = tmpdir / "draft.md"
+            plan = tmpdir / "plan.md"
+            draft_text = read(fixture / "draft.good.md")
+            plan_text = read(fixture / "plan.good.md")
+            for old, new in replacements.items():
+                draft_text = draft_text.replace(old, new)
+                plan_text = plan_text.replace(old, new)
+            draft.write_text(draft_text, encoding="utf-8")
+            plan.write_text(plan_text, encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(draft),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(fixture / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("draft must cite at least 3 GCCWiki pages", result.stdout)
 
     def test_workflow_task_verifier_counts_multiple_skill_reference_files(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"

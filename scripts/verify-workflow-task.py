@@ -118,7 +118,7 @@ def load_gcc_skill_refs() -> set[str]:
 def find_known_refs(text: str, known_refs: set[str]) -> set[str]:
     return {
         ref for ref in known_refs
-        if re.search(rf"(?<![A-Za-z0-9_./-]){re.escape(ref)}(?=$|[^A-Za-z0-9_/-])", text)
+        if re.search(rf"(?<![A-Za-z0-9_./-]){re.escape(ref)}(?=$|[\s`'\"),;:!?]|[.](?:$|[\s`'\"),;:!?]))", text)
     }
 
 
