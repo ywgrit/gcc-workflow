@@ -77,6 +77,12 @@ RLCR_TERMINAL_FILES = [
     "maxiter-state.md",
 ]
 
+RLCR_TERMINAL_STATE_FILES = [
+    "complete-state.md",
+    "cancel-state.md",
+    "maxiter-state.md",
+]
+
 
 def read(path: Path) -> str:
     try:
@@ -530,7 +536,7 @@ def extract_humanize_actual_review_bases(path: Path) -> set[str]:
 
     scope = select_humanize_scope(path)
     terminal_combined = "\n\n".join(
-        read(scope / marker) for marker in RLCR_TERMINAL_FILES if (scope / marker).is_file()
+        read(scope / marker) for marker in RLCR_TERMINAL_STATE_FILES if (scope / marker).is_file()
     )
     terminal_bases = extract_state_review_base_values(terminal_combined)
     if terminal_bases:
@@ -572,6 +578,8 @@ def validate_humanize_dir(path: Path, wiki_refs: set[str], skill_refs: set[str],
         errors.append("humanize artifacts must preserve GCC verification helper usage")
 
     for summary in sorted(scope.rglob("round-*-summary.md")):
+        if round_summary_number(summary) == 0:
+            continue
         summary_text = read(summary)
         if not has_per_round_refresh(summary_text, wiki_refs, skill_refs, round_summary_number(summary)):
             errors.append(

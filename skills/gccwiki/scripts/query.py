@@ -50,6 +50,11 @@ EXPLICIT_MATCH_PD_QUERY = re.compile(
     re.IGNORECASE,
 )
 
+EXPLICIT_GIMPLE_QUERY = re.compile(
+    r"\b(gimple|gsi|gimple_stmt|gimple statement)\b",
+    re.IGNORECASE,
+)
+
 NON_GIMPLE_SUPPRESSED_PAGES = {"technique-match-pd", "component-match-pd"}
 
 
@@ -129,7 +134,7 @@ def fast_path_boosts(query):
 
 def suppress_for_non_gimple_query(query, fm):
     """Avoid routing RTL/IPA tasks to GIMPLE-only technique pages."""
-    if not NON_GIMPLE_OPT_QUERY.search(query) or EXPLICIT_MATCH_PD_QUERY.search(query):
+    if not NON_GIMPLE_OPT_QUERY.search(query) or EXPLICIT_MATCH_PD_QUERY.search(query) or EXPLICIT_GIMPLE_QUERY.search(query):
         return False
     if fm.get("id") in NON_GIMPLE_SUPPRESSED_PAGES:
         return True
