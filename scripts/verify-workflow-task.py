@@ -19,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GCCWIKI = ROOT / "skills" / "gccwiki"
+GCC_SKILL = ROOT / "skills" / "gcc-skill"
 
 
 DRAFT_SECTIONS = [
@@ -85,20 +86,45 @@ def read(path: Path) -> str:
 
 
 def load_wiki_ids() -> set[str]:
-    ids: set[str] = set()
+    refs: set[str] = set()
     for md_file in GCCWIKI.rglob("*.md"):
         text = read(md_file)
         match = re.search(r"^id:\s*([A-Za-z0-9_.-]+)\s*$", text, re.MULTILINE)
         if match:
-            ids.add(match.group(1))
-    return ids
+            refs.add(match.group(1))
+        rel_path = md_file.relative_to(GCCWIKI).as_posix()
+        refs.add(rel_path)
+        refs.add(f"skills/gccwiki/{rel_path}")
+    return refs
+
+
+def load_gcc_skill_refs() -> set[str]:
+    refs: set[str] = set()
+    for pattern in ("reference/*.md", "helpers/*.sh", "helpers/*.py"):
+        for file in GCC_SKILL.glob(pattern):
+            rel_path = file.relative_to(GCC_SKILL).as_posix()
+            refs.add(rel_path)
+            refs.add(f"skills/gcc-skill/{rel_path}")
+    verify_pass = ROOT / "scripts" / "verify-pass.sh"
+    if verify_pass.is_file():
+        refs.add("scripts/verify-pass.sh")
+        refs.add("verify-pass.sh")
+    return refs
+
+
+def find_known_refs(text: str, known_refs: set[str]) -> set[str]:
+    return {
+        ref for ref in known_refs
+        if re.search(rf"(?<![A-Za-z0-9_./-]){re.escape(ref)}(?![A-Za-z0-9_./-])", text)
+    }
 
 
 def find_wiki_refs(text: str, wiki_ids: set[str]) -> set[str]:
-    refs = {page_id for page_id in wiki_ids if re.search(rf"(?<![A-Za-z0-9_.-]){re.escape(page_id)}(?![A-Za-z0-9_.-])", text)}
-    refs.update(re.findall(r"skills/gccwiki/(?:wiki|sources)/[A-Za-z0-9_./-]+\.md", text))
-    refs.update(re.findall(r"(?<![A-Za-z0-9_./-])(?:wiki|sources)/[A-Za-z0-9_./-]+\.md(?![A-Za-z0-9_./-])", text))
-    return refs
+    return find_known_refs(text, wiki_ids)
+
+
+def find_gcc_skill_refs(text: str, skill_refs: set[str]) -> set[str]:
+    return find_known_refs(text, skill_refs)
 
 
 def count_pattern_refs(text: str, patterns: list[str]) -> int:
@@ -295,9 +321,30 @@ def has_refresh_for_source(text: str, source_patterns: list[str]) -> bool:
     )
 
 
-def has_per_round_refresh(text: str, current_round: int | None = None) -> bool:
+def has_refresh_for_gcc_skill(text: str, skill_refs: set[str]) -> bool:
+    refresh_patterns = [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|query|loaded|reloaded|consulted)\b"]
+    return any(
+        has_any(chunk, refresh_patterns) and bool(find_gcc_skill_refs(chunk, skill_refs))
+        for chunk in semantic_chunks(text)
+    )
+
+
+def has_general_round_refresh(text: str) -> bool:
+    return any(
+        has_any(chunk, [r"\bthis round\b", r"\bevery\b.*\bround\b", r"\beach\b.*\bround\b"])
+        and has_any(chunk, [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|query|loaded|reloaded|consulted)\b"])
+        for chunk in semantic_chunks(text)
+    )
+
+
+def has_per_round_refresh(
+    text: str,
+    wiki_refs: set[str],
+    skill_refs: set[str],
+    current_round: int | None = None,
+) -> bool:
     flattened = flatten_whitespace(text)
-    if not (has_any(text, GCCWIKI_CONTEXT_PATTERNS) and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0):
+    if not (find_wiki_refs(text, wiki_refs) and find_gcc_skill_refs(text, skill_refs)):
         return False
     if has_any(
         flattened,
@@ -316,14 +363,16 @@ def has_per_round_refresh(text: str, current_round: int | None = None) -> bool:
         return False
     if stale_round_refresh_claim(flattened, current_round):
         return False
-    if has_refresh_for_source(text, GCCWIKI_CONTEXT_PATTERNS) and has_refresh_for_source(text, GCC_SKILL_PATTERNS):
+    if has_refresh_for_source(text, GCCWIKI_CONTEXT_PATTERNS) and has_refresh_for_gcc_skill(text, skill_refs):
+        return True
+    if has_general_round_refresh(text) and find_wiki_refs(text, wiki_refs) and find_gcc_skill_refs(text, skill_refs):
         return True
     if has_any(flattened, [r"\bnext round\b", r"\bwill (?:use|refresh|re-open|revisit|read|query|consult)\b", r"\bin the next step\b"]):
         return False
     return False
 
 
-def has_plan_per_round_refresh(text: str) -> bool:
+def has_plan_per_round_refresh(text: str, skill_refs: set[str]) -> bool:
     lines = text.splitlines()
     for index, line in enumerate(lines):
         if not line.strip() or line.strip().startswith("#"):
@@ -360,23 +409,24 @@ def has_plan_per_round_refresh(text: str) -> bool:
             continue
         instruction_names_sources = (
             has_any(instruction_block, GCCWIKI_CONTEXT_PATTERNS)
-            and count_pattern_refs(instruction_block, GCC_SKILL_PATTERNS) > 0
+            and (has_any(instruction_block, [r"\bgcc-skill\b"]) or bool(find_gcc_skill_refs(instruction_block, skill_refs)))
+            and bool(find_gcc_skill_refs(evidence_window, skill_refs))
         )
         attached_refreshes_sources = (
             has_any(attached_evidence, [r"\b(?:refresh list|context to refresh|references to re-open|re-open|revisit|refresh|reload|read|query)\b"])
             and has_any(attached_evidence, GCCWIKI_CONTEXT_PATTERNS)
-            and count_pattern_refs(attached_evidence, GCC_SKILL_PATTERNS) > 0
+            and bool(find_gcc_skill_refs(attached_evidence, skill_refs))
         )
         if (
             has_any(evidence_window, GCCWIKI_CONTEXT_PATTERNS)
-            and count_pattern_refs(evidence_window, GCC_SKILL_PATTERNS) > 0
+            and find_gcc_skill_refs(evidence_window, skill_refs)
             and (instruction_names_sources or attached_refreshes_sources)
         ):
             return True
     return False
 
 
-def validate_draft(text: str, wiki_ids: set[str], errors: list[str]) -> set[str]:
+def validate_draft(text: str, wiki_ids: set[str], skill_refs: set[str], errors: list[str]) -> set[str]:
     for section in DRAFT_SECTIONS:
         if section not in text:
             errors.append(f"draft missing required section: {section}")
@@ -385,7 +435,7 @@ def validate_draft(text: str, wiki_ids: set[str], errors: list[str]) -> set[str]
     if len(wiki_refs) < 3:
         errors.append("draft must cite at least 3 GCCWiki pages")
 
-    if count_pattern_refs(text, GCC_SKILL_PATTERNS) < 2:
+    if len(find_gcc_skill_refs(text, skill_refs)) < 2:
         errors.append("draft must cite at least 2 gcc-skill references or helpers")
 
     for topic, patterns in GCC_SPECIFIC_TOPICS.items():
@@ -395,7 +445,7 @@ def validate_draft(text: str, wiki_ids: set[str], errors: list[str]) -> set[str]
     return wiki_refs
 
 
-def validate_plan(text: str, draft_wiki_refs: set[str], wiki_ids: set[str], errors: list[str]) -> None:
+def validate_plan(text: str, draft_wiki_refs: set[str], wiki_ids: set[str], skill_refs: set[str], errors: list[str]) -> None:
     for section in PLAN_SECTIONS:
         if section not in text:
             errors.append(f"plan missing required section: {section}")
@@ -407,14 +457,14 @@ def validate_plan(text: str, draft_wiki_refs: set[str], wiki_ids: set[str], erro
     if len(plan_wiki_refs) < 2 or not (plan_wiki_refs & draft_wiki_refs):
         errors.append("plan must carry GCCWiki evidence from the draft")
 
-    if count_pattern_refs(text, GCC_SKILL_PATTERNS) < 2:
+    if len(find_gcc_skill_refs(text, skill_refs)) < 2:
         errors.append("plan must carry gcc-skill evidence from the draft")
 
     ordering_terms = [r"\bbefore implementation\b", r"\bbefore code changes\b", r"\bresearch\b", r"\bevidence\b"]
     if not has_any(text, ordering_terms):
         errors.append("plan must require GCC evidence before implementation")
 
-    if not has_plan_per_round_refresh(text):
+    if not has_plan_per_round_refresh(text, skill_refs):
         errors.append("plan must require per-round GCC context refresh")
 
 
@@ -489,7 +539,7 @@ def extract_humanize_actual_review_bases(path: Path) -> set[str]:
     return set()
 
 
-def validate_humanize_dir(path: Path, errors: list[str]) -> str:
+def validate_humanize_dir(path: Path, wiki_refs: set[str], skill_refs: set[str], errors: list[str]) -> str:
     if not path.exists():
         errors.append(f"humanize directory does not exist: {path}")
         return ""
@@ -509,7 +559,7 @@ def validate_humanize_dir(path: Path, errors: list[str]) -> str:
     if not has_any(combined, GCCWIKI_CONTEXT_PATTERNS):
         errors.append("humanize artifacts must mention GCCWiki")
 
-    if count_pattern_refs(combined, GCC_SKILL_PATTERNS) < 2:
+    if len(find_gcc_skill_refs(combined, skill_refs)) < 2:
         errors.append("humanize artifacts must mention gcc-skill references")
 
     if not re.search(r"\bAC-\d+\b", combined):
@@ -520,7 +570,7 @@ def validate_humanize_dir(path: Path, errors: list[str]) -> str:
 
     for summary in sorted(scope.rglob("round-*-summary.md")):
         summary_text = read(summary)
-        if not has_per_round_refresh(summary_text, round_summary_number(summary)):
+        if not has_per_round_refresh(summary_text, wiki_refs, skill_refs, round_summary_number(summary)):
             errors.append(
                 f"round summary missing per-round GCC context refresh: {summary.relative_to(path)}"
             )
@@ -554,6 +604,7 @@ def main(argv: list[str]) -> int:
     args = parse_args(argv)
     errors: list[str] = []
     wiki_ids = load_wiki_ids()
+    skill_refs = load_gcc_skill_refs()
 
     task_text = read(args.task)
     draft_text = read(args.draft)
@@ -562,11 +613,11 @@ def main(argv: list[str]) -> int:
     if not task_text.strip():
         errors.append("task description is empty")
 
-    draft_wiki_refs = validate_draft(draft_text, wiki_ids, errors)
-    validate_plan(plan_text, draft_wiki_refs, wiki_ids, errors)
+    draft_wiki_refs = validate_draft(draft_text, wiki_ids, skill_refs, errors)
+    validate_plan(plan_text, draft_wiki_refs, wiki_ids, skill_refs, errors)
 
     if args.humanize_dir:
-        validate_humanize_dir(args.humanize_dir, errors)
+        validate_humanize_dir(args.humanize_dir, wiki_ids, skill_refs, errors)
 
     handoff_text = "\n\n".join([draft_text, plan_text])
     review_bases = extract_review_base_values(handoff_text)
@@ -605,7 +656,7 @@ def main(argv: list[str]) -> int:
 
     print("PASS workflow task")
     print(f"- draft GCCWiki refs: {len(draft_wiki_refs)}")
-    print(f"- draft gcc-skill refs: {count_pattern_refs(draft_text, GCC_SKILL_PATTERNS)}")
+    print(f"- draft gcc-skill refs: {len(find_gcc_skill_refs(draft_text, skill_refs))}")
     print(f"- plan GCCWiki refs: {len(find_wiki_refs(plan_text, wiki_ids))}")
     if args.humanize_dir:
         print(f"- humanize artifacts: {len(list(args.humanize_dir.rglob('*.md')))} markdown files")

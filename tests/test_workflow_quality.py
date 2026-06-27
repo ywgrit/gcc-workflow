@@ -355,6 +355,50 @@ class WorkflowQualityTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_workflow_task_verifier_rejects_nonexistent_wiki_paths(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        replacements = {
+            "technique-gsi-iteration": "wiki/not-real-1.md",
+            "technique-match-pd": "wiki/not-real-2.md",
+            "technique-ssa-update": "wiki/not-real-3.md",
+            "component-passes": "wiki/not-real-4.md",
+            "pass-forwprop": "wiki/not-real-5.md",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            draft = tmpdir / "draft.md"
+            plan = tmpdir / "plan.md"
+            draft_text = read(fixture / "draft.good.md")
+            plan_text = read(fixture / "plan.good.md")
+            for old, new in replacements.items():
+                draft_text = draft_text.replace(old, new)
+                plan_text = plan_text.replace(old, new)
+            draft.write_text(draft_text, encoding="utf-8")
+            plan.write_text(plan_text, encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(draft),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(fixture / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("draft must cite at least 3 GCCWiki pages", result.stdout)
+
     def test_workflow_task_verifier_counts_multiple_skill_reference_files(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
         with tempfile.TemporaryDirectory() as tmp:
@@ -406,6 +450,50 @@ class WorkflowQualityTests(unittest.TestCase):
             )
 
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_workflow_task_verifier_rejects_nonexistent_skill_references(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            draft = tmpdir / "draft.md"
+            plan = tmpdir / "plan.md"
+            draft_text = read(fixture / "draft.good.md")
+            plan_text = read(fixture / "plan.good.md")
+            for old in [
+                "gcc-skill",
+                "skills/gcc-skill/reference/pass-insertion.md",
+                "reference/pass-insertion.md",
+                "helpers/find_first_divergence.sh",
+                "helpers/compare_gimple_dumps.py",
+                "scripts/verify-pass.sh",
+            ]:
+                draft_text = draft_text.replace(old, "reference/not-real-a.md")
+                plan_text = plan_text.replace(old, "reference/not-real-b.md")
+            draft.write_text(draft_text, encoding="utf-8")
+            plan.write_text(plan_text, encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(draft),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(fixture / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("draft must cite at least 2 gcc-skill references or helpers", result.stdout)
 
     def test_workflow_task_verifier_accepts_no_pass_terminal_result(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -483,7 +571,7 @@ References include gcc-skill `reference/pass-insertion.md` and
             )
             (humanize / "complete-state.md").write_text("complete: true\nbase_commit: abc123\n", encoding="utf-8")
             (humanize / "round-0-summary.md").write_text(
-                "# Round 0 Summary\n\nRefreshed GCCWiki `technique-match-pd` and gcc-skill `reference/pass-insertion.md`. This is a no-pass/no-code result; no GCC implementation files were modified.\n",
+                "# Round 0 Summary\n\nRefreshed GCCWiki `technique-match-pd` and gcc-skill `reference/pass-insertion.md` plus `reference/dump-analysis.md`. This is a no-pass/no-code result; no GCC implementation files were modified.\n",
                 encoding="utf-8",
             )
 
@@ -1064,6 +1152,42 @@ References include gcc-skill `reference/pass-insertion.md` and
                 "# Round 1 Summary\n\nThis round I consulted GCCWiki "
                 "`technique-match-pd` and gcc-skill `reference/pass-insertion.md` "
                 "before implementation.\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_workflow_task_verifier_accepts_bulleted_round_refresh_sources(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            summary = humanize / "rlcr" / "20260624-000000" / "round-1-summary.md"
+            summary.write_text(
+                "# Round 1 Summary\n\nThis round refreshed the required GCC context.\n"
+                "- GCCWiki: `technique-match-pd` and `wiki/components/passes.md`.\n"
+                "- gcc-skill: `reference/pass-insertion.md`.\n",
                 encoding="utf-8",
             )
 
