@@ -271,7 +271,26 @@ def semantic_chunks(text: str) -> list[str]:
     return chunks
 
 
-def has_per_round_refresh(text: str) -> bool:
+def stale_round_refresh_claim(text: str, current_round: int | None) -> bool:
+    pattern = re.compile(
+        r"\b(?:read|queried|refreshed|re-opened|reopened|revisited|loaded|consulted|used)\b.*\b(?:in|during|from) round ([0-9]+)\b",
+        re.IGNORECASE,
+    )
+    for match in pattern.finditer(text):
+        if current_round is None or int(match.group(1)) != current_round:
+            return True
+    return False
+
+
+def has_refresh_for_source(text: str, source_patterns: list[str]) -> bool:
+    refresh_patterns = [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|query|loaded|reloaded)\b"]
+    return any(
+        has_any(chunk, refresh_patterns) and has_any(chunk, source_patterns)
+        for chunk in semantic_chunks(text)
+    )
+
+
+def has_per_round_refresh(text: str, current_round: int | None = None) -> bool:
     flattened = flatten_whitespace(text)
     if not (has_any(text, GCCWIKI_CONTEXT_PATTERNS) and count_pattern_refs(text, GCC_SKILL_PATTERNS) > 0):
         return False
@@ -290,11 +309,12 @@ def has_per_round_refresh(text: str) -> bool:
             r"\bprior notes?\b",
             r"\bprevious notes?\b",
             r"\bexisting notes?\b",
-            r"\b(?:read|queried|refreshed|re-opened|reopened|revisited|loaded|consulted|used)\b.*\b(?:in|during|from) round [0-9]+\b",
         ],
     ):
         return False
-    if has_any(flattened, [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|query|loaded|reloaded)\b"]):
+    if stale_round_refresh_claim(flattened, current_round):
+        return False
+    if has_refresh_for_source(text, GCCWIKI_CONTEXT_PATTERNS) and has_refresh_for_source(text, GCC_SKILL_PATTERNS):
         return True
     if has_any(flattened, [r"\bnext round\b", r"\bwill (?:use|refresh|re-open|revisit|read|query|consult)\b", r"\bin the next step\b"]):
         return False
@@ -313,8 +333,6 @@ def has_plan_per_round_refresh(text: str) -> bool:
             if not stripped or stripped.startswith("#"):
                 break
             instruction_block_lines.append(next_line)
-            if line.rstrip().endswith((".", "!", "?")):
-                break
         blank_count = 0
         for next_line in lines[index + 1 : index + 10]:
             stripped = next_line.strip()
@@ -498,7 +516,7 @@ def validate_humanize_dir(path: Path, errors: list[str]) -> str:
 
     for summary in sorted(scope.rglob("round-*-summary.md")):
         summary_text = read(summary)
-        if not has_per_round_refresh(summary_text):
+        if not has_per_round_refresh(summary_text, round_summary_number(summary)):
             errors.append(
                 f"round summary missing per-round GCC context refresh: {summary.relative_to(path)}"
             )
