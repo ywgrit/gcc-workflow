@@ -399,6 +399,94 @@ class WorkflowQualityTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("draft must cite at least 3 GCCWiki pages", result.stdout)
 
+    def test_workflow_task_verifier_rejects_non_evidence_wiki_docs(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        replacements = {
+            "technique-gsi-iteration": "skills/gccwiki/SKILL.md",
+            "technique-match-pd": "skills/gccwiki/README.md",
+            "technique-ssa-update": "skills/gccwiki/index.md",
+            "component-passes": "skills/gccwiki/references/primer.md",
+            "pass-forwprop": "skills/gccwiki/queries/by-problem.md",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            draft = tmpdir / "draft.md"
+            plan = tmpdir / "plan.md"
+            draft_text = read(fixture / "draft.good.md")
+            plan_text = read(fixture / "plan.good.md")
+            for old, new in replacements.items():
+                draft_text = draft_text.replace(old, new)
+                plan_text = plan_text.replace(old, new)
+            draft.write_text(draft_text, encoding="utf-8")
+            plan.write_text(plan_text, encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(draft),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(fixture / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("draft must cite at least 3 GCCWiki pages", result.stdout)
+
+    def test_workflow_task_verifier_accepts_path_refs_before_punctuation(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        replacements = {
+            "technique-gsi-iteration": "wiki/techniques/gsi-iteration.md.",
+            "technique-match-pd": "wiki/techniques/match-pd.md.",
+            "technique-ssa-update": "wiki/techniques/ssa-update.md.",
+            "component-passes": "wiki/components/passes.md.",
+            "pass-forwprop": "wiki/passes/forwprop.md.",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            draft = tmpdir / "draft.md"
+            plan = tmpdir / "plan.md"
+            draft_text = read(fixture / "draft.good.md")
+            plan_text = read(fixture / "plan.good.md")
+            for old, new in replacements.items():
+                draft_text = draft_text.replace(old, new)
+                plan_text = plan_text.replace(old, new)
+            plan_text += "\nAlso re-open skills/gcc-skill/helpers/compare_gimple_dumps.py.\n"
+            draft.write_text(draft_text, encoding="utf-8")
+            plan.write_text(plan_text, encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(draft),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(fixture / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_workflow_task_verifier_counts_multiple_skill_reference_files(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
         with tempfile.TemporaryDirectory() as tmp:

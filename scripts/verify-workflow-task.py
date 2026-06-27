@@ -87,14 +87,17 @@ def read(path: Path) -> str:
 
 def load_wiki_ids() -> set[str]:
     refs: set[str] = set()
-    for md_file in GCCWIKI.rglob("*.md"):
-        text = read(md_file)
-        match = re.search(r"^id:\s*([A-Za-z0-9_.-]+)\s*$", text, re.MULTILINE)
-        if match:
-            refs.add(match.group(1))
-        rel_path = md_file.relative_to(GCCWIKI).as_posix()
-        refs.add(rel_path)
-        refs.add(f"skills/gccwiki/{rel_path}")
+    for page_root in (GCCWIKI / "wiki", GCCWIKI / "sources"):
+        if not page_root.is_dir():
+            continue
+        for md_file in page_root.rglob("*.md"):
+            text = read(md_file)
+            match = re.search(r"^id:\s*([A-Za-z0-9_.-]+)\s*$", text, re.MULTILINE)
+            if match:
+                refs.add(match.group(1))
+            rel_path = md_file.relative_to(GCCWIKI).as_posix()
+            refs.add(rel_path)
+            refs.add(f"skills/gccwiki/{rel_path}")
     return refs
 
 
@@ -115,7 +118,7 @@ def load_gcc_skill_refs() -> set[str]:
 def find_known_refs(text: str, known_refs: set[str]) -> set[str]:
     return {
         ref for ref in known_refs
-        if re.search(rf"(?<![A-Za-z0-9_./-]){re.escape(ref)}(?![A-Za-z0-9_./-])", text)
+        if re.search(rf"(?<![A-Za-z0-9_./-]){re.escape(ref)}(?=$|[^A-Za-z0-9_/-])", text)
     }
 
 
