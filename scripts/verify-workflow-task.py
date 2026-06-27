@@ -225,8 +225,11 @@ def is_negated_review_base_match(text: str, match_start: int) -> bool:
     return has_any(
         prefix,
         [
+            r"\bdo not use\s+$",
             r"\bdo not\s+$",
+            r"\bdon't use\s+$",
             r"\bdon't\s+$",
+            r"\bnever use\s+$",
             r"\bnever\s+$",
             r"\b(?:must|should) not\s+$",
             r"\bnot\s+$",
@@ -456,6 +459,8 @@ def round_summary_number(path: Path) -> int:
 def is_scope_terminal_no_pass(scope: Path) -> bool:
     terminal_files = [scope / marker for marker in RLCR_TERMINAL_FILES]
     existing_terminal_files = [file for file in terminal_files if file.is_file()]
+    if not existing_terminal_files:
+        return False
     if any(is_terminal_no_pass_result(read(file)) for file in existing_terminal_files):
         return True
 

@@ -509,6 +509,49 @@ References include gcc-skill `reference/pass-insertion.md` and
 
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_workflow_task_verifier_rejects_incomplete_no_pass_without_helpers(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            run = humanize / "rlcr" / "20260624-000000"
+            for md_file in run.rglob("*.md"):
+                text = read(md_file)
+                text = text.replace("helpers/find_first_divergence.sh", "helper-removed")
+                text = text.replace("helpers/compare_gimple_dumps.py", "helper-removed")
+                text = text.replace("scripts/verify-pass.sh", "helper-removed")
+                md_file.write_text(text, encoding="utf-8")
+            (run / "round-2-summary.md").write_text(
+                "# Round 2 Summary\n\nRefreshed GCCWiki `technique-match-pd` and "
+                "read gcc-skill `reference/pass-insertion.md`. This is a no-pass/no-code "
+                "result; no GCC implementation files were modified.\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("humanize artifacts must preserve GCC verification helper usage", result.stdout)
+
     def test_workflow_task_verifier_rejects_missing_review_base(self) -> None:
         fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
         with tempfile.TemporaryDirectory() as tmp:
@@ -2026,6 +2069,44 @@ References include gcc-skill `reference/pass-insertion.md` and
                     str(plan),
                     "--humanize-dir",
                     str(fixture / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("workflow must record a Humanize review base", result.stdout)
+
+    def test_workflow_task_verifier_ignores_negated_review_base_colon_warning(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            draft = tmpdir / "draft.md"
+            plan = tmpdir / "plan.md"
+            draft.write_text(
+                read(fixture / "draft.good.md").replace("Review base: `base_commit: fixture-base`.", "")
+                + "\nDo not use review base: master.\n",
+                encoding="utf-8",
+            )
+            plan.write_text(
+                read(fixture / "plan.good.md").replace("Review base: `base_commit: fixture-base`.", "")
+                + "\nDo not use review base: master.\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(draft),
+                    "--plan",
+                    str(plan),
                 ],
                 cwd=ROOT,
                 text=True,
