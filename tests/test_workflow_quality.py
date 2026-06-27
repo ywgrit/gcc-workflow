@@ -266,6 +266,28 @@ class WorkflowQualityTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("technique-gsi-iteration", result.stdout)
 
+    def test_gccwiki_query_keeps_dom_walk_for_ipa_pass_query(self) -> None:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "scripts/query.py",
+                "dominator walk in ipa pass",
+                "--type",
+                "technique",
+                "--compact",
+                "--limit",
+                "5",
+            ],
+            cwd=GCCWIKI,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("technique-dom-walk", result.stdout)
+
     def test_gsi_replace_description_matches_gccint_signature(self) -> None:
         page = read(GCCWIKI / "wiki" / "techniques" / "gsi-iteration.md")
         source = read(GCCWIKI / "sources" / "gccint-gimple.md")
@@ -1714,6 +1736,44 @@ References include gcc-skill `reference/pass-insertion.md` and
                     "Every RLCR implementation or review round must re-open the task-relevant references before GCC internals decisions.\n\n"
                     "Refresh list: GCCWiki `technique-match-pd`, `wiki/components/passes.md`, "
                     "and gcc-skill `reference/pass-insertion.md`.",
+                ),
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(fixture / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_workflow_task_verifier_accepts_equivalent_plan_refresh_wording(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            plan = tmpdir / "plan.md"
+            plan.write_text(
+                read(fixture / "plan.good.md").replace(
+                    "Every RLCR implementation or review round must re-open GCCWiki pages and\n"
+                    "gcc-skill references before GCC internals decisions.",
+                    "Implementation and review rounds start by re-opening GCCWiki "
+                    "`technique-match-pd` and consulting `reference/pass-insertion.md` "
+                    "before GCC internals decisions.",
                 ),
                 encoding="utf-8",
             )

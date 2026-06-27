@@ -409,8 +409,16 @@ def has_plan_per_round_refresh(text: str, skill_refs: set[str]) -> bool:
         instruction_block = flatten_whitespace("\n".join(instruction_block_lines))
         attached_evidence = flatten_whitespace("\n".join(evidence_lines[len(instruction_block_lines) :]))
         has_instruction = any(
-            has_any(chunk, [r"\b(?:every|each|before each|before every)\b.*\bround\b"])
-            and has_any(chunk, [r"\b(?:re-open|revisit|refresh|reload|read)\b"])
+            has_any(
+                chunk,
+                [
+                    r"\b(?:every|each|before each|before every)\b.*\bround\b",
+                    r"\bimplementation and review rounds?\b",
+                    r"\bimplementation/review rounds?\b",
+                    r"\brounds? start(?:s)? by\b",
+                ],
+            )
+            and has_any(chunk, [r"\b(?:re-open|reopening|revisit|refresh|reload|read|consult|consulting|consulted)\b"])
             and not has_any(chunk, [r"\bdo not\b", r"\bdon't\b", r"\bwithout\b", r"\bskip(?:s|ped|ping)?\b"])
             for chunk in semantic_chunks(evidence_window)
         )

@@ -40,6 +40,11 @@ NON_GIMPLE_OPT_QUERY = re.compile(
     re.IGNORECASE,
 )
 
+RTL_OPT_QUERY = re.compile(
+    r"\b(rtl|register transfer)\b",
+    re.IGNORECASE,
+)
+
 PASS_REGISTRATION_QUERY = re.compile(
     r"\b(where do i register|pass registration|passes\.def|register (?:a |an |the )?(?:[a-z0-9_-]+ )*pass)\b",
     re.IGNORECASE,
@@ -138,7 +143,7 @@ def suppress_for_non_gimple_query(query, fm):
         return False
     if fm.get("id") in NON_GIMPLE_SUPPRESSED_PAGES:
         return True
-    return fm.get("type") == "technique" and fm.get("ir_level") == "gimple"
+    return bool(RTL_OPT_QUERY.search(query)) and fm.get("type") == "technique" and fm.get("ir_level") == "gimple"
 
 
 def read_body(filepath):
