@@ -160,7 +160,17 @@ def clean_token(token: str) -> str:
 
 
 def is_placeholder_base(value: str) -> bool:
-    return clean_token(value).lower() in {"base_commit", "base_commit:", "base_branch", "base_branch:"}
+    return clean_token(value).lower() in {
+        "base_commit",
+        "base_commit:",
+        "base_branch",
+        "base_branch:",
+        "later",
+        "none",
+        "tbd",
+        "todo",
+        "unknown",
+    }
 
 
 def is_hex_sha(value: str) -> bool:
@@ -181,7 +191,6 @@ def values_overlap(left_values: set[str], right_values: set[str]) -> bool:
     return any(values_match(left, right) for left in left_values for right in right_values)
 
 
-GCC_TRUNK_ALIASES = {"trunk"}
 DISALLOWED_REVIEW_BASE_RESOLUTION_REFS = {"master", "main"}
 
 
@@ -199,24 +208,11 @@ def parse_review_base_resolutions(values: list[str]) -> dict[str, set[str]]:
     return resolutions
 
 
-def has_allowed_branch_to_sha_resolution(
-    recorded_bases: set[str],
-    actual_bases: set[str],
-    current_heads: set[str],
-    resolutions: dict[str, set[str]],
-) -> bool:
-    for recorded in recorded_bases:
-        if recorded in DISALLOWED_REVIEW_BASE_RESOLUTION_REFS:
-            continue
-        for resolved in resolutions.get(recorded, set()):
-            if values_overlap({resolved}, actual_bases) and not values_overlap(actual_bases, current_heads):
-                return True
-    return False
-
-
 def expanded_review_base_values(review_bases: set[str], resolutions: dict[str, set[str]]) -> set[str]:
     expanded = set(review_bases)
     for review_base in review_bases:
+        if review_base in DISALLOWED_REVIEW_BASE_RESOLUTION_REFS:
+            continue
         expanded.update(resolutions.get(review_base, set()))
     return expanded
 
@@ -306,9 +302,6 @@ def has_per_round_refresh(text: str, current_round: int | None = None) -> bool:
             r"\bused memory instead\b",
             r"\bremembered notes?\b",
             r"\bfrom remembered\b",
-            r"\bprior notes?\b",
-            r"\bprevious notes?\b",
-            r"\bexisting notes?\b",
         ],
     ):
         return False
@@ -583,18 +576,13 @@ def main(argv: list[str]) -> int:
         errors.append("workflow must record a Humanize review base before the current HEAD")
 
     humanize_bases = extract_humanize_actual_review_bases(args.humanize_dir) if args.humanize_dir else set()
+    expanded_humanize_bases = expanded_review_base_values(humanize_bases, review_base_resolutions)
     if args.humanize_dir and not humanize_bases:
         errors.append("humanize artifacts must record the actual Humanize review base")
     if (
         humanize_bases
         and review_bases
-        and not values_overlap(humanize_bases, review_bases)
-        and not has_allowed_branch_to_sha_resolution(
-            review_bases,
-            humanize_bases,
-            {clean_token(head) for head in current_heads if head},
-            review_base_resolutions,
-        )
+        and not values_overlap(expanded_humanize_bases, expanded_review_bases)
     ):
         errors.append("humanize artifacts must use the recorded Humanize review base")
 
