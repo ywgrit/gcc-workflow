@@ -124,7 +124,7 @@ def load_gcc_skill_refs() -> set[str]:
 def find_known_refs(text: str, known_refs: set[str]) -> set[str]:
     return {
         ref for ref in known_refs
-        if re.search(rf"(?<![A-Za-z0-9_./-]){re.escape(ref)}(?=$|[\s`'\"),;:!?]|[.](?:$|[\s`'\"),;:!?]))", text)
+        if re.search(rf"(?<![A-Za-z0-9_./-]){re.escape(ref)}(?=$|[\s`'\"\]),;:!?]|[.](?:$|[\s`'\"\]),;:!?]))", text)
     }
 
 
@@ -174,6 +174,7 @@ def is_terminal_no_pass_result(text: str) -> bool:
 
 HANDOFF_REVIEW_BASE_PATTERNS = [
     r"\breview base\s*:\s*`?\s*(?:base_commit|base_branch)\s*[:=]\s*([A-Za-z0-9_./:-]+)",
+    r"\breview base\s*:\s*`?\s*(?:branch|commit|ref)\s+`?([A-Za-z0-9_./:-]+)",
     r"\buse (?:branch|commit|ref)\s+`?([A-Za-z0-9_./:-]+)`?\s+as (?:the )?(?:Humanize )?review base",
     r"\b(?:Humanize )?review base (?:is|should be|uses?) (?:branch|commit|ref)\s+`?([A-Za-z0-9_./:-]+)",
     r"\breview base\s*:\s*`?([A-Za-z0-9_./:-]+)",
