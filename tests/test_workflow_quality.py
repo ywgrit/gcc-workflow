@@ -355,6 +355,58 @@ class WorkflowQualityTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_workflow_task_verifier_counts_multiple_skill_reference_files(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            draft = tmpdir / "draft.md"
+            plan = tmpdir / "plan.md"
+            draft_text = read(fixture / "draft.good.md")
+            plan_text = read(fixture / "plan.good.md")
+            for old in [
+                "gcc-skill",
+                "skills/gcc-skill/helpers/find_first_divergence.sh",
+                "skills/gcc-skill/helpers/compare_gimple_dumps.py",
+                "helpers/find_first_divergence.sh",
+                "helpers/compare_gimple_dumps.py",
+                "scripts/verify-pass.sh",
+            ]:
+                draft_text = draft_text.replace(old, "skill-guide")
+                plan_text = plan_text.replace(old, "skill-guide")
+            plan_text = plan_text.replace(
+                "Every RLCR implementation or review round must re-open GCCWiki pages and\n"
+                "skill-guide references before GCC internals decisions.",
+                "Every RLCR implementation or review round must re-open GCCWiki "
+                "`technique-match-pd`, `reference/pass-insertion.md`, and "
+                "`reference/dump-analysis.md` before GCC internals decisions.",
+            )
+            draft_text += "\nSkill references: `reference/pass-insertion.md`, `reference/dump-analysis.md`.\n"
+            plan_text += "\nSkill references: `reference/pass-insertion.md`, `reference/dump-analysis.md`.\n"
+            draft.write_text(draft_text, encoding="utf-8")
+            plan.write_text(plan_text, encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(draft),
+                    "--plan",
+                    str(plan),
+                    "--humanize-dir",
+                    str(fixture / ".humanize"),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_workflow_task_verifier_accepts_no_pass_terminal_result(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmpdir = Path(tmp)
@@ -933,6 +985,42 @@ References include gcc-skill `reference/pass-insertion.md` and
                 "# Round 1 Summary\n\nThis round I re-opened GCCWiki "
                 "`technique-match-pd` and read gcc-skill "
                 "`reference/pass-insertion.md`, then compared them with notes from round 0.\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_workflow_task_verifier_accepts_consulted_round_refresh(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            summary = humanize / "rlcr" / "20260624-000000" / "round-1-summary.md"
+            summary.write_text(
+                "# Round 1 Summary\n\nThis round I consulted GCCWiki "
+                "`technique-match-pd` and gcc-skill `reference/pass-insertion.md` "
+                "before implementation.\n",
                 encoding="utf-8",
             )
 

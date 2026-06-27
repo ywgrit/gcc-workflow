@@ -102,7 +102,10 @@ def find_wiki_refs(text: str, wiki_ids: set[str]) -> set[str]:
 
 
 def count_pattern_refs(text: str, patterns: list[str]) -> int:
-    return sum(1 for pattern in patterns if re.search(pattern, text, re.IGNORECASE))
+    refs: set[str] = set()
+    for pattern in patterns:
+        refs.update(match.group(0).lower() for match in re.finditer(pattern, text, re.IGNORECASE))
+    return len(refs)
 
 
 def has_any(text: str, patterns: list[str]) -> bool:
@@ -282,7 +285,7 @@ def stale_round_refresh_claim(text: str, current_round: int | None) -> bool:
 
 
 def has_refresh_for_source(text: str, source_patterns: list[str]) -> bool:
-    refresh_patterns = [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|query|loaded|reloaded)\b"]
+    refresh_patterns = [r"\b(?:refreshed|re-opened|reopened|revisited|read|queried|query|loaded|reloaded|consulted)\b"]
     return any(
         has_any(chunk, refresh_patterns) and has_any(chunk, source_patterns)
         for chunk in semantic_chunks(text)
