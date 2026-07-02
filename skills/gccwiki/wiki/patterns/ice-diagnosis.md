@@ -5,6 +5,16 @@ type: pattern
 tags:
   - debug
   - testsuite
+aliases:
+  - ICE
+  - internal compiler error
+  - compiler crash
+  - segmentation fault
+  - diagnose ICE
+intents:
+  - diagnose internal compiler error
+  - reproduce ICE with preprocessed source
+  - identify failing compiler pass after crash
 symptoms:
   - "ICE message in compiler output"
   - "internal compiler error in build log"

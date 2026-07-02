@@ -7,6 +7,16 @@ tags:
   - gimple
   - ssa
   - cfg
+aliases:
+  - compare gimple dumps
+  - gimple dump equivalence
+  - structural equivalence
+  - semantic equivalence
+  - structurally equivalent
+intents:
+  - compare GIMPLE dumps structurally
+  - verify two GIMPLE dumps are equivalent
+  - check semantic equivalence after optimization
 confidence: verified
 sources:
   - gccint-gimple

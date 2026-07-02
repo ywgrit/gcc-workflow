@@ -231,6 +231,69 @@ Synthetic page for graph report testing.
             result.stdout,
         )
 
+    def test_real_task_dump_output_finds_debugging_neighbors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            wiki = self.copy_gccwiki(Path(tmp))
+            graph_result = self.run_script(wiki, "scripts/build_graph.py", "--no-html")
+            self.assertEqual(graph_result.returncode, 0, graph_result.stdout)
+
+            result = self.run_script(
+                wiki,
+                "scripts/query.py",
+                "how to add dump output in a GCC pass",
+                "--compact",
+                "--limit",
+                "5",
+                "--expand-graph",
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        lines = result.stdout.splitlines()
+        self.assertIn("[technique-dump-output]", lines[0])
+        self.assertIn("technique-debug-counter", result.stdout)
+
+    def test_real_task_gimple_dump_equivalence_routes_to_convention(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            wiki = self.copy_gccwiki(Path(tmp))
+            graph_result = self.run_script(wiki, "scripts/build_graph.py", "--no-html")
+            self.assertEqual(graph_result.returncode, 0, graph_result.stdout)
+
+            result = self.run_script(
+                wiki,
+                "scripts/query.py",
+                "how to compare gimple dumps structurally",
+                "--compact",
+                "--limit",
+                "5",
+                "--expand-graph",
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        lines = result.stdout.splitlines()
+        self.assertIn("[convention-gimple-equivalence]", lines[0])
+        self.assertIn("component-gimple", result.stdout)
+
+    def test_real_task_ice_diagnosis_routes_to_problem_pattern(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            wiki = self.copy_gccwiki(Path(tmp))
+            graph_result = self.run_script(wiki, "scripts/build_graph.py", "--no-html")
+            self.assertEqual(graph_result.returncode, 0, graph_result.stdout)
+
+            result = self.run_script(
+                wiki,
+                "scripts/query.py",
+                "how to diagnose ICE in GCC pass",
+                "--compact",
+                "--limit",
+                "5",
+                "--expand-graph",
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        lines = result.stdout.splitlines()
+        self.assertIn("[pattern-ice-diagnosis]", lines[0])
+        self.assertIn("pattern-pass-bisection", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

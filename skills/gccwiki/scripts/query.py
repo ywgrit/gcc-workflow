@@ -182,6 +182,15 @@ def fast_path_boosts(query):
     if query_contains_any(query, ["scan-tree-dump", "dg-do", "dg-final", "testsuite directive", "dump check"]):
         boosts["convention-test-naming"] = max(boosts.get("convention-test-naming", 0), 120)
 
+    if query_contains_any(query, ["compare gimple dumps", "gimple dump equivalence", "structural equivalence", "semantic equivalence", "structurally equivalent"]):
+        boosts["convention-gimple-equivalence"] = max(boosts.get("convention-gimple-equivalence", 0), 120)
+
+    if query_contains_any(query, ["ice", "internal compiler error", "segmentation fault", "compiler crash", "diagnose ice"]):
+        boosts["pattern-ice-diagnosis"] = max(boosts.get("pattern-ice-diagnosis", 0), 120)
+
+    if query_contains_any(query, ["wrong code", "wrong-code", "miscompile", "miscompilation", "incorrect output"]):
+        boosts["pattern-wrong-code-narrowing"] = max(boosts.get("pattern-wrong-code-narrowing", 0), 120)
+
     value_range_query = query_contains_any(query, ["value range", "value_range", "irange", "frange", "prange", "get_range_query", "range_of_expr"])
     taxonomy_query = query_contains_any(query, ["what is", "kinds", "types", "type", "是什么", "有哪些", "类型", "分类"])
     usage_query = query_contains_any(query, ["how to use", "use", "prove", "fold", "get_range_query", "range_of_expr", "怎么用", "判断"])
