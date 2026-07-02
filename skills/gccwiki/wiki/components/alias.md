@@ -6,6 +6,17 @@ tags:
   - alias
   - gimple
   - rtl
+aliases:
+  - may alias
+  - memory refs
+  - refs_may_alias_p
+  - alias oracle
+  - points-to
+  - TBAA
+intents:
+  - check whether two memory references may alias
+  - use GCC alias analysis APIs
+  - understand tree alias oracle and points-to analysis
 confidence: verified
 sources:
   - gccint-analysis-ssa

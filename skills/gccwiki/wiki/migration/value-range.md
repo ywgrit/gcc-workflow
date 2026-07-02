@@ -5,6 +5,16 @@ type: migration
 tags:
   - value-range
   - gimple
+aliases:
+  - old value_range
+  - vrange
+  - irange migration
+  - frange migration
+  - value range migration
+intents:
+  - migrate old value_range code to modern range classes
+  - replace value_range with irange frange or prange
+  - understand value range API changes
 confidence: inferred
 sources:
   - gccint-pass-manager

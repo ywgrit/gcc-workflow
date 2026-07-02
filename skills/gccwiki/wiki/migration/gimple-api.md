@@ -6,6 +6,16 @@ tags:
   - gimple
   - gsi-iteration
   - ssa-update
+aliases:
+  - bsi_start
+  - block_stmt_iterator
+  - deprecated GIMPLE API
+  - GIMPLE API migration
+  - old GIMPLE API
+intents:
+  - replace bsi APIs with gsi APIs
+  - migrate deprecated GIMPLE statement iteration APIs
+  - update old GIMPLE API usage
 confidence: inferred
 sources:
   - gccint-gimple

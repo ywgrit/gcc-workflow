@@ -6,6 +6,17 @@ ir_level: gimple
 tags:
   - dump-output
   - debug
+aliases:
+  - dump_file
+  - dump_printf
+  - dump_printf_loc
+  - dump output
+  - -fdump-tree
+  - -fdump-rtl
+intents:
+  - write diagnostics to a GCC dump file
+  - add pass dump output
+  - inspect pass behavior with fdump flags
 confidence: verified
 sources:
   - gccint

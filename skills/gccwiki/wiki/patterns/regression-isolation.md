@@ -5,6 +5,16 @@ type: pattern
 tags:
   - testsuite
   - debug
+aliases:
+  - make check-gcc
+  - new failure
+  - compare_tests
+  - regression isolation
+  - isolate regression
+intents:
+  - isolate new testsuite regression
+  - reproduce one failing GCC test
+  - compare baseline and new test results
 symptoms:
   - Previously passing test now fails
   - make check-gcc shows new failures

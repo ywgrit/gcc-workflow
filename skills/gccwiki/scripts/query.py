@@ -64,6 +64,12 @@ EXPLICIT_GIMPLE_QUERY = re.compile(
 
 NON_GIMPLE_SUPPRESSED_PAGES = {"technique-match-pd", "component-match-pd"}
 
+STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "do", "does", "for",
+    "from", "how", "i", "in", "into", "is", "it", "my", "new", "now", "of",
+    "or", "should", "the", "to", "what", "when", "where", "which", "with",
+}
+
 
 def term_matches(term, text):
     """Match an alias term without allowing short ASCII terms inside symbols."""
@@ -78,6 +84,20 @@ def term_matches(term, text):
     if re.match(r"[A-Za-z0-9_]", term[-1]):
         escaped = rf"{escaped}(?![A-Za-z0-9_])"
     return re.search(escaped, text, re.IGNORECASE) is not None
+
+
+def is_searchable_keyword(keyword):
+    """Drop query filler words before they can score common page body text."""
+    if not keyword:
+        return False
+    lowered = keyword.lower().strip()
+    if lowered in STOPWORDS:
+        return False
+    if re.search(r"[^\x00-\x7f]", keyword):
+        return True
+    if is_strong_keyword(keyword):
+        return True
+    return len(lowered) > 1
 
 
 def query_contains_any(query, terms):
@@ -135,12 +155,12 @@ def normalize_keywords(keywords):
         if re.search(r"\s", kw):
             variants.add(re.sub(r"\s+", "-", kw.strip()))
 
-        normalized.update(variant for variant in variants if variant)
+        normalized.update(variant for variant in variants if is_searchable_keyword(variant))
         normalized.update(
             part
             for variant in variants
             for part in re.split(r"[^A-Za-z0-9_.*+-]+", variant)
-            if len(part) > 1
+            if is_searchable_keyword(part)
         )
     return normalized
 
@@ -190,6 +210,39 @@ def fast_path_boosts(query):
 
     if query_contains_any(query, ["wrong code", "wrong-code", "miscompile", "miscompilation", "incorrect output"]):
         boosts["pattern-wrong-code-narrowing"] = max(boosts.get("pattern-wrong-code-narrowing", 0), 120)
+
+    if query_contains_any(query, ["compile time overhead", "compile-time overhead", "compile time regression", "-ftime-report", "slow pass"]):
+        boosts["pattern-compile-time-regression"] = max(boosts.get("pattern-compile-time-regression", 0), 140)
+
+    if query_contains_any(query, ["make check-gcc", "new failure", "regression isolation", "compare_tests", "isolate regression"]):
+        boosts["pattern-regression-isolation"] = max(boosts.get("pattern-regression-isolation", 0), 140)
+
+    if query_contains_any(query, ["dump_file", "dump_printf", "dump_printf_loc", "dump output", "-fdump-tree", "-fdump-rtl"]):
+        boosts["technique-dump-output"] = max(boosts.get("technique-dump-output", 0), 140)
+
+    migration_query = query_contains_any(query, ["deprecated", "deprecation", "replaced", "replacement", "migrate", "migration", "old api", "changed"])
+    if migration_query:
+        if query_contains_any(query, ["bsi_start", "block_stmt_iterator", "gsi_replace", "gimple api"]):
+            boosts["migration-gimple-api"] = max(boosts.get("migration-gimple-api", 0), 180)
+        if query_contains_any(query, ["tree_opt_pass", "opt_pass", "execute signature", "pass api"]):
+            boosts["migration-pass-api"] = max(boosts.get("migration-pass-api", 0), 180)
+        if query_contains_any(query, ["value_range", "vrange", "irange", "frange", "prange"]):
+            boosts["migration-value-range"] = max(boosts.get("migration-value-range", 0), 180)
+
+    if query_contains_any(query, ["may alias", "memory refs", "refs_may_alias_p", "alias oracle", "points-to", "TBAA"]):
+        boosts["component-alias"] = max(boosts.get("component-alias", 0), 140)
+
+    if query_contains_any(query, ["__builtin", "BUILT_IN", "builtin function", "builtin folding"]):
+        boosts["component-builtins"] = max(boosts.get("component-builtins", 0), 160)
+
+    if query_contains_any(query, ["CFG", "control flow graph"]) and query_contains_any(query, ["edge", "edges", "basic block", "basic blocks"]):
+        boosts["component-cfg"] = max(boosts.get("component-cfg", 0), 140)
+
+    if query_contains_any(query, ["reload", "constraints", "constraint satisfaction"]) and query_contains_any(query, ["LRA", "IRA"]):
+        boosts["pass-lra"] = max(boosts.get("pass-lra", 0), 140)
+
+    if query_contains_any(query, ["diamond CFG", "conditional expression", "conditional move", "phiopt", "PHI optimization"]):
+        boosts["pass-phiopt"] = max(boosts.get("pass-phiopt", 0), 140)
 
     value_range_query = query_contains_any(query, ["value range", "value_range", "irange", "frange", "prange", "get_range_query", "range_of_expr"])
     taxonomy_query = query_contains_any(query, ["what is", "kinds", "types", "type", "是什么", "有哪些", "类型", "分类"])

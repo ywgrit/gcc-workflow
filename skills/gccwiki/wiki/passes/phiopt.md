@@ -9,6 +9,15 @@ tags:
   - tree-ssa
   - phi-opt
   - gimple
+aliases:
+  - diamond CFG
+  - conditional expression
+  - conditional move
+  - pass_phiopt
+intents:
+  - convert diamond control flow to conditional expressions
+  - optimize PHI nodes
+  - recognize MIN MAX ABS PHI patterns
 confidence: verified
 sources:
   - gccint-pass-manager

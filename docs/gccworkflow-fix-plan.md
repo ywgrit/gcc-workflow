@@ -481,6 +481,91 @@ Expected: fast paths are still available to agents, but the durable knowledge
 lives in gccwiki pages that can be cited, tested, indexed, and updated from real
 workflow evidence.
 
+## Task 7C: Systematically Stress-Test GCCWiki Query and Graph Retrieval
+
+The current graph/query tests are useful but still too small. A few additional
+real-task queries already exposed wrong top results, so retrieval reliability is
+not proven by the existing passing set.
+
+Method:
+
+- Manually inspect the wiki first and identify the correct unit page or page
+  bundle for each task.
+- Only after that, add the query to a gold test set with expected top result,
+  required top-N pages, or allowed relationship results.
+- Run the tests before tuning ranking, so failures are reproducible.
+- Fix the layer that actually failed: unit page boundary, frontmatter metadata,
+  alias expansion, query scoring, graph expansion, or missing wiki content.
+- Avoid one-off query hacks. Prefer general scoring rules and page metadata that
+  explain why a class of user questions should route to a page.
+
+Coverage buckets:
+
+- pass taxonomy and pass registration;
+- SSA update and GSI statement editing;
+- testsuite directives and dump checks;
+- dump output and debug counters;
+- ICE, wrong-code, regression isolation, pass bisection, and compile-time
+  regression diagnosis;
+- GIMPLE dump structural/semantic equivalence;
+- value-range taxonomy, value-range API usage, and value-range migration;
+- match.pd, fold-const, builtins, and simplification APIs;
+- CFG, cgraph, IPA, RTL SSA, DF, target hooks, and machine descriptions;
+- representative pass pages such as CCP, DCE, DSE, DOM, forwprop, combine, IRA,
+  LRA, loop, phiopt, reassoc, sched, vect, VRP, and IPA passes;
+- API migration pages such as GIMPLE API, pass API, and value-range API changes.
+
+Metrics:
+
+- expected page is top-1 for narrow task queries;
+- required related pages appear in top-N for relationship queries;
+- broad component pages do not outrank narrow technique/pattern pages when the
+  user asks an implementation or diagnosis question;
+- migration questions route to migration pages before generic component pages;
+- graph expansion adds useful one-hop neighbors without changing default query
+  behavior when `--expand-graph` is not used.
+
+- [x] Add graph retrieval tests for pass registration, SSA update, testsuite
+  directives, dump output, GIMPLE dump equivalence, and ICE diagnosis.
+- [x] Add a larger real-task query test set based on manual page inspection.
+- [x] Record observed failures before tuning query logic.
+- [x] Fix query scoring and page metadata using general rules.
+- [x] Re-run graph, paraphrase, validation, and workflow quality tests.
+- [ ] Keep expanding the corpus until it covers every current unit page family,
+  not only the examples that already work.
+
+Initial red run on 2026-07-02 exposed these failure families:
+
+- diagnosis questions for compile-time regression and testsuite regression
+  ranked broad component/convention pages above the pattern pages;
+- `dump_file` / dump-output questions ranked unrelated pass pages because filler
+  words and generic `pass` text scored too highly;
+- GIMPLE, pass API, and value-range migration questions ranked generic component
+  or technique pages above migration pages;
+- alias, builtin, CFG, LRA, and phiopt questions lacked enough page-level
+  aliases/intents for natural-language routing.
+
+Fixes applied:
+
+- filter English filler words before body scoring;
+- add general intent boosts for diagnosis, migration, dump, alias, builtin, CFG,
+  LRA, and phiopt query classes;
+- add page-level `aliases` / `intents` to the affected unit pages so the ranking
+  reason lives with the page, not only in `query.py`.
+
+Validation:
+
+```bash
+python3 -m unittest tests.test_gccwiki_query_real_tasks -v
+python3 -m unittest tests.test_gccwiki_graph -v
+python3 -m unittest tests.test_gccwiki_query_paraphrases -v
+python3 skills/gccwiki/scripts/validate.py
+python3 -m unittest tests.test_workflow_quality -v
+```
+
+Expected: query quality is judged by repeatable tests over real compiler tasks,
+not by a small number of hand-picked successful examples.
+
 ## Task 8: Diagnose Failures by Layer
 
 If any acceptance criterion fails, identify the failing layer and fix it before accepting the workflow.
@@ -572,4 +657,6 @@ Fix:
 - [x] Humanize RLCR round 0 continues to consult relevant `gccwiki` and `gcc-skill` material. The Humanize gate is still infrastructure-blocked; see `docs/real-workdir-rlcr-report-20260701-x-plus-x.md`.
 - [x] Navigation indexes resolve and structurally cover all current unit wiki pages.
 - [ ] Navigation quality tests prove the current organization reaches the right unit pages with bounded irrelevant reads.
+- [x] Larger real-task query tests cover current unit page families and classify
+  failures before ranking changes.
 - [ ] If fast `gccwiki` lookup fails, the failure is diagnosed as draft, gen-plan, RLCR, skill trigger, or `gccwiki` retrieval, then fixed and re-tested.

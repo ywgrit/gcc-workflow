@@ -5,6 +5,16 @@ type: component
 tags:
   - builtins
   - gimple
+aliases:
+  - __builtin
+  - __builtin_memcpy
+  - BUILT_IN
+  - builtin function
+  - builtin folding
+intents:
+  - fold GCC builtin calls
+  - recognize builtin functions in GIMPLE
+  - understand builtin expansion and folding
 confidence: verified
 sources:
   - gccint-pass-manager

@@ -6,6 +6,16 @@ tags:
   - pass-gating
   - tree-ssa
   - rtl-opt
+aliases:
+  - tree_opt_pass
+  - opt_pass
+  - pass API migration
+  - execute signature
+  - deprecated pass API
+intents:
+  - migrate old tree_opt_pass code
+  - update pass execute signature
+  - understand pass API changes across GCC versions
 confidence: inferred
 sources:
   - gccint-pass-manager

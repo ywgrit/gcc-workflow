@@ -5,6 +5,16 @@ type: component
 tags:
   - cfg
   - gimple
+aliases:
+  - CFG
+  - control flow graph
+  - basic block
+  - basic blocks
+  - CFG edges
+intents:
+  - iterate basic blocks and CFG edges
+  - inspect GCC control flow graph
+  - understand CFG structure
 confidence: verified
 sources:
   - gccint

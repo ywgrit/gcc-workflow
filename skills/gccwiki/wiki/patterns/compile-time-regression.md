@@ -4,6 +4,16 @@ title: Compile-Time Overhead Diagnosis
 type: pattern
 tags:
   - debug
+aliases:
+  - compile time overhead
+  - compile-time overhead
+  - compile time regression
+  - -ftime-report
+  - slow pass
+intents:
+  - diagnose compiler compile-time regression
+  - find pass overhead
+  - profile slow optimization pass
 symptoms:
   - Compilation time increased after a change
   - Pass takes more than 5% of total compilation time
