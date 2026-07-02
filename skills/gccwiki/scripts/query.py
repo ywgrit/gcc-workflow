@@ -11,6 +11,7 @@ Usage:
 """
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -20,6 +21,7 @@ from pathlib import Path
 WIKI_ROOT = Path(__file__).resolve().parent.parent
 WIKI_DIR = WIKI_ROOT / "wiki"
 ALIASES_FILE = WIKI_ROOT / "data" / "aliases.yaml"
+GRAPH_JSON = WIKI_ROOT / "graph" / "graph.json"
 
 FAST_PATH_BOOSTS = [
     (
@@ -292,6 +294,79 @@ def format_page(fm, compact=False):
     return "\n".join(lines)
 
 
+def load_graph_neighbors():
+    """Load graph adjacency from graph.json, ordered by relationship strength."""
+    if not GRAPH_JSON.exists():
+        return {}
+    try:
+        graph = json.loads(GRAPH_JSON.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+    edge_priority = {
+        "RELATED": 0,
+        "MARKDOWN": 1,
+        "SOURCE": 2,
+        "INFERRED": 3,
+        "AMBIGUOUS": 4,
+        "SAME_TAG": 8,
+        "SAME_IR": 9,
+    }
+    neighbors = {}
+    for edge in graph.get("edges", []):
+        src = edge.get("from")
+        dst = edge.get("to")
+        if not src or not dst:
+            continue
+        priority = edge_priority.get(edge.get("type"), 9)
+        confidence = float(edge.get("confidence", 0.0))
+        neighbors.setdefault(src, []).append((priority, -confidence, dst))
+
+    return {
+        src: [dst for _priority, _confidence, dst in sorted(items)]
+        for src, items in neighbors.items()
+    }
+
+
+def expand_with_graph(results, pages_by_id, limit, seed_limit=1):
+    """Insert graph neighbors after top seed pages, preserving deterministic order."""
+    if not results or limit <= 0:
+        return results[:limit]
+
+    neighbors = load_graph_neighbors()
+    if not neighbors:
+        return results[:limit]
+
+    expanded = []
+    seen = set()
+    seeds = results[: max(1, min(seed_limit, limit, len(results)))]
+
+    for fm in seeds:
+        expanded.append(fm)
+        seen.add(fm["id"])
+
+    for fm in seeds:
+        for neighbor_id in neighbors.get(fm["id"], []):
+            if neighbor_id in seen:
+                continue
+            neighbor = pages_by_id.get(neighbor_id)
+            if not neighbor:
+                continue
+            expanded.append(neighbor)
+            seen.add(neighbor_id)
+            if len(expanded) >= limit:
+                return expanded
+
+    for fm in results:
+        if fm["id"] in seen:
+            continue
+        expanded.append(fm)
+        seen.add(fm["id"])
+        if len(expanded) >= limit:
+            break
+    return expanded
+
+
 def main():
     parser = argparse.ArgumentParser(description="Search GCCWiki pages")
     parser.add_argument("keywords", nargs="*", help="Keywords to search in body text")
@@ -302,9 +377,14 @@ def main():
     parser.add_argument("--limit", type=int, default=20, help="Max results")
     parser.add_argument("--compact", action="store_true", help="Compact output")
     parser.add_argument("--paths-only", dest="paths_only", action="store_true", help="Only show file paths")
+    parser.add_argument("--expand-graph", dest="expand_graph", action="store_true",
+                        help="Expand top results with one-hop graph neighbors from graph/graph.json")
+    parser.add_argument("--graph-seed-limit", type=int, default=1,
+                        help="Number of top results to use as graph expansion seeds")
     args = parser.parse_args()
 
     pages = load_all_pages()
+    pages_by_id = {fm["id"]: fm for fm in pages}
     aliases = load_aliases()
     raw_query = " ".join(args.keywords)
     keywords = expand_keywords(args.keywords, aliases)
@@ -338,7 +418,11 @@ def main():
         scored_results.append((score, fm))
 
     scored_results.sort(key=lambda item: (-item[0], item[1].get("id", "")))
-    results = [fm for _, fm in scored_results[:args.limit]]
+    results = [fm for _, fm in scored_results]
+    if args.expand_graph:
+        results = expand_with_graph(results, pages_by_id, args.limit, args.graph_seed_limit)
+    else:
+        results = results[:args.limit]
 
     if not results:
         print("No results found.")
