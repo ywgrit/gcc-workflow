@@ -1,8 +1,0 @@
-- [P2] Keep pass-registration boosts for RTL/IPA registration queries — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/skills/gccwiki/scripts/query.py:107-108
-  `fast_path_boosts()` now returns no boosts whenever the raw query mentions `rtl` or `ipa`, which also disables the new pass-manager fast path for queries that are still fundamentally about registration. For example, `python3 skills/gccwiki/scripts/query.py "where do I register an RTL pass" --compact --limit 5` now starts with `pass-ira`/`pass-lra` instead of `component-passes`, even though those pages do not answer where passes are registered. That makes IR-qualified pass-registration searches regress to misleading results.
-The query-ranking change introduces a concrete retrieval regression for IR-qualified pass-registration searches, which is part of the functionality this patch is trying to improve. The rest of the diff is mostly documentation and recorded workflow artifacts, but this ranking bug is enough to make the patch incorrect.
-
-Review comment:
-
-- [P2] Keep pass-registration boosts for RTL/IPA registration queries — /home/wx/Documents/github/llm-agent/gcc-workflow-agents/skills/gccwiki/scripts/query.py:107-108
-  `fast_path_boosts()` now returns no boosts whenever the raw query mentions `rtl` or `ipa`, which also disables the new pass-manager fast path for queries that are still fundamentally about registration. For example, `python3 skills/gccwiki/scripts/query.py "where do I register an RTL pass" --compact --limit 5` now starts with `pass-ira`/`pass-lra` instead of `component-passes`, even though those pages do not answer where passes are registered. That makes IR-qualified pass-registration searches regress to misleading results.
