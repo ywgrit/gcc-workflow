@@ -43,11 +43,37 @@ def group_by_type(pages):
     return groups
 
 
+def infer_ir_levels(page):
+    """Infer IR buckets for navigation when frontmatter omits ir_level."""
+    if page.get("ir_level"):
+        return [page.get("ir_level")]
+
+    tags = set(page.get("tags", []) or [])
+    page_id = page.get("id", "")
+    levels = []
+    if tags & {"rtl", "rtl-ssa", "machine-description", "target-hooks"}:
+        levels.append("rtl")
+    if tags & {"ipa", "cgraph"}:
+        levels.append("ipa")
+    if tags & {"gimple", "tree-ssa", "value-range", "match-pd"}:
+        levels.append("gimple")
+    if levels:
+        return levels
+    if page_id in {"component-cfg", "component-gimple", "component-ssa", "component-tree-ssa"}:
+        return ["gimple"]
+    if page_id in {"component-df", "component-rtl-ssa", "component-target"}:
+        return ["rtl"]
+    if page_id in {"component-cgraph", "component-ipa"}:
+        return ["ipa"]
+    return ["n/a"]
+
+
 def group_by_ir_level(pages):
     """Group pages by ir_level."""
     groups = defaultdict(list)
     for p in pages:
-        groups[p.get("ir_level", "n/a")].append(p)
+        for ir_level in infer_ir_levels(p):
+            groups[ir_level].append(p)
     return groups
 
 
@@ -136,6 +162,7 @@ Tree SSA / RTL / IPA pass reference pages.
 def generate_by_problem(pages):
     """Generate queries/by-problem.md."""
     patterns = [p for p in pages if p.get("type") == "pattern"]
+    pages_by_id = {p.get("id"): p for p in pages}
 
     content = """# By Problem
 
@@ -154,7 +181,11 @@ Problem → solution diagnosis. Find your symptom, follow to the pattern page.
             content += "\n"
         fixes = p.get("candidate_fixes", [])
         if fixes:
-            content += f"**Candidate fixes:** {', '.join(fixes)}\n\n"
+            linked_fixes = [
+                link(pages_by_id[fix]) if fix in pages_by_id else fix
+                for fix in fixes
+            ]
+            content += f"**Candidate fixes:** {', '.join(linked_fixes)}\n\n"
         content += f"→ {link(p)}\n\n"
         content += f"Confidence: {p.get('confidence','n/a')}\n\n"
 
@@ -164,6 +195,9 @@ Problem → solution diagnosis. Find your symptom, follow to the pattern page.
 def generate_by_technique(pages):
     """Generate queries/by-technique.md."""
     techniques = [p for p in pages if p.get("type") == "technique"]
+    migrations = [p for p in pages if p.get("type") == "migration"]
+    conventions = [p for p in pages if p.get("type") == "convention"]
+    components = [p for p in pages if p.get("type") == "component"]
 
     content = """# By Technique
 
@@ -185,6 +219,24 @@ Implementation techniques with IR levels and source examples.
         content += f"## {ir_level.upper()} Techniques\n\n"
         for t in sorted(items, key=lambda x: x.get("title", "")):
             content += f"- {link(t)} (confidence: {t.get('confidence','n/a')})\n"
+        content += "\n"
+
+    if migrations:
+        content += "## API Migration Guides\n\n"
+        for p in sorted(migrations, key=lambda x: x.get("title", "")):
+            content += f"- {link(p)} (confidence: {p.get('confidence','n/a')})\n"
+        content += "\n"
+
+    if conventions:
+        content += "## Tests and Development Conventions\n\n"
+        for p in sorted(conventions, key=lambda x: x.get("title", "")):
+            content += f"- {link(p)} (confidence: {p.get('confidence','n/a')})\n"
+        content += "\n"
+
+    if components:
+        content += "## Implementation Components\n\n"
+        for p in sorted(components, key=lambda x: x.get("title", "")):
+            content += f"- {link(p)} (confidence: {p.get('confidence','n/a')})\n"
         content += "\n"
 
     return content

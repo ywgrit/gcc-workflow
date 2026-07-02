@@ -224,6 +224,8 @@ def fast_path_boosts(query):
     if migration_query:
         if query_contains_any(query, ["bsi_start", "block_stmt_iterator", "gsi_replace", "gimple api"]):
             boosts["migration-gimple-api"] = max(boosts.get("migration-gimple-api", 0), 180)
+            boosts["technique-gsi-iteration"] = max(boosts.get("technique-gsi-iteration", 0), 100)
+            boosts["technique-ssa-update"] = max(boosts.get("technique-ssa-update", 0), 60)
         if query_contains_any(query, ["tree_opt_pass", "opt_pass", "execute signature", "pass api"]):
             boosts["migration-pass-api"] = max(boosts.get("migration-pass-api", 0), 180)
         if query_contains_any(query, ["value_range", "vrange", "irange", "frange", "prange"]):
@@ -244,11 +246,13 @@ def fast_path_boosts(query):
     if query_contains_any(query, ["diamond CFG", "conditional expression", "conditional move", "phiopt", "PHI optimization"]):
         boosts["pass-phiopt"] = max(boosts.get("pass-phiopt", 0), 140)
 
-    value_range_query = query_contains_any(query, ["value range", "value_range", "irange", "frange", "prange", "get_range_query", "range_of_expr"])
-    taxonomy_query = query_contains_any(query, ["what is", "kinds", "types", "type", "是什么", "有哪些", "类型", "分类"])
+    value_range_query = query_contains_any(query, ["value range", "value ranges", "value_range", "irange", "frange", "prange", "get_range_query", "range_of_expr"])
+    taxonomy_query = query_contains_any(query, ["what is", "what are", "kinds", "types", "type", "是什么", "有哪些", "类型", "分类"])
     usage_query = query_contains_any(query, ["how to use", "use", "prove", "fold", "get_range_query", "range_of_expr", "怎么用", "判断"])
     if value_range_query and taxonomy_query and not query_contains_any(query, ["get_range_query", "range_of_expr"]):
-        boosts["component-value-range"] = max(boosts.get("component-value-range", 0), 120)
+        boosts["component-value-range"] = max(boosts.get("component-value-range", 0), 400)
+        if not query_contains_any(query, ["deprecated", "deprecation", "replaced", "replacement", "migrate", "migration", "old api", "changed"]):
+            boosts["migration-value-range"] = min(boosts.get("migration-value-range", 0), -300)
     if value_range_query and usage_query:
         boosts["technique-value-range"] = max(boosts.get("technique-value-range", 0), 120)
 

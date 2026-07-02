@@ -10,7 +10,7 @@ Problem → solution diagnosis. Find your symptom, follow to the pattern page.
 - Compilation time increased after a change
 - Pass takes more than 5% of total compilation time
 
-**Candidate fixes:** technique-pass-gating, technique-dump-output
+**Candidate fixes:** [technique-pass-gating](../wiki/techniques/pass-gating.md) — Pass Gate Functions and Early Exit, [technique-dump-output](../wiki/techniques/dump-output.md) — Dump File Output and Debugging
 
 → [pattern-compile-time-regression](../wiki/patterns/compile-time-regression.md) — Compile-Time Overhead Diagnosis
 
@@ -22,7 +22,7 @@ Confidence: verified
 - Bug triggered at -O2 but not at -O1
 - Bug depends on specific optimization flags
 
-**Candidate fixes:** technique-debug-counter, technique-dump-output
+**Candidate fixes:** [technique-debug-counter](../wiki/techniques/debug-counter.md) — Debug Counters for Pass Bisection, [technique-dump-output](../wiki/techniques/dump-output.md) — Dump File Output and Debugging
 
 → [pattern-pass-bisection](../wiki/patterns/pass-bisection.md) — Identifying the Failing Pass
 
@@ -35,7 +35,7 @@ Confidence: verified
 - internal compiler error in build log
 - segmentation fault during compilation
 
-**Candidate fixes:** technique-dump-output, technique-debug-counter, pattern-pass-bisection
+**Candidate fixes:** [technique-dump-output](../wiki/techniques/dump-output.md) — Dump File Output and Debugging, [technique-debug-counter](../wiki/techniques/debug-counter.md) — Debug Counters for Pass Bisection, [pattern-pass-bisection](../wiki/patterns/pass-bisection.md) — Identifying the Failing Pass
 
 → [pattern-ice-diagnosis](../wiki/patterns/ice-diagnosis.md) — Internal Compiler Error Diagnosis
 
@@ -47,7 +47,7 @@ Confidence: verified
 - Previously passing test now fails
 - make check-gcc shows new failures
 
-**Candidate fixes:** pattern-pass-bisection, technique-debug-counter
+**Candidate fixes:** [pattern-pass-bisection](../wiki/patterns/pass-bisection.md) — Identifying the Failing Pass, [technique-debug-counter](../wiki/techniques/debug-counter.md) — Debug Counters for Pass Bisection
 
 → [pattern-regression-isolation](../wiki/patterns/regression-isolation.md) — Testsuite Regression Isolation
 
@@ -60,7 +60,7 @@ Confidence: verified
 - Correct with some -f flags, wrong with others
 - Correct with GCC version X, wrong with version Y
 
-**Candidate fixes:** pattern-pass-bisection, technique-dump-output, technique-debug-counter
+**Candidate fixes:** [pattern-pass-bisection](../wiki/patterns/pass-bisection.md) — Identifying the Failing Pass, [technique-dump-output](../wiki/techniques/dump-output.md) — Dump File Output and Debugging, [technique-debug-counter](../wiki/techniques/debug-counter.md) — Debug Counters for Pass Bisection
 
 → [pattern-wrong-code-narrowing](../wiki/patterns/wrong-code-narrowing.md) — Wrong-Code Bug Narrowing
 

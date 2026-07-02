@@ -6,6 +6,19 @@ GIMPLE / RTL / IPA reference pages.
 
 ## GIMPLE
 
+### Core Components
+
+- [component-alias](../wiki/components/alias.md) — Alias Analysis Framework
+- [component-builtins](../wiki/components/builtins.md) — Builtin Function Handling
+- [component-fold-const](../wiki/components/fold-const.md) — Constant Folding Framework
+- [component-cfg](../wiki/components/cfg.md) — Control Flow Graph
+- [component-gimple](../wiki/components/gimple.md) — GIMPLE IR Implementation
+- [component-match-pd](../wiki/components/match-pd.md) — Match-and-Simplify Pattern Engine
+- [component-passes](../wiki/components/passes.md) — Pass Manager Architecture
+- [component-ssa](../wiki/components/ssa.md) — Static Single Assignment (SSA) Form
+- [component-tree-ssa](../wiki/components/tree-ssa.md) — Tree SSA Optimization Framework
+- [component-value-range](../wiki/components/value-range.md) — Value Range Infrastructure
+
 ### Key Passes
 
 - [pass-ccp](../wiki/passes/ccp.md) — Conditional Constant Propagation (CCP)
@@ -35,6 +48,13 @@ GIMPLE / RTL / IPA reference pages.
 
 ## RTL
 
+### Core Components
+
+- [component-alias](../wiki/components/alias.md) — Alias Analysis Framework
+- [component-df](../wiki/components/df.md) — Dataflow Analysis Framework (DF)
+- [component-rtl-ssa](../wiki/components/rtl-ssa.md) — RTL SSA Framework
+- [component-target](../wiki/components/target.md) — Target Hooks and Machine Descriptions
+
 ### Key Passes
 
 - [pass-cse](../wiki/passes/cse.md) — Common Subexpression Elimination (CSE)
@@ -46,6 +66,11 @@ GIMPLE / RTL / IPA reference pages.
 - [pass-fwprop-rtl](../wiki/passes/fwprop-rtl.md) — RTL Forward Propagation (fwprop)
 
 ## IPA
+
+### Core Components
+
+- [component-cgraph](../wiki/components/cgraph.md) — Call Graph
+- [component-ipa](../wiki/components/ipa.md) — Inter-Procedural Analysis Framework
 
 ### Key Passes
 

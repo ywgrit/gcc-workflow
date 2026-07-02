@@ -17,3 +17,37 @@ Implementation techniques with IR levels and source examples.
 - [technique-value-range](../wiki/techniques/value-range.md) — Value Range Queries and Folding (confidence: verified)
 - [technique-match-pd](../wiki/techniques/match-pd.md) — match.pd Pattern Writing (confidence: verified)
 
+## API Migration Guides
+
+- [migration-gimple-api](../wiki/migration/gimple-api.md) — GIMPLE API Deprecations and Replacements (confidence: inferred)
+- [migration-pass-api](../wiki/migration/pass-api.md) — Pass API Changes Across GCC Versions (confidence: inferred)
+- [migration-value-range](../wiki/migration/value-range.md) — Value Range Infrastructure Changes (confidence: inferred)
+
+## Tests and Development Conventions
+
+- [convention-changelog](../wiki/conventions/changelog.md) — GCC ChangeLog Format (confidence: verified)
+- [convention-coding-style](../wiki/conventions/coding-style.md) — GCC Coding Style Guide (confidence: verified)
+- [convention-patch-format](../wiki/conventions/patch-format.md) — GCC Patch Formatting for Submission (confidence: verified)
+- [convention-test-naming](../wiki/conventions/test-naming.md) — GCC Testsuite Naming and Directives (confidence: verified)
+- [convention-review-checklist](../wiki/conventions/review-checklist.md) — GCC Upstream Patch Review Checklist (confidence: verified)
+- [convention-gimple-equivalence](../wiki/conventions/gimple-equivalence.md) — GIMPLE IR Structural and Semantic Equivalence (confidence: verified)
+
+## Implementation Components
+
+- [component-alias](../wiki/components/alias.md) — Alias Analysis Framework (confidence: verified)
+- [component-builtins](../wiki/components/builtins.md) — Builtin Function Handling (confidence: verified)
+- [component-cgraph](../wiki/components/cgraph.md) — Call Graph (confidence: verified)
+- [component-fold-const](../wiki/components/fold-const.md) — Constant Folding Framework (confidence: verified)
+- [component-cfg](../wiki/components/cfg.md) — Control Flow Graph (confidence: verified)
+- [component-df](../wiki/components/df.md) — Dataflow Analysis Framework (DF) (confidence: verified)
+- [component-testsuite](../wiki/components/testsuite.md) — DejaGnu Testsuite Infrastructure (confidence: verified)
+- [component-gimple](../wiki/components/gimple.md) — GIMPLE IR Implementation (confidence: verified)
+- [component-ipa](../wiki/components/ipa.md) — Inter-Procedural Analysis Framework (confidence: verified)
+- [component-match-pd](../wiki/components/match-pd.md) — Match-and-Simplify Pattern Engine (confidence: verified)
+- [component-passes](../wiki/components/passes.md) — Pass Manager Architecture (confidence: verified)
+- [component-rtl-ssa](../wiki/components/rtl-ssa.md) — RTL SSA Framework (confidence: verified)
+- [component-ssa](../wiki/components/ssa.md) — Static Single Assignment (SSA) Form (confidence: verified)
+- [component-target](../wiki/components/target.md) — Target Hooks and Machine Descriptions (confidence: verified)
+- [component-tree-ssa](../wiki/components/tree-ssa.md) — Tree SSA Optimization Framework (confidence: verified)
+- [component-value-range](../wiki/components/value-range.md) — Value Range Infrastructure (confidence: verified)
+

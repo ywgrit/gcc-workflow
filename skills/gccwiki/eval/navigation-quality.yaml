@@ -1,0 +1,107 @@
+cases:
+  - id: gimple-simplification
+    query: "I want to add a small GIMPLE simplification for x + x"
+    expected_route: queries/by-ir-level.md
+    route_must_link:
+      - technique-match-pd
+      - component-gimple
+      - component-passes
+    query_expected_first: technique-match-pd
+    query_must_contain:
+      within: 5
+      ids:
+        - technique-match-pd
+
+  - id: ssa-update-after-replace
+    query: "I need to replace a GIMPLE statement and keep SSA correct"
+    expected_route: queries/by-technique.md
+    route_must_link:
+      - technique-ssa-update
+      - technique-gsi-iteration
+    query_expected_first: technique-ssa-update
+    query_must_contain:
+      within: 5
+      ids:
+        - technique-ssa-update
+        - technique-gsi-iteration
+
+  - id: ice-diagnosis
+    query: "A GCC pass change causes an internal compiler error only at -O2"
+    expected_route: queries/by-problem.md
+    route_must_link:
+      - pattern-ice-diagnosis
+      - pattern-pass-bisection
+    query_expected_first: pattern-ice-diagnosis
+    query_must_contain:
+      within: 5
+      ids:
+        - pattern-ice-diagnosis
+
+  - id: testsuite-directives
+    query: "How do I write scan-tree-dump and dg-do tests"
+    expected_route: queries/by-technique.md
+    route_must_link:
+      - convention-test-naming
+      - component-testsuite
+      - technique-dump-output
+    query_expected_first: convention-test-naming
+    query_must_contain:
+      within: 5
+      ids:
+        - convention-test-naming
+        - component-testsuite
+
+  - id: rtl-combine-machine-description
+    query: "How does combine use machine descriptions and define_insn"
+    expected_route: queries/by-ir-level.md
+    route_must_link:
+      - pass-combine
+      - component-target
+    query_expected_first: pass-combine
+    query_must_contain:
+      within: 3
+      ids:
+        - pass-combine
+        - component-target
+
+  - id: value-range-taxonomy
+    query: "What are irange frange and prange in value ranges"
+    expected_route: queries/by-ir-level.md
+    route_must_link:
+      - component-value-range
+      - pass-vrp
+      - technique-value-range
+    query_expected_first: component-value-range
+    query_must_contain:
+      within: 5
+      ids:
+        - component-value-range
+        - technique-value-range
+
+  - id: gimple-api-migration
+    query: "Migrate block_stmt_iterator and bsi_start to current GIMPLE APIs"
+    expected_route: queries/by-technique.md
+    route_must_link:
+      - migration-gimple-api
+      - technique-gsi-iteration
+      - technique-ssa-update
+    query_expected_first: migration-gimple-api
+    query_must_contain:
+      within: 5
+      ids:
+        - migration-gimple-api
+        - technique-gsi-iteration
+
+  - id: wrong-code-diagnosis
+    query: "Correct at -O0 but wrong at -O2 after an optimization change"
+    expected_route: queries/by-problem.md
+    route_must_link:
+      - pattern-wrong-code-narrowing
+      - pattern-pass-bisection
+      - technique-debug-counter
+    query_expected_first: pattern-wrong-code-narrowing
+    query_must_contain:
+      within: 5
+      ids:
+        - pattern-wrong-code-narrowing
+        - pattern-pass-bisection
