@@ -163,7 +163,7 @@ Synthetic page for graph report testing.
         self.assertIn("[component-passes]", result.stdout)
         self.assertIn("technique-pass-gating", result.stdout)
 
-    def test_real_task_pass_registration_finds_neighbor_pages(self) -> None:
+    def test_task_shaped_pass_registration_finds_neighbor_pages(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             wiki = self.copy_gccwiki(Path(tmp))
             graph_result = self.run_script(wiki, "scripts/build_graph.py", "--no-html")
@@ -184,7 +184,7 @@ Synthetic page for graph report testing.
         self.assertIn("[component-passes]", lines[0])
         self.assertIn("technique-pass-gating", result.stdout)
 
-    def test_real_task_ssa_update_finds_gsi_neighbor(self) -> None:
+    def test_task_shaped_ssa_update_finds_gsi_neighbor(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             wiki = self.copy_gccwiki(Path(tmp))
             graph_result = self.run_script(wiki, "scripts/build_graph.py", "--no-html")
@@ -205,7 +205,7 @@ Synthetic page for graph report testing.
         self.assertIn("[technique-ssa-update]", lines[0])
         self.assertIn("technique-gsi-iteration", result.stdout)
 
-    def test_real_task_testsuite_directive_finds_related_testing_pages(self) -> None:
+    def test_task_shaped_testsuite_directive_finds_related_testing_pages(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             wiki = self.copy_gccwiki(Path(tmp))
             graph_result = self.run_script(wiki, "scripts/build_graph.py", "--no-html")
@@ -231,7 +231,7 @@ Synthetic page for graph report testing.
             result.stdout,
         )
 
-    def test_real_task_dump_output_finds_debugging_neighbors(self) -> None:
+    def test_task_shaped_dump_output_finds_debugging_neighbors(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             wiki = self.copy_gccwiki(Path(tmp))
             graph_result = self.run_script(wiki, "scripts/build_graph.py", "--no-html")
@@ -252,7 +252,7 @@ Synthetic page for graph report testing.
         self.assertIn("[technique-dump-output]", lines[0])
         self.assertIn("technique-debug-counter", result.stdout)
 
-    def test_real_task_gimple_dump_equivalence_routes_to_convention(self) -> None:
+    def test_task_shaped_gimple_dump_equivalence_routes_to_convention(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             wiki = self.copy_gccwiki(Path(tmp))
             graph_result = self.run_script(wiki, "scripts/build_graph.py", "--no-html")
@@ -273,7 +273,7 @@ Synthetic page for graph report testing.
         self.assertIn("[convention-gimple-equivalence]", lines[0])
         self.assertIn("component-gimple", result.stdout)
 
-    def test_real_task_ice_diagnosis_routes_to_problem_pattern(self) -> None:
+    def test_task_shaped_ice_diagnosis_routes_to_problem_pattern(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             wiki = self.copy_gccwiki(Path(tmp))
             graph_result = self.run_script(wiki, "scripts/build_graph.py", "--no-html")

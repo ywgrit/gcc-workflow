@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Real compiler task regression tests for GCCWiki query routing."""
+"""Task-shaped query unit tests for GCCWiki query routing.
+
+These tests do not launch a Codex session. They only verify that natural-language
+compiler-task queries route to the expected page through scripts/query.py.
+"""
 
 from __future__ import annotations
 
@@ -14,7 +18,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 GCCWIKI = ROOT / "skills" / "gccwiki"
-CASES_FILE = GCCWIKI / "eval" / "query-real-tasks.yaml"
+CASES_FILE = GCCWIKI / "eval" / "query-task-shaped.yaml"
 
 
 def query_ids(query: str, limit: int = 5) -> list[str]:
@@ -31,12 +35,12 @@ def query_ids(query: str, limit: int = 5) -> list[str]:
     return re.findall(r"^\[([^\]]+)\]", result.stdout, flags=re.MULTILINE)
 
 
-class GCCWikiRealTaskQueryTests(unittest.TestCase):
+class GCCWikiTaskShapedQueryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.cases = yaml.safe_load(CASES_FILE.read_text(encoding="utf-8"))["cases"]
 
-    def test_real_tasks_route_to_expected_first_page(self) -> None:
+    def test_task_shaped_queries_route_to_expected_first_page(self) -> None:
         failures: list[str] = []
         for case in self.cases:
             ids = query_ids(case["query"], limit=5)

@@ -484,8 +484,21 @@ workflow evidence.
 ## Task 7C: Systematically Stress-Test GCCWiki Query and Graph Retrieval
 
 The current graph/query tests are useful but still too small. A few additional
-real-task queries already exposed wrong top results, so retrieval reliability is
-not proven by the existing passing set.
+task-shaped queries already exposed wrong top results, so retrieval reliability
+is not proven by the existing passing set.
+
+Terminology:
+
+- **Real task test** means an end-to-end test that starts a new Codex session in
+  a compiler workdir, gives it only a normal compiler task, captures the JSONL
+  trace, and verifies which skills, scripts, navigation pages, and wiki pages the
+  agent actually read.
+- **Task-shaped query unit test** means a deterministic local test that does not
+  start a Codex session. It calls `scripts/query.py` with natural-language
+  compiler-task wording and checks the returned page IDs.
+
+Do not call the `scripts/query.py` tests "real task tests" in reports. They are
+retrieval unit tests using real-task-shaped prompts.
 
 Method:
 
@@ -527,7 +540,8 @@ Metrics:
 
 - [x] Add graph retrieval tests for pass registration, SSA update, testsuite
   directives, dump output, GIMPLE dump equivalence, and ICE diagnosis.
-- [x] Add a larger real-task query test set based on manual page inspection.
+- [x] Add a larger task-shaped query unit test set based on manual page
+  inspection.
 - [x] Record observed failures before tuning query logic.
 - [x] Fix query scoring and page metadata using general rules.
 - [x] Re-run graph, paraphrase, validation, and workflow quality tests.
@@ -556,15 +570,16 @@ Fixes applied:
 Validation:
 
 ```bash
-python3 -m unittest tests.test_gccwiki_query_real_tasks -v
+python3 -m unittest tests.test_gccwiki_query_task_shaped -v
 python3 -m unittest tests.test_gccwiki_graph -v
 python3 -m unittest tests.test_gccwiki_query_paraphrases -v
 python3 skills/gccwiki/scripts/validate.py
 python3 -m unittest tests.test_workflow_quality -v
 ```
 
-Expected: query quality is judged by repeatable tests over real compiler tasks,
-not by a small number of hand-picked successful examples.
+Expected: query quality is judged by repeatable unit tests over compiler-task
+wording, not by a small number of hand-picked successful examples. End-to-end
+real task quality is judged separately by Codex session traces.
 
 ## Task 8: Diagnose Failures by Layer
 
@@ -657,6 +672,6 @@ Fix:
 - [x] Humanize RLCR round 0 continues to consult relevant `gccwiki` and `gcc-skill` material. The Humanize gate is still infrastructure-blocked; see `docs/real-workdir-rlcr-report-20260701-x-plus-x.md`.
 - [x] Navigation indexes resolve and structurally cover all current unit wiki pages.
 - [ ] Navigation quality tests prove the current organization reaches the right unit pages with bounded irrelevant reads.
-- [x] Larger real-task query tests cover current unit page families and classify
+- [x] Larger task-shaped query unit tests cover current unit page families and classify
   failures before ranking changes.
 - [ ] If fast `gccwiki` lookup fails, the failure is diagnosed as draft, gen-plan, RLCR, skill trigger, or `gccwiki` retrieval, then fixed and re-tested.
