@@ -43,6 +43,14 @@ class WorkflowQualityTests(unittest.TestCase):
 
         self.assertEqual([], offenders)
 
+    def test_agents_bug_triage_does_not_start_fresh_builds_by_default(self) -> None:
+        text = read(ROOT / "AGENTS.md")
+        lowered = text.lower()
+
+        self.assertIn("Do not start a fresh compiler build during triage drafting", text)
+        self.assertIn("If no suitable current build exists, record that as a blocker", text)
+        self.assertIn("do not spend the triage session building gcc from scratch", lowered)
+
     def test_operational_docs_describe_canonical_skill_installation(self) -> None:
         docs = [
             ROOT / "README.md",

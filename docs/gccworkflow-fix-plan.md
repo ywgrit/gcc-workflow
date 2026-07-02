@@ -337,21 +337,21 @@ Evaluate the navigation design as a semantic routing problem:
 - secondary navigation page -> one or a few unit wiki pages
 - unit wiki pages -> answer evidence
 
-- [ ] Create a navigation-quality evaluation set, for example
+- [x] Create a navigation-quality evaluation set, for example
   `skills/gccwiki/eval/navigation-quality.yaml`.
-- [ ] For each case, manually identify the intended route before writing tests:
+- [x] For each case, manually identify the intended route before writing tests:
   - expected top-level route: `by-ir-level`, `by-pass-type`, `by-problem`, or `by-technique`
   - expected unit page IDs
   - maximum allowed irrelevant unit pages read
   - whether the answer requires one page or a small page bundle
-- [ ] Include task-shaped cases, not only keyword queries:
+- [x] Include task-shaped cases, not only keyword queries:
   - "I want to add a small GIMPLE simplification"
   - "I need to update SSA after replacing a GIMPLE statement"
   - "A bug appears at `-O2` but not `-O1`"
   - "How do I write `scan-tree-dump` tests?"
   - "How does combine use machine descriptions?"
   - "What are `irange`, `frange`, and `prange`?"
-- [ ] Evaluate unit wiki page quality:
+- [x] Evaluate unit wiki page quality:
   - each unit page should have a primary intent;
   - pages with heavy overlap should be split, merged, or differentiated with
     `aliases` / `intents`;
@@ -359,19 +359,19 @@ Evaluate the navigation design as a semantic routing problem:
     technique questions;
   - usage questions and taxonomy questions should route to different pages when
     the wiki has separate pages.
-- [ ] Evaluate secondary navigation quality:
+- [x] Evaluate secondary navigation quality:
   - `by-ir-level.md` should be best for IR/pass design;
   - `by-pass-type.md` should be best for studying existing passes;
   - `by-problem.md` should be best for symptoms and diagnosis;
   - `by-technique.md` should be best for APIs, dumps, testsuite, and coding techniques;
   - a case that naturally belongs to two routes must document the tie and the
     expected follow-up route.
-- [ ] Add tests that measure navigation efficiency, not only final answer:
+- [x] Add tests that measure navigation efficiency, not only final answer:
   - expected route page is selected;
   - expected unit pages appear before broad/general pages;
   - the candidate set stays small enough for an agent to read;
   - unrelated unit pages are not required for the answer.
-- [ ] If navigation tests fail, classify the cause:
+- [x] If navigation tests fail, classify the cause:
   - wrong unit page boundary;
   - missing or misleading unit page metadata;
   - weak secondary navigation page;
@@ -388,6 +388,23 @@ python3 -m unittest tests.test_workflow_quality -v
 
 Expected: navigation tests prove not just that pages are linked, but that the
 current organization reaches the right unit pages with bounded irrelevant reads.
+
+Status on 2026-07-02:
+
+- Added `skills/gccwiki/eval/navigation-quality.yaml`.
+- Added `tests/test_gccwiki_navigation_quality.py`.
+- Red run exposed real organization issues:
+  - `by-technique.md` did not cover migration, convention, or component pages;
+  - `by-problem.md` candidate fixes were plain text instead of page links;
+  - value-range taxonomy questions still routed to migration pages first.
+- Fixed `scripts/generate-indices.py` so secondary navigation pages cover the
+  required unit pages more directly.
+- Fixed `query.py` taxonomy intent for `what are` / `value ranges`.
+- Validation now passes:
+
+```bash
+python3 -m unittest tests.test_gccwiki_navigation_quality -v
+```
 
 ## Task 7B: Move Fast Paths Toward Workflow Syntheses
 
@@ -628,10 +645,10 @@ Real session cases are defined in
 - [x] Validate the existing `x + x` real-workdir trace with the new validator.
 - [x] Run and save a fresh `ssa-update-draft` real Codex-session trace.
 - [x] Fix the `get_page.py` multi-target ergonomics issue found by that trace.
-- [ ] Run fresh Codex-session real task traces for the remaining cases.
-- [ ] Save each trace, final answer, generated draft/triage, and report under
+- [x] Run fresh Codex-session real task traces for the remaining cases.
+- [x] Save each trace, final answer, generated draft/triage, and report under
   `docs/`.
-- [ ] Add a summary table that maps every real session case to:
+- [x] Add a summary table that maps every real session case to:
   - compiler workdir path;
   - JSONL trace path;
   - expected page IDs;
@@ -649,6 +666,22 @@ python3 scripts/validate-gccwiki-real-task-trace.py \
 
 Expected: real task traces are judged by actual command events, not by the
 assistant's final prose.
+
+Status on 2026-07-02:
+
+- Added summary table:
+  `docs/gccwiki-real-session-test-matrix-20260702.md`.
+- Passing real Codex-session traces now cover:
+  - GIMPLE simplification / `match.pd`;
+  - SSA update after statement replacement;
+  - pass registration and gate placement;
+  - ICE diagnosis;
+  - wrong-code diagnosis after R2;
+  - value-range taxonomy/API usage;
+  - RTL combine and machine descriptions;
+  - GIMPLE API migration.
+- The first wrong-code run is intentionally preserved as a FAIL trace because it
+  exposed workflow and validator issues. The R2 trace verifies the fix.
 
 ## Task 8: Diagnose Failures by Layer
 
@@ -740,9 +773,9 @@ Fix:
 - [x] The plan generated from `docs/draft.md` keeps the GCC development basis from the draft.
 - [x] Humanize RLCR round 0 continues to consult relevant `gccwiki` and `gcc-skill` material. The Humanize gate is still infrastructure-blocked; see `docs/real-workdir-rlcr-report-20260701-x-plus-x.md`.
 - [x] Navigation indexes resolve and structurally cover all current unit wiki pages.
-- [ ] Navigation quality tests prove the current organization reaches the right unit pages with bounded irrelevant reads.
+- [x] Navigation quality tests prove the current organization reaches the right unit pages with bounded irrelevant reads.
 - [x] Larger task-shaped query unit tests cover current unit page families and classify
   failures before ranking changes.
-- [ ] Real Codex-session task traces cover the major workflow families in
+- [x] Real Codex-session task traces cover the major workflow families in
   `skills/gccwiki/eval/real-session-tasks.yaml`.
 - [ ] If fast `gccwiki` lookup fails, the failure is diagnosed as draft, gen-plan, RLCR, skill trigger, or `gccwiki` retrieval, then fixed and re-tested.

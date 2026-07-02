@@ -82,7 +82,18 @@ When the user asks to develop a GCC pass:
 ## Bug Fixing
 
 When the user asks to fix a GCC bug:
-1. **Triage** — reproduce on trunk. Validate oracle (confirm compiler bug, not UB). Identify failing pass via `-fdisable-*`. Create minimal reproducer (≤50 lines). Use GCCWiki patterns and creduce-skill.
+1. **Triage** — reproduce on trunk when a suitable current build already exists.
+   Validate oracle (confirm compiler bug, not UB). Identify the likely failing
+   pass via `-fdisable-*`, dump comparison, or a documented next-step command.
+   Create or describe a minimal reproducer target (≤50 lines when possible).
+   Use GCCWiki patterns and creduce-skill.
+
+   Build boundary for triage drafts:
+   - Do not start a fresh compiler build during triage drafting unless the user
+     explicitly asks for a build.
+   - If no suitable current build exists, record that as a blocker and list the
+     exact build command to run later.
+   - Do not spend the triage session building GCC from scratch.
 
 2. **Diagnose** — root cause analysis via GDB and dump comparison (use gcc-skill). Write `docs/triage.md`. Include a GCC context refresh list for the generated Humanize plan. Do NOT modify code.
 

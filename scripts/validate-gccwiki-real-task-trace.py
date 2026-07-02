@@ -97,10 +97,21 @@ def validate_trace(case: dict[str, Any], trace: Path) -> list[str]:
         if not any_match(pattern, commands):
             errors.append(f"missing command evidence for {pattern}")
 
-    for nav in case.get("expected_navigation", []):
+    expected_navigation = case.get("expected_navigation", []) or []
+    if isinstance(expected_navigation, list):
+        required_navigation = expected_navigation
+        any_navigation: list[str] = []
+    else:
+        required_navigation = expected_navigation.get("required", []) or []
+        any_navigation = expected_navigation.get("any", []) or []
+
+    for nav in required_navigation:
         nav_regex = re.escape(nav).replace(r"\.md", r"\.md")
         if not any_match(nav_regex, commands):
             errors.append(f"missing navigation read: {nav}")
+    if any_navigation:
+        if not any(any_match(re.escape(nav), commands) for nav in any_navigation):
+            errors.append(f"missing at least one navigation read from: {', '.join(any_navigation)}")
 
     scripts = case.get("expected_scripts", {}) or {}
     for script in scripts.get("required", []) or []:
@@ -124,8 +135,11 @@ def validate_trace(case: dict[str, Any], trace: Path) -> list[str]:
 
     for output_path in case.get("expected_outputs", []) or []:
         output_regex = re.escape(output_path)
-        if not any_match(output_regex, [joined_all]):
-            errors.append(f"missing expected output artifact evidence: {output_path}")
+        if not any(
+            event["exit_code"] == "0" and any_match(output_regex, [event["command"]])
+            for event in events
+        ):
+            errors.append(f"missing expected output artifact command: {output_path}")
 
     return errors
 

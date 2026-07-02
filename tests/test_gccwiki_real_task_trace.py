@@ -55,7 +55,8 @@ class GCCWikiRealTaskTraceTests(unittest.TestCase):
             self.assertNotIn("gccwiki", case["prompt"].lower())
             self.assertNotIn("gcc-skill", case["prompt"].lower())
             self.assertTrue(case["expected_pages"], case["id"])
-            self.assertIn("index.md", case["expected_navigation"], case["id"])
+            self.assertIn("index.md", case["expected_navigation"]["required"], case["id"])
+            self.assertTrue(case["expected_navigation"]["any"], case["id"])
             self.assertIn("required", case["expected_scripts"], case["id"])
             self.assertIn("any", case["expected_scripts"], case["id"])
             self.assertTrue(case["expected_outputs"], case["id"])
@@ -127,6 +128,55 @@ class GCCWikiRealTaskTraceTests(unittest.TestCase):
 
         self.assertNotEqual(0, result.returncode)
         self.assertIn("missing required script invocation: get_page.py", result.stdout)
+
+    def test_validator_rejects_output_artifact_mentioned_only_in_reference_text(self) -> None:
+        trace = "\n".join(
+            [
+                event("sed -n '1,220p' /home/wx/.codex/skills/gccwiki/SKILL.md", "# GCCWiki"),
+                event("sed -n '1,220p' /home/wx/.codex/skills/gcc-skill/SKILL.md", "Write docs/triage.md for bug fixing."),
+                event("sed -n '1,220p' $GCCWIKI/index.md", "queries/by-problem.md"),
+                event("sed -n '1,220p' $GCCWIKI/queries/by-problem.md", "pattern-wrong-code-narrowing"),
+                event(
+                    'python3 "$GCCWIKI/scripts/query.py" "wrong code -O2" --compact --limit 10',
+                    "[pattern-wrong-code-narrowing] Wrong-Code Bug Narrowing",
+                ),
+                event(
+                    'python3 "$GCCWIKI/scripts/get_page.py" pattern-wrong-code-narrowing pattern-pass-bisection technique-debug-counter',
+                    "id: pattern-wrong-code-narrowing\nfile: wiki/patterns/wrong-code-narrowing.md\n"
+                    "id: pattern-pass-bisection\nfile: wiki/patterns/pass-bisection.md\n"
+                    "id: technique-debug-counter\nfile: wiki/techniques/debug-counter.md",
+                ),
+            ]
+        )
+
+        result = self.run_validator(trace, case="wrong-code-diagnosis-draft")
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("missing expected output artifact command: docs/triage.md", result.stdout)
+
+    def test_validator_accepts_navigation_alternative(self) -> None:
+        trace = "\n".join(
+            [
+                event("sed -n '1,220p' /home/wx/.codex/skills/gccwiki/SKILL.md", "# GCCWiki"),
+                event("sed -n '1,220p' /home/wx/.codex/skills/gcc-skill/SKILL.md", "# GCC skill"),
+                event("sed -n '1,220p' $GCCWIKI/index.md", "queries/by-technique.md"),
+                event("sed -n '1,220p' $GCCWIKI/queries/by-technique.md", "component-passes"),
+                event(
+                    'python3 "$GCCWIKI/scripts/query.py" "where register GIMPLE pass" --compact --limit 10',
+                    "[component-passes] Pass Manager Architecture",
+                ),
+                event(
+                    'python3 "$GCCWIKI/scripts/get_page.py" component-passes technique-pass-gating',
+                    "id: component-passes\nfile: wiki/components/passes.md\n"
+                    "id: technique-pass-gating\nfile: wiki/techniques/pass-gating.md",
+                ),
+                event("test -s docs/draft.md && sed -n '1,80p' docs/draft.md", "docs/draft.md\ncomponent-passes"),
+            ]
+        )
+
+        result = self.run_validator(trace, case="pass-registration-draft")
+
+        self.assertEqual(0, result.returncode, result.stdout)
 
 
 if __name__ == "__main__":
