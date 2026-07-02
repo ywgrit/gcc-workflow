@@ -67,7 +67,7 @@ GCCWIKI_CONTEXT_PATTERNS = [
     r"\bGCCWiki\b",
     r"skills/gccwiki",
     r"(?<![A-Za-z0-9_./-])(?:wiki|sources)/[A-Za-z0-9_./-]+\.md(?![A-Za-z0-9_./-])",
-    r"(?<![A-Za-z0-9_./-])(?:technique|pass|component|convention|pattern|migration)-[A-Za-z0-9_.-]+(?![A-Za-z0-9_./-])",
+    r"(?<![A-Za-z0-9_./-])(?:technique|pass|component|convention|pattern|migration|source)-[A-Za-z0-9_.-]+(?![A-Za-z0-9_./-])",
 ]
 
 RLCR_TERMINAL_FILES = [
@@ -100,7 +100,10 @@ def load_wiki_ids() -> set[str]:
             text = read(md_file)
             match = re.search(r"^id:\s*([A-Za-z0-9_.-]+)\s*$", text, re.MULTILINE)
             if match:
-                refs.add(match.group(1))
+                page_id = match.group(1)
+                refs.add(page_id)
+                if page_root.name == "sources" and not page_id.startswith("source-"):
+                    refs.add(f"source-{page_id}")
             rel_path = md_file.relative_to(GCCWIKI).as_posix()
             refs.add(rel_path)
             refs.add(f"skills/gccwiki/{rel_path}")

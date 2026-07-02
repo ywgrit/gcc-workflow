@@ -105,6 +105,133 @@ class WorkflowQualityTests(unittest.TestCase):
         self.assertTrue(cited_ids)
         self.assertEqual(set(), cited_ids - all_ids)
 
+    def test_gccwiki_skill_description_has_narrow_trigger_boundary(self) -> None:
+        text = read(GCCWIKI / "SKILL.md")
+        match = re.match(r"^---\s*\n(.*?)\n---", text, re.DOTALL)
+        self.assertIsNotNone(match)
+        frontmatter = yaml.safe_load(match.group(1)) or {}
+        description = frontmatter["description"]
+
+        for phrase in [
+            "GCC/compiler internals",
+            "GCC pass development",
+            "GIMPLE/RTL/IPA IR",
+            "compiler implementation evidence",
+        ]:
+            self.assertIn(phrase, description)
+
+        for phrase in [
+            "Do not use",
+            "generic programming",
+            "non-compiler questions",
+            "product/workflow discussion",
+            "unrelated software engineering tasks",
+        ]:
+            self.assertIn(phrase, description)
+
+    def test_gccwiki_skill_uses_installed_runtime_root_for_scripts(self) -> None:
+        text = read(GCCWIKI / "SKILL.md")
+
+        self.assertIn('GCCWIKI="${CODEX_HOME:-$HOME/.codex}/skills/gccwiki"', text)
+        self.assertIn('sed -n \'1,220p\' "$GCCWIKI/index.md"', text)
+        self.assertIn('python3 "$GCCWIKI/scripts/query.py"', text)
+        self.assertIn('python3 "$GCCWIKI/scripts/grep_wiki.py"', text)
+        self.assertIn('python3 "$GCCWIKI/scripts/get_page.py"', text)
+        self.assertNotIn("python3 skills/gccwiki/scripts/query.py", text)
+        self.assertNotIn("python3 skills/gccwiki/scripts/grep_wiki.py", text)
+        self.assertNotIn("python3 skills/gccwiki/scripts/get_page.py", text)
+
+    def test_gccwiki_skill_requires_agent_led_retrieval(self) -> None:
+        text = read(GCCWIKI / "SKILL.md")
+
+        self.assertIn("GCCWiki retrieval is agent-led and tool-assisted", text)
+        self.assertIn("Do not reduce retrieval to `query.py -> answer`", text)
+        self.assertIn("Do not read the whole wiki by default", text)
+        self.assertIn("query.py` scans wiki pages locally, filters, scores", text)
+        self.assertIn("grep_wiki.py` prints matching files, line numbers", text)
+        self.assertIn("Read selected page bodies before answering", text)
+
+    def test_gccwiki_skill_presents_retrieval_paths_as_same_level_entries(self) -> None:
+        text = read(GCCWIKI / "SKILL.md")
+
+        for heading in [
+            "### Path 1: Navigation indices",
+            "### Path 2: Unified search with `query.py`",
+            "### Path 3: Exact text search with `grep_wiki.py`",
+            "### Path 4: Fetch selected pages with `get_page.py`",
+        ]:
+            self.assertIn(heading, text)
+
+        for phrase in [
+            "same-level retrieval paths",
+            "Use more than one path for non-trivial compiler questions",
+            "navigation, query.py, and grep_wiki.py are candidate sources",
+            "Only get_page.py output or direct file reads count as evidence",
+            "Candidate Merge Policy",
+        ]:
+            self.assertIn(phrase, text)
+
+        self.assertNotIn("Then choose the first matching navigation index", text)
+        self.assertNotIn("Use for natural-language or keyword lookup when the right page is unclear", text)
+
+    def test_gccwiki_skill_documents_query_filters(self) -> None:
+        text = read(GCCWIKI / "SKILL.md")
+
+        for option in [
+            "--tag",
+            "--type",
+            "--ir-level",
+            "--confidence",
+            "--limit",
+            "--compact",
+            "--paths-only",
+        ]:
+            self.assertIn(option, text)
+
+        for example in [
+            'python3 "$GCCWIKI/scripts/query.py" --tag ssa --type technique --compact --limit 10',
+            'python3 "$GCCWIKI/scripts/query.py" --ir-level gimple --type pass --compact --limit 10',
+            'python3 "$GCCWIKI/scripts/query.py" --confidence verified --paths-only',
+        ]:
+            self.assertIn(example, text)
+
+        for phrase in [
+            "`query.py` output is a ranked candidate list",
+            "compact output prints one candidate per line",
+            "full output includes id, type, ir_level, confidence, tags, related, sources, and file",
+            "`--paths-only` prints only wiki-relative paths",
+            "`grep_wiki.py` output is exact-match evidence for locating pages",
+            "grep output prints matching files, line numbers, and matching line snippets",
+            "grep output is not semantic ranking",
+        ]:
+            self.assertIn(phrase, text)
+
+    def test_gccwiki_navigation_indexes_resolve_and_cover_unit_pages(self) -> None:
+        navigation_pages = [GCCWIKI / "index.md", *sorted((GCCWIKI / "queries").glob("*.md"))]
+        unit_pages = {path.relative_to(GCCWIKI).as_posix() for path in (GCCWIKI / "wiki").rglob("*.md")}
+        linked_unit_pages: set[str] = set()
+        broken_links: list[str] = []
+
+        for nav_page in navigation_pages:
+            text = read(nav_page)
+            for target in re.findall(r"\[[^\]]+\]\(([^)#]+)", text):
+                if target.startswith(("http://", "https://")):
+                    continue
+                resolved = (nav_page.parent / target).resolve()
+                try:
+                    rel = resolved.relative_to(GCCWIKI.resolve()).as_posix()
+                except ValueError:
+                    broken_links.append(f"{nav_page.relative_to(ROOT)} -> {target}")
+                    continue
+                if not (GCCWIKI / rel).exists():
+                    broken_links.append(f"{nav_page.relative_to(ROOT)} -> {target}")
+                    continue
+                if rel.startswith("wiki/"):
+                    linked_unit_pages.add(rel)
+
+        self.assertEqual([], broken_links)
+        self.assertEqual(unit_pages, linked_unit_pages)
+
     def test_verify_pass_supports_build_dir_and_dump_dir(self) -> None:
         script = read(ROOT / "scripts" / "verify-pass.sh")
 
@@ -117,6 +244,102 @@ class WorkflowQualityTests(unittest.TestCase):
 
         self.assertIn("--build-dir DIR", script)
         self.assertIn("-B$BUILD_DIR", script)
+
+    def test_codex_trace_validator_accepts_actual_command_reads(self) -> None:
+        trace = "\n".join(
+            [
+                '{"type":"item.completed","item":{"type":"command_execution","command":"sed -n 1,260p /home/wx/.codex/skills/gccwiki/SKILL.md","aggregated_output":"# GCCWiki","exit_code":0}}',
+                '{"type":"item.completed","item":{"type":"command_execution","command":"sed -n 1,220p $GCCWIKI/index.md","aggregated_output":"# GCC Internals Knowledge Base","exit_code":0}}',
+                '{"type":"item.completed","item":{"type":"command_execution","command":"python3 $GCCWIKI/scripts/query.py \\"gcc pass type\\" --compact --limit 10","aggregated_output":"[component-passes] Pass Manager Architecture","exit_code":0}}',
+                '{"type":"item.completed","item":{"type":"command_execution","command":"python3 $GCCWIKI/scripts/get_page.py component-passes --follow-sources","aggregated_output":"file: wiki/components/passes.md\\n| `GIMPLE_PASS` | Tree SSA optimization | GIMPLE |","exit_code":0}}',
+            ]
+        )
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as tmp:
+            tmp.write(trace)
+            tmp.flush()
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/validate-codex-trace.py",
+                    tmp.name,
+                    "--require-command",
+                    r"gccwiki/SKILL\.md",
+                    "--require-command",
+                    r"\$GCCWIKI/index\.md",
+                    "--require-command",
+                    r"scripts/query\.py",
+                    "--require-command",
+                    r"get_page\.py component-passes",
+                    "--require-output",
+                    r"wiki/components/passes\.md",
+                    "--require-output",
+                    r"GIMPLE_PASS",
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_codex_trace_validator_rejects_final_answer_claims_without_commands(self) -> None:
+        trace = (
+            '{"type":"item.completed","item":{"type":"agent_message",'
+            '"text":"I read gccwiki/SKILL.md and ran scripts/query.py."}}\n'
+        )
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as tmp:
+            tmp.write(trace)
+            tmp.flush()
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/validate-codex-trace.py",
+                    tmp.name,
+                    "--require-command",
+                    r"gccwiki/SKILL\.md",
+                    "--require-command",
+                    r"scripts/query\.py",
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("missing required command", result.stdout)
+
+    def test_codex_trace_validator_rejects_empty_page_output_when_body_required(self) -> None:
+        trace = (
+            '{"type":"item.completed","item":{"type":"command_execution",'
+            '"command":"python3 $GCCWIKI/scripts/get_page.py component-passes",'
+            '"aggregated_output":"","exit_code":0}}\n'
+        )
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as tmp:
+            tmp.write(trace)
+            tmp.flush()
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/validate-codex-trace.py",
+                    tmp.name,
+                    "--require-command",
+                    r"get_page\.py component-passes",
+                    "--require-output",
+                    r"GIMPLE_PASS",
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("missing required output", result.stdout)
 
     def test_gcc_skill_references_existing_files(self) -> None:
         skill_root = ROOT / "skills" / "gcc-skill"
@@ -180,6 +403,22 @@ class WorkflowQualityTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("technique-gsi-iteration", result.stdout)
+
+    def test_gccwiki_query_does_not_expand_aliases_by_substring(self) -> None:
+        result = subprocess.run(
+            [sys.executable, "scripts/query.py", "ira pass", "--compact", "--limit", "5"],
+            cwd=GCCWIKI,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        lines = result.stdout.splitlines()
+        self.assertTrue(lines, result.stdout)
+        self.assertIn("[pass-ira]", lines[0])
+        self.assertNotIn("component-value-range", result.stdout)
 
     def test_gccwiki_query_routes_generic_optimization_to_onboarding_pages(self) -> None:
         result = subprocess.run(
@@ -265,6 +504,28 @@ class WorkflowQualityTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("technique-gsi-iteration", result.stdout)
+
+    def test_gccwiki_query_keeps_gimple_api_for_rtl_query(self) -> None:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "scripts/query.py",
+                "gimple_build_assign in rtl pass",
+                "--type",
+                "technique",
+                "--compact",
+                "--limit",
+                "5",
+            ],
+            cwd=GCCWIKI,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("No results found.", result.stdout)
 
     def test_gccwiki_query_keeps_dom_walk_for_ipa_pass_query(self) -> None:
         result = subprocess.run(
@@ -1449,6 +1710,41 @@ References include gcc-skill `reference/pass-insertion.md` and
                 "- GCCWiki: [technique-match-pd](wiki/techniques/match-pd.md) and "
                 "[wiki/components/passes.md](wiki/components/passes.md).\n"
                 "- gcc-skill: [reference/pass-insertion.md](reference/pass-insertion.md).\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/verify-workflow-task.py",
+                    "--task",
+                    str(fixture / "task.md"),
+                    "--draft",
+                    str(fixture / "draft.good.md"),
+                    "--plan",
+                    str(fixture / "plan.good.md"),
+                    "--humanize-dir",
+                    str(humanize),
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_workflow_task_verifier_accepts_source_page_refresh_id(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "workflow-task" / "gimple-mul2"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            humanize = tmpdir / ".humanize"
+            subprocess.run(["cp", "-R", str(fixture / ".humanize"), str(humanize)], check=True)
+            summary = humanize / "rlcr" / "20260624-000000" / "round-1-summary.md"
+            summary.write_text(
+                "# Round 1 Summary\n\nThis round refreshed `source-gccint-gimple` "
+                "and read gcc-skill `reference/pass-insertion.md`.\n",
                 encoding="utf-8",
             )
 
