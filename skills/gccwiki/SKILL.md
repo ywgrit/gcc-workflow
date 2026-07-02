@@ -95,7 +95,7 @@ python3 "$GCCWIKI/scripts/query.py" --ir-level gimple --type pass --compact --li
 python3 "$GCCWIKI/scripts/query.py" --confidence verified --paths-only
 ```
 
-`query.py` scans all wiki pages locally, filters, scores, and prints candidate page
+`query.py` scans wiki pages locally, filters, scores, and prints candidate page
 IDs/metadata. It searches `wiki/**/*.md` pages only; it does not search
 `sources/` 
 
