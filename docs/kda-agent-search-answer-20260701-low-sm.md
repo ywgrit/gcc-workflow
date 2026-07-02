@@ -1,0 +1,19 @@
+No files edited.
+
+Start with [low-sm-utilization.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/patterns/low-sm-utilization.md:14). KernelWiki defines the symptom as low SM utilization despite enough occupancy, with likely causes: tail effect, load imbalance, static scheduling, or a grid smaller than the SM count.
+
+Concrete branches to check:
+
+| If Nsight shows... | Look at | Relevant techniques |
+|---|---|---|
+| Idle SMs near kernel end or shape-sensitive drops | [tail-effect.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/patterns/tail-effect.md:14) | Persistent kernels, CLC, tile scheduling |
+| Small/moderate tile count, uneven tile costs, MoE/grouped GEMM | [clc.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/hardware/clc.md:17), [persistent-kernels.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/techniques/persistent-kernels.md:28) | Launch persistent CTAs, use Blackwell CLC dynamic tile assignment, `try_cancel` loop, CUTLASS `PersistentScheduler` |
+| Bad last-wave utilization, poor L2 behavior | [tile-scheduling.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/techniques/tile-scheduling.md:17) | Swizzled raster, CLC dynamic scheduling, Stream-K for small/medium GEMMs, grouped scheduler for MoE |
+| High DRAM throughput, low tensor-core utilization | [memory-bound.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/patterns/memory-bound.md:14), [vectorized-loads.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/techniques/vectorized-loads.md:17) | 128/256-bit loads, coalescing, `L1::no_allocate` for streaming data, `L1::evict_last` for reused data, register budgeting |
+| Tensor cores not saturated, memory not saturated | [compute-bound.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/patterns/compute-bound.md:12), [pipeline-stages.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/techniques/pipeline-stages.md:17) | 3-5 stage TMA/SMEM pipeline, mbarrier producer-consumer sync, overlap TMA with `tcgen05.mma` |
+| Register spills or low occupancy | [register-pressure.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/patterns/register-pressure.md:14), [warp-specialization.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/techniques/warp-specialization.md:32) | Use TMEM accumulators, Blackwell 16-warp role split: TMA producer, MMA consumer, epilogue warps |
+| Blackwell tensor-core GEMM correctness/perf issues | [tma.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/hardware/tma.md:18), [swizzling.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/techniques/swizzling.md:1) | TMA descriptors, mbarriers, mandatory 128-byte swizzle for `tcgen05` operands |
+
+Most relevant B200-specific fix path: if your kernel has enough work mathematically but SMs are idle, first compute `total_tiles / num_SMs` and inspect the last wave. KernelWiki’s core recommendation is persistent scheduling with CLC on SM100: persistent CTAs dynamically request tiles, which mitigates tail effect and load imbalance; the wiki cites a progression from static scheduling to persistent + CLC at [persistent-kernels.md](/home/wx/Documents/github/llm-agent/kernel-design-agents/KernelWiki/wiki/techniques/persistent-kernels.md:181).
+
+One caveat: KernelWiki snippets use both 142 and 132 as B200 SM-count examples in different pages. Do not hard-code either; use the actual device/SKU value and apply the same wave-quantization test.
