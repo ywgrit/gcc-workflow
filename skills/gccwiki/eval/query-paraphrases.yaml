@@ -1,0 +1,80 @@
+groups:
+  - id: pass-types
+    expected_first: component-passes
+    queries:
+      - gcc pass type
+      - gcc 有哪些 pass 类型
+      - GCC pass 分几类
+      - GIMPLE_PASS RTL_PASS IPA_PASS 是什么
+      - what kinds of GCC passes exist
+
+  - id: pass-registration
+    expected_first: component-passes
+    queries:
+      - where do I register a gcc pass in passes.def
+      - 新 pass 应该加到哪里，passes.def 怎么写
+      - NEXT_PASS 怎么注册
+      - add new gcc pass passes.def
+
+  - id: ssa-update-after-gimple-change
+    expected_first: technique-ssa-update
+    queries:
+      - update_stmt after changing gimple operands
+      - 替换 gimple stmt 后要怎么更新 SSA
+      - gsi_replace 之后 SSA 怎么维护
+      - TODO_update_ssa 什么时候用
+      - modified GIMPLE operands need SSA repair
+
+  - id: gimple-statement-iteration
+    expected_first: technique-gsi-iteration
+    queries:
+      - how to iterate GIMPLE statements
+      - 怎么遍历 basic block 里的 gimple statement
+      - 遍历 gimple 语句应该用什么 iterator
+      - gimple_stmt_iterator 怎么用
+      - walk statements in a basic block
+
+  - id: testsuite-directives
+    expected_first: convention-test-naming
+    queries:
+      - scan-tree-dump and dg-do example
+      - scan-tree-dump 和 dg-do 应该怎么写
+      - gcc testsuite directive for dump check
+      - dg-final scan-tree-dump 怎么写
+
+  - id: value-range-taxonomy
+    expected_first: component-value-range
+    queries:
+      - value range 里面 irange frange prange 是什么
+      - irange frange prange 有哪些类型
+      - GCC value_range kinds
+      - value range 类型分类
+
+  - id: value-range-usage
+    expected_first: technique-value-range
+    queries:
+      - how to use get_range_query
+      - 怎么用 range_of_expr 判断条件恒真
+      - use value range to prove branch condition
+      - get_range_query 怎么用
+
+  - id: machine-description-taxonomy
+    expected_first: component-target
+    queries:
+      - machine description 是什么
+      - define_insn belongs to which GCC target component
+
+  - id: combine-machine-description-usage
+    expected_first: pass-combine
+    queries:
+      - combine pass uses define_insn
+      - combine pass 如何使用 machine description
+
+  - id: combine-machine-description-relationship
+    expected_top_contains:
+      within: 2
+      ids:
+        - component-target
+        - pass-combine
+    queries:
+      - combine pass 和 machine description 的关系

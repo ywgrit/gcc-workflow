@@ -6,6 +6,17 @@ ir_level: gimple
 tags:
   - value-range
   - fold-const
+aliases:
+  - get_range_query
+  - range_of_expr
+  - get_global_range_query
+  - value range query
+  - range folding
+intents:
+  - use value ranges to fold conditions
+  - prove branch condition with ranges
+  - 判断条件恒真
+  - get_range_query 怎么用
 confidence: verified
 sources:
   - gccint-analysis-ssa

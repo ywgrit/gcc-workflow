@@ -5,6 +5,19 @@ type: component
 tags:
   - value-range
   - tree-ssa
+aliases:
+  - value range types
+  - value range kinds
+  - irange
+  - frange
+  - prange
+  - Value_Range
+  - value range 类型
+  - value range 分类
+intents:
+  - explain value range taxonomy
+  - list value range core types
+  - irange frange prange 是什么
 confidence: verified
 sources:
   - gccint-analysis-ssa

@@ -88,6 +88,7 @@
 ## Conventions
 
 - [convention-coding-style](wiki/conventions/coding-style.md) — GCC coding style guide
+- [convention-gimple-equivalence](wiki/conventions/gimple-equivalence.md) — GIMPLE dump structural and semantic equivalence
 - [convention-changelog](wiki/conventions/changelog.md) — ChangeLog format and requirements
 - [convention-test-naming](wiki/conventions/test-naming.md) — Testsuite naming and directives
 - [convention-patch-format](wiki/conventions/patch-format.md) — Patch formatting for submission

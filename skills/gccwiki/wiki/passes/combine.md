@@ -8,6 +8,14 @@ source_file: gcc/combine.cc
 tags:
   - rtl-opt
   - insn-combine
+aliases:
+  - combine pass
+  - pass_combine
+  - define_insn
+  - machine description patterns
+intents:
+  - combine pass uses machine description
+  - combine pass uses define_insn
 confidence: verified
 sources:
   - gccint-rtl

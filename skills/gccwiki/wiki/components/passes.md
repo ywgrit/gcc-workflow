@@ -7,6 +7,21 @@ tags:
   - tree-ssa
   - rtl-opt
   - ipa-opt
+aliases:
+  - gcc pass type
+  - gcc pass types
+  - GIMPLE_PASS
+  - RTL_PASS
+  - IPA_PASS
+  - passes.def
+  - NEXT_PASS
+  - pass 类型
+  - pass 分几类
+  - pass 注册
+intents:
+  - list GCC pass kinds
+  - register a GCC pass
+  - add new pass to passes.def
 confidence: verified
 sources:
   - gccint-pass-manager

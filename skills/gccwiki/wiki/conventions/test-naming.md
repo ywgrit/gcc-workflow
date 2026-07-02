@@ -5,6 +5,18 @@ type: convention
 convention_type: test-naming
 tags:
   - testsuite
+aliases:
+  - scan-tree-dump
+  - scan-tree-dump-not
+  - dg-do
+  - dg-final
+  - dg-options
+  - testsuite directive
+  - dump check
+intents:
+  - write GCC testsuite directives
+  - check compiler dumps in tests
+  - name GCC tests
 confidence: verified
 sources:
   - gccint

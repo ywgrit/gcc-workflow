@@ -6,6 +6,20 @@ ir_level: gimple
 tags:
   - gsi-iteration
   - gimple
+aliases:
+  - gimple_stmt_iterator
+  - GSI
+  - statement iterator
+  - iterate GIMPLE statements
+  - walk statements
+  - 遍历 gimple
+  - 遍历 statement
+  - 遍历 basic block
+  - 语句迭代
+intents:
+  - traverse GIMPLE statements in a basic block
+  - walk statements in a basic block
+  - modify GIMPLE statement sequence
 confidence: verified
 sources:
   - gccint-gimple

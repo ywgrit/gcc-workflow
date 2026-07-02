@@ -6,6 +6,21 @@ ir_level: gimple
 tags:
   - ssa-update
   - gimple
+aliases:
+  - update_stmt
+  - TODO_update_ssa
+  - SSA update
+  - SSA repair
+  - repair SSA
+  - 更新 SSA
+  - 修复 SSA
+  - 维护 SSA
+  - 替换后更新
+intents:
+  - after changing GIMPLE operands
+  - after replacing GIMPLE statement
+  - after gsi_replace
+  - modified GIMPLE operands need SSA repair
 confidence: verified
 sources:
   - gccint-analysis-ssa

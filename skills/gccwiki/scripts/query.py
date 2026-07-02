@@ -56,11 +56,32 @@ EXPLICIT_MATCH_PD_QUERY = re.compile(
 )
 
 EXPLICIT_GIMPLE_QUERY = re.compile(
-    r"\b(gimple|gsi|gimple_stmt|gimple statement)\b",
+    r"\b(gimple|gsi|gimple_stmt|gimple statement|gimple_[A-Za-z0-9_]+)\b",
     re.IGNORECASE,
 )
 
 NON_GIMPLE_SUPPRESSED_PAGES = {"technique-match-pd", "component-match-pd"}
+
+
+def term_matches(term, text):
+    """Match an alias term without allowing short ASCII terms inside symbols."""
+    if not term:
+        return False
+    escaped = re.escape(term.lower())
+    escaped = re.sub(r"\\\s+", r"\\s+", escaped)
+    if re.search(r"[^\x00-\x7f]", term):
+        return re.search(escaped, text, re.IGNORECASE) is not None
+    if re.match(r"[A-Za-z0-9_]", term[0]):
+        escaped = rf"(?<![A-Za-z0-9_]){escaped}"
+    if re.match(r"[A-Za-z0-9_]", term[-1]):
+        escaped = rf"{escaped}(?![A-Za-z0-9_])"
+    return re.search(escaped, text, re.IGNORECASE) is not None
+
+
+def query_contains_any(query, terms):
+    """Return true when a query contains any term with alias-style boundaries."""
+    text = query.lower()
+    return any(term_matches(term.lower(), text) for term in terms)
 
 
 def parse_frontmatter(filepath):
@@ -103,9 +124,21 @@ def normalize_keywords(keywords):
     for kw in keywords:
         if not kw:
             continue
-        normalized.add(kw)
+        variants = {kw}
+        if "-" in kw:
+            variants.add(kw.replace("-", " "))
+        if "/" in kw:
+            variants.add(kw.replace("/", " "))
+            variants.add(kw.replace("/", "-"))
+        if re.search(r"\s", kw):
+            variants.add(re.sub(r"\s+", "-", kw.strip()))
+
+        normalized.update(variant for variant in variants if variant)
         normalized.update(
-            part for part in re.split(r"[^A-Za-z0-9_.*+-]+", kw) if len(part) > 1
+            part
+            for variant in variants
+            for part in re.split(r"[^A-Za-z0-9_.*+-]+", variant)
+            if len(part) > 1
         )
     return normalized
 
@@ -117,7 +150,7 @@ def expand_keywords(keywords, aliases):
 
     for canonical, synonyms in aliases.items():
         terms = [canonical] + list(synonyms or [])
-        if any(term.lower() in search_text for term in terms):
+        if any(term_matches(term.lower(), search_text) for term in terms):
             expanded.update(terms)
             expanded.add(canonical)
 
@@ -131,6 +164,37 @@ def fast_path_boosts(query):
             return {"component-passes": 100}
         return {}
     boosts = {}
+
+    if query_contains_any(query, ["pass type", "pass types", "kinds of gcc passes", "GIMPLE_PASS", "RTL_PASS", "IPA_PASS", "有哪些 pass", "pass 类型", "pass 分几类"]):
+        boosts["component-passes"] = max(boosts.get("component-passes", 0), 120)
+
+    if PASS_REGISTRATION_QUERY.search(query) or query_contains_any(query, ["passes.def", "NEXT_PASS", "怎么注册", "加到哪里"]):
+        boosts["component-passes"] = max(boosts.get("component-passes", 0), 120)
+
+    if query_contains_any(query, ["update_stmt", "TODO_update_ssa", "SSA repair", "repair SSA", "SSA update", "更新 SSA", "修复 SSA", "维护 SSA", "替换后更新"]):
+        boosts["technique-ssa-update"] = max(boosts.get("technique-ssa-update", 0), 120)
+
+    if query_contains_any(query, ["gimple_stmt_iterator", "iterate GIMPLE statements", "statement iterator", "walk statements", "遍历 gimple", "遍历 statement", "遍历 basic block", "语句迭代"]):
+        boosts["technique-gsi-iteration"] = max(boosts.get("technique-gsi-iteration", 0), 120)
+
+    if query_contains_any(query, ["scan-tree-dump", "dg-do", "dg-final", "testsuite directive", "dump check"]):
+        boosts["convention-test-naming"] = max(boosts.get("convention-test-naming", 0), 120)
+
+    value_range_query = query_contains_any(query, ["value range", "value_range", "irange", "frange", "prange", "get_range_query", "range_of_expr"])
+    taxonomy_query = query_contains_any(query, ["what is", "kinds", "types", "type", "是什么", "有哪些", "类型", "分类"])
+    usage_query = query_contains_any(query, ["how to use", "use", "prove", "fold", "get_range_query", "range_of_expr", "怎么用", "判断"])
+    if value_range_query and taxonomy_query and not query_contains_any(query, ["get_range_query", "range_of_expr"]):
+        boosts["component-value-range"] = max(boosts.get("component-value-range", 0), 120)
+    if value_range_query and usage_query:
+        boosts["technique-value-range"] = max(boosts.get("technique-value-range", 0), 120)
+
+    if query_contains_any(query, ["machine description", "define_insn"]):
+        if query_contains_any(query, ["combine"]) and query_contains_any(query, ["use", "uses", "使用", "如何使用", "define_insn"]):
+            boosts["pass-combine"] = max(boosts.get("pass-combine", 0), 120)
+            boosts["component-target"] = max(boosts.get("component-target", 0), 40)
+        elif query_contains_any(query, ["是什么", "what is", "belongs to", "component"]):
+            boosts["component-target"] = max(boosts.get("component-target", 0), 120)
+
     for pattern, page_boosts in FAST_PATH_BOOSTS:
         if pattern.search(query):
             boosts.update(page_boosts)
@@ -160,11 +224,14 @@ def weighted_metadata_texts(fm):
         fm.get("title", ""),
     ]
     primary.extend(fm.get("tags", []) or [])
+    primary.extend(fm.get("aliases", []) or [])
+    primary.extend(fm.get("intents", []) or [])
 
     secondary = [
         fm.get("type", ""),
         fm.get("ir_level", ""),
         fm.get("pass_category", ""),
+        fm.get("convention_type", ""),
         fm.get("source_file", ""),
         fm.get("_path", ""),
     ]
@@ -174,6 +241,14 @@ def weighted_metadata_texts(fm):
     return (
         " ".join(str(field) for field in primary if field).lower(),
         " ".join(str(field) for field in secondary if field).lower(),
+    )
+
+
+def is_strong_keyword(keyword):
+    """Give exact APIs, directives, dump flags, and symbols more weight."""
+    return bool(
+        re.search(r"[_.*+-]", keyword)
+        or re.match(r"(dg-|scan-|TODO_|[A-Z]+_PASS)", keyword)
     )
 
 
@@ -191,7 +266,7 @@ def score_page(fm, filepath, keywords):
         if needle in secondary_metadata:
             score += 3
         if needle in body_lower:
-            score += 1
+            score += 6 if is_strong_keyword(kw) else 1
     return score
 
 
