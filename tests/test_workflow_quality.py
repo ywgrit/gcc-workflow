@@ -391,6 +391,27 @@ class WorkflowQualityTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("# GIMPLE Statement Iteration Patterns\nid: technique-gsi-iteration", result.stdout)
 
+    def test_gccwiki_get_page_accepts_multiple_targets(self) -> None:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "scripts/get_page.py",
+                "technique-gsi-iteration",
+                "technique-ssa-update",
+            ],
+            cwd=GCCWIKI,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("id: technique-gsi-iteration", result.stdout)
+        self.assertIn("id: technique-ssa-update", result.stdout)
+        self.assertIn("wiki/techniques/gsi-iteration.md", result.stdout)
+        self.assertIn("wiki/techniques/ssa-update.md", result.stdout)
+
     def test_gccwiki_query_uses_aliases(self) -> None:
         result = subprocess.run(
             [sys.executable, "scripts/query.py", "gimple_stmt_iterator", "--compact"],

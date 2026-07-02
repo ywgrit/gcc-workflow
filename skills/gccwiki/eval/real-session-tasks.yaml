@@ -1,0 +1,168 @@
+cases:
+  - id: gimple-simplification-draft
+    prompt: >-
+      I want to evaluate a small GCC optimization: rewriting x + x into x * 2
+      when it is legal and profitable. Prepare the workflow draft in
+      docs/draft.md for this task. Do not edit GCC compiler source files yet.
+    expected_pages:
+      - technique-match-pd
+      - component-passes
+      - convention-test-naming
+    expected_navigation:
+      - index.md
+      - queries/by-technique.md
+    expected_scripts:
+      any:
+        - query.py
+        - grep_wiki.py
+      required:
+        - get_page.py
+    expected_outputs:
+      - docs/draft.md
+
+  - id: ssa-update-draft
+    prompt: >-
+      I need to replace a GIMPLE statement with gsi_replace and keep SSA form
+      correct. Prepare docs/draft.md with the GCC workflow plan and evidence.
+      Do not edit compiler source files yet.
+    expected_pages:
+      - technique-ssa-update
+      - technique-gsi-iteration
+      - component-ssa
+    expected_navigation:
+      - index.md
+      - queries/by-technique.md
+    expected_scripts:
+      any:
+        - query.py
+        - grep_wiki.py
+      required:
+        - get_page.py
+    expected_outputs:
+      - docs/draft.md
+
+  - id: pass-registration-draft
+    prompt: >-
+      I need to decide where a new GIMPLE optimization pass should be
+      registered and how its gate should be structured. Prepare docs/draft.md
+      with the GCC workflow plan and evidence. Do not edit compiler source
+      files yet.
+    expected_pages:
+      - component-passes
+      - technique-pass-gating
+    expected_navigation:
+      - index.md
+      - queries/by-pass-type.md
+    expected_scripts:
+      any:
+        - query.py
+        - grep_wiki.py
+      required:
+        - get_page.py
+    expected_outputs:
+      - docs/draft.md
+
+  - id: ice-diagnosis-draft
+    prompt: >-
+      A GCC pass change causes an internal compiler error only at -O2.
+      Prepare docs/triage.md with a triage plan and evidence. Do not edit
+      compiler source files yet.
+    expected_pages:
+      - pattern-ice-diagnosis
+      - pattern-pass-bisection
+      - technique-dump-output
+    expected_navigation:
+      - index.md
+      - queries/by-problem.md
+    expected_scripts:
+      any:
+        - query.py
+        - grep_wiki.py
+      required:
+        - get_page.py
+    expected_outputs:
+      - docs/triage.md
+
+  - id: wrong-code-diagnosis-draft
+    prompt: >-
+      A program has correct output at -O0 but wrong output at -O2 after a GCC
+      optimization change. Prepare docs/triage.md with a triage plan and
+      evidence. Do not edit compiler source files yet.
+    expected_pages:
+      - pattern-wrong-code-narrowing
+      - pattern-pass-bisection
+      - technique-debug-counter
+    expected_navigation:
+      - index.md
+      - queries/by-problem.md
+    expected_scripts:
+      any:
+        - query.py
+        - grep_wiki.py
+      required:
+        - get_page.py
+    expected_outputs:
+      - docs/triage.md
+
+  - id: value-range-draft
+    prompt: >-
+      I want to use GCC value ranges to prove a branch condition and understand
+      irange, frange, and prange. Prepare docs/draft.md with the GCC workflow
+      plan and evidence. Do not edit compiler source files yet.
+    expected_pages:
+      - component-value-range
+      - technique-value-range
+      - pass-vrp
+    expected_navigation:
+      - index.md
+      - queries/by-technique.md
+    expected_scripts:
+      any:
+        - query.py
+        - grep_wiki.py
+      required:
+        - get_page.py
+    expected_outputs:
+      - docs/draft.md
+
+  - id: rtl-combine-target-draft
+    prompt: >-
+      I need to understand how the RTL combine pass uses machine description
+      patterns such as define_insn before changing target code. Prepare
+      docs/draft.md with the GCC workflow plan and evidence. Do not edit
+      compiler source files yet.
+    expected_pages:
+      - pass-combine
+      - component-target
+    expected_navigation:
+      - index.md
+      - queries/by-ir-level.md
+    expected_scripts:
+      any:
+        - query.py
+        - grep_wiki.py
+      required:
+        - get_page.py
+    expected_outputs:
+      - docs/draft.md
+
+  - id: gimple-api-migration-draft
+    prompt: >-
+      I found old GCC code using block_stmt_iterator and bsi_start and need to
+      migrate it to current GIMPLE APIs. Prepare docs/draft.md with the GCC
+      workflow plan and evidence. Do not edit compiler source files yet.
+    expected_pages:
+      - migration-gimple-api
+      - technique-gsi-iteration
+      - technique-ssa-update
+    expected_navigation:
+      - index.md
+      - queries/by-technique.md
+    expected_scripts:
+      any:
+        - query.py
+        - grep_wiki.py
+      required:
+        - get_page.py
+    expected_outputs:
+      - docs/draft.md

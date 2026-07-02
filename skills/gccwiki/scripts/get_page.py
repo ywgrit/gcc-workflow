@@ -3,6 +3,7 @@
 
 Usage:
   python3 scripts/get_page.py pass-ccp
+  python3 scripts/get_page.py pass-ccp technique-ssa-update
   python3 scripts/get_page.py pass-ccp --body-only
   python3 scripts/get_page.py pass-ccp --follow-sources
   python3 scripts/get_page.py wiki/passes/ccp.md
@@ -92,32 +93,36 @@ def format_page(filepath, fm, content, body_only=False):
 
 def main():
     parser = argparse.ArgumentParser(description="Fetch a GCCWiki page")
-    parser.add_argument("target", help="Page ID (e.g. pass-ccp) or relative path (e.g. wiki/passes/ccp.md)")
+    parser.add_argument("targets", nargs="+", help="Page IDs (e.g. pass-ccp) or relative paths (e.g. wiki/passes/ccp.md)")
     parser.add_argument("--body-only", dest="body_only", action="store_true", help="Only show body, no frontmatter")
     parser.add_argument("--follow-sources", dest="follow_sources", action="store_true", help="Also print source pages")
     args = parser.parse_args()
 
-    # Try by path first, then by id
-    filepath, fm, content = find_by_path(args.target)
-    if filepath is None:
-        filepath, fm, content = find_by_id(args.target)
+    for index, target in enumerate(args.targets):
+        if index:
+            print(f"\n{'='*60}\n")
 
-    if filepath is None:
-        print(f"Page not found: {args.target}", file=sys.stderr)
-        sys.exit(1)
+        # Try by path first, then by id
+        filepath, fm, content = find_by_path(target)
+        if filepath is None:
+            filepath, fm, content = find_by_id(target)
 
-    print(format_page(filepath, fm, content, body_only=args.body_only))
+        if filepath is None:
+            print(f"Page not found: {target}", file=sys.stderr)
+            sys.exit(1)
 
-    if args.follow_sources:
-        for src_id in fm.get("sources", []):
-            src_path, src_fm, src_content = resolve_source(src_id)
-            if src_path:
-                print(f"\n{'='*60}")
-                print(f"Source: {src_id}")
-                print(f"{'='*60}")
-                print(format_page(src_path, src_fm, src_content, body_only=args.body_only))
-            else:
-                print(f"\nSource not found: {src_id}")
+        print(format_page(filepath, fm, content, body_only=args.body_only))
+
+        if args.follow_sources:
+            for src_id in fm.get("sources", []):
+                src_path, src_fm, src_content = resolve_source(src_id)
+                if src_path:
+                    print(f"\n{'='*60}")
+                    print(f"Source: {src_id}")
+                    print(f"{'='*60}")
+                    print(format_page(src_path, src_fm, src_content, body_only=args.body_only))
+                else:
+                    print(f"\nSource not found: {src_id}")
 
 
 if __name__ == "__main__":

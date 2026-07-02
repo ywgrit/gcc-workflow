@@ -581,6 +581,75 @@ Expected: query quality is judged by repeatable unit tests over compiler-task
 wording, not by a small number of hand-picked successful examples. End-to-end
 real task quality is judged separately by Codex session traces.
 
+## Task 7D: Real Codex Session Test Matrix
+
+The only accepted meaning of "real task test" is:
+
+```text
+start a new Codex session in a compiler workdir
+-> user asks only a normal compiler task
+-> capture JSONL command_execution events
+-> verify actual reads of gccwiki/gcc-skill, navigation, scripts, and pages
+-> verify docs/draft.md or docs/triage.md is produced from that evidence
+-> save trace, final answer, generated artifact, and event-flow report
+```
+
+Everything that does not start a Codex session is a unit test, even if the
+prompt text looks like a real compiler task.
+
+Coverage principle:
+
+- Every major gccwiki retrieval family must have unit tests.
+- Every major workflow family must have at least one real Codex-session trace.
+- A failure must be classified as one of:
+  - skill trigger did not happen;
+  - agent read skill but skipped navigation/query/grep;
+  - query/grep returned wrong candidates;
+  - agent failed to read page bodies with `get_page.py` or direct `Read`;
+  - agent read pages but produced a generic draft/triage;
+  - draft/triage lost the evidence needed by gen-plan/RLCR.
+
+Real session cases are defined in
+`skills/gccwiki/eval/real-session-tasks.yaml`. Current required coverage:
+
+- GIMPLE simplification / `match.pd` draft;
+- SSA update after GIMPLE statement replacement;
+- pass registration and gate placement;
+- ICE diagnosis at `-O2`;
+- wrong-code diagnosis across `-O0` / `-O2`;
+- value-range taxonomy and API usage;
+- RTL combine and target machine descriptions;
+- GIMPLE API migration.
+
+- [x] Add `skills/gccwiki/eval/real-session-tasks.yaml`.
+- [x] Add `scripts/validate-gccwiki-real-task-trace.py`.
+- [x] Add unit tests proving the validator rejects final-answer-only claims and
+  missing page-body reads.
+- [x] Validate the existing `x + x` real-workdir trace with the new validator.
+- [x] Run and save a fresh `ssa-update-draft` real Codex-session trace.
+- [x] Fix the `get_page.py` multi-target ergonomics issue found by that trace.
+- [ ] Run fresh Codex-session real task traces for the remaining cases.
+- [ ] Save each trace, final answer, generated draft/triage, and report under
+  `docs/`.
+- [ ] Add a summary table that maps every real session case to:
+  - compiler workdir path;
+  - JSONL trace path;
+  - expected page IDs;
+  - actual navigation/script/page reads;
+  - pass/fail classification.
+
+Validation:
+
+```bash
+python3 -m unittest tests.test_gccwiki_real_task_trace -v
+python3 scripts/validate-gccwiki-real-task-trace.py \
+  docs/real-workdir-task-session-20260701-x-plus-x.jsonl \
+  --case gimple-simplification-draft
+```
+
+Expected: real task traces are judged by actual command events, not by the
+assistant's final prose.
+
 ## Task 8: Diagnose Failures by Layer
 
 If any acceptance criterion fails, identify the failing layer and fix it before accepting the workflow.
@@ -674,4 +743,6 @@ Fix:
 - [ ] Navigation quality tests prove the current organization reaches the right unit pages with bounded irrelevant reads.
 - [x] Larger task-shaped query unit tests cover current unit page families and classify
   failures before ranking changes.
+- [ ] Real Codex-session task traces cover the major workflow families in
+  `skills/gccwiki/eval/real-session-tasks.yaml`.
 - [ ] If fast `gccwiki` lookup fails, the failure is diagnosed as draft, gen-plan, RLCR, skill trigger, or `gccwiki` retrieval, then fixed and re-tested.
