@@ -4,11 +4,13 @@ import datetime
 import json
 import math
 import re
+import shutil
 import subprocess
 import unittest
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Callable, Iterator
+from unittest import mock
 
 from scripts.review_knowledge import (
     KnowledgeValidationError,
@@ -38,6 +40,9 @@ SHARED_WHITESPACE_CODEPOINTS = (
     0x205F,
     0x3000,
     0xFEFF,
+)
+HOSTILE_DIAGNOSTIC_VALUE = (
+    "unsafe\n\x1b[31m编译器" + "x" * 2_048
 )
 
 MAPPED_INTENT_FIELDS = {
@@ -101,6 +106,13 @@ class SchemaMismatch(AssertionError):
 
 
 def _ecmascript_pattern_matches(pattern: str, values: list[str]) -> list[bool]:
+    node = shutil.which("node")
+    if node is None:
+        raise unittest.SkipTest(
+            "optional ECMAScript regex parity probe requires Node.js; "
+            "install Node.js to run this additional cross-engine check"
+        )
+
     script = """
 "use strict";
 const fs = require("fs");
@@ -109,7 +121,7 @@ const pattern = new RegExp(input.pattern, "u");
 process.stdout.write(JSON.stringify(input.values.map(value => pattern.test(value))));
 """
     completed = subprocess.run(
-        ["node", "-e", script],
+        [node, "-e", script],
         input=json.dumps({"pattern": pattern, "values": values}),
         text=True,
         capture_output=True,
@@ -553,6 +565,16 @@ class KnowledgeSchemaTests(unittest.TestCase):
             with self.assertRaisesRegex(KnowledgeValidationError, error_pattern):
                 validator(batch)
 
+    def assert_safe_diagnostic(self, error: KnowledgeValidationError) -> None:
+        diagnostic = str(error)
+        self.assertNotIn("\n", diagnostic)
+        self.assertNotIn("\x1b", diagnostic)
+        self.assertNotIn("编译器", diagnostic)
+        self.assertIn(r"\n", diagnostic)
+        self.assertIn(r"\x1b", diagnostic)
+        self.assertIn(r"\u7f16\u8bd1\u5668", diagnostic)
+        self.assertLessEqual(len(diagnostic), 1_024)
+
     def test_schemas_avoid_unsupported_structured_output_keywords(self) -> None:
         for name in (
             "intent-batch.schema.json",
@@ -930,6 +952,36 @@ class KnowledgeSchemaTests(unittest.TestCase):
                     self.assertIn(str(intent["intent_id"]), diagnostic)
                     self.assertIn("JSONL line 1", diagnostic)
                     self.assertIn(reason, diagnostic)
+
+    def test_unresolved_nonempty_reference_rule_precedes_duplicates(self) -> None:
+        rules = (
+            (
+                "experience_ids",
+                "cannot map to experience cards",
+            ),
+            (
+                "conflicting_intent_ids",
+                "cannot assert semantic conflicts",
+            ),
+        )
+        for factory in (unresolvable_intent, pending_intent):
+            for field, reason in rules:
+                intent = factory()
+                reference = (
+                    str(intent["intent_id"])
+                    if field == "conflicting_intent_ids"
+                    else "duplicate-reference"
+                )
+                intent[field] = [reference, reference]
+
+                with self.subTest(
+                    disposition=intent["disposition"], field=field
+                ):
+                    with self.assertRaises(KnowledgeValidationError) as caught:
+                        validate_intent_batch({"intents": [intent]})
+                    diagnostic = str(caught.exception)
+                    self.assertIn(reason, diagnostic)
+                    self.assertNotIn("duplicate value", diagnostic)
 
     def test_unresolved_dispositions_forbid_invented_semantics(self) -> None:
         permanent = unresolvable_intent()
@@ -1315,7 +1367,9 @@ class KnowledgeSchemaTests(unittest.TestCase):
         self.assertNotIn(r"\s", pattern)
         self.assertNotIn(r"\S", pattern)
 
-    def test_schema_nonblank_matrix_uses_node_ecmascript_regex(self) -> None:
+    def test_optional_schema_nonblank_matrix_uses_node_ecmascript_regex(
+        self,
+    ) -> None:
         whitespace_only = [""] + [
             chr(codepoint) for codepoint in SHARED_WHITESPACE_CODEPOINTS
         ]
@@ -1342,6 +1396,19 @@ class KnowledgeSchemaTests(unittest.TestCase):
                     expected,
                     _ecmascript_pattern_matches(pattern, values),
                 )
+
+    def test_optional_ecmascript_probe_skips_cleanly_without_node(self) -> None:
+        with mock.patch.object(shutil, "which", return_value=None):
+            with self.assertRaises(unittest.SkipTest) as caught:
+                _ecmascript_pattern_matches(
+                    EXPECTED_NONBLANK_PATTERN,
+                    ["GIMPLE"],
+                )
+
+        reason = str(caught.exception)
+        self.assertIn("optional ECMAScript", reason)
+        self.assertIn("Node.js", reason)
+        self.assertIn("install", reason)
 
     def test_python_nonblank_matrix_uses_the_shared_whitespace_set(self) -> None:
         whitespace_only = [""] + [
@@ -1477,6 +1544,67 @@ class KnowledgeSchemaTests(unittest.TestCase):
                 self.assertIn(intent_id, diagnostic)
                 self.assertIn(canonical_id, diagnostic)
                 self.assertIn("JSONL line 1", diagnostic)
+
+    def test_data_originated_diagnostics_are_escaped_and_bounded(self) -> None:
+        label_intent = mapped_intent(
+            HOSTILE_DIAGNOSTIC_VALUE,
+            source_kind="patch_set_root",
+            root_id="hostile-label",
+        )
+        label_intent["experience_ids"] = []
+
+        unexpected_field_intent = mapped_intent()
+        unexpected_field_intent[HOSTILE_DIAGNOSTIC_VALUE] = "unexpected"
+
+        duplicate_value_card = active_experience()
+        duplicate_value_card["related_ids"] = [
+            HOSTILE_DIAGNOSTIC_VALUE,
+            HOSTILE_DIAGNOSTIC_VALUE,
+        ]
+
+        canonical_id_intent = mapped_intent(
+            HOSTILE_DIAGNOSTIC_VALUE,
+            project=HOSTILE_DIAGNOSTIC_VALUE,
+            root_id="hostile-canonical-id",
+        )
+
+        first_source = unresolvable_intent(
+            HOSTILE_DIAGNOSTIC_VALUE + "-first"
+        )
+        first_source["root_id"] = HOSTILE_DIAGNOSTIC_VALUE
+        second_source = deepcopy(first_source)
+        second_source["intent_id"] = HOSTILE_DIAGNOSTIC_VALUE + "-second"
+
+        missing_reference_intent = mapped_intent(
+            conflicting_intent_ids=[HOSTILE_DIAGNOSTIC_VALUE]
+        )
+
+        cases = {
+            "record-label": lambda: validate_intent_batch(
+                {"intents": [label_intent]}
+            ),
+            "unexpected-field": lambda: validate_intent_batch(
+                {"intents": [unexpected_field_intent]}
+            ),
+            "duplicate-list-value": lambda: validate_experience_batch(
+                {"experiences": [duplicate_value_card]}
+            ),
+            "canonical-and-got-ids": lambda: validate_intent_batch(
+                {"intents": [canonical_id_intent]}
+            ),
+            "source-locator-and-ids": lambda: validate_snapshot(
+                [first_source, second_source], []
+            ),
+            "cross-record-reference": lambda: validate_snapshot(
+                [missing_reference_intent], [active_experience()]
+            ),
+        }
+
+        for name, validate in cases.items():
+            with self.subTest(category=name):
+                with self.assertRaises(KnowledgeValidationError) as caught:
+                    validate()
+                self.assert_safe_diagnostic(caught.exception)
 
     def test_non_inline_source_kind_has_no_invented_intent_id_convention(
         self,
@@ -1644,20 +1772,47 @@ class KnowledgeSchemaTests(unittest.TestCase):
         self.assertIn(first_id, str(caught.exception))
         self.assertIn("hgcc:999:missing-root", str(caught.exception))
 
-    def test_intent_rejects_owner_id_in_conflicting_intent_ids(self) -> None:
-        for factory in (mapped_intent, unresolvable_intent, pending_intent):
-            intent = factory()
-            intent_id = str(intent["intent_id"])
-            intent["conflicting_intent_ids"] = [intent_id]
+    def test_snapshot_requires_conflict_targets_to_be_mapped(self) -> None:
+        source_id = "hgcc:314:root-ssa-003"
+        targets = (
+            unresolvable_intent("permanent-missing-context"),
+            pending_intent("pending-missing-context"),
+        )
 
-            with self.subTest(disposition=intent["disposition"]):
+        for target in targets:
+            target_id = str(target["intent_id"])
+            source = mapped_intent(
+                source_id,
+                ["HG-SSA-003"],
+                conflicting_intent_ids=[target_id],
+            )
+            card = active_experience(
+                "HG-SSA-003", source_intents=[source_id]
+            )
+
+            with self.subTest(disposition=target["disposition"]):
                 with self.assertRaises(KnowledgeValidationError) as caught:
-                    validate_intent_batch({"intents": [intent]})
+                    validate_snapshot([source, target], [card])
                 diagnostic = str(caught.exception)
                 self.assertIn("field 'conflicting_intent_ids'", diagnostic)
-                self.assertIn("owning intent ID", diagnostic)
-                self.assertIn(intent_id, diagnostic)
-                self.assertIn("JSONL line 1", diagnostic)
+                self.assertIn(target_id, diagnostic)
+                self.assertIn(str(target["disposition"]), diagnostic)
+                self.assertIn("not 'mapped'", diagnostic)
+
+    def test_mapped_intent_rejects_owner_id_in_conflicting_intent_ids(
+        self,
+    ) -> None:
+        intent = mapped_intent()
+        intent_id = str(intent["intent_id"])
+        intent["conflicting_intent_ids"] = [intent_id]
+
+        with self.assertRaises(KnowledgeValidationError) as caught:
+            validate_intent_batch({"intents": [intent]})
+        diagnostic = str(caught.exception)
+        self.assertIn("field 'conflicting_intent_ids'", diagnostic)
+        self.assertIn("owning intent ID", diagnostic)
+        self.assertIn(intent_id, diagnostic)
+        self.assertIn("JSONL line 1", diagnostic)
 
     def test_experience_rejects_owner_id_in_related_or_conflict_ids(self) -> None:
         for field in ("related_ids", "conflicts"):

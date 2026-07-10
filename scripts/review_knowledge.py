@@ -107,6 +107,7 @@ _NONBLANK_STRING_PATTERN = re.compile(
     r"[^\u0009-\u000D\u001C-\u0020\u0085\u00A0\u1680"
     r"\u2000-\u200A\u2028-\u2029\u202F\u205F\u3000\uFEFF]"
 )
+_MAX_DIAGNOSTIC_VALUE_LENGTH = 160
 
 
 def _is_nonblank_string(value: object) -> bool:
@@ -120,12 +121,25 @@ class KnowledgeValidationError(ValueError):
     """A review-knowledge record violates the canonical contract."""
 
 
+def _format_diagnostic_value(value: object) -> str:
+    rendered = ascii(value).encode("ascii", "backslashreplace").decode("ascii")
+    suffix = "...<truncated>"
+    if len(rendered) > _MAX_DIAGNOSTIC_VALUE_LENGTH:
+        rendered = rendered[
+            : _MAX_DIAGNOSTIC_VALUE_LENGTH - len(suffix)
+        ] + suffix
+    return rendered
+
+
 def _record_label(kind: str, line: int, record: object) -> str:
     if isinstance(record, dict):
         id_field = "intent_id" if kind == "intent" else "id"
         record_id = record.get(id_field)
         if _is_nonblank_string(record_id):
-            return f"{kind} {record_id} (JSONL line {line})"
+            return (
+                f"{kind} {_format_diagnostic_value(record_id)} "
+                f"(JSONL line {line})"
+            )
     return f"{kind} JSONL line {line}"
 
 
@@ -145,9 +159,15 @@ def _require_exact_fields(
     missing = sorted(required - record.keys())
     if missing:
         _fail(label, f"missing required field(s): {', '.join(missing)}")
-    unexpected = sorted(record.keys() - required)
+    unexpected = sorted(
+        record.keys() - required, key=_format_diagnostic_value
+    )
     if unexpected:
-        _fail(label, f"unexpected field(s): {', '.join(unexpected)}")
+        _fail(
+            label,
+            "unexpected field(s): "
+            f"{_format_diagnostic_value(unexpected)}",
+        )
 
 
 def _require_allowed_fields(
@@ -159,9 +179,15 @@ def _require_allowed_fields(
     missing = sorted(required - record.keys())
     if missing:
         _fail(label, f"missing required field(s): {', '.join(missing)}")
-    unexpected = sorted(record.keys() - allowed)
+    unexpected = sorted(
+        record.keys() - allowed, key=_format_diagnostic_value
+    )
     if unexpected:
-        _fail(label, f"unexpected field(s): {', '.join(unexpected)}")
+        _fail(
+            label,
+            "unexpected field(s): "
+            f"{_format_diagnostic_value(unexpected)}",
+        )
 
 
 def _require_nonempty_string(value: object, field: str, label: str) -> str:
@@ -241,9 +267,21 @@ def _require_string_list(
         _fail(
             label,
             f"field '{field}' must not contain duplicate value(s): "
-            f"{', '.join(sorted(duplicates))}",
+            f"{_format_diagnostic_value(sorted(duplicates))}",
         )
     return strings
+
+
+def _require_empty_array(
+    value: object,
+    field: str,
+    label: str,
+    nonempty_message: str,
+) -> None:
+    if not isinstance(value, list):
+        _fail(label, f"field '{field}' must be an array")
+    if value:
+        _fail(label, nonempty_message)
 
 
 def _reject_owner_reference(
@@ -257,7 +295,7 @@ def _reject_owner_reference(
         _fail(
             label,
             f"field '{field}' must not contain its owning {owner_kind} ID "
-            f"{owner_id!r}",
+            f"{_format_diagnostic_value(owner_id)}",
         )
 
 
@@ -275,7 +313,8 @@ def _validate_intent_source_fields(intent: dict[str, Any], label: str) -> None:
             _fail(
                 label,
                 "field 'intent_id' must equal canonical inline_root ID "
-                f"{canonical_id!r}; got {intent['intent_id']!r}",
+                f"{_format_diagnostic_value(canonical_id)}; got "
+                f"{_format_diagnostic_value(intent['intent_id'])}",
             )
     _require_positive_integer(intent["patch_set"], "patch_set", label)
     _require_nullable_positive_integer(intent["line"], "line", label)
@@ -339,49 +378,35 @@ def _validate_intent(record: object, line: int) -> dict[str, Any]:
         _require_exact_fields(intent, _UNRESOLVABLE_INTENT_FIELDS, label)
         _validate_intent_source_fields(intent, label)
         _require_nonempty_string(intent["ambiguity"], "ambiguity", label)
-        experience_ids = _require_string_list(
-            intent["experience_ids"], "experience_ids", label
+        _require_empty_array(
+            intent["experience_ids"],
+            "experience_ids",
+            label,
+            "an unresolvable intent cannot map to experience cards",
         )
-        if experience_ids:
-            _fail(label, "an unresolvable intent cannot map to experience cards")
-        conflict_ids = _require_string_list(
+        _require_empty_array(
             intent["conflicting_intent_ids"],
             "conflicting_intent_ids",
             label,
+            "an unresolvable intent cannot assert semantic conflicts",
         )
-        _reject_owner_reference(
-            conflict_ids,
-            intent["intent_id"],
-            "conflicting_intent_ids",
-            "intent",
-            label,
-        )
-        if conflict_ids:
-            _fail(label, "an unresolvable intent cannot assert semantic conflicts")
         _validate_unresolvable_evidence(intent["unresolvable_evidence"], label)
     else:
         _require_exact_fields(intent, _PENDING_INTENT_FIELDS, label)
         _validate_intent_source_fields(intent, label)
         _require_nonempty_string(intent["ambiguity"], "ambiguity", label)
-        experience_ids = _require_string_list(
-            intent["experience_ids"], "experience_ids", label
+        _require_empty_array(
+            intent["experience_ids"],
+            "experience_ids",
+            label,
+            "a pending intent cannot map to experience cards",
         )
-        if experience_ids:
-            _fail(label, "a pending intent cannot map to experience cards")
-        conflict_ids = _require_string_list(
+        _require_empty_array(
             intent["conflicting_intent_ids"],
             "conflicting_intent_ids",
             label,
+            "a pending intent cannot assert semantic conflicts",
         )
-        _reject_owner_reference(
-            conflict_ids,
-            intent["intent_id"],
-            "conflicting_intent_ids",
-            "intent",
-            label,
-        )
-        if conflict_ids:
-            _fail(label, "a pending intent cannot assert semantic conflicts")
 
     return intent
 
@@ -522,7 +547,9 @@ def _validate_experience(record: object, line: int) -> dict[str, Any]:
         if missing:
             _fail(
                 label,
-                f"{status} card missing canonical judgment field(s): "
+                "card with status "
+                f"{_format_diagnostic_value(status)} missing canonical "
+                "judgment field(s): "
                 f"{', '.join(missing)}",
             )
     if status == "conflicted" and not conflicts:
@@ -561,9 +588,12 @@ def _extract_batch(batch: object, field: str, kind: str) -> object:
             raise KnowledgeValidationError(
                 f"{kind} batch is missing required field '{field}'"
             )
-        unexpected = ", ".join(sorted(set(batch) - {field}))
+        unexpected = sorted(
+            set(batch) - {field}, key=_format_diagnostic_value
+        )
         raise KnowledgeValidationError(
-            f"{kind} batch has unexpected field(s): {unexpected}"
+            f"{kind} batch has unexpected field(s): "
+            f"{_format_diagnostic_value(unexpected)}"
         )
     return batch[field]
 
@@ -585,8 +615,10 @@ def _validate_unique_intent_sources(intents: list[dict[str, Any]]) -> None:
             _fail(
                 label,
                 "canonical source locator "
-                f"{locator!r} is represented by both intent {previous_id!r} "
-                f"(JSONL line {previous_line}) and intent {intent_id!r} "
+                f"{_format_diagnostic_value(locator)} is represented by both "
+                f"intent {_format_diagnostic_value(previous_id)} "
+                f"(JSONL line {previous_line}) and intent "
+                f"{_format_diagnostic_value(intent_id)} "
                 f"(JSONL line {line})",
             )
         seen[locator] = (intent["intent_id"], line)
@@ -631,11 +663,20 @@ def validate_snapshot(intents: object, experiences: object) -> None:
         intent_id = intent["intent_id"]
         label = _record_label("intent", intent_lines[intent_id], intent)
         for conflict_id in intent["conflicting_intent_ids"]:
-            if conflict_id not in intents_by_id:
+            conflict = intents_by_id.get(conflict_id)
+            if conflict is None:
                 _fail(
                     label,
                     "field 'conflicting_intent_ids' references missing intent "
-                    f"{conflict_id}",
+                    f"{_format_diagnostic_value(conflict_id)}",
+                )
+            if conflict["disposition"] != "mapped":
+                _fail(
+                    label,
+                    "field 'conflicting_intent_ids' references intent "
+                    f"{_format_diagnostic_value(conflict_id)} with disposition "
+                    f"{_format_diagnostic_value(conflict['disposition'])}, "
+                    "not 'mapped'",
                 )
 
         if intent["disposition"] == "ambiguous_pending_context":
@@ -645,11 +686,17 @@ def validate_snapshot(intents: object, experiences: object) -> None:
         for experience_id in intent["experience_ids"]:
             experience = experiences_by_id.get(experience_id)
             if experience is None:
-                _fail(label, f"references missing experience {experience_id}")
+                _fail(
+                    label,
+                    "references missing experience "
+                    f"{_format_diagnostic_value(experience_id)}",
+                )
             if intent_id not in experience["source_intents"]:
                 _fail(
                     label,
-                    f"mapping to {experience_id} is not mirrored by that card",
+                    "mapping to "
+                    f"{_format_diagnostic_value(experience_id)} is not "
+                    "mirrored by that card",
                 )
 
     for experience in valid_experiences:
@@ -660,22 +707,31 @@ def validate_snapshot(intents: object, experiences: object) -> None:
         for intent_id in experience["source_intents"]:
             intent = intents_by_id.get(intent_id)
             if intent is None:
-                _fail(label, f"references missing source intent {intent_id}")
+                _fail(
+                    label,
+                    "references missing source intent "
+                    f"{_format_diagnostic_value(intent_id)}",
+                )
             if intent["disposition"] != "mapped":
                 _fail(
                     label,
-                    f"source intent {intent_id} has disposition "
-                    f"{intent['disposition']!r}, not 'mapped'",
+                    "source intent "
+                    f"{_format_diagnostic_value(intent_id)} has disposition "
+                    f"{_format_diagnostic_value(intent['disposition'])}, "
+                    "not 'mapped'",
                 )
             if experience_id not in intent["experience_ids"]:
                 _fail(
                     label,
-                    f"source intent {intent_id} does not mirror this card",
+                    "source intent "
+                    f"{_format_diagnostic_value(intent_id)} does not mirror "
+                    "this card",
                 )
         for field in ("related_ids", "conflicts"):
             for reference in experience[field]:
                 if reference not in experiences_by_id:
                     _fail(
                         label,
-                        f"field '{field}' references missing card {reference}",
+                        f"field '{field}' references missing card "
+                        f"{_format_diagnostic_value(reference)}",
                     )
