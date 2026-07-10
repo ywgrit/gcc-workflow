@@ -4,6 +4,7 @@ import datetime
 import json
 import math
 import re
+import subprocess
 import unittest
 from copy import deepcopy
 from pathlib import Path
@@ -19,6 +20,25 @@ from scripts.review_knowledge import (
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_DIR = ROOT / "review-knowledge" / "schemas"
+
+EXPECTED_NONBLANK_PATTERN = (
+    r"[^\u0009-\u000D\u001C-\u0020\u0085\u00A0\u1680"
+    r"\u2000-\u200A\u2028-\u2029\u202F\u205F\u3000\uFEFF]"
+)
+SHARED_WHITESPACE_CODEPOINTS = (
+    *range(0x0009, 0x000E),
+    *range(0x001C, 0x0021),
+    0x0085,
+    0x00A0,
+    0x1680,
+    *range(0x2000, 0x200B),
+    0x2028,
+    0x2029,
+    0x202F,
+    0x205F,
+    0x3000,
+    0xFEFF,
+)
 
 MAPPED_INTENT_FIELDS = {
     "intent_id",
@@ -78,6 +98,34 @@ CANONICAL_JUDGMENT_FIELDS = (
 
 class SchemaMismatch(AssertionError):
     """A representative fixture violates a Task 1 JSON Schema."""
+
+
+def _ecmascript_pattern_matches(pattern: str, values: list[str]) -> list[bool]:
+    script = """
+"use strict";
+const fs = require("fs");
+const input = JSON.parse(fs.readFileSync(0, "utf8"));
+const pattern = new RegExp(input.pattern, "u");
+process.stdout.write(JSON.stringify(input.values.map(value => pattern.test(value))));
+"""
+    completed = subprocess.run(
+        ["node", "-e", script],
+        input=json.dumps({"pattern": pattern, "values": values}),
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise AssertionError(
+            "Node failed to evaluate the schema regex: "
+            f"{completed.stderr.strip()}"
+        )
+    matches = json.loads(completed.stdout)
+    if not isinstance(matches, list) or not all(
+        isinstance(match, bool) for match in matches
+    ):
+        raise AssertionError(f"unexpected Node regex result: {matches!r}")
+    return matches
 
 
 def _is_json_number(value: object) -> bool:
@@ -1252,6 +1300,86 @@ class KnowledgeSchemaTests(unittest.TestCase):
                     validate_experience_batch,
                 )
 
+    def test_schemas_use_the_shared_explicit_nonblank_pattern(self) -> None:
+        patterns = {
+            self.load_schema(name)["$defs"]["nonEmptyString"]["pattern"]
+            for name in (
+                "intent-batch.schema.json",
+                "experience-batch.schema.json",
+            )
+        }
+
+        self.assertEqual({EXPECTED_NONBLANK_PATTERN}, patterns)
+        pattern = next(iter(patterns))
+        self.assertTrue(pattern.startswith("[^"))
+        self.assertNotIn(r"\s", pattern)
+        self.assertNotIn(r"\S", pattern)
+
+    def test_schema_nonblank_matrix_uses_node_ecmascript_regex(self) -> None:
+        whitespace_only = [""] + [
+            chr(codepoint) for codepoint in SHARED_WHITESPACE_CODEPOINTS
+        ]
+        whitespace_only.append(
+            "".join(chr(codepoint) for codepoint in SHARED_WHITESPACE_CODEPOINTS)
+        )
+        normal_text = [
+            "GIMPLE",
+            "编译器审查",
+            "café",
+            "\u0085编译器\uFEFF",
+        ]
+        values = whitespace_only + normal_text
+        expected = [False] * len(whitespace_only) + [True] * len(normal_text)
+
+        for name in (
+            "intent-batch.schema.json",
+            "experience-batch.schema.json",
+        ):
+            schema = self.load_schema(name)
+            pattern = schema["$defs"]["nonEmptyString"]["pattern"]
+            with self.subTest(schema=name):
+                self.assertEqual(
+                    expected,
+                    _ecmascript_pattern_matches(pattern, values),
+                )
+
+    def test_python_nonblank_matrix_uses_the_shared_whitespace_set(self) -> None:
+        whitespace_only = [""] + [
+            chr(codepoint) for codepoint in SHARED_WHITESPACE_CODEPOINTS
+        ]
+        whitespace_only.append(
+            "".join(chr(codepoint) for codepoint in SHARED_WHITESPACE_CODEPOINTS)
+        )
+        for value in whitespace_only:
+            intent = mapped_intent()
+            intent["concern"] = value
+            with self.subTest(kind="intent", value=value.encode("unicode_escape")):
+                with self.assertRaisesRegex(
+                    KnowledgeValidationError, "field 'concern'"
+                ):
+                    validate_intent_batch({"intents": [intent]})
+
+            experience = active_experience()
+            experience["title"] = value
+            with self.subTest(
+                kind="experience", value=value.encode("unicode_escape")
+            ):
+                with self.assertRaisesRegex(
+                    KnowledgeValidationError, "field 'title'"
+                ):
+                    validate_experience_batch({"experiences": [experience]})
+
+        for value in ("GIMPLE", "编译器审查", "café", "\u0085编译器\uFEFF"):
+            intent = mapped_intent()
+            intent["concern"] = value
+            experience = active_experience()
+            experience["title"] = value
+            with self.subTest(kind="normal-text", value=value):
+                self.assertIsNone(validate_intent_batch({"intents": [intent]}))
+                self.assertIsNone(
+                    validate_experience_batch({"experiences": [experience]})
+                )
+
     def test_required_open_vocabulary_strings_reject_whitespace(self) -> None:
         intent_fields = (
             "source_kind",
@@ -1328,8 +1456,44 @@ class KnowledgeSchemaTests(unittest.TestCase):
                     validate_intent_batch,
                 )
 
+    def test_inline_root_requires_exact_canonical_intent_id(self) -> None:
+        canonical_id = "hgcc:314:root-ssa-003"
+        for intent_id, change_number in (
+            ("different-intent-id", 314),
+            ("hgcc:314.0:root-ssa-003", 314.0),
+        ):
+            intent = mapped_intent(
+                intent_id,
+                change_number=change_number,
+                root_id="root-ssa-003",
+            )
+            batch = {"intents": [intent]}
+            with self.subTest(intent_id=intent_id, change_number=change_number):
+                self.assert_schema_accepts("intent-batch.schema.json", batch)
+                with self.assertRaises(KnowledgeValidationError) as caught:
+                    validate_intent_batch(batch)
+                diagnostic = str(caught.exception)
+                self.assertIn("field 'intent_id'", diagnostic)
+                self.assertIn(intent_id, diagnostic)
+                self.assertIn(canonical_id, diagnostic)
+                self.assertIn("JSONL line 1", diagnostic)
+
+    def test_non_inline_source_kind_has_no_invented_intent_id_convention(
+        self,
+    ) -> None:
+        intent = mapped_intent(
+            "gerrit-message-id",
+            source_kind="commit_message_root",
+            root_id="root-ssa-003",
+        )
+        batch = {"intents": [intent]}
+
+        self.assert_schema_accepts("intent-batch.schema.json", batch)
+        self.assertIsNone(validate_intent_batch(batch))
+
     def test_duplicate_ids_are_rejected_with_id_and_jsonl_line(self) -> None:
         duplicate_intent = mapped_intent()
+        duplicate_intent["source_kind"] = "patch_set_root"
         duplicate_intent["root_id"] = "a-different-source-with-the-same-id"
         intent_batch = {"intents": [mapped_intent(), duplicate_intent]}
         self.assert_schema_accepts("intent-batch.schema.json", intent_batch)
@@ -1357,6 +1521,41 @@ class KnowledgeSchemaTests(unittest.TestCase):
         self.assertIn("HG-SSA-003", str(caught.exception))
         self.assertIn("JSONL line 2", str(caught.exception))
         self.assertIn("JSONL line 1", str(caught.exception))
+
+    def test_complete_snapshot_rejects_duplicate_canonical_source_locators(
+        self,
+    ) -> None:
+        for source_kind in (
+            "patch_set_root",
+            "commit_message_root",
+            "future_distinct_message",
+        ):
+            first = unresolvable_intent("gerrit-message-id-a")
+            first["source_kind"] = source_kind
+            second = deepcopy(first)
+            second.update(
+                {
+                    "intent_id": "gerrit-message-id-b",
+                    "change_number": 271.0,
+                    "patch_set": 9,
+                    "file": "/COMMIT_MSG",
+                    "line": 7,
+                    "context_ref": (
+                        "review-data/context/hgcc-plugin/271/9/"
+                        "COMMIT_MSG.failure.json"
+                    ),
+                }
+            )
+
+            with self.subTest(source_kind=source_kind):
+                with self.assertRaises(KnowledgeValidationError) as caught:
+                    validate_snapshot([first, second], [])
+                diagnostic = str(caught.exception)
+                self.assertIn("canonical source locator", diagnostic)
+                self.assertIn("gerrit-message-id-a", diagnostic)
+                self.assertIn("gerrit-message-id-b", diagnostic)
+                self.assertIn("JSONL line 1", diagnostic)
+                self.assertIn("JSONL line 2", diagnostic)
 
     def test_missing_intent_id_error_names_the_jsonl_line(self) -> None:
         intent = mapped_intent()
@@ -1444,6 +1643,36 @@ class KnowledgeSchemaTests(unittest.TestCase):
             validate_snapshot([first, second], [first_card, second_card])
         self.assertIn(first_id, str(caught.exception))
         self.assertIn("hgcc:999:missing-root", str(caught.exception))
+
+    def test_intent_rejects_owner_id_in_conflicting_intent_ids(self) -> None:
+        for factory in (mapped_intent, unresolvable_intent, pending_intent):
+            intent = factory()
+            intent_id = str(intent["intent_id"])
+            intent["conflicting_intent_ids"] = [intent_id]
+
+            with self.subTest(disposition=intent["disposition"]):
+                with self.assertRaises(KnowledgeValidationError) as caught:
+                    validate_intent_batch({"intents": [intent]})
+                diagnostic = str(caught.exception)
+                self.assertIn("field 'conflicting_intent_ids'", diagnostic)
+                self.assertIn("owning intent ID", diagnostic)
+                self.assertIn(intent_id, diagnostic)
+                self.assertIn("JSONL line 1", diagnostic)
+
+    def test_experience_rejects_owner_id_in_related_or_conflict_ids(self) -> None:
+        for field in ("related_ids", "conflicts"):
+            experience = active_experience()
+            experience_id = str(experience["id"])
+            experience[field] = [experience_id]
+
+            with self.subTest(field=field):
+                with self.assertRaises(KnowledgeValidationError) as caught:
+                    validate_experience_batch({"experiences": [experience]})
+                diagnostic = str(caught.exception)
+                self.assertIn(f"field '{field}'", diagnostic)
+                self.assertIn("owning experience ID", diagnostic)
+                self.assertIn(experience_id, diagnostic)
+                self.assertIn("JSONL line 1", diagnostic)
 
     def test_snapshot_resolves_card_references_for_every_status(self) -> None:
         active = active_experience()

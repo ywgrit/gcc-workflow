@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import datetime
 import math
+import re
 from typing import Any
 
 
@@ -99,6 +100,21 @@ _VERIFICATION_FIELDS = frozenset(
     {"current_source", "authoritative_sources", "last_verified"}
 )
 
+# Shared with both JSON Schemas: the union of Python's whitespace characters
+# and ECMAScript whitespace, expressed explicitly so engine shorthands cannot
+# disagree (notably for U+0085 and U+FEFF).
+_NONBLANK_STRING_PATTERN = re.compile(
+    r"[^\u0009-\u000D\u001C-\u0020\u0085\u00A0\u1680"
+    r"\u2000-\u200A\u2028-\u2029\u202F\u205F\u3000\uFEFF]"
+)
+
+
+def _is_nonblank_string(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and _NONBLANK_STRING_PATTERN.search(value) is not None
+    )
+
 
 class KnowledgeValidationError(ValueError):
     """A review-knowledge record violates the canonical contract."""
@@ -108,7 +124,7 @@ def _record_label(kind: str, line: int, record: object) -> str:
     if isinstance(record, dict):
         id_field = "intent_id" if kind == "intent" else "id"
         record_id = record.get(id_field)
-        if isinstance(record_id, str) and record_id.strip():
+        if _is_nonblank_string(record_id):
             return f"{kind} {record_id} (JSONL line {line})"
     return f"{kind} JSONL line {line}"
 
@@ -149,8 +165,9 @@ def _require_allowed_fields(
 
 
 def _require_nonempty_string(value: object, field: str, label: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        _fail(label, f"field '{field}' must be a nonempty string")
+    if not _is_nonblank_string(value):
+        _fail(label, f"field '{field}' must be a nonblank string")
+    assert isinstance(value, str)
     return value
 
 
@@ -210,8 +227,9 @@ def _require_string_list(
 
     strings: list[str] = []
     for index, item in enumerate(value, 1):
-        if not isinstance(item, str) or not item.strip():
-            _fail(label, f"field '{field}' item {index} must be a nonempty string")
+        if not _is_nonblank_string(item):
+            _fail(label, f"field '{field}' item {index} must be a nonblank string")
+        assert isinstance(item, str)
         strings.append(item)
     seen: set[str] = set()
     duplicates: set[str] = set()
@@ -228,10 +246,37 @@ def _require_string_list(
     return strings
 
 
+def _reject_owner_reference(
+    references: list[str],
+    owner_id: str,
+    field: str,
+    owner_kind: str,
+    label: str,
+) -> None:
+    if owner_id in references:
+        _fail(
+            label,
+            f"field '{field}' must not contain its owning {owner_kind} ID "
+            f"{owner_id!r}",
+        )
+
+
 def _validate_intent_source_fields(intent: dict[str, Any], label: str) -> None:
     for field in ("intent_id", "source_kind", "project", "root_id", "file"):
         _require_nonempty_string(intent[field], field, label)
-    _require_positive_integer(intent["change_number"], "change_number", label)
+    change_number = _require_positive_integer(
+        intent["change_number"], "change_number", label
+    )
+    if intent["source_kind"] == "inline_root":
+        canonical_id = (
+            f"{intent['project']}:{int(change_number)}:{intent['root_id']}"
+        )
+        if intent["intent_id"] != canonical_id:
+            _fail(
+                label,
+                "field 'intent_id' must equal canonical inline_root ID "
+                f"{canonical_id!r}; got {intent['intent_id']!r}",
+            )
     _require_positive_integer(intent["patch_set"], "patch_set", label)
     _require_nullable_positive_integer(intent["line"], "line", label)
 
@@ -278,9 +323,16 @@ def _validate_intent(record: object, line: int) -> dict[str, Any]:
         _require_string_list(
             intent["experience_ids"], "experience_ids", label, minimum=1
         )
-        _require_string_list(
+        conflict_ids = _require_string_list(
             intent["conflicting_intent_ids"],
             "conflicting_intent_ids",
+            label,
+        )
+        _reject_owner_reference(
+            conflict_ids,
+            intent["intent_id"],
+            "conflicting_intent_ids",
+            "intent",
             label,
         )
     elif disposition == "unresolvable_context":
@@ -295,6 +347,13 @@ def _validate_intent(record: object, line: int) -> dict[str, Any]:
         conflict_ids = _require_string_list(
             intent["conflicting_intent_ids"],
             "conflicting_intent_ids",
+            label,
+        )
+        _reject_owner_reference(
+            conflict_ids,
+            intent["intent_id"],
+            "conflicting_intent_ids",
+            "intent",
             label,
         )
         if conflict_ids:
@@ -312,6 +371,13 @@ def _validate_intent(record: object, line: int) -> dict[str, Any]:
         conflict_ids = _require_string_list(
             intent["conflicting_intent_ids"],
             "conflicting_intent_ids",
+            label,
+        )
+        _reject_owner_reference(
+            conflict_ids,
+            intent["intent_id"],
+            "conflicting_intent_ids",
+            "intent",
             label,
         )
         if conflict_ids:
@@ -420,9 +486,25 @@ def _validate_experience(record: object, line: int) -> dict[str, Any]:
     _require_string_list(
         experience["source_intents"], "source_intents", label, minimum=1
     )
-    _require_string_list(experience["related_ids"], "related_ids", label)
+    related_ids = _require_string_list(
+        experience["related_ids"], "related_ids", label
+    )
     conflicts = _require_string_list(
         experience["conflicts"], "conflicts", label
+    )
+    _reject_owner_reference(
+        related_ids,
+        experience["id"],
+        "related_ids",
+        "experience",
+        label,
+    )
+    _reject_owner_reference(
+        conflicts,
+        experience["id"],
+        "conflicts",
+        "experience",
+        label,
     )
 
     judgment_fields = _CANONICAL_JUDGMENT_FIELDS & experience.keys()
@@ -486,6 +568,30 @@ def _extract_batch(batch: object, field: str, kind: str) -> object:
     return batch[field]
 
 
+def _validate_unique_intent_sources(intents: list[dict[str, Any]]) -> None:
+    seen: dict[tuple[str, str, int, str], tuple[str, int]] = {}
+    for line, intent in enumerate(intents, 1):
+        locator = (
+            intent["source_kind"],
+            intent["project"],
+            int(intent["change_number"]),
+            intent["root_id"],
+        )
+        previous = seen.get(locator)
+        if previous is not None:
+            previous_id, previous_line = previous
+            intent_id = intent["intent_id"]
+            label = _record_label("intent", line, intent)
+            _fail(
+                label,
+                "canonical source locator "
+                f"{locator!r} is represented by both intent {previous_id!r} "
+                f"(JSONL line {previous_line}) and intent {intent_id!r} "
+                f"(JSONL line {line})",
+            )
+        seen[locator] = (intent["intent_id"], line)
+
+
 def validate_intent_batch(batch: object) -> None:
     """Validate one Codex intent batch without resolving cross-record edges."""
     _validate_records(_extract_batch(batch, "intents", "intent"), "intent")
@@ -501,6 +607,7 @@ def validate_experience_batch(batch: object) -> None:
 def validate_snapshot(intents: object, experiences: object) -> None:
     """Validate a complete snapshot and every cross-record reference."""
     valid_intents = _validate_records(intents, "intent")
+    _validate_unique_intent_sources(valid_intents)
     valid_experiences = _validate_records(experiences, "experience")
     intents_by_id = {item["intent_id"]: item for item in valid_intents}
     experiences_by_id = {item["id"]: item for item in valid_experiences}
