@@ -24,8 +24,9 @@ one split prevents patch-local leakage.
 
 `review-data/derived/replay.jsonl` contains label metadata and pointers to the
 private source bundles. It must not expose private comment text to the review
-agent. Raw bundles, reconstructed patches, model traces, and adjudication notes
-remain under ignored private storage.
+agent during a replay. Raw bundles and normalized labels are versioned in the
+corpus, but reconstructed patches, model traces, and adjudication notes are not
+part of the corpus snapshot and must be managed deliberately.
 
 ## Replay Protocol
 

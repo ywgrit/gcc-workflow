@@ -27,6 +27,10 @@ gcc-workflow-agents/
 │   ├── gccwiki-architecture.md
 │   └── ...
 │
+├── review-data/               ← Git 管理的 hgcc/hgcc-plugin review 语料
+│   ├── raw/                   ← 每个 Gerrit change 的完整数据
+│   └── derived/               ← comments、threads、分类和 replay
+│
 ├── AGENTS.md                  ← Agent 行为指令
 └── README.md
 ```
@@ -162,9 +166,12 @@ python3 scripts/query_gerrit_reviews.py 'API or IR concept' \
   --corpus review-data --category reuse_redundancy
 ```
 
-Raw comments and normalized records stay under ignored `review-data/`. Only
-aggregate, sanitized analysis may enter the repository; see
-`docs/gerrit-review-analysis.md` and `docs/gerrit-review-evaluation.md`.
+Raw comments and normalized records are versioned under `review-data/` together
+with the export manifest. This repository's GitHub remote is public, so corpus
+commits must not be pushed without explicit authorization for that push. Agent
+findings still use aggregate or task-relevant evidence rather than copying the
+whole corpus into context; see `docs/gerrit-review-analysis.md` and
+`docs/gerrit-review-evaluation.md`.
 
 ### 重要边界
 

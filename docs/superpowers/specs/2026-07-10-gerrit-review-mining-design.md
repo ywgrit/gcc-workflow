@@ -1,7 +1,7 @@
 # Hygon Gerrit Review Mining Design
 
 **Date:** 2026-07-10
-**Status:** Approved in conversation
+**Status:** Implemented; storage policy revised by explicit user direction
 **Scope:** `hgcc` and `hgcc-plugin`
 
 ## Goal
@@ -33,13 +33,15 @@ export must therefore be resumable, rate limited, and independently verifiable.
 Raw Gerrit data is company-internal. It can include source excerpts, names,
 email addresses, usernames, Jira links, and review discussions.
 
-- Store all raw and normalized review data under ignored `review-data/` paths.
+- Version all raw and normalized review data under `review-data/` so corpus
+  revisions are reproducible through Git.
 - Never persist browser cookies, HTTP passwords, or authorization headers.
 - Obtain the current Gerrit cookie from OpenCLI/Chrome in memory, or accept it
   through a short-lived environment variable.
-- Never commit verbatim comments, author identities, Jira URLs, or internal
-  source excerpts.
-- Commit only tooling, aggregate statistics, sanitized guidance, and tests.
+- The plain-text corpus includes verbatim comments, identities, Jira URLs, and
+  internal source excerpts. The configured GitHub remote is public, so corpus
+  commits require a separate explicit authorization before any push.
+- Keep narrative guidance sanitized even though the source corpus is versioned.
 - Keep Hygon-specific rules separate from generally verified GCC conventions.
 
 "All comments" means all published comments and review messages visible to the
@@ -179,4 +181,4 @@ threshold.
 - Publishing or replying to Gerrit reviews.
 - Exporting projects other than `hgcc` and `hgcc-plugin`.
 - Treating comment frequency as correctness.
-- Committing private review content to this repository.
+- Automatically pushing or otherwise publishing the internal corpus.

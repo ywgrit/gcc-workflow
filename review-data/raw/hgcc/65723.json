@@ -1,0 +1,3278 @@
+{
+  "change": {
+    "_number": 65723,
+    "attention_set": {},
+    "branch": "hygon-12.3.0",
+    "change_id": "I2361bea9692cdac42ccfa8af53658b452deddb29",
+    "created": "2026-05-09 07:58:02.000000000",
+    "deletions": 337,
+    "has_review_started": true,
+    "hashtags": [],
+    "id": "hgcc~65723",
+    "insertions": 140,
+    "meta_rev_id": "05fe70a1bd06e7a79c344d28dd9186d292b11c5b",
+    "owner": {
+      "_account_id": 1000366
+    },
+    "project": "hgcc",
+    "removed_from_attention_set": {
+      "1000122": {
+        "account": {
+          "_account_id": 1000122
+        },
+        "last_update": "2026-05-20 09:56:20.000000000",
+        "reason": "removed on reply"
+      },
+      "1000366": {
+        "account": {
+          "_account_id": 1000366
+        },
+        "last_update": "2026-05-20 09:56:23.000000000",
+        "reason": "Change was submitted"
+      },
+      "1000419": {
+        "account": {
+          "_account_id": 1000419
+        },
+        "last_update": "2026-05-20 09:42:24.000000000",
+        "reason": "<GERRIT_ACCOUNT_1000419> replied on the change",
+        "reason_account": {
+          "_account_id": 1000419
+        }
+      },
+      "1000594": {
+        "account": {
+          "_account_id": 1000594
+        },
+        "last_update": "2026-05-20 01:32:35.000000000",
+        "reason": "<GERRIT_ACCOUNT_1000594> replied on the change",
+        "reason_account": {
+          "_account_id": 1000594
+        }
+      }
+    },
+    "requirements": [],
+    "status": "MERGED",
+    "subject": "[fix][gcc]Bug fix for iv reduce",
+    "submission_id": "65723-COMPILER-1194",
+    "submit_records": [
+      {
+        "labels": [
+          {
+            "applied_by": {
+              "_account_id": 1000594
+            },
+            "label": "Code-Review",
+            "status": "OK"
+          },
+          {
+            "applied_by": {
+              "_account_id": 1000122
+            },
+            "label": "Verified",
+            "status": "OK"
+          }
+        ],
+        "rule_name": "gerrit~DefaultSubmitRule",
+        "status": "CLOSED"
+      }
+    ],
+    "submitted": "2026-05-20 09:56:23.000000000",
+    "submitter": {
+      "_account_id": 1000122
+    },
+    "topic": "COMPILER-1194",
+    "total_comment_count": 39,
+    "triplet_id": "hgcc~hygon-12.3.0~I2361bea9692cdac42ccfa8af53658b452deddb29",
+    "unresolved_comment_count": 0,
+    "updated": "2026-05-23 10:02:34.000000000",
+    "virtual_id_number": 65723
+  },
+  "comments": {
+    "/COMMIT_MSG": [
+      {
+        "author": {
+          "_account_id": 1000419,
+          "email": "linkewen@hygon.cn",
+          "name": "林科文",
+          "username": "linkewen"
+        },
+        "change_message_id": "0a92336255c9dec797e46737396ecac468e540d6",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "2310e2e2_52e92086",
+        "line": 8,
+        "message": "Nit: 添加一些修复问题的描述，另外如果有些用例可以覆盖到这些问题，也可以提下。",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-12 02:34:20.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "f3f610b3f3ec57e7fd920f429a23e1c8ddc5b4a2",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "19bce973_e1915134",
+        "in_reply_to": "2310e2e2_52e92086",
+        "line": 8,
+        "message": "Done",
+        "patch_set": 5,
+        "unresolved": false,
+        "updated": "2026-05-14 01:27:07.000000000"
+      }
+    ],
+    "gcc/tree-iv-reduce.cc": [
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "819532342f6e408791c8e492cb7d7c90d3d7ec78",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "3ef8d95a_7c59e0aa",
+        "line": 176,
+        "message": "可以认为SSA_NAME_VER和SSA没有确定的联系，不要依赖这个对SSA做检查。而且SSA_NAME_VAR也不会是global variable.",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-12 05:08:06.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "f3f610b3f3ec57e7fd920f429a23e1c8ddc5b4a2",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "63facc74_b2b7f260",
+        "in_reply_to": "368487a4_4aa22878",
+        "line": 176,
+        "message": "在ipa-branch-elim.cc中找到了如下函数：\ntree\nget_global_var (tree var)\n{\n  if (TREE_CODE (var) != SSA_NAME)\n    return NULL;\n\n  gimple *def_stmt = SSA_NAME_DEF_STMT (var);\n  if (!gimple_assign_single_p (def_stmt))\n    return NULL;\n\n  tree rhs = gimple_assign_rhs1 (def_stmt);\n\n  if (var_decl_global_p (rhs))\n    return rhs;\n\n  if (TREE_CODE (rhs) == ARRAY_REF && var_decl_global_p (TREE_OPERAND (rhs, 0))\n      && TREE_CODE (TREE_OPERAND (rhs, 1)) == INTEGER_CST)\n    return rhs;\n\n  return NULL;\n}\n\nbool\nvar_decl_global_p (tree t)\n{\n  gcc_assert (t);\n  if (TREE_CODE (t) != VAR_DECL)\n    return false;\n\n  return is_global_var (t);\n}",
+        "patch_set": 5,
+        "unresolved": false,
+        "updated": "2026-05-14 01:27:07.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "a48358231cece90e8d4e0a97cf98baec94613e7c",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "6a57d78d_4d22034e",
+        "in_reply_to": "3ef8d95a_7c59e0aa",
+        "line": 176,
+        "message": "这个是SSA_NAME_VAR的宏展开\n\n#define SSA_NAME_VAR(NODE) (SSA_NAME_CHECK (NODE)->ssa_name.var == NULL_TREE || TREE_CODE ((NODE)->ssa_name.var) == IDENTIFIER_NODE ? NULL_TREE : (NODE)->ssa_name.var)\nReturns the variable being referenced. This can be NULL_TREE for\ntemporaries not associated with any user variable.\nOnce released, this is the only field that can be relied upon.\n扩展到:\n\n((node)->ssa_name.var == (tree) nullptr || ((enum tree_code) ((node)->ssa_name.var)->base.code) == IDENTIFIER_NODE ? (tree) nullptr : (node)->ssa_name.var)\n\n根据这个宏展开，发现这个宏会访问node的ssa_name成员，这里的逻辑并非是将SSA_NAME_VER和SSA关联判断，而是根据decl是否为SSA_NAME，进行不同的处理方式。",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-13 02:07:19.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "00c828f1d3258e6a2726a16e8cdd9006546d0967",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "368487a4_4aa22878",
+        "in_reply_to": "6a57d78d_4d22034e",
+        "line": 176,
+        "message": "build_ssa/update_ssa把local variable变成ssa的时候，会把SSA_NAME_VAR(ssa)设置成其来源的local variable，但是后续的生成ssa的接口并不保证这个对应一直是对的，除了PARM_DECL和virtual decl的ssa，我们可以认为这种对应是不可靠的，所以，如果是做正确性检查的话，不建议使用SSA_NAME_VAR，当然可以做一些启发性判断。\n\n另外ssa的只能从local variable转变过来，不会从全局或者静态变量",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-13 02:24:46.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000419,
+          "email": "linkewen@hygon.cn",
+          "name": "林科文",
+          "username": "linkewen"
+        },
+        "change_message_id": "0a92336255c9dec797e46737396ecac468e540d6",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "6ab3db3f_9bb5c85f",
+        "line": 191,
+        "message": "更进一步check VAR? s/DECL_P/VAR_P/",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-12 02:34:20.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "f3f610b3f3ec57e7fd920f429a23e1c8ddc5b4a2",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "6242c52e_a822fb22",
+        "in_reply_to": "6ab3db3f_9bb5c85f",
+        "line": 191,
+        "message": "根据函数的注释\n/* Return true if T (assumed to be a DECL) is a global variable.\n   A variable is considered global if its storage is not automatic.  */\n\nstatic inline bool\nis_global_var (const_tree t)\n{\n  return (TREE_STATIC (t) || DECL_EXTERNAL (t));\n}\n\n可以知道，只需要判断是DECL，就能保证该函数正确调用",
+        "patch_set": 5,
+        "unresolved": false,
+        "updated": "2026-05-14 01:27:07.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "819532342f6e408791c8e492cb7d7c90d3d7ec78",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "3938b791_2fa40831",
+        "line": 198,
+        "message": "有一个现成的函数可以做这个检查expr_invariant_in_loop_p",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-12 05:08:06.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "a48358231cece90e8d4e0a97cf98baec94613e7c",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "adc90b8d_3320a89c",
+        "in_reply_to": "3938b791_2fa40831",
+        "line": 198,
+        "message": "Done",
+        "patch_set": 5,
+        "unresolved": false,
+        "updated": "2026-05-13 02:07:19.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "819532342f6e408791c8e492cb7d7c90d3d7ec78",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "24dba39f_e12685a4",
+        "line": 278,
+        "message": "PHI不一定就是在循环头部，需要保证目标语句在每轮迭代都会执行。下面的例子，val的定值会是一个不在循环头的PHI, 而val_next的定值也是迭代内条件执行的。\n\n```\nfor () {\n  \n  ...\n  \n  if (...) {\n     val = ...\n  }  else {\n     val = ...  \n  }\n  \n  if (...) {\n    val_next = val + ...;\n  }\n}\n```",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-12 05:08:06.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "f3f610b3f3ec57e7fd920f429a23e1c8ddc5b4a2",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "5b159380_40215db0",
+        "in_reply_to": "1000c374_b6d64d80",
+        "line": 278,
+        "message": "Done",
+        "patch_set": 5,
+        "unresolved": false,
+        "updated": "2026-05-14 01:27:07.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "a48358231cece90e8d4e0a97cf98baec94613e7c",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "4c8d28cf_a5f347f9",
+        "in_reply_to": "24dba39f_e12685a4",
+        "line": 278,
+        "message": "首先确认，整个pass需要解决的问题，或者处理的场景：\nThe above pseudocode forms the following IR after vect pass\n  <loop preheader>\n  ...\n  offset1 = cdi * (1) + cdj * 1 + cdk * 0;\n  offset2 = cdi * (-1) + cdj * 1 + cdk * 0;\n  offset3 = cdi * 0 + cdj * 1 + cdk * 0;\n  offset4 = cdi * 0 + cdj * (-1) + cdk * 0;\n  ...\n  a_addr1_1 = a_base_addr + index + offset1;\n  a_addr2_1 = a_base_addr + index + offset2;\n  a_addr3_1 = a_base_addr + index + offset3;\n  a_addr4_1 = a_base_addr + index + offset4;\n  ...\n  b_addr1_1 = b_base_addr + index + offset1;\n  b_addr2_1 = b_base_addr + index + offset2;\n  b_addr3_1 = b_base_addr + index + offset3;\n  b_addr4_1 = b_base_addr + index + offset4;\n  ...\n\n  <loop header>\n  #a_addr1_3 = PHI<a_addr1_2(loop header), a_addr1_1(loop preheader)>\n  #a_addr2_3 = PHI<a_addr2_2(loop header), a_addr2_1(loop preheader)>\n  #a_addr3_3 = PHI<a_addr3_2(loop header), a_addr3_1(loop preheader)>\n  #a_addr4_3 = PHI<a_addr4_2(loop header), a_addr4_1(loop preheader)>\n  ...\n  #b_addr1_3 = PHI<b_addr1_2(loop header), b_addr1_1(loop preheader)>\n  #b_addr2_3 = PHI<b_addr2_2(loop header), b_addr2_1(loop preheader)>\n  #b_addr3_3 = PHI<b_addr3_2(loop header), b_addr3_1(loop preheader)>\n  #b_addr4_3 = PHI<b_addr4_2(loop header), b_addr4_1(loop preheader)>\n  ...\n  a_addr1_2 = a_addr1_3 + step;\n  a_addr2_2 = a_addr2_3 + step;\n  a_addr3_2 = a_addr3_3 + step;\n  a_addr4_2 = a_addr4_3 + step;\n  ...\n  b_addr1_2 = b_addr1_3 + step;\n  b_addr2_2 = b_addr2_3 + step;\n  b_addr3_2 = b_addr3_3 + step;\n  b_addr4_2 = b_addr4_3 + step;\n  \n  \n然后确认当前函数的处理逻辑：\n1、语句的检查是首先判断语句是否满足“b_addr4_2 = b_addr4_3 + step”这种格式；\n2、然后判断定义“b_addr4_3”的语句是否为GIMPLE_PHI，或者是否为  GIMPLE_ASSIGN，感觉您提到的场景，应该是GIMPLE_ASSIGN？",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-13 02:07:19.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "00c828f1d3258e6a2726a16e8cdd9006546d0967",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "1000c374_b6d64d80",
+        "in_reply_to": "4c8d28cf_a5f347f9",
+        "line": 278,
+        "message": "第一，就是要确认GIMPLE_PHI是在loop header\n第二，a_addr1_2 = a_addr1_3 + step在每次循环迭代都会执行，或者说,a_addr1是simple_iv, 但是目前的没有这样的检查",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-13 02:24:46.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "819532342f6e408791c8e492cb7d7c90d3d7ec78",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "745bc3c3_5ce7bdb2",
+        "line": 745,
+        "message": "一条gimple中可能多次使用res_phi，用FOR_EACH_IMM_USE_ON_STMT/SET_USE去替换，不要显式的手工比较去判断\n\n```\n  FOR_EACH_IMM_USE_STMT (use_stmt, imm_iter, res_phi)\n    {\n      FOR_EACH_IMM_USE_ON_STMT (use_p, imm_iter)\n\tSET_USE (use_p, new_addr);\n\n      update_stmt (use_stmt);\n    }\n```",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-12 05:08:06.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "f3f610b3f3ec57e7fd920f429a23e1c8ddc5b4a2",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "5b9ac538_254bf12a",
+        "in_reply_to": "745bc3c3_5ce7bdb2",
+        "line": 745,
+        "message": "Done",
+        "patch_set": 5,
+        "unresolved": false,
+        "updated": "2026-05-14 01:27:07.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "819532342f6e408791c8e492cb7d7c90d3d7ec78",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "1a2800e4_9e6c0538",
+        "line": 836,
+        "message": "多个参数可能是同一个数值",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-12 05:08:06.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "f3f610b3f3ec57e7fd920f429a23e1c8ddc5b4a2",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "a5375c6b_6b088a75",
+        "in_reply_to": "1a2800e4_9e6c0538",
+        "line": 836,
+        "message": "Done",
+        "patch_set": 5,
+        "unresolved": false,
+        "updated": "2026-05-14 01:27:07.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000419,
+          "email": "linkewen@hygon.cn",
+          "name": "林科文",
+          "username": "linkewen"
+        },
+        "change_message_id": "0a92336255c9dec797e46737396ecac468e540d6",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "d0f652f6_0dd09af4",
+        "line": 871,
+        "message": "formatting nit, 上下的单行不需要{}",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-12 02:34:20.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "a48358231cece90e8d4e0a97cf98baec94613e7c",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "5ff1550c_b16db328",
+        "in_reply_to": "d0f652f6_0dd09af4",
+        "line": 871,
+        "message": "Done",
+        "patch_set": 5,
+        "unresolved": false,
+        "updated": "2026-05-13 02:07:19.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "819532342f6e408791c8e492cb7d7c90d3d7ec78",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "c1100580_b636e9c1",
+        "line": 1070,
+        "message": "这里应该从循环的iv，也就是循环头的PHI定值的index中去找候选者。前面虽然调用了simple_iv去检查，但是并不保证其它的iv是simple的，比如下面的i是simple iv，但j并不是。\n\n```\nint j = 0;\n\nfor (int i = 0; i < n; i++) {\n  if (...)\n    j += ...;\n}\n```",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-12 05:08:06.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "f3f610b3f3ec57e7fd920f429a23e1c8ddc5b4a2",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "24f50e03_8e2c661d",
+        "in_reply_to": "c1100580_b636e9c1",
+        "line": 1070,
+        "message": "Done",
+        "patch_set": 5,
+        "unresolved": false,
+        "updated": "2026-05-14 01:27:07.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "819532342f6e408791c8e492cb7d7c90d3d7ec78",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "064b60d4_eff0804a",
+        "line": 1179,
+        "message": "如果存在类型转化，需要转换成gimple，否则会出错",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-12 05:08:06.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "2870ffa4074f5d3c1948b4f9d1829536bb1790ec",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "6d4c1578_af07a86d",
+        "in_reply_to": "064b60d4_eff0804a",
+        "line": 1179,
+        "message": "Done",
+        "patch_set": 5,
+        "unresolved": false,
+        "updated": "2026-05-14 02:13:04.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "819532342f6e408791c8e492cb7d7c90d3d7ec78",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "8197689e_63a31bf5",
+        "line": 1216,
+        "message": "不用指定参数名，可以更简洁些：\n\n````\n  virtual bool gate (function *)\n```",
+        "patch_set": 5,
+        "unresolved": true,
+        "updated": "2026-05-12 05:08:06.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "a48358231cece90e8d4e0a97cf98baec94613e7c",
+        "commit_id": "02e003a1f59e814418ca3668c7bb867b354b2796",
+        "id": "a8332704_b8ca96ef",
+        "in_reply_to": "8197689e_63a31bf5",
+        "line": 1216,
+        "message": "Done",
+        "patch_set": 5,
+        "unresolved": false,
+        "updated": "2026-05-13 02:07:19.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "230ae5d784f9264de5d5e520b0268404698da989",
+        "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+        "id": "4b8e475f_271cba35",
+        "line": 219,
+        "message": "循环中的simple iv指针变量一般按如下pattern定值：header中有一个PHI，正常情况下，这个PHI只有两个入边，一个来自preheader，一个来自latch，而latch中一般是由一个POINTER_PLUS语句定下次迭代的指针值，如下：\n\n```\nptr_init = ...;\n\nloop header:\n  #ptr = PHI<ptr_update(latch), ptr_init(preheader)>\n\n  ...\n  \nloop latch:\n  ptr_update = ptr + step;\n```\n\n所以可以不用遍历循环的所有语句，只需在loop->header中检查phi，然后通过phi可以快速找到latch中对应的POINTER_PLUS定值语句。下面是参考代码：\n\n```\nconst edge latch = loop_latch_edge (loop);\n\nfor (auto gsi = gsi_start_phis (loop->header); !gsi_end_p (gsi); gsi_next (&gsi))\n  {\n    tree val = gimple_phi_result (gsi.phi ());   // res_phi\n    \n    if (!POINTER_TYPE_P (TREE_TYPE (val))\n        || SSA_NAME_OCCURS_IN_ABNORMAL_PHI (val))\n      contine;\n\n    tree update_val = PHI_ARG_DEF_FROM_EDGE (phi, latch);\n    \n    if (TREE_CODE (update_val) != SSA_NAME)\n      continue;\n   \n    gassign *update_stmt = dyn_cast<gassign *> (SSA_NAME_DEF_STMT (update_val));\n    \n    if (!update_stmt\n        || gimple_assign_rhs_code (update_stmt) != POINTER_PLUS_EXPR\n        || gimple_assign_rhs1 (update_stmt) != val)\n      continue;\n    \n    tree step = gimple_assign_rhs2 (update_stmt);\n    \n    if (!expr_invariant_in_loop_p (loop, step))\n      continue;\n \n    // find a candidate\n    ...\n  }\n\n```",
+        "patch_set": 10,
+        "unresolved": true,
+        "updated": "2026-05-14 07:00:51.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "d07d99b28357a006381ce7634cae4671e0a74fa9",
+        "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+        "id": "b1a70767_606af100",
+        "in_reply_to": "457d2f22_a803897b",
+        "line": 219,
+        "message": "找到解决上述问题的方案，并修改代码\nDone",
+        "patch_set": 10,
+        "unresolved": false,
+        "updated": "2026-05-15 08:49:02.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "9e0f1d73ef6ffb6821d0062682f9035303fb30b5",
+        "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+        "id": "f1355be9_f4e031c6",
+        "in_reply_to": "457d2f22_a803897b",
+        "line": 219,
+        "message": "这是iv有多个update的情况，\n\n```\nvectp.9_50 = PHI <vectp.9_49(13), vectp.10_56(5)>\n\nvectp.9_47 = vectp.9_50 + 16;\n\nvectp.9_49 = vectp.9_47 + 16;\n```\n那就直接用simple_iv检查phi的结果",
+        "patch_set": 10,
+        "unresolved": true,
+        "updated": "2026-05-15 09:12:34.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "c66d6ab286d012a8f53a780fc7837006be23f62a",
+        "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+        "id": "457d2f22_a803897b",
+        "in_reply_to": "4b8e475f_271cba35",
+        "line": 219,
+        "message": "<bb 3> [local count: 526133404]:\n  # sum_33 = PHI <sum_28(13), sum_36(5)>\n  # vectp.9_50 = PHI <vectp.9_49(13), vectp.10_56(5)>\n  # vectp.13_22 = PHI <vectp.13_16(13), vectp.14_37(5)>\n  # ivtmp_110 = PHI <ivtmp_111(13), 0(5)>\n  vect_s1_26.11_48 = MEM <vector(2) double> [(DT *)vectp.9_50];\n  vectp.9_47 = vectp.9_50 + 16;\n  _46 = MEM[(DT *)vectp.9_47];\n  _45 = {_46, 0};\n  vect_s1_26.12_44 = VIEW_CONVERT_EXPR<vector(2) double>(_45);\n  vect_perm_even_43 = VEC_PERM_EXPR <vect_s1_26.11_48, vect_s1_26.12_44, { 0, 2 }>;\n  vect_s2_27.15_15 = MEM <vector(2) double> [(DT *)vectp.13_22];\n  vectp.13_14 = vectp.13_22 + 16;\n  _13 = MEM[(DT *)vectp.13_14];\n  _12 = {_13, 0};\n  vect_s2_27.16_11 = VIEW_CONVERT_EXPR<vector(2) double>(_12);\n  vect_perm_even_6 = VEC_PERM_EXPR <vect_s2_27.15_15, vect_s2_27.16_11, { 0, 2 }>;\n  vect__8.17_105 = vect_perm_even_43 + vect_perm_even_6;\n  stmp_sum_28.18_106 = BIT_FIELD_REF <vect__8.17_105, 64, 0>;\n  stmp_sum_28.18_107 = sum_33 + stmp_sum_28.18_106;\n  stmp_sum_28.18_108 = BIT_FIELD_REF <vect__8.17_105, 64, 64>;\n  sum_28 = stmp_sum_28.18_107 + stmp_sum_28.18_108;\n  vectp.9_49 = vectp.9_47 + 16;\n  vectp.13_16 = vectp.13_14 + 16;\n  ivtmp_111 = ivtmp_110 + 1;\n  if (ivtmp_111 < 24)\n    goto <bb 3>; [96.00%]\n  else\n    goto <bb 15>; [4.00%]\n\n该方案，针对上述场景，无法进行优化，其中vectp.9_50 = PHI <vectp.9_49(13), vectp.10_56(5)>，vectp.9_50是simple iv，但是更新iv的语句是vectp.9_49 = vectp.9_47 + 16;，其中vectp.9_47 = vectp.9_50 + 16;",
+        "patch_set": 10,
+        "unresolved": true,
+        "updated": "2026-05-15 07:33:57.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "62625227bf67ee0aaf36c035cab7ac9009db25f5",
+        "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+        "id": "7db039ce_0ba8da40",
+        "in_reply_to": "f1355be9_f4e031c6",
+        "line": 219,
+        "message": "Done",
+        "patch_set": 10,
+        "unresolved": false,
+        "updated": "2026-05-15 10:55:52.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "230ae5d784f9264de5d5e520b0268404698da989",
+        "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+        "id": "62ac2981_000b955e",
+        "line": 338,
+        "message": "build_zero_cst (sizetype)",
+        "patch_set": 10,
+        "unresolved": true,
+        "updated": "2026-05-14 07:00:51.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "c66d6ab286d012a8f53a780fc7837006be23f62a",
+        "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+        "id": "9939b491_c0be5e2b",
+        "in_reply_to": "62ac2981_000b955e",
+        "line": 338,
+        "message": "Done",
+        "patch_set": 10,
+        "unresolved": false,
+        "updated": "2026-05-15 07:33:57.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "230ae5d784f9264de5d5e520b0268404698da989",
+        "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+        "id": "d148fead_c639aa74",
+        "line": 693,
+        "message": "要跳过latch中的更新定值语句，只要检查该语句定义的ssa不是res_phi的latch arg就可以了。\n\n```\nedge latch =  loop_latch_edge (loop);\n\ntree latch_arg = PHI_ARG_DEF_FROM_EDGE (res_phi, latch);\n\n\n...\n\n    if (lhs == latch_arg)\n      break;\n```",
+        "patch_set": 10,
+        "unresolved": true,
+        "updated": "2026-05-14 07:00:51.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "c66d6ab286d012a8f53a780fc7837006be23f62a",
+        "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+        "id": "74cffc53_009fcb5f",
+        "in_reply_to": "d148fead_c639aa74",
+        "line": 693,
+        "message": "Done",
+        "patch_set": 10,
+        "unresolved": false,
+        "updated": "2026-05-15 07:33:57.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "377a28f73c2325a2c8128abd3384cf3a5272b27f",
+        "commit_id": "2bcaee53222376c08817d2554036523f6778f551",
+        "id": "529e4a56_e876d1c9",
+        "line": 812,
+        "message": "应该是遇到loop->header的phi就停止，不能无限制找下去。可以用一个循环，不用递归。\n\n```\n  tree val = gimple_phi_result (phi);\n  tree new_val = PHI_ARG_DEF_FROM_EDGE (phi, preheader_edge);\n  auto_vec<tree, 4> steps;\n\n  while (new_val != val)\n    {\n      if (TREE_CODE (new_val) != SSA_NAME)\n\treturn NULL_TREE;\n\n      gimple *stmt = SSA_NAME_DEF_STMT (new_val);\n      const_basic_block bb = gimple_bb (stmt);\n\n      if (!bb || !flow_bb_inside_loop_p (loop, bb))\n\treturn NULL_TREE;\n\n      if (gassign *assign = dyn_cast <gassign *> (stmt))\n\t{\n\t  ...\n\t}\n      else\n        return NULL_TREE;\n    }\n    \n   ...\n}\n\n```",
+        "patch_set": 15,
+        "unresolved": true,
+        "updated": "2026-05-18 08:04:16.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "f2c328dcf372446475579ffedf6728e54e17a187",
+        "commit_id": "2bcaee53222376c08817d2554036523f6778f551",
+        "id": "8f3d36cd_1c48e079",
+        "in_reply_to": "529e4a56_e876d1c9",
+        "line": 812,
+        "message": "Done",
+        "patch_set": 15,
+        "unresolved": false,
+        "updated": "2026-05-18 09:33:56.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "change_message_id": "377a28f73c2325a2c8128abd3384cf3a5272b27f",
+        "commit_id": "2bcaee53222376c08817d2554036523f6778f551",
+        "id": "5eaed1d0_3b37fadb",
+        "line": 860,
+        "message": "对于循环变量有多个更新的情况，要不直接用simple_iv来检查，最后结果iv.step就是总步长。要不就是从latch往前找，直到loop->header中的phi结束为止，find_update_val实现了类似的逻辑。二者选一即可，不用把两种方式叠加在一起。",
+        "patch_set": 15,
+        "unresolved": true,
+        "updated": "2026-05-18 08:04:16.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "change_message_id": "f2c328dcf372446475579ffedf6728e54e17a187",
+        "commit_id": "2bcaee53222376c08817d2554036523f6778f551",
+        "id": "4dd61460_da94113f",
+        "in_reply_to": "5eaed1d0_3b37fadb",
+        "line": 860,
+        "message": "Done",
+        "patch_set": 15,
+        "unresolved": false,
+        "updated": "2026-05-18 09:33:56.000000000"
+      }
+    ]
+  },
+  "detail": {
+    "_number": 65723,
+    "attention_set": {},
+    "branch": "hygon-12.3.0",
+    "change_id": "I2361bea9692cdac42ccfa8af53658b452deddb29",
+    "created": "2026-05-09 07:58:02.000000000",
+    "current_revision": "d092833a9659c994543b83d7c59901e99621940e",
+    "deletions": 337,
+    "has_review_started": true,
+    "hashtags": [],
+    "id": "hgcc~65723",
+    "insertions": 140,
+    "labels": {
+      "Code-Review": {
+        "all": [
+          {
+            "_account_id": 1000419,
+            "date": "2026-05-20 09:56:16.000000000",
+            "email": "linkewen@hygon.cn",
+            "name": "林科文",
+            "permitted_voting_range": {
+              "max": 2,
+              "min": 2
+            },
+            "username": "linkewen",
+            "value": 2
+          },
+          {
+            "_account_id": 1000594,
+            "date": "2026-05-20 09:56:16.000000000",
+            "email": "xuefeng@hygon.cn",
+            "name": "薛锋",
+            "permitted_voting_range": {
+              "max": 2,
+              "min": 2
+            },
+            "username": "xuefeng",
+            "value": 2
+          },
+          {
+            "_account_id": 1000071,
+            "date": "2026-05-20 09:56:16.000000000",
+            "email": "autoinfra.admin@hygon.cn",
+            "name": "autoinfra.admin",
+            "permitted_voting_range": {
+              "max": 2,
+              "min": 1
+            },
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "autoinfra.admin",
+            "value": 1
+          },
+          {
+            "_account_id": 1000053,
+            "date": "2026-05-20 09:56:16.000000000",
+            "email": "niuwei@hygon.cn",
+            "name": "牛伟",
+            "permitted_voting_range": {
+              "max": 1,
+              "min": 1
+            },
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "niuwei",
+            "value": 1
+          },
+          {
+            "_account_id": 1000122,
+            "email": "laiqingkuan@hygon.cn",
+            "name": "赖庆宽",
+            "username": "laiqingkuan",
+            "value": 0
+          }
+        ],
+        "approved": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "default_value": 0,
+        "values": {
+          " 0": "No score",
+          "+1": "Looks good to me, but someone else must approve",
+          "+2": "Looks good to me, approved",
+          "-1": "I would prefer this is not merged as is",
+          "-2": "This shall not be merged"
+        }
+      },
+      "Verified": {
+        "all": [
+          {
+            "_account_id": 1000419,
+            "email": "linkewen@hygon.cn",
+            "name": "林科文",
+            "username": "linkewen",
+            "value": 0
+          },
+          {
+            "_account_id": 1000594,
+            "email": "xuefeng@hygon.cn",
+            "name": "薛锋",
+            "username": "xuefeng",
+            "value": 0
+          },
+          {
+            "_account_id": 1000071,
+            "date": "2026-05-20 09:58:25.000000000",
+            "email": "autoinfra.admin@hygon.cn",
+            "name": "autoinfra.admin",
+            "permitted_voting_range": {
+              "max": 1,
+              "min": 1
+            },
+            "post_submit": true,
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "autoinfra.admin",
+            "value": 1
+          },
+          {
+            "_account_id": 1000053,
+            "email": "niuwei@hygon.cn",
+            "name": "牛伟",
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "niuwei",
+            "value": 0
+          },
+          {
+            "_account_id": 1000122,
+            "date": "2026-05-20 09:56:20.000000000",
+            "email": "laiqingkuan@hygon.cn",
+            "name": "赖庆宽",
+            "permitted_voting_range": {
+              "max": 1,
+              "min": 1
+            },
+            "username": "laiqingkuan",
+            "value": 1
+          }
+        ],
+        "approved": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "default_value": 0,
+        "values": {
+          " 0": "No score",
+          "+1": "Verified",
+          "-1": "Fails"
+        }
+      }
+    },
+    "messages": [
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-09 07:58:02.000000000",
+        "id": "df5b45b6074fe91936a6dd55e5cb64f50753ae72",
+        "message": "Uploaded patch set 1.",
+        "tag": "autogenerated:gerrit:newWipPatchSet"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-09 08:52:24.000000000",
+        "id": "f04fe332dada586607307019c2068dbd2230f081",
+        "message": "Patch Set 1: Code-Review-2\n\n[INFO] 该补丁还未批准合入, 请查看DCN系统单 (EDN网络):http://10.59.44.10/repository/patchset_edit/910\n (CIN网络):http://172.19.21.35/repository/patchset_edit/910 的审批状态\n该补丁的jira链接包含: https://jira.hygon.cn/browse/COMPILER-941"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-09 09:11:44.000000000",
+        "id": "ca8211aaa40aadf2c6aeb45e6f4ee21401e68971",
+        "message": "Patch Set 1: Code-Review-2\n\n1.  至少需要 2 人完成 Code Review（+1 或 +2）\n2.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n3.  当前 patchset 缺少 Pre Check-In\n4.  缺少 Jira ID 或 DCN 评审\n5.  需要至少一人 Code Review +2\n6.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-09 09:13:13.000000000",
+        "id": "87965f5746a2db004480dd8899ea6fcff4c4d02f",
+        "message": "Patch Set 1:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4758/"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-09 09:15:21.000000000",
+        "id": "558768262b59191f07931051106c547d002e1fa7",
+        "message": "Patch Set 1:\n\n1.  至少需要 2 人完成 Code Review（+1 或 +2）\n2.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n3.  当前 patchset 缺少 Pre Check-In\n4.  缺少 Jira ID 或 DCN 评审\n5.  需要至少一人 Code Review +2\n6.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-10 05:54:56.000000000",
+        "id": "622158e4a20ced9d74e9b604f35f6150cc989585",
+        "message": "Patch Set 1: Verified+1\n\nJenkins Pre-CheckIn Succeeded in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4758/"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-10 05:55:08.000000000",
+        "id": "dcd37f6d0bb1a8e4838b287de42d12ee820ec273",
+        "message": "Patch Set 1:\n\n1.  至少需要 2 人完成 Code Review（+1 或 +2）\n2.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n3.  缺少 Jira ID 或 DCN 评审\n4.  需要至少一人 Code Review +2\n5.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-10 05:55:50.000000000",
+        "id": "9500a2c0cb8b3f040f9898a68352846d721431ea",
+        "message": "Patch Set 1:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]**Bugfix** for ivreduce  Change-Id: I2361bea9692cd...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : Bug fix\n```\n  - **错误内容**  : [fix][gcc]Bugfix for **ivreduce**  Change-Id: I2361bea9692cdac42ccfa8af53...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-10 05:56:03.000000000",
+        "id": "7f3a52ded79b4cd0379f2b5a803f8764afc80b80",
+        "message": "Patch Set 1:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]**Bugfix** for ivreduce  Change-Id: I2361bea9692cd...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : Bug fix\n```\n  - **错误内容**  : [fix][gcc]Bugfix for **ivreduce**  Change-Id: I2361bea9692cdac42ccfa8af53...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-10 05:56:03.000000000",
+        "id": "7b0d340017e923c45526f58c25e35d0556a2f9d5",
+        "message": "Patch Set 1:\n\n1.  至少需要 2 人完成 Code Review（+1 或 +2）\n2.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n3.  缺少 Jira ID 或 DCN 评审\n4.  需要至少一人 Code Review +2\n5.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-10 05:56:17.000000000",
+        "id": "7206aa23a8a1412e0d7e01c43dd986677603f335",
+        "message": "Patch Set 1:\n\n1.  至少需要 2 人完成 Code Review（+1 或 +2）\n2.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n3.  缺少 Jira ID 或 DCN 评审\n4.  需要至少一人 Code Review +2\n5.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-11 03:21:20.000000000",
+        "id": "4f9e87cc4442159a995173093775fd3555b33635",
+        "message": "Uploaded patch set 2: Commit message was updated.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n* Verified+1 (copy condition: \"changekind:NO_CHANGE OR **changekind:NO_CODE_CHANGE**\")\n",
+        "tag": "autogenerated:gerrit:newWipPatchSet"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-11 03:21:57.000000000",
+        "id": "45daa49873dad84bc12a50596198e62a3cd5f4b1",
+        "message": "Patch Set 2:\n\nThis change is ready for review."
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-11 03:22:17.000000000",
+        "id": "95584b76b3bd03b826e00f5ba80247812bbbfeca",
+        "message": "Patch Set 2: Code-Review-2\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  缺少 Jira ID 或 DCN 评审\n5.  需要至少一人 Code Review +2\n6.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-11 03:23:25.000000000",
+        "id": "b338d8b4eec50bd4b61f4898824e342c10bc0a9d",
+        "message": "Topic set to COMPILER-1194",
+        "tag": "autogenerated:gerrit:setTopic"
+      },
+      {
+        "_revision_number": 3,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-11 03:36:00.000000000",
+        "id": "d95083a68d3f69e3431efba00ee374e2846cab31",
+        "message": "Uploaded patch set 3.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n\nOutdated Votes:\n* Verified+1 (copy condition: \"changekind:NO_CHANGE OR changekind:NO_CODE_CHANGE\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 3,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-11 03:36:15.000000000",
+        "id": "1a331fc4e7e0d0ab4aede4ff9d8091710e3bf09e",
+        "message": "Patch Set 3: Code-Review-2\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2\n7.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 3,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-11 03:36:53.000000000",
+        "id": "8f41c80774cb4055240a44bcdb0360eddc9c9183",
+        "message": "Patch Set 3:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]Bug fix for **ivreduce**  Change-Id: I2361bea9692cdac42ccfa8af53...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 3,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-11 03:37:01.000000000",
+        "id": "bd767c39695eb72ae003671d37650b452c4b2ded",
+        "message": "Patch Set 3:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]Bug fix for **ivreduce**  Change-Id: I2361bea9692cdac42ccfa8af53...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 3,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-11 03:37:05.000000000",
+        "id": "690cbd534b82b10bb47e48df5dcddda82c3330cf",
+        "message": "Patch Set 3:\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2\n7.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 3,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-11 03:42:17.000000000",
+        "id": "d9b23d4f2b28af538cf866aa87114936f7857373",
+        "message": "Patch Set 3:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4760/"
+      },
+      {
+        "_revision_number": 4,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-11 04:08:00.000000000",
+        "id": "0436e93797d8f947093205548eacbb628128b6ac",
+        "message": "Uploaded patch set 4.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 4,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-11 04:08:13.000000000",
+        "id": "22fba7196bd0d4001301e8d276f63aeb9fba21ad",
+        "message": "Patch Set 4: Code-Review-2\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2\n7.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 4,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-11 04:08:46.000000000",
+        "id": "07b097abb7d0aeb49837eda71957f6e426a907d1",
+        "message": "Patch Set 4:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]Bug fix for **ivreduce**  Change-Id: I2361bea9692cdac42ccfa8af53...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 4,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-11 04:08:53.000000000",
+        "id": "b2fbb77b49884923b926cfde2ceb0cffacacccb2",
+        "message": "Patch Set 4:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]Bug fix for **ivreduce**  Change-Id: I2361bea9692cdac42ccfa8af53...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 4,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-11 04:08:58.000000000",
+        "id": "889f3b57ef55ad8e8d54f6a1b9d8744f3890742f",
+        "message": "Patch Set 4:\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2\n7.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 4,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-11 04:25:14.000000000",
+        "id": "b10bf4d9c45b9ee8a9e3b8be81c420a032e28692",
+        "message": "Patch Set 4:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4761/"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-11 06:55:45.000000000",
+        "id": "08460360fbe9a82534424d4e14bbbf6f869abde5",
+        "message": "Patch Set 5: Commit message was updated.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-11 06:56:00.000000000",
+        "id": "693fe2d2042be3ed05ab42e3000699537f58b1e1",
+        "message": "Patch Set 5: Code-Review-2\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 4,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-11 13:21:30.000000000",
+        "id": "b7f3fd1732f894c4307cd4786556394d5fe08732",
+        "message": "Patch Set 4: Verified+1\n\nCopied votes on follow-up patch sets have been updated:\n* Verified+1 has been copied to patch set 5 (copy condition: \"changekind:NO_CHANGE OR changekind:NO_CODE_CHANGE\").\n\nJenkins Pre-CheckIn Succeeded in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4761/"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-11 13:21:57.000000000",
+        "id": "0c721c5748cd4be89656f63c46419e785d86b10b",
+        "message": "Patch Set 5:\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  缺少 Jira ID 或 DCN 评审\n5.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000419,
+          "email": "linkewen@hygon.cn",
+          "name": "林科文",
+          "username": "linkewen"
+        },
+        "date": "2026-05-12 02:34:20.000000000",
+        "id": "0a92336255c9dec797e46737396ecac468e540d6",
+        "message": "Patch Set 5:\n\n(3 comments)"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-12 02:34:32.000000000",
+        "id": "1d11c95444603818020b84b91f2ef71da58c2dab",
+        "message": "Patch Set 5:\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "date": "2026-05-12 05:08:06.000000000",
+        "id": "819532342f6e408791c8e492cb7d7c90d3d7ec78",
+        "message": "Patch Set 5:\n\n(8 comments)"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-12 05:08:25.000000000",
+        "id": "cc146136fe0a8c821cf42365398dfe43f908ce59",
+        "message": "Patch Set 5:\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-13 02:07:19.000000000",
+        "id": "a48358231cece90e8d4e0a97cf98baec94613e7c",
+        "message": "Patch Set 5:\n\n(5 comments)"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-13 02:07:34.000000000",
+        "id": "4c7e52cac734d2e7cbfc9299ec3f869cc52060af",
+        "message": "Patch Set 5:\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "date": "2026-05-13 02:24:46.000000000",
+        "id": "00c828f1d3258e6a2726a16e8cdd9006546d0967",
+        "message": "Patch Set 5:\n\n(2 comments)"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-13 02:24:59.000000000",
+        "id": "1ae6233c533294831c76116e56d684ff727fc3e0",
+        "message": "Patch Set 5:\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 6,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-13 07:35:46.000000000",
+        "id": "a2c22a93f76cbdb70cc2eb7ba27908ba63eb9e06",
+        "message": "Uploaded patch set 6.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n\nOutdated Votes:\n* Verified+1 (copy condition: \"changekind:NO_CHANGE OR changekind:NO_CODE_CHANGE\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 6,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-13 07:36:04.000000000",
+        "id": "17b5bac455a937bfc76b29420ae0ab6160cb1391",
+        "message": "Patch Set 6: Code-Review-2\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  当前 patchset 缺少 Pre Check-In\n6.  缺少 Jira ID 或 DCN 评审\n7.  需要至少一人 Code Review +2\n8.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 7,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-13 07:37:00.000000000",
+        "id": "ad6d3bafe51af466ba04b5f4dc53ba81c2821334",
+        "message": "Uploaded patch set 7: Patch Set 6 was rebased.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR **changekind:TRIVIAL_REBASE** OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 6,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-13 07:37:01.000000000",
+        "id": "78e962903afe6b7715140d155d3e6818054bf46e",
+        "message": "Patch Set 6:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]Bug fix for **ivreduce**  Change-Id: I2361bea9692cdac42ccfa8af53...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 7,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-13 07:37:12.000000000",
+        "id": "5ed0082c1b7da8c4e8de0ab48e61591a1b777f31",
+        "message": "Patch Set 7:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]Bug fix for **ivreduce**  Change-Id: I2361bea9692cdac42ccfa8af53...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 7,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-13 07:37:15.000000000",
+        "id": "de5404fd33fb49b96d16f6d487caa858d82d3fb5",
+        "message": "Patch Set 7: Code-Review-2\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  当前 patchset 缺少 Pre Check-In\n6.  缺少 Jira ID 或 DCN 评审\n7.  需要至少一人 Code Review +2\n8.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-13 07:50:06.000000000",
+        "id": "f9241c128ee290158ca4574587fd1f7fc3b3f126",
+        "message": "Uploaded patch set 8: Commit message was updated.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-13 07:50:28.000000000",
+        "id": "f1432aef041adb0c394968e1acddad301638bb5c",
+        "message": "Patch Set 8: Code-Review-2\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  当前 patchset 缺少 Pre Check-In\n6.  缺少 Jira ID 或 DCN 评审\n7.  需要至少一人 Code Review +2\n8.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-13 07:51:35.000000000",
+        "id": "6c9813544a28c8fdb9730e6daf8cc2ba0b440539",
+        "message": "Patch Set 8:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]Bug fix for **ivreduce**  1. Standardize code formatting 2. Reso...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-13 07:51:42.000000000",
+        "id": "a979cb325b088d7a37816ed3d8ade9571d2481b9",
+        "message": "Patch Set 8:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]Bug fix for **ivreduce**  1. Standardize code formatting 2. Reso...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-13 07:51:47.000000000",
+        "id": "ebb944668828b2d526cf53a8bcf3ba4f23e9bec5",
+        "message": "Patch Set 8:\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  当前 patchset 缺少 Pre Check-In\n6.  缺少 Jira ID 或 DCN 评审\n7.  需要至少一人 Code Review +2\n8.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-14 01:19:28.000000000",
+        "id": "22b48e51c2f23856a6bb1f95299343924b18b645",
+        "message": "Uploaded patch set 9.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-14 01:19:40.000000000",
+        "id": "7327af445f0018b5e89633531ae0e26e61b20107",
+        "message": "Patch Set 9: Code-Review-2\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  当前 patchset 缺少 Pre Check-In\n6.  缺少 Jira ID 或 DCN 评审\n7.  需要至少一人 Code Review +2\n8.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n\n9. AI Trailer 检查失败(暂不参与投票)：缺少 Assisted-by。未使用 AI：Assisted-by: none；对话式 AI：Assisted-by: chat:<MODEL>；Coding Agent：Assisted-by: <AGENT>:<MODEL>"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-14 01:20:15.000000000",
+        "id": "1659792ac522a6e775097db9882cbbc34933dc78",
+        "message": "Patch Set 9:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]Bug fix for **ivreduce**  1. Standardize code formatting. 2. Res...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-14 01:20:21.000000000",
+        "id": "1e440f82f1063ecc4afc4c18c636719d878e9b51",
+        "message": "Patch Set 9:\n\n❌ Commit message 不符合规范，请参考：[仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n - 请检查提交信息中的拼写和语法问题：\n  - **错误内容**  : [fix][gcc]Bug fix for **ivreduce**  1. Standardize code formatting. 2. Res...\n```text\n说明        : Possible spelling mistake found. \n建议修改    : iv reduce\n```"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-14 01:20:26.000000000",
+        "id": "8215578cad18e274bd7075fd27679a480716ef04",
+        "message": "Patch Set 9:\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  当前 patchset 缺少 Pre Check-In\n6.  缺少 Jira ID 或 DCN 评审\n7.  需要至少一人 Code Review +2\n8.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n\n9. AI Trailer 检查失败(暂不参与投票)：缺少 Assisted-by。未使用 AI：Assisted-by: none；对话式 AI：Assisted-by: chat:<MODEL>；Coding Agent：Assisted-by: <AGENT>:<MODEL>"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-14 01:27:07.000000000",
+        "id": "f3f610b3f3ec57e7fd920f429a23e1c8ddc5b4a2",
+        "message": "Patch Set 9:\n\n(7 comments)"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-14 01:27:19.000000000",
+        "id": "5bd22110ab9d2cdc172d8d64f815644748bc3cc9",
+        "message": "Patch Set 9:\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  当前 patchset 缺少 Pre Check-In\n6.  缺少 Jira ID 或 DCN 评审\n7.  需要至少一人 Code Review +2\n8.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)\n\n9. AI Trailer 检查失败(暂不参与投票)：缺少 Assisted-by。未使用 AI：Assisted-by: none；对话式 AI：Assisted-by: chat:<MODEL>；Coding Agent：Assisted-by: <AGENT>:<MODEL>"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-14 02:13:04.000000000",
+        "id": "2870ffa4074f5d3c1948b4f9d1829536bb1790ec",
+        "message": "Patch Set 9:\n\n(1 comment)"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-14 02:13:25.000000000",
+        "id": "a6f2bc19dc04300bb97d45f2f5a28579493883d2",
+        "message": "Patch Set 9:\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2\n7.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-14 02:18:04.000000000",
+        "id": "df6c6ebb202e0b712451d1cddf3fdfcad8fe1aa0",
+        "message": "Patch Set 9:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4794/"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-14 05:35:49.000000000",
+        "id": "ae18b18253d20d3cb0e32aaed1abdd7098098a47",
+        "message": "Patch Set 10: Commit message was updated.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-14 05:36:05.000000000",
+        "id": "76a96f600aab8e618d3c6046fd88eed6971ad8f2",
+        "message": "Patch Set 10: Code-Review-2\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2\n7. AI Trailer 检查失败：缺少 Assisted-by。"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "date": "2026-05-14 07:00:51.000000000",
+        "id": "230ae5d784f9264de5d5e520b0268404698da989",
+        "message": "Patch Set 10:\n\n(3 comments)"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-14 07:01:07.000000000",
+        "id": "d6795d6c6ad72b377f1ac08b8b4d1dcea570887a",
+        "message": "Patch Set 10:\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  当前 patchset 缺少 Pre Check-In\n6.  缺少 Jira ID 或 DCN 评审\n7.  需要至少一人 Code Review +2\n8. AI Trailer 检查失败：缺少 Assisted-by。"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-14 16:35:34.000000000",
+        "id": "cd675ac0dad08c4696e1e3c927c1e2df4562f0c8",
+        "message": "Patch Set 9: Verified+1\n\nCopied votes on follow-up patch sets have been updated:\n* Verified+1 has been copied to patch set 10 (copy condition: \"changekind:NO_CHANGE OR changekind:NO_CODE_CHANGE\").\n\nJenkins Pre-CheckIn Succeeded in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4794/"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-14 16:35:52.000000000",
+        "id": "ee12dfc16340570118d45c7f5e4faf16fca47ff3",
+        "message": "Patch Set 10:\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2\n7. AI Trailer 检查失败：缺少 Assisted-by。"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-15 07:33:57.000000000",
+        "id": "c66d6ab286d012a8f53a780fc7837006be23f62a",
+        "message": "Patch Set 10:\n\n(3 comments)"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-15 07:34:18.000000000",
+        "id": "03fef39c3beead9415ccbe40e296efd4f876d920",
+        "message": "Patch Set 10:\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  缺少 Jira ID 或 DCN 评审\n5.  需要至少一人 Code Review +2\n6. AI Trailer 检查失败：缺少 Assisted-by。"
+      },
+      {
+        "_revision_number": 11,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-15 08:46:43.000000000",
+        "id": "0ba5f7ca38aa7d2da38f1461fb5398fef1172d44",
+        "message": "Uploaded patch set 11.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n\nOutdated Votes:\n* Verified+1 (copy condition: \"changekind:NO_CHANGE OR changekind:NO_CODE_CHANGE\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-15 08:48:53.000000000",
+        "id": "3b7f40a1d5d57ed5ebdb48a1dcc67d7d5adb5c5b",
+        "message": "Patch Set 12: Commit message was updated.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-15 08:49:02.000000000",
+        "id": "d07d99b28357a006381ce7634cae4671e0a74fa9",
+        "message": "Patch Set 12:\n\n(1 comment)"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-15 08:58:51.000000000",
+        "id": "d05a7089654775085187965f6ab05810b69e4d8a",
+        "message": "Patch Set 12: Code-Review-2\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2\n7. AI Trailer 检查失败：缺少 Assisted-by。"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-15 09:11:28.000000000",
+        "id": "e6f8c128f5ed13efe873ba331429a115503ad785",
+        "message": "Patch Set 12:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4818/"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "date": "2026-05-15 09:12:34.000000000",
+        "id": "9e0f1d73ef6ffb6821d0062682f9035303fb30b5",
+        "message": "Patch Set 12:\n\n(1 comment)"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-15 09:13:19.000000000",
+        "id": "a409eca54741c0099a549ef42f8c115e2570b2ef",
+        "message": "Patch Set 12:\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2\n7. AI Trailer 检查失败：缺少 Assisted-by。"
+      },
+      {
+        "_revision_number": 13,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-15 10:55:00.000000000",
+        "id": "a3db8016273583b85785d24135adead2495f1ae7",
+        "message": "Patch Set 13: Commit message was updated.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 13,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-15 10:55:31.000000000",
+        "id": "92a4edb0eced5b9f05afa76f801586967807fbca",
+        "message": "Patch Set 13: Code-Review-2\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 13,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-15 10:55:52.000000000",
+        "id": "62625227bf67ee0aaf36c035cab7ac9009db25f5",
+        "message": "Patch Set 13:\n\n(1 comment)"
+      },
+      {
+        "_revision_number": 13,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-15 10:56:05.000000000",
+        "id": "0390c8730ffccbf9a8d7ffe27042afba107fe046",
+        "message": "Patch Set 13:\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-16 14:07:56.000000000",
+        "id": "4832985e9f8f767eef796227f8b9316318aa818f",
+        "message": "Patch Set 12: Verified-1\n\nCopied votes on follow-up patch sets have been updated:\n* Verified-1 has been copied to patch set 13 (copy condition: \"changekind:NO_CHANGE OR changekind:NO_CODE_CHANGE\").\n\nJenkins Pre-CheckIn Failed in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4818/"
+      },
+      {
+        "_revision_number": 13,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-18 01:37:30.000000000",
+        "id": "0d8eed740e029a3b72fef0b4118f123b2eda4e58",
+        "message": "Patch Set 13:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4828/"
+      },
+      {
+        "_revision_number": 14,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-18 02:25:36.000000000",
+        "id": "c2fd0a40398044f3dfe86b6f2c53a448b3bf6d81",
+        "message": "Uploaded patch set 14.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n\nOutdated Votes:\n* Verified-1 (copy condition: \"changekind:NO_CHANGE OR changekind:NO_CODE_CHANGE\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 15,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-18 02:28:26.000000000",
+        "id": "b2b6fa0b7c82cbe396b67cc0061a71c288261b5a",
+        "message": "Uploaded patch set 15.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 15,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-18 02:31:14.000000000",
+        "id": "45accf33fdaac0fb35dca8c8f76e57b8d282aa5c",
+        "message": "Patch Set 15: Code-Review-2\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 15,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-18 03:37:35.000000000",
+        "id": "5b26347c893fe10386d949f276bdd1b614bd053c",
+        "message": "Patch Set 15:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4830/"
+      },
+      {
+        "_revision_number": 15,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-18 06:43:22.000000000",
+        "id": "3619cd6011072064428905bbe7b89c93fa09cab8",
+        "message": "Patch Set 15: Verified-1\n\nJenkins Pre-CheckIn Failed in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4830/"
+      },
+      {
+        "_revision_number": 15,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-18 07:48:10.000000000",
+        "id": "360715f15d794f24ce86d9a74ba7f56d32465e09",
+        "message": "Patch Set 15:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4835/"
+      },
+      {
+        "_revision_number": 15,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "date": "2026-05-18 08:04:16.000000000",
+        "id": "377a28f73c2325a2c8128abd3384cf3a5272b27f",
+        "message": "Patch Set 15:\n\n(2 comments)"
+      },
+      {
+        "_revision_number": 15,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-18 08:06:00.000000000",
+        "id": "84390f03edef537848d1dcf3355f81e443134ee0",
+        "message": "Patch Set 15:\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  当前 patchset 的 Pre Check-In 失败\n6.  缺少 Jira ID 或 DCN 评审\n7.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 16,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-18 09:05:51.000000000",
+        "id": "939e58e92e99dabed2b7e8bb4dd96fb5ab8746cc",
+        "message": "Uploaded patch set 16.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n\nOutdated Votes:\n* Verified-1 (copy condition: \"changekind:NO_CHANGE OR changekind:NO_CODE_CHANGE\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 16,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-18 09:06:10.000000000",
+        "id": "d6371a93f10487f0944f6f1933cddc6a7ddc1c1c",
+        "message": "Patch Set 16: Code-Review-2\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  当前 patchset 缺少 Pre Check-In\n6.  缺少 Jira ID 或 DCN 评审\n7.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-18 09:33:12.000000000",
+        "id": "dbc7e88336fc99aa54bfdf5c14d5bdb283ede2e4",
+        "message": "Uploaded patch set 17.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-18 09:33:27.000000000",
+        "id": "7cf9dcfe9571d34f733c6f846d1f27a63c3d7716",
+        "message": "Patch Set 17: Code-Review-2\n\n1.  仍有评论未回复\n2.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n3.  至少需要 2 人完成 Code Review（+1 或 +2）\n4.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n5.  当前 patchset 缺少 Pre Check-In\n6.  缺少 Jira ID 或 DCN 评审\n7.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-18 09:33:56.000000000",
+        "id": "f2c328dcf372446475579ffedf6728e54e17a187",
+        "message": "Patch Set 17:\n\n(2 comments)"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-18 09:34:26.000000000",
+        "id": "38b094a72448b9bc7274d09413606f15700623f1",
+        "message": "Patch Set 17:\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  当前 patchset 缺少 Pre Check-In\n5.  缺少 Jira ID 或 DCN 评审\n6.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-18 09:39:21.000000000",
+        "id": "776319b0fcde46ea97402365b133d3f968ac8cd3",
+        "message": "Patch Set 17:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4839/"
+      },
+      {
+        "_revision_number": 15,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-19 09:26:36.000000000",
+        "id": "0ea0d682c8e9c67052b95e27308e7ecbef0c19df",
+        "message": "Patch Set 15: Verified-1\n\nJenkins Pre-CheckIn Failed in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4835/"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-19 15:00:11.000000000",
+        "id": "2657550cb457246c6f03679063824149b9ac0105",
+        "message": "Patch Set 17: Verified+1\n\nJenkins Pre-CheckIn Succeeded in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4839/"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-19 15:00:30.000000000",
+        "id": "7c338ecf13298fe13c0b14217f15eb5d11ce570f",
+        "message": "Patch Set 17:\n\n1.  仍缺少以下人员评审: linkewen, xuefeng, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n4.  缺少 Jira ID 或 DCN 评审\n5.  需要至少一人 Code Review +2"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "date": "2026-05-20 01:32:35.000000000",
+        "id": "a6cd8c2c0652631216154a85ff84045536f0da65",
+        "message": "Patch Set 17: Code-Review+2"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-20 01:33:00.000000000",
+        "id": "f73c204fb876335559a17fd5f8c655c4a7df0105",
+        "message": "Patch Set 17:\n\n1.  仍缺少以下人员评审: linkewen, laiqingkuan\n2.  至少需要 2 人完成 Code Review（+1 或 +2）\n3.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,laiqingkuan,zhengjie,zhongyifan\n4.  缺少 Jira ID 或 DCN 评审"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000419,
+          "email": "linkewen@hygon.cn",
+          "name": "林科文",
+          "username": "linkewen"
+        },
+        "date": "2026-05-20 09:42:24.000000000",
+        "id": "d5a81f1a5f20408eb7ba40310f708fe8ed516787",
+        "message": "Patch Set 17: Code-Review+2"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-20 09:42:40.000000000",
+        "id": "546e40fb127b885b5319a993dea9de0902ad84a1",
+        "message": "Patch Set 17:\n\n1.  仍缺少以下人员评审: laiqingkuan\n2.  缺少 Jira ID 或 DCN 评审"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-20 09:54:50.000000000",
+        "id": "7cbec1ccd64337363b36e74b9e22e11616d01859",
+        "message": "Patch Set 17: Code-Review+1\n\n补丁已被批准，所属补丁集链接EDN网络:http://10.59.44.10/repository/patchset_edit/910\nCIN网络:http://172.19.21.35/repository/patchset_edit/910"
+      },
+      {
+        "_revision_number": 17,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-05-20 09:55:05.000000000",
+        "id": "e4e17dbf2bc59a635d07b03b346164d3fd8e650d",
+        "message": "Patch Set 17: Code-Review+1\n\n🟢 当前提交已满足提交条件。（建议同时合入相关代码）"
+      },
+      {
+        "_revision_number": 18,
+        "accounts_in_message": [
+          {
+            "_account_id": 1000366,
+            "email": "xingyushuai@hygon.cn",
+            "name": "邢玉帅",
+            "username": "xingyushuai"
+          }
+        ],
+        "author": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "date": "2026-05-20 09:56:16.000000000",
+        "id": "8c3261d132c166cd51e35b74f209115339be5fee",
+        "message": "Patch Set 18: Patch Set 17 was rebased on behalf of <GERRIT_ACCOUNT_1000366>\n\nCopied Votes:\n* Code-Review+1, Code-Review+2 (copy condition: \"changekind:NO_CHANGE OR **changekind:TRIVIAL_REBASE** OR is:MIN\")\n\nOutdated Votes:\n* Verified+1 (copy condition: \"changekind:NO_CHANGE OR changekind:NO_CODE_CHANGE\")\n",
+        "real_author": {
+          "_account_id": 1000122,
+          "email": "laiqingkuan@hygon.cn",
+          "name": "赖庆宽",
+          "username": "laiqingkuan"
+        },
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 18,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000122,
+          "email": "laiqingkuan@hygon.cn",
+          "name": "赖庆宽",
+          "username": "laiqingkuan"
+        },
+        "date": "2026-05-20 09:56:20.000000000",
+        "id": "adfea73db76afab3b41e63fa16e9c4d577cf4f0b",
+        "message": "Patch Set 18: Verified+1"
+      },
+      {
+        "_revision_number": 18,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000122,
+          "email": "laiqingkuan@hygon.cn",
+          "name": "赖庆宽",
+          "username": "laiqingkuan"
+        },
+        "date": "2026-05-20 09:56:23.000000000",
+        "id": "660c5a72257e73c5b27924178afd97ed0dc6cf9b",
+        "message": "Change has been successfully merged\n\n17 is the latest approved patch-set.\nNo files were changed between the latest approved patch-set and the submitted one.\n",
+        "tag": "autogenerated:gerrit:merged"
+      },
+      {
+        "_revision_number": 18,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-20 09:58:25.000000000",
+        "id": "522a653880f9545db1daf43b8013e5fbf84f9b6c",
+        "message": "Patch Set 18: Verified+1\n\n[INFO] No difference in patchset 18 to patchset 17, skip precheckin."
+      },
+      {
+        "_revision_number": 18,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-05-23 10:02:34.000000000",
+        "id": "05fe70a1bd06e7a79c344d28dd9186d292b11c5b",
+        "message": "Patch Set 18:\n\nBuild Failed \n\nhttp://10.59.44.1:8080/job/GCC_PostCheckin/760/ : FAILURE\n\nNo problems were identified. If you know why this problem occurred, please add a suitable Cause for it. ( http://10.59.44.1:8080/job/GCC_PostCheckin/760/ )",
+        "tag": "autogenerated:jenkins-gerrit-trigger"
+      }
+    ],
+    "meta_rev_id": "05fe70a1bd06e7a79c344d28dd9186d292b11c5b",
+    "owner": {
+      "_account_id": 1000366,
+      "email": "xingyushuai@hygon.cn",
+      "name": "邢玉帅",
+      "username": "xingyushuai"
+    },
+    "pending_reviewers": {},
+    "permitted_labels": {
+      "Code-Review": [
+        " 0",
+        "+1"
+      ],
+      "Verified": [
+        " 0",
+        "+1"
+      ]
+    },
+    "project": "hgcc",
+    "removable_labels": {},
+    "removable_reviewers": [],
+    "removed_from_attention_set": {
+      "1000122": {
+        "account": {
+          "_account_id": 1000122,
+          "email": "laiqingkuan@hygon.cn",
+          "name": "赖庆宽",
+          "username": "laiqingkuan"
+        },
+        "last_update": "2026-05-20 09:56:20.000000000",
+        "reason": "removed on reply"
+      },
+      "1000366": {
+        "account": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        },
+        "last_update": "2026-05-20 09:56:23.000000000",
+        "reason": "Change was submitted"
+      },
+      "1000419": {
+        "account": {
+          "_account_id": 1000419,
+          "email": "linkewen@hygon.cn",
+          "name": "林科文",
+          "username": "linkewen"
+        },
+        "last_update": "2026-05-20 09:42:24.000000000",
+        "reason": "<GERRIT_ACCOUNT_1000419> replied on the change",
+        "reason_account": {
+          "_account_id": 1000419,
+          "email": "linkewen@hygon.cn",
+          "name": "林科文",
+          "username": "linkewen"
+        }
+      },
+      "1000594": {
+        "account": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "last_update": "2026-05-20 01:32:35.000000000",
+        "reason": "<GERRIT_ACCOUNT_1000594> replied on the change",
+        "reason_account": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        }
+      }
+    },
+    "requirements": [],
+    "reviewer_updates": [
+      {
+        "reviewer": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "state": "REVIEWER",
+        "updated": "2026-05-09 08:52:24.000000000",
+        "updated_by": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        }
+      },
+      {
+        "reviewer": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "state": "REVIEWER",
+        "updated": "2026-05-09 09:11:44.000000000",
+        "updated_by": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        }
+      },
+      {
+        "reviewer": {
+          "_account_id": 1000419,
+          "email": "linkewen@hygon.cn",
+          "name": "林科文",
+          "username": "linkewen"
+        },
+        "state": "REVIEWER",
+        "updated": "2026-05-11 03:21:57.000000000",
+        "updated_by": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      {
+        "reviewer": {
+          "_account_id": 1000122,
+          "email": "laiqingkuan@hygon.cn",
+          "name": "赖庆宽",
+          "username": "laiqingkuan"
+        },
+        "state": "REVIEWER",
+        "updated": "2026-05-11 03:21:57.000000000",
+        "updated_by": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      {
+        "reviewer": {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        },
+        "state": "REVIEWER",
+        "updated": "2026-05-11 03:21:57.000000000",
+        "updated_by": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      }
+    ],
+    "reviewers": {
+      "REVIEWER": [
+        {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        {
+          "_account_id": 1000122,
+          "email": "laiqingkuan@hygon.cn",
+          "name": "赖庆宽",
+          "username": "laiqingkuan"
+        },
+        {
+          "_account_id": 1000419,
+          "email": "linkewen@hygon.cn",
+          "name": "林科文",
+          "username": "linkewen"
+        },
+        {
+          "_account_id": 1000594,
+          "email": "xuefeng@hygon.cn",
+          "name": "薛锋",
+          "username": "xuefeng"
+        }
+      ]
+    },
+    "revisions": {
+      "02e003a1f59e814418ca3668c7bb867b354b2796": {
+        "_number": 5,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-11 06:55:45.000000000",
+        "description": "Edit commit message",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/5",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/5",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "NO_CODE_CHANGE",
+        "ref": "refs/changes/23/65723/5",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "02e5a41d7b7d3b26cc3ede530d1c89d25be6010e": {
+        "_number": 11,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-15 08:46:43.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/11",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/11",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/23/65723/11",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "03dc2a03e0a909db6932c6a2140e8e5c6c82daa5": {
+        "_number": 4,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-11 04:08:00.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/4",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/4",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/23/65723/4",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "10bc5ba29253f2acedde7db467898a9ca230f9be": {
+        "_number": 14,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-18 02:25:36.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/14",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/14",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/23/65723/14",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "1e5cb3baf68111aadd68837c0ed67bdefb2716dd": {
+        "_number": 3,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-11 03:36:00.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/3",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/3",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/23/65723/3",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "259fe1be729f2ae5314da5f192795671e8f523e7": {
+        "_number": 9,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-14 01:19:28.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/9",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/9",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/23/65723/9",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "2bcaee53222376c08817d2554036523f6778f551": {
+        "_number": 15,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-18 02:28:26.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/15",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/15",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/23/65723/15",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "34d7c7a444796c15bcbdb85a5e81e29c16d5828c": {
+        "_number": 6,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-13 07:35:46.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/6",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/6",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/23/65723/6",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "3eb8a454bc6583f2826c22c27d2c86a9adbc2e58": {
+        "_number": 1,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-09 07:58:02.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/1",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/1",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/23/65723/1",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "469510055bb7b8a912e5a68f3b2506482e517e34": {
+        "_number": 10,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-14 05:35:49.000000000",
+        "description": "Edit commit message",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/10",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/10",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "NO_CODE_CHANGE",
+        "ref": "refs/changes/23/65723/10",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "479736e7c5a451ca2f1e5fce006be019b873aec5": {
+        "_number": 8,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-13 07:50:06.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/8",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/8",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "NO_CODE_CHANGE",
+        "ref": "refs/changes/23/65723/8",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "4c8c24e5e749b524fa78faf959c51f91cb266492": {
+        "_number": 17,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-18 09:33:12.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/17",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/17",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/23/65723/17",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "53b12b9359173f2f243a32e4712852e8e84c0cae": {
+        "_number": 12,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-15 08:48:53.000000000",
+        "description": "Edit commit message",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/12",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/12",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "NO_CODE_CHANGE",
+        "ref": "refs/changes/23/65723/12",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "b5e6a79850bf0f1eb56da00e2f90ab104c9ee7ee": {
+        "_number": 7,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-13 07:37:00.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/7",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/7",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "TRIVIAL_REBASE",
+        "ref": "refs/changes/23/65723/7",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "c9070cb81ac0720589f3add4f136fccc5b7b731f": {
+        "_number": 16,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-18 09:05:51.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/16",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/16",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/23/65723/16",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "d092833a9659c994543b83d7c59901e99621940e": {
+        "_number": 18,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-20 09:56:16.000000000",
+        "description": "Rebase",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/18",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/18",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "TRIVIAL_REBASE",
+        "real_uploader": {
+          "_account_id": 1000122,
+          "email": "laiqingkuan@hygon.cn",
+          "name": "赖庆宽",
+          "username": "laiqingkuan"
+        },
+        "ref": "refs/changes/23/65723/18",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "d7985969dc4d70df76d143bff2166385084784d6": {
+        "_number": 13,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-15 10:55:00.000000000",
+        "description": "Edit commit message",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/13",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/13",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "NO_CODE_CHANGE",
+        "ref": "refs/changes/23/65723/13",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      },
+      "ec45fa9e0ceb08b362d90ef705f65a102204cbed": {
+        "_number": 2,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-05-11 03:21:20.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/23/65723/2",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/23/65723/2",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "NO_CODE_CHANGE",
+        "ref": "refs/changes/23/65723/2",
+        "uploader": {
+          "_account_id": 1000366,
+          "email": "xingyushuai@hygon.cn",
+          "name": "邢玉帅",
+          "username": "xingyushuai"
+        }
+      }
+    },
+    "status": "MERGED",
+    "subject": "[fix][gcc]Bug fix for iv reduce",
+    "submission_id": "65723-COMPILER-1194",
+    "submit_records": [
+      {
+        "labels": [
+          {
+            "applied_by": {
+              "_account_id": 1000594,
+              "email": "xuefeng@hygon.cn",
+              "name": "薛锋",
+              "username": "xuefeng"
+            },
+            "label": "Code-Review",
+            "status": "OK"
+          },
+          {
+            "applied_by": {
+              "_account_id": 1000122,
+              "email": "laiqingkuan@hygon.cn",
+              "name": "赖庆宽",
+              "username": "laiqingkuan"
+            },
+            "label": "Verified",
+            "status": "OK"
+          }
+        ],
+        "rule_name": "gerrit~DefaultSubmitRule",
+        "status": "CLOSED"
+      }
+    ],
+    "submitted": "2026-05-20 09:56:23.000000000",
+    "submitter": {
+      "_account_id": 1000122,
+      "email": "laiqingkuan@hygon.cn",
+      "name": "赖庆宽",
+      "username": "laiqingkuan"
+    },
+    "topic": "COMPILER-1194",
+    "total_comment_count": 39,
+    "triplet_id": "hgcc~hygon-12.3.0~I2361bea9692cdac42ccfa8af53658b452deddb29",
+    "unresolved_comment_count": 0,
+    "updated": "2026-05-23 10:02:34.000000000",
+    "virtual_id_number": 65723
+  },
+  "exported_at": "2026-07-10T04:07:42Z",
+  "robot_comments": {},
+  "schema_version": 1
+}

@@ -1,0 +1,1523 @@
+{
+  "change": {
+    "_number": 65011,
+    "attention_set": {},
+    "branch": "hygon-12.3.0",
+    "change_id": "I1a7c44695a61a1f83be9c9577ef957c3bcd5437a",
+    "created": "2026-04-13 04:02:04.000000000",
+    "deletions": 22,
+    "has_review_started": true,
+    "hashtags": [],
+    "id": "hgcc~65011",
+    "insertions": 33,
+    "meta_rev_id": "387a9428ae6c87cf701480205be689117054d31c",
+    "owner": {
+      "_account_id": 1000145
+    },
+    "project": "hgcc",
+    "removed_from_attention_set": {
+      "1000145": {
+        "account": {
+          "_account_id": 1000145
+        },
+        "last_update": "2026-06-26 07:31:59.000000000",
+        "reason": "Change was abandoned"
+      }
+    },
+    "requirements": [],
+    "status": "ABANDONED",
+    "subject": "[bugfix] fixup bug of ipa-branch-hoist",
+    "submit_records": [],
+    "total_comment_count": 4,
+    "triplet_id": "hgcc~hygon-12.3.0~I1a7c44695a61a1f83be9c9577ef957c3bcd5437a",
+    "unresolved_comment_count": 0,
+    "updated": "2026-06-26 07:31:59.000000000",
+    "virtual_id_number": 65011
+  },
+  "comments": {
+    "/PATCHSET_LEVEL": [
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "a64992483c985331dc530269ff719b176513447c",
+        "commit_id": "44c73c06f4a56db4f96897f46cbc244d86e336e5",
+        "id": "5ae047a1_204e4296",
+        "message": "https://jira.hygon.cn/browse/COMPILER-1274",
+        "patch_set": 1,
+        "unresolved": false,
+        "updated": "2026-04-13 04:02:55.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "f2268ff3981268c41eb9f144e0243f26fab82836",
+        "commit_id": "0fdac3551b13b549f43e44b22b179312145acc85",
+        "id": "52d6dcf5_4f66a632",
+        "message": "COMPILER-1471",
+        "patch_set": 2,
+        "unresolved": false,
+        "updated": "2026-04-13 05:55:41.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "a5e5e35ee8f39c57977b45b6af9c14e84c6639e6",
+        "commit_id": "0fdac3551b13b549f43e44b22b179312145acc85",
+        "id": "0e7c1ab0_ba6ae102",
+        "message": "https://jira.hygon.cn/browse/COMPILER-1471",
+        "patch_set": 2,
+        "unresolved": false,
+        "updated": "2026-04-13 05:55:46.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "1f76a9acb422f8f87649d6127c947651c34d180b",
+        "commit_id": "7bd2adcc4e76972fce18308e2a6be43f3e77b18f",
+        "id": "66552d5b_56931c8e",
+        "message": "https://jira.hygon.cn/browse/COMPILER-1471",
+        "patch_set": 12,
+        "unresolved": false,
+        "updated": "2026-04-17 06:09:58.000000000"
+      }
+    ]
+  },
+  "detail": {
+    "_number": 65011,
+    "attention_set": {},
+    "branch": "hygon-12.3.0",
+    "change_id": "I1a7c44695a61a1f83be9c9577ef957c3bcd5437a",
+    "created": "2026-04-13 04:02:04.000000000",
+    "current_revision": "7bd2adcc4e76972fce18308e2a6be43f3e77b18f",
+    "deletions": 22,
+    "has_review_started": true,
+    "hashtags": [],
+    "id": "hgcc~65011",
+    "insertions": 33,
+    "labels": {
+      "Code-Review": {
+        "all": [
+          {
+            "_account_id": 1000071,
+            "date": "2026-04-17 06:10:38.000000000",
+            "email": "autoinfra.admin@hygon.cn",
+            "name": "autoinfra.admin",
+            "permitted_voting_range": {
+              "max": 2,
+              "min": -2
+            },
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "autoinfra.admin",
+            "value": -2
+          },
+          {
+            "_account_id": 1000053,
+            "date": "2026-04-13 07:59:08.000000000",
+            "email": "niuwei@hygon.cn",
+            "name": "牛伟",
+            "permitted_voting_range": {
+              "max": 1,
+              "min": -2
+            },
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "niuwei",
+            "value": -2
+          }
+        ],
+        "blocking": true,
+        "default_value": 0,
+        "rejected": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "values": {
+          " 0": "No score",
+          "+1": "Looks good to me, but someone else must approve",
+          "+2": "Looks good to me, approved",
+          "-1": "I would prefer this is not merged as is",
+          "-2": "This shall not be merged"
+        }
+      },
+      "Verified": {
+        "all": [
+          {
+            "_account_id": 1000071,
+            "date": "2026-04-14 11:30:52.000000000",
+            "email": "autoinfra.admin@hygon.cn",
+            "name": "autoinfra.admin",
+            "permitted_voting_range": {
+              "max": 1,
+              "min": -1
+            },
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "autoinfra.admin",
+            "value": -1
+          },
+          {
+            "_account_id": 1000053,
+            "email": "niuwei@hygon.cn",
+            "name": "牛伟",
+            "permitted_voting_range": {
+              "max": 1,
+              "min": -1
+            },
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "niuwei",
+            "value": 0
+          }
+        ],
+        "blocking": true,
+        "default_value": 0,
+        "rejected": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "values": {
+          " 0": "No score",
+          "+1": "Verified",
+          "-1": "Fails"
+        }
+      }
+    },
+    "messages": [
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 04:02:04.000000000",
+        "id": "952a3da89a115a3367e2ceea731f6089cf2acd00",
+        "message": "Uploaded patch set 1.",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 04:02:23.000000000",
+        "id": "032c6095f9579964a4f701334382e092c68087f5",
+        "message": "Patch Set 1: Code-Review-2\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Need someone code review +2\n5. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 04:02:55.000000000",
+        "id": "a64992483c985331dc530269ff719b176513447c",
+        "message": "Patch Set 1:\n\n(1 comment)"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 04:02:57.000000000",
+        "id": "39629f6e8488fbb63958b60b2d3f2bba9f2d77d7",
+        "message": "Patch Set 1: Code-Review-2\n\n[INFO] 该change未关联补丁集, 请登录DCN系统 (EDN网络):http://10.59.44.10/repository/patchset\n (CIN网络):http://172.19.21.35/repository/patchset 进行关联"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 04:03:02.000000000",
+        "id": "e9916843a919cdebb67480c9925a5d5b5edc9c3d",
+        "message": "Patch Set 1:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of  Change-Id: I1a7c44695a61...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of  Change-Id: I1a7c44695a61a1f83be...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 04:03:06.000000000",
+        "id": "d27a37cb5bcc49f0fcd878feca3f983102a3dcab",
+        "message": "Patch Set 1:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of  Change-Id: I1a7c44695a61...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of  Change-Id: I1a7c44695a61a1f83be...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 04:03:14.000000000",
+        "id": "341a4d876e8e845bb4b69e6cb44bba1ed4946c10",
+        "message": "Patch Set 1:\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 04:11:32.000000000",
+        "id": "c3c78eb708fc57e559a130e78cbdfe03b1993194",
+        "message": "Patch Set 1:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4558/"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 05:54:59.000000000",
+        "id": "a58eb202464a45c4e0666f04d9145a9a1fdd066c",
+        "message": "Uploaded patch set 2: Commit message was updated.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 05:55:30.000000000",
+        "id": "ec4ce9891378be4832c7eecc95650652acc07c13",
+        "message": "Patch Set 2: Code-Review-2\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 05:55:41.000000000",
+        "id": "f2268ff3981268c41eb9f144e0243f26fab82836",
+        "message": "Patch Set 2:\n\n(1 comment)"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 05:55:46.000000000",
+        "id": "a5e5e35ee8f39c57977b45b6af9c14e84c6639e6",
+        "message": "Patch Set 2:\n\n(1 comment)"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 05:56:12.000000000",
+        "id": "f5ceb798da19d0bd8db26f6769ca96ee13f69bd3",
+        "message": "Patch Set 2:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 05:56:12.000000000",
+        "id": "8e32380429b1feebc5940b566d8df7249c03b0dc",
+        "message": "Patch Set 2:\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 05:56:19.000000000",
+        "id": "9eb77bba6c7861a43ff5ac981368a9a1ebd75414",
+        "message": "Patch Set 2:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 05:56:39.000000000",
+        "id": "eddc85df21fb98207dc88931251c3350a7c78899",
+        "message": "Patch Set 2:\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 3,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 06:32:17.000000000",
+        "id": "6392ef7341677b0ccdae02ac5bdfde4ce880175c",
+        "message": "Uploaded patch set 3.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 3,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 06:33:29.000000000",
+        "id": "dd5c141d90c512fa338cfc3cf925898cab7ae525",
+        "message": "Patch Set 3:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 3,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 06:33:42.000000000",
+        "id": "1e8ae64aaf6d16955d162dceb149e8b7607d5cfd",
+        "message": "Patch Set 3:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 4,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 06:34:21.000000000",
+        "id": "c70b1a14c5c0c1a5ee701a3ddf0cc867d697b18b",
+        "message": "Uploaded patch set 4: New patch set was added with same tree, parent tree, and commit message as Patch Set 3.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"**changekind:NO_CHANGE** OR **changekind:TRIVIAL_REBASE** OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 4,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 06:35:35.000000000",
+        "id": "c91941f70687c496401295205784109fee60ee4f",
+        "message": "Patch Set 4: Code-Review-2\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 06:43:15.000000000",
+        "id": "9cebe77e74dc394bcc39c801ff076abeef9483e2",
+        "message": "Uploaded patch set 5.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 06:44:23.000000000",
+        "id": "0f1c659afac60c6eb820e6c499a4a10f633bebe3",
+        "message": "Patch Set 5:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 06:44:27.000000000",
+        "id": "b75837e0f74adf7d6731653e29367e37a5a625a6",
+        "message": "Patch Set 5:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 06:44:41.000000000",
+        "id": "95d13f664a04417d5513853d32d2b8b7d8278a89",
+        "message": "Patch Set 5: Code-Review-2\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 6,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 06:45:35.000000000",
+        "id": "b567be780871bb3eef6a7fe50f4f0110f2d00977",
+        "message": "Uploaded patch set 6: New patch set was added with same tree, parent tree, and commit message as Patch Set 5.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"**changekind:NO_CHANGE** OR **changekind:TRIVIAL_REBASE** OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 7,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 06:48:45.000000000",
+        "id": "cd2d385d5ae30964938c16c587940b45999b1a9a",
+        "message": "Uploaded patch set 7.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 7,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 06:49:11.000000000",
+        "id": "659a3194d561f452d6dabb69e4bfd694c6c6684c",
+        "message": "Patch Set 7: Code-Review-2\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 7,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 06:49:53.000000000",
+        "id": "cb7edacd133ff363c6779fc3b38b362efb9cf8c6",
+        "message": "Patch Set 7:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 7,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 06:50:00.000000000",
+        "id": "84de68c3ef09bbce5d9ed1fc5845607134d99c94",
+        "message": "Patch Set 7:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 7,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 06:50:11.000000000",
+        "id": "b9cc98dd1bbc0d3e5e58c6228bfe26d41a040dad",
+        "message": "Patch Set 7:\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 06:57:49.000000000",
+        "id": "e723881210c219e7b4d5db62a76cfe5f870b99e9",
+        "message": "Uploaded patch set 8.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 06:58:15.000000000",
+        "id": "04b9c8689ba60c8b6b98e1f11c69df8cbbc981b0",
+        "message": "Patch Set 8: Code-Review-2\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 06:59:08.000000000",
+        "id": "d0b7f69d73f8ee9f9bfd5f0fd0b9e723bdf5b86e",
+        "message": "Patch Set 8:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 06:59:14.000000000",
+        "id": "aaa8cdfaf32ab7a7d3afccfe12484b19a61660cd",
+        "message": "Patch Set 8:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 06:59:25.000000000",
+        "id": "5e7e19f7291ef3f5a7418cdc6ba9cdcdb9890e79",
+        "message": "Patch Set 8:\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 07:04:07.000000000",
+        "id": "d54502fcc105020623eb64873ef5e7964ed661d4",
+        "message": "Uploaded patch set 9: New patch set was added with same tree, parent tree, and commit message as Patch Set 8.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"**changekind:NO_CHANGE** OR **changekind:TRIVIAL_REBASE** OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 07:05:23.000000000",
+        "id": "85e7b66511da186beaf43533917ff2bacd0abc78",
+        "message": "Uploaded patch set 10.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 07:05:47.000000000",
+        "id": "8b78e8e1c8d74c5ec1637dd4f756db7b1fd13fc7",
+        "message": "Patch Set 10: Code-Review-2\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 07:06:31.000000000",
+        "id": "e028775812a822b655ded6a8a5318bd3f0b12836",
+        "message": "Patch Set 10:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 07:06:36.000000000",
+        "id": "8954ced04944892268ec81c37ea8bdce681b999b",
+        "message": "Patch Set 10:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 07:06:53.000000000",
+        "id": "0f865c3427eb970e2e3f9e893c55c8a31ecfdf83",
+        "message": "Patch Set 10:\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 07:39:33.000000000",
+        "id": "5aa5caa85d5bc790026d1c8c53c0df892f1f2888",
+        "message": "Patch Set 10:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4561/"
+      },
+      {
+        "_revision_number": 11,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 07:40:29.000000000",
+        "id": "65c35dfc7115c31351d17a43df245a10fa3307b6",
+        "message": "Uploaded patch set 11: New patch set was added with same tree, parent tree, and commit message as Patch Set 10.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"**changekind:NO_CHANGE** OR **changekind:TRIVIAL_REBASE** OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-13 07:58:39.000000000",
+        "id": "8df764af90b42b965538d87bc9eff0e789fdbca5",
+        "message": "Uploaded patch set 12.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 07:59:08.000000000",
+        "id": "1182cf5948f2e04443cedabde90b491276e28d25",
+        "message": "Patch Set 12: Code-Review-2\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 07:59:57.000000000",
+        "id": "5bcb9dadac0873e1cd46873b53fb90f07a802360",
+        "message": "Patch Set 12:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 08:00:03.000000000",
+        "id": "870034d9d124e84e2f69ebf2639cdcfcefe52983",
+        "message": "Patch Set 12:\n\nCommit message is invalid. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ) for more details:\n - Invalid Type 'bugfix', must be one of: fix, feat, val, opt, plugin, merge, docs, test, style, testsuite, debug, release, opensource, revert, backport\n - Please check the spelling and grammar in the commit message. \n  - **Error Content**  : [**bugfix**] fixup bug of ipa-branch-hoist  remove ...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : Bug fix\n```\n  - **Error Content**  : [bugfix] **fixup** bug of ipa-branch-hoist  remove the unr...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : fix up\n```\n  - **Error Content**  : [bugfix] fixup bug of **ipa-branch-hoist**  remove the unreachable cgraph_nodes, s...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : IPA-branch-hoist\n```\n  - **Error Content**  : ...pa-branch-hoist  remove the unreachable **cgraph**_nodes, so it will not trigger some unex...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : graph\n```\n  - **Error Content**  : ... so it will not trigger some unexpected **unbehaviors**.  Change-Id: I1a7c44695a61a1f83be9c9577...\n```text\nMessage        : Possible spelling mistake found. \nSuggestions    : behaviors\n```"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-13 08:00:09.000000000",
+        "id": "ec4fd8103d2ba07b6ef9a1b2e28bd16642bc7a8c",
+        "message": "Patch Set 12:\n\n1. Need at least 2 people code review +1 or +2\n2. Need hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan code review +1 or +2\n3. Pre Check-In missing on latest patchset\n4. Jira ID or DCN review missing\n5. Need someone code review +2\n6. Commit-msg check failed. Please refer to [仓库Commit message门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 11,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 08:10:33.000000000",
+        "id": "af5b0978c2475ca8266f2e5570f58cf68158bc7c",
+        "message": "Patch Set 11:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4562/"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 08:13:44.000000000",
+        "id": "ac18eee038e9ed6cfda2bcbae3898c11234e2856",
+        "message": "Patch Set 12:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4563/"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 08:17:41.000000000",
+        "id": "312db404c42ca7bae139d4ec878b9c66e6361c68",
+        "message": "Patch Set 12:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4564/"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-13 08:18:01.000000000",
+        "id": "965591a82dbaf54dd3235ae1697f8ad47ce02172",
+        "message": "Patch Set 12:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4565/"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-14 07:09:51.000000000",
+        "id": "4ba1afc6176d7fcf26d8c4f27821b8418c292321",
+        "message": "Patch Set 12:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4576/"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-14 11:30:52.000000000",
+        "id": "ff97aa3bd66b11603cf29eaf0ddf140aade26aed",
+        "message": "Patch Set 12: Verified-1\n\nJenkins Pre-CheckIn Failed in http://10.59.44.1:8080/job/COMPILER_PreCheckin/4565/"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-04-17 06:09:58.000000000",
+        "id": "1f76a9acb422f8f87649d6127c947651c34d180b",
+        "message": "Patch Set 12:\n\n(1 comment)"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-17 06:10:12.000000000",
+        "id": "5422f63f5e707c12999a21bbcb76edaeaee66ee1",
+        "message": "Patch Set 12:\n\n1.  至少需要 2 人完成 Code Review（+1 或 +2）\n2.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n3.  当前 patchset 的 Pre Check-In 失败\n4.  缺少 Jira ID 或 DCN 评审\n5.  需要至少一人 Code Review +2\n6.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2026-04-17 06:10:38.000000000",
+        "id": "5d4df0126b1310cdca7285006315ebbdcba3dd32",
+        "message": "Patch Set 12: Code-Review-2\n\n[INFO] 未关联补丁集, 请登录DCN系统 (EDN网络):http://10.59.44.10/repository/patchset\n (CIN网络):http://172.19.21.35/repository/patchset 进行关联"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-04-17 06:10:51.000000000",
+        "id": "d5594dccd572a82c708eedcecaa9cd5ed52064ea",
+        "message": "Patch Set 12:\n\n1.  至少需要 2 人完成 Code Review（+1 或 +2）\n2.  需要以下人员 Code Review +1 或 +2: hedian,fengguoce,baozhaoling,fangbaoshun,duzhaohui,linkewen,xuexiaomei,xuefeng,laiqingkuan,zhengjie,zhongyifan\n3.  当前 patchset 的 Pre Check-In 失败\n4.  缺少 Jira ID 或 DCN 评审\n5.  需要至少一人 Code Review +2\n6.  提交信息检查失败。请参考 [仓库提交信息门禁检查](https://conf.hygon.cn/x/RNaaDQ)"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2026-06-26 07:31:59.000000000",
+        "id": "387a9428ae6c87cf701480205be689117054d31c",
+        "message": "Abandoned",
+        "tag": "autogenerated:gerrit:abandon"
+      }
+    ],
+    "meta_rev_id": "387a9428ae6c87cf701480205be689117054d31c",
+    "owner": {
+      "_account_id": 1000145,
+      "email": "hedian@hygon.cn",
+      "name": "何典",
+      "username": "hedian"
+    },
+    "pending_reviewers": {},
+    "permitted_labels": {},
+    "project": "hgcc",
+    "removable_labels": {},
+    "removable_reviewers": [],
+    "removed_from_attention_set": {
+      "1000145": {
+        "account": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "last_update": "2026-06-26 07:31:59.000000000",
+        "reason": "Change was abandoned"
+      }
+    },
+    "requirements": [],
+    "reviewer_updates": [
+      {
+        "reviewer": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "state": "REVIEWER",
+        "updated": "2026-04-13 04:02:23.000000000",
+        "updated_by": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        }
+      },
+      {
+        "reviewer": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "state": "REVIEWER",
+        "updated": "2026-04-13 04:02:57.000000000",
+        "updated_by": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        }
+      }
+    ],
+    "reviewers": {
+      "REVIEWER": [
+        {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        }
+      ]
+    },
+    "revisions": {
+      "0462daefd45f65b3d718478d80fbeeaea9dec88f": {
+        "_number": 7,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 06:48:45.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/7",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/7",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/11/65011/7",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      },
+      "04bd90fbcf37eff6424ed436a8e650cc8c30885a": {
+        "_number": 9,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 07:04:07.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/9",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/9",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "NO_CHANGE",
+        "ref": "refs/changes/11/65011/9",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      },
+      "0fdac3551b13b549f43e44b22b179312145acc85": {
+        "_number": 2,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 05:54:59.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/2",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/2",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "NO_CODE_CHANGE",
+        "ref": "refs/changes/11/65011/2",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      },
+      "170fed56041e6da53666d9920fba006263ac9691": {
+        "_number": 11,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 07:40:29.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/11",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/11",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "NO_CHANGE",
+        "ref": "refs/changes/11/65011/11",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      },
+      "44c73c06f4a56db4f96897f46cbc244d86e336e5": {
+        "_number": 1,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 04:02:04.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/1",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/1",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/11/65011/1",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      },
+      "511b20ab3f76b3f123e393d8e7d04d2674078a15": {
+        "_number": 6,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 06:45:35.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/6",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/6",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "NO_CHANGE",
+        "ref": "refs/changes/11/65011/6",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      },
+      "66d08066529b0152c4e0a39c1e11a036b848878c": {
+        "_number": 8,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 06:57:49.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/8",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/8",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/11/65011/8",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      },
+      "67607ec9b9cc1b3e5e577066aecd53a6093edcba": {
+        "_number": 5,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 06:43:15.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/5",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/5",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/11/65011/5",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      },
+      "7bd2adcc4e76972fce18308e2a6be43f3e77b18f": {
+        "_number": 12,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 07:58:39.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/12",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/12",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/11/65011/12",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      },
+      "820346202df6e726b43433d27abd1d65232559f6": {
+        "_number": 10,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 07:05:23.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/10",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/10",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/11/65011/10",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      },
+      "a5d2f0811336b2639d3aad84dd47d2a1edfca85d": {
+        "_number": 4,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 06:34:21.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/4",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/4",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "NO_CHANGE",
+        "ref": "refs/changes/11/65011/4",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      },
+      "a6da0dc8fab5958997cb6c2a28f01cfacb506f51": {
+        "_number": 3,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-04-13 06:32:17.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/11/65011/3",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/11/65011/3",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/11/65011/3",
+        "uploader": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      }
+    },
+    "status": "ABANDONED",
+    "subject": "[bugfix] fixup bug of ipa-branch-hoist",
+    "submit_records": [],
+    "total_comment_count": 4,
+    "triplet_id": "hgcc~hygon-12.3.0~I1a7c44695a61a1f83be9c9577ef957c3bcd5437a",
+    "unresolved_comment_count": 0,
+    "updated": "2026-06-26 07:31:59.000000000",
+    "virtual_id_number": 65011
+  },
+  "exported_at": "2026-07-10T04:07:32Z",
+  "robot_comments": {},
+  "schema_version": 1
+}

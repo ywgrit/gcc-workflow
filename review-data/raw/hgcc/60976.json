@@ -1,0 +1,3159 @@
+{
+  "change": {
+    "_number": 60976,
+    "attention_set": {},
+    "branch": "hygon-12.3.0",
+    "change_id": "Ia079054fbb6210234283c12f9e589b1dbabceb11",
+    "created": "2025-11-19 11:40:56.000000000",
+    "deletions": 0,
+    "has_review_started": true,
+    "hashtags": [],
+    "id": "hgcc~60976",
+    "insertions": 948,
+    "meta_rev_id": "be76aa8544c66c76f3c8e20aaf7c713236548c5b",
+    "owner": {
+      "_account_id": 1000486
+    },
+    "project": "hgcc",
+    "removed_from_attention_set": {
+      "1000145": {
+        "account": {
+          "_account_id": 1000145
+        },
+        "last_update": "2026-05-13 08:16:51.000000000",
+        "reason": "Change was abandoned"
+      },
+      "1000486": {
+        "account": {
+          "_account_id": 1000486
+        },
+        "last_update": "2026-05-13 08:16:51.000000000",
+        "reason": "Change was abandoned"
+      },
+      "1000573": {
+        "account": {
+          "_account_id": 1000573
+        },
+        "last_update": "2025-12-17 02:13:29.000000000",
+        "reason": "Only change owner, uploader, reviewers, and cc can be in the attention set"
+      }
+    },
+    "requirements": [],
+    "status": "ABANDONED",
+    "subject": "[feat]Small loop do pre unroll",
+    "submit_records": [],
+    "total_comment_count": 81,
+    "triplet_id": "hgcc~hygon-12.3.0~Ia079054fbb6210234283c12f9e589b1dbabceb11",
+    "unresolved_comment_count": 4,
+    "updated": "2026-05-13 08:16:51.000000000",
+    "virtual_id_number": 60976
+  },
+  "comments": {
+    "/COMMIT_MSG": [
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "f188958d_5e234445",
+        "line": 9,
+        "message": "这里可以详细描述下这个功能feature所做的事情",
+        "patch_set": 1,
+        "range": {
+          "end_character": 49,
+          "end_line": 9,
+          "start_character": 0,
+          "start_line": 9
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "187381b1_efd58e8e",
+        "in_reply_to": "f188958d_5e234445",
+        "line": 9,
+        "message": "这里还可以描述具体一点，比如是在后续的哪个pass做的完全展开，大约能给哪个课题带来多大的性能提升等。\n此外，这个pass可以再根据如下几点进行更加严格的限制，我们还是希望尽量减少此种pattern的触发：\n1.至少三层循环\n2.里面两层循环的IV有关联，loop3的某一个IV的ub是loop2的IV。存在另一个变量mkl，是loop3的一个IV，且是loop2的一个RV。\n3.限制被展开后循环的大小，NOC为5的情况下，限制一下原循环的大小即可，通过计算循环内stmt数量或者通过estimate_num_insns计算stmt展开后的指令数。\n4.被展开循环内的分支数量进行限制，会破坏展开后的并行性和分支预测。",
+        "patch_set": 1,
+        "range": {
+          "end_character": 49,
+          "end_line": 9,
+          "start_character": 0,
+          "start_line": 9
+        },
+        "unresolved": true,
+        "updated": "2025-11-27 08:22:28.000000000"
+      }
+    ],
+    "/PATCHSET_LEVEL": [
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "aa83d016f22c64c08a228486cbb2b67b74e64a93",
+        "id": "aacbbea6_0d5f1817",
+        "message": "大致修改了下，麻烦典哥再帮我看下",
+        "patch_set": 2,
+        "unresolved": false,
+        "updated": "2025-11-26 13:26:32.000000000"
+      }
+    ],
+    "plugin/hcc1/include/tree-pre-small-loop-unroll.h": [
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "63598cd9_24e0784b",
+        "line": 31,
+        "message": "注释统一用/* */形式吧，和源码对齐\n\n格式问题的话可以使用https://conf.hygon.cn/pages/viewpage.action?pageId=185033163  后面6.4节的fixup_format.sh脚本进行修复。",
+        "patch_set": 1,
+        "range": {
+          "end_character": 35,
+          "end_line": 31,
+          "start_character": 1,
+          "start_line": 31
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "aa77e6f0_0ae78e2d",
+        "in_reply_to": "63598cd9_24e0784b",
+        "line": 31,
+        "message": "已调整",
+        "patch_set": 1,
+        "range": {
+          "end_character": 35,
+          "end_line": 31,
+          "start_character": 1,
+          "start_line": 31
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "cea0723a_11faaf91",
+        "in_reply_to": "aa77e6f0_0ae78e2d",
+        "line": 31,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 35,
+          "end_line": 31,
+          "start_character": 1,
+          "start_line": 31
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "bf6a9db8_023f4574",
+        "line": 35,
+        "message": "空格去掉",
+        "patch_set": 1,
+        "range": {
+          "end_character": 3,
+          "end_line": 35,
+          "start_character": 2,
+          "start_line": 35
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "81fd7859_9735d68c",
+        "in_reply_to": "6ca4dc2a_aca8f33d",
+        "line": 35,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 3,
+          "end_line": 35,
+          "start_character": 2,
+          "start_line": 35
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "6ca4dc2a_aca8f33d",
+        "in_reply_to": "bf6a9db8_023f4574",
+        "line": 35,
+        "message": "已调整",
+        "patch_set": 1,
+        "range": {
+          "end_character": 3,
+          "end_line": 35,
+          "start_character": 2,
+          "start_line": 35
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      }
+    ],
+    "plugin/hcc1/plugin-with-passes.cc": [
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "21b61b60_7f36db7d",
+        "line": 185,
+        "message": "8空格转tab",
+        "patch_set": 1,
+        "range": {
+          "end_character": 13,
+          "end_line": 185,
+          "start_character": 0,
+          "start_line": 185
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "e2646937_9e7c7601",
+        "in_reply_to": "21b61b60_7f36db7d",
+        "line": 185,
+        "message": "已调整",
+        "patch_set": 1,
+        "range": {
+          "end_character": 13,
+          "end_line": 185,
+          "start_character": 0,
+          "start_line": 185
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "cb9f950c_ba3a29b4",
+        "in_reply_to": "e2646937_9e7c7601",
+        "line": 185,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 13,
+          "end_line": 185,
+          "start_character": 0,
+          "start_line": 185
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      }
+    ],
+    "plugin/hcc1/tree-pre-small-loop-unroll.cc": [
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "f972aa44_7b4d27e1",
+        "line": 1,
+        "message": "空格去掉，注释统一用/* */格式，添加GCC证书说明的开头的注释，如下：\n/* Loop's strip(movnt) optimization code.\n   Copyright (C) 2023-2025 Free Software Foundation, Inc.\n   Contributed by Dian He <hedian@hygon.cn>\n\nThis file is part of GCC.\n\nGCC is free software; you can redistribute it and/or modify it\nunder the terms of the GNU General Public License as published by the\nFree Software Foundation; either version 3, or (at your option) any\nlater version.\n\nGCC is distributed in the hope that it will be useful, but WITHOUT\nANY WARRANTY; without even the implied warranty of MERCHANTABILITY or\nFITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License\nfor more details.\n\nYou should have received a copy of the GNU General Public License\nalong with GCC; see the file COPYING3.  If not see\n<http://www.gnu.org/licenses/>.  */\n\n或者参考文件plugin/hcc1/tree-ssa-loop-array-widen-compare.cc前面的描述。\n\n另外在这里详细描述这个特性的原理，所做的事情等",
+        "patch_set": 1,
+        "range": {
+          "end_character": 89,
+          "end_line": 1,
+          "start_character": 0,
+          "start_line": 1
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "023fb0aa_986615b3",
+        "in_reply_to": "3907780e_cfe3eb24",
+        "line": 1,
+        "message": "这里同样也写清楚一点吧，在后续哪一个pass做的完全展开",
+        "patch_set": 1,
+        "range": {
+          "end_character": 89,
+          "end_line": 1,
+          "start_character": 0,
+          "start_line": 1
+        },
+        "unresolved": true,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "3907780e_cfe3eb24",
+        "in_reply_to": "f972aa44_7b4d27e1",
+        "line": 1,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 89,
+          "end_line": 1,
+          "start_character": 0,
+          "start_line": 1
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "94235a7d_bb0355aa",
+        "line": 10,
+        "message": "这里也换成/*形式吧，其他位置同理",
+        "patch_set": 1,
+        "range": {
+          "end_character": 21,
+          "end_line": 10,
+          "start_character": 0,
+          "start_line": 10
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "d650acec_0c9c7793",
+        "in_reply_to": "94235a7d_bb0355aa",
+        "line": 10,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 21,
+          "end_line": 10,
+          "start_character": 0,
+          "start_line": 10
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "bc60384f_8223dcfb",
+        "in_reply_to": "d650acec_0c9c7793",
+        "line": 10,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 21,
+          "end_line": 10,
+          "start_character": 0,
+          "start_line": 10
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "def13470_06817553",
+        "line": 31,
+        "message": "gcc里一般将pass_data以及pass构造函数放在文件最后",
+        "patch_set": 1,
+        "range": {
+          "end_character": 46,
+          "end_line": 31,
+          "start_character": 0,
+          "start_line": 31
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "0431ca50_50de761b",
+        "in_reply_to": "aea3ab0c_98574a18",
+        "line": 31,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 46,
+          "end_line": 31,
+          "start_character": 0,
+          "start_line": 31
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "aea3ab0c_98574a18",
+        "in_reply_to": "def13470_06817553",
+        "line": 31,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 46,
+          "end_line": 31,
+          "start_character": 0,
+          "start_line": 31
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "9727f5f2_5cce2df2",
+        "line": 40,
+        "message": "空格去掉，其他位置同理",
+        "patch_set": 1,
+        "range": {
+          "end_character": 21,
+          "end_line": 40,
+          "start_character": 19,
+          "start_line": 40
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "1464f1aa_ae492d73",
+        "in_reply_to": "26fc6119_76c399c1",
+        "line": 40,
+        "message": "现在这里pass_data的格式看着怪怪的，kewen好像说脚本好像刷不了这里的格式，需要手动调整下参照其他pass",
+        "patch_set": 1,
+        "range": {
+          "end_character": 21,
+          "end_line": 40,
+          "start_character": 19,
+          "start_line": 40
+        },
+        "unresolved": true,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "26fc6119_76c399c1",
+        "in_reply_to": "9727f5f2_5cce2df2",
+        "line": 40,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 21,
+          "end_line": 40,
+          "start_character": 19,
+          "start_line": 40
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "6d7a66b6_26c9ab64",
+        "line": 44,
+        "message": "这个我建议定义为宏，使用#define，如果定义为全局变量的话，尽量都加上static,只在此文件中能被访问，所有函数同理",
+        "patch_set": 1,
+        "range": {
+          "end_character": 30,
+          "end_line": 44,
+          "start_character": 0,
+          "start_line": 43
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "9632ac92_5585ec01",
+        "in_reply_to": "6d7a66b6_26c9ab64",
+        "line": 44,
+        "message": "因为可能有外部参数控制调整这两个变量，没有定义为宏，调整为了static。",
+        "patch_set": 1,
+        "range": {
+          "end_character": 30,
+          "end_line": 44,
+          "start_character": 0,
+          "start_line": 43
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "a479104d_a100ac01",
+        "in_reply_to": "9632ac92_5585ec01",
+        "line": 44,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 30,
+          "end_line": 44,
+          "start_character": 0,
+          "start_line": 43
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "2c51936a_5f512440",
+        "line": 50,
+        "message": "返回值为bool类型的函数可以加_p后缀代表predicate意思",
+        "patch_set": 1,
+        "range": {
+          "end_character": 23,
+          "end_line": 50,
+          "start_character": 12,
+          "start_line": 50
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "f131c17e_73180a32",
+        "in_reply_to": "2c51936a_5f512440",
+        "line": 50,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 23,
+          "end_line": 50,
+          "start_character": 12,
+          "start_line": 50
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "b0146277_ad96698d",
+        "in_reply_to": "f131c17e_73180a32",
+        "line": 50,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 23,
+          "end_line": 50,
+          "start_character": 12,
+          "start_line": 50
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "40699a89_faf24387",
+        "line": 53,
+        "message": "空格去掉",
+        "patch_set": 1,
+        "range": {
+          "end_character": 65,
+          "end_line": 53,
+          "start_character": 64,
+          "start_line": 53
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "c80b1448_bb3ecac2",
+        "in_reply_to": "40699a89_faf24387",
+        "line": 53,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 65,
+          "end_line": 53,
+          "start_character": 64,
+          "start_line": 53
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "b4d22e63_d857c884",
+        "in_reply_to": "c80b1448_bb3ecac2",
+        "line": 53,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 65,
+          "end_line": 53,
+          "start_character": 64,
+          "start_line": 53
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "93f8b188_c3b67918",
+        "line": 77,
+        "message": "我觉得这里直接改为引用吧，还不如添加iv_list是否为空的判断",
+        "patch_set": 1,
+        "range": {
+          "end_character": 49,
+          "end_line": 77,
+          "start_character": 25,
+          "start_line": 77
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "0809ddc3_9d2e7e95",
+        "in_reply_to": "1f68f936_91697b1d",
+        "line": 77,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 49,
+          "end_line": 77,
+          "start_character": 25,
+          "start_line": 77
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "1f68f936_91697b1d",
+        "in_reply_to": "93f8b188_c3b67918",
+        "line": 77,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 49,
+          "end_line": 77,
+          "start_character": 25,
+          "start_line": 77
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "9e37b33e_ca4135d2",
+        "line": 93,
+        "message": "这个return;有点多余",
+        "patch_set": 1,
+        "range": {
+          "end_character": 9,
+          "end_line": 93,
+          "start_character": 2,
+          "start_line": 93
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "bc805c67_202626ba",
+        "in_reply_to": "9e37b33e_ca4135d2",
+        "line": 93,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 9,
+          "end_line": 93,
+          "start_character": 2,
+          "start_line": 93
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "75d4f4e1_f8b0b569",
+        "in_reply_to": "bc805c67_202626ba",
+        "line": 93,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 9,
+          "end_line": 93,
+          "start_character": 2,
+          "start_line": 93
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "aa643d53_a7d7b7cd",
+        "line": 101,
+        "message": "注释改为/*形式，另外可以针对此函数添加更加详细的解释",
+        "patch_set": 1,
+        "range": {
+          "end_character": 43,
+          "end_line": 101,
+          "start_character": 1,
+          "start_line": 101
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "48e233e7_3752c6ed",
+        "in_reply_to": "5a315996_91cc17ac",
+        "line": 101,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 43,
+          "end_line": 101,
+          "start_character": 1,
+          "start_line": 101
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "5a315996_91cc17ac",
+        "in_reply_to": "aa643d53_a7d7b7cd",
+        "line": 101,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 43,
+          "end_line": 101,
+          "start_character": 1,
+          "start_line": 101
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "7ccd4721_9c8aa30a",
+        "line": 102,
+        "message": "这个函数的目的应该是获取出口条件对应的iv及iv_ub(IV上界)。我觉得要不把函数名换为get_single_exit_loop_iv_and_ub。要不把函数拆开，一个获取IV，另一个获取这个IV对应的上界，后者我已经写过一个接口了：get_iv_ub_from_stmt()了，在gcc里面还是尽量将返回值设为基础类型，这样代码的可读性会更高。另外我觉得如果目标pattern是单一IV的话可以不用get_iv_list函数，直接用get_single_iv获取IV然后用get_iv_ub_from_stmt()获取iv_ub就行了",
+        "patch_set": 1,
+        "range": {
+          "end_character": 38,
+          "end_line": 102,
+          "start_character": 21,
+          "start_line": 102
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "e042aa22_34234dd1",
+        "in_reply_to": "7ccd4721_9c8aa30a",
+        "line": 102,
+        "message": "目标pattern包含两个iv，一个是循环的迭代变量，一个是循环内的变量；拆成了两个函数，之前确实存在可读性比较差的情况。",
+        "patch_set": 1,
+        "range": {
+          "end_character": 38,
+          "end_line": 102,
+          "start_character": 21,
+          "start_line": 102
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "ff6722d6_13915b3a",
+        "in_reply_to": "e042aa22_34234dd1",
+        "line": 102,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 38,
+          "end_line": 102,
+          "start_character": 21,
+          "start_line": 102
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "fd1928eb_3c5e9c04",
+        "line": 144,
+        "message": "这一块要不直接封成一个函数，类似check_loop_iv_and_ub()",
+        "patch_set": 1,
+        "range": {
+          "end_character": 3,
+          "end_line": 144,
+          "start_character": 0,
+          "start_line": 141
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "8b368eaf_13857d4e",
+        "in_reply_to": "786089c6_747ea4cc",
+        "line": 144,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 3,
+          "end_line": 144,
+          "start_character": 0,
+          "start_line": 141
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "786089c6_747ea4cc",
+        "in_reply_to": "fd1928eb_3c5e9c04",
+        "line": 144,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 3,
+          "end_line": 144,
+          "start_character": 0,
+          "start_line": 141
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "69e45c85_cb94c9fb",
+        "line": 159,
+        "message": "如果函数里面没有针对空指针情况的特殊处理建议这类指针类入参都换为引用",
+        "patch_set": 1,
+        "range": {
+          "end_character": 67,
+          "end_line": 159,
+          "start_character": 35,
+          "start_line": 159
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "7edf3b54_e69c9d88",
+        "in_reply_to": "69e45c85_cb94c9fb",
+        "line": 159,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 67,
+          "end_line": 159,
+          "start_character": 35,
+          "start_line": 159
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "6c3e8de1_62e7de5e",
+        "in_reply_to": "7edf3b54_e69c9d88",
+        "line": 159,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 67,
+          "end_line": 159,
+          "start_character": 35,
+          "start_line": 159
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "49807306_69149a13",
+        "line": 161,
+        "message": "换成  vec<loop_p> loops=vNULL; 吧",
+        "patch_set": 1,
+        "range": {
+          "end_character": 18,
+          "end_line": 161,
+          "start_character": 2,
+          "start_line": 160
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "91ed6799_5f01d3f3",
+        "in_reply_to": "49807306_69149a13",
+        "line": 161,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 18,
+          "end_line": 161,
+          "start_character": 2,
+          "start_line": 160
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "71883d9a_5b8b05b0",
+        "in_reply_to": "91ed6799_5f01d3f3",
+        "line": 161,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 18,
+          "end_line": 161,
+          "start_character": 2,
+          "start_line": 160
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "55dc3e5d_05e68542",
+        "line": 171,
+        "message": "改为!shape_matched_loops->is_empty();",
+        "patch_set": 1,
+        "range": {
+          "end_character": 42,
+          "end_line": 171,
+          "start_character": 9,
+          "start_line": 171
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "66cdb9b8_1a8a2a9d",
+        "in_reply_to": "2ed7c477_b246500c",
+        "line": 171,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 42,
+          "end_line": 171,
+          "start_character": 9,
+          "start_line": 171
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "2ed7c477_b246500c",
+        "in_reply_to": "55dc3e5d_05e68542",
+        "line": 171,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 42,
+          "end_line": 171,
+          "start_character": 9,
+          "start_line": 171
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "b21367d6_4bc20348",
+        "line": 175,
+        "message": "这个函数名感觉叫estimate_loop_num_insns()更好，size的话有点宽泛",
+        "patch_set": 1,
+        "range": {
+          "end_character": 19,
+          "end_line": 175,
+          "start_character": 0,
+          "start_line": 175
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "b4183913_1ea58690",
+        "in_reply_to": "b21367d6_4bc20348",
+        "line": 175,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 19,
+          "end_line": 175,
+          "start_character": 0,
+          "start_line": 175
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "193e010b_ff62d9be",
+        "in_reply_to": "b4183913_1ea58690",
+        "line": 175,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 19,
+          "end_line": 175,
+          "start_character": 0,
+          "start_line": 175
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "140fa23e_91a5e996",
+        "line": 177,
+        "message": "这个值int够用吗，改为unsigned HOST_WIDE_INT是否更保险一些？",
+        "patch_set": 1,
+        "range": {
+          "end_character": 14,
+          "end_line": 177,
+          "start_character": 2,
+          "start_line": 177
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "f304bf0e_cd8e6dbb",
+        "in_reply_to": "140fa23e_91a5e996",
+        "line": 177,
+        "message": "已调整",
+        "patch_set": 1,
+        "range": {
+          "end_character": 14,
+          "end_line": 177,
+          "start_character": 2,
+          "start_line": 177
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "7a327989_9a4585d8",
+        "in_reply_to": "f304bf0e_cd8e6dbb",
+        "line": 177,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 14,
+          "end_line": 177,
+          "start_character": 2,
+          "start_line": 177
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "c946d910_9669c978",
+        "line": 284,
+        "message": "这两条语句可以简化为：\nvec<loop_p> shape_matched_loops = vNULL;",
+        "patch_set": 1,
+        "range": {
+          "end_character": 32,
+          "end_line": 284,
+          "start_character": 0,
+          "start_line": 283
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "8dbb8d84_653e9185",
+        "in_reply_to": "c097a695_87d4648a",
+        "line": 284,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 32,
+          "end_line": 284,
+          "start_character": 0,
+          "start_line": 283
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "c097a695_87d4648a",
+        "in_reply_to": "c946d910_9669c978",
+        "line": 284,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 32,
+          "end_line": 284,
+          "start_character": 0,
+          "start_line": 283
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "73449037_d0920b21",
+        "line": 328,
+        "message": "这里的空格需要去掉",
+        "patch_set": 1,
+        "range": {
+          "end_character": 4,
+          "end_line": 328,
+          "start_character": 0,
+          "start_line": 316
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "da5462ed_9897e082",
+        "in_reply_to": "73449037_d0920b21",
+        "line": 328,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 4,
+          "end_line": 328,
+          "start_character": 0,
+          "start_line": 316
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "48429bb8_3e960509",
+        "in_reply_to": "da5462ed_9897e082",
+        "line": 328,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 4,
+          "end_line": 328,
+          "start_character": 0,
+          "start_line": 316
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "9427e723_be1724c2",
+        "line": 338,
+        "message": "这个pass的名称我觉得是不是叫pass_small_loop_preunroll会比较好，意为针对小循环的预展开，其他位置同理",
+        "patch_set": 1,
+        "range": {
+          "end_character": 31,
+          "end_line": 338,
+          "start_character": 5,
+          "start_line": 338
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "d0aeb47c_746865bf",
+        "in_reply_to": "9427e723_be1724c2",
+        "line": 338,
+        "message": "已调整为pass_small_loop_preunroll",
+        "patch_set": 1,
+        "range": {
+          "end_character": 31,
+          "end_line": 338,
+          "start_character": 5,
+          "start_line": 338
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "f0a505d6_81efbdfa",
+        "in_reply_to": "d0aeb47c_746865bf",
+        "line": 338,
+        "message": "我想了下这里要不直接叫pass_small_loop_precunroll会好一点，一个是目标二层循环是做的完全展开（complete unroll），再一个也是在cunroll这个pass做的",
+        "patch_set": 1,
+        "range": {
+          "end_character": 31,
+          "end_line": 338,
+          "start_character": 5,
+          "start_line": 338
+        },
+        "unresolved": true,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "4b9bac43_70e6a4a3",
+        "line": 347,
+        "message": "这里的格式可能不太对，函数名应该和括号有空格",
+        "patch_set": 1,
+        "range": {
+          "end_character": 28,
+          "end_line": 347,
+          "start_character": 2,
+          "start_line": 347
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "da2b63b4_19fd17e2",
+        "in_reply_to": "4b9bac43_70e6a4a3",
+        "line": 347,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 28,
+          "end_line": 347,
+          "start_character": 2,
+          "start_line": 347
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "6de3915e_d8772ed1",
+        "in_reply_to": "da2b63b4_19fd17e2",
+        "line": 347,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 28,
+          "end_line": 347,
+          "start_character": 2,
+          "start_line": 347
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "780c516c_43521b9f",
+        "line": 351,
+        "message": "这里可以不finalize SCEV,恢复到原状态即可。因为有的pass可能还需要使用到SCEV,且会有gcc_assert(scev_initialized_p())之类的语句，也不方便以后如果需要调整pass流水线的状态。\n可以先在execute()入口记录一下scev是否有初始化，在这里判断原有的初始化状态如果没有初始化再执行scev_finalize()",
+        "patch_set": 1,
+        "range": {
+          "end_character": 18,
+          "end_line": 351,
+          "start_character": 2,
+          "start_line": 351
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "d9c65c14_64f6b12b",
+        "in_reply_to": "780c516c_43521b9f",
+        "line": 351,
+        "message": "已调整,调试时确实遇到了这个问题.",
+        "patch_set": 1,
+        "range": {
+          "end_character": 18,
+          "end_line": 351,
+          "start_character": 2,
+          "start_line": 351
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "996f1ed2_02475be9",
+        "in_reply_to": "d9c65c14_64f6b12b",
+        "line": 351,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 18,
+          "end_line": 351,
+          "start_character": 2,
+          "start_line": 351
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "39c4ef61_098e420f",
+        "line": 360,
+        "message": "空格去掉",
+        "patch_set": 1,
+        "range": {
+          "end_character": 47,
+          "end_line": 360,
+          "start_character": 46,
+          "start_line": 360
+        },
+        "unresolved": true,
+        "updated": "2025-11-20 12:09:54.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "change_message_id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "4ffc58e7_3cdbd6cb",
+        "in_reply_to": "39c4ef61_098e420f",
+        "line": 360,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 47,
+          "end_line": 360,
+          "start_character": 46,
+          "start_line": 360
+        },
+        "unresolved": true,
+        "updated": "2025-11-26 13:26:32.000000000"
+      },
+      {
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "change_message_id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "commit_id": "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68",
+        "id": "5582a432_616fb1b6",
+        "in_reply_to": "4ffc58e7_3cdbd6cb",
+        "line": 360,
+        "message": "Done",
+        "patch_set": 1,
+        "range": {
+          "end_character": 47,
+          "end_line": 360,
+          "start_character": 46,
+          "start_line": 360
+        },
+        "unresolved": false,
+        "updated": "2025-11-27 08:22:28.000000000"
+      }
+    ]
+  },
+  "detail": {
+    "_number": 60976,
+    "attention_set": {},
+    "branch": "hygon-12.3.0",
+    "change_id": "Ia079054fbb6210234283c12f9e589b1dbabceb11",
+    "created": "2025-11-19 11:40:56.000000000",
+    "current_revision": "762532547188e08ba555dea63d5e00c9928a94a4",
+    "deletions": 0,
+    "has_review_started": true,
+    "hashtags": [],
+    "id": "hgcc~60976",
+    "insertions": 948,
+    "labels": {
+      "Code-Review": {
+        "all": [
+          {
+            "_account_id": 1000145,
+            "email": "hedian@hygon.cn",
+            "name": "何典",
+            "permitted_voting_range": {
+              "max": 2,
+              "min": -2
+            },
+            "username": "hedian",
+            "value": 0
+          },
+          {
+            "_account_id": 1000071,
+            "date": "2026-01-05 04:00:29.000000000",
+            "email": "autoinfra.admin@hygon.cn",
+            "name": "autoinfra.admin",
+            "permitted_voting_range": {
+              "max": 2,
+              "min": -2
+            },
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "autoinfra.admin",
+            "value": -2
+          },
+          {
+            "_account_id": 1000053,
+            "date": "2026-01-05 04:00:44.000000000",
+            "email": "niuwei@hygon.cn",
+            "name": "牛伟",
+            "permitted_voting_range": {
+              "max": 1,
+              "min": -2
+            },
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "niuwei",
+            "value": -2
+          }
+        ],
+        "blocking": true,
+        "default_value": 0,
+        "rejected": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "values": {
+          " 0": "No score",
+          "+1": "Looks good to me, but someone else must approve",
+          "+2": "Looks good to me, approved",
+          "-1": "I would prefer this is not merged as is",
+          "-2": "This shall not be merged"
+        }
+      },
+      "Verified": {
+        "all": [
+          {
+            "_account_id": 1000145,
+            "email": "hedian@hygon.cn",
+            "name": "何典",
+            "permitted_voting_range": {
+              "max": 1,
+              "min": -1
+            },
+            "username": "hedian",
+            "value": 0
+          },
+          {
+            "_account_id": 1000071,
+            "email": "autoinfra.admin@hygon.cn",
+            "name": "autoinfra.admin",
+            "permitted_voting_range": {
+              "max": 1,
+              "min": -1
+            },
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "autoinfra.admin",
+            "value": 0
+          },
+          {
+            "_account_id": 1000053,
+            "email": "niuwei@hygon.cn",
+            "name": "牛伟",
+            "permitted_voting_range": {
+              "max": 1,
+              "min": -1
+            },
+            "tags": [
+              "SERVICE_USER"
+            ],
+            "username": "niuwei",
+            "value": 0
+          }
+        ],
+        "default_value": 0,
+        "values": {
+          " 0": "No score",
+          "+1": "Verified",
+          "-1": "Fails"
+        }
+      }
+    },
+    "messages": [
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-11-19 11:40:56.000000000",
+        "id": "546fc8d63344cb0dd2a7393e8778fdd2f62b8a2b",
+        "message": "Uploaded patch set 1.",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-11-19 11:41:08.000000000",
+        "id": "e535f616daf7910adfceb13ffd0b7c62d0de5e71",
+        "message": "Patch Set 1: Code-Review-2\n\n1. Need someone code review +2"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2025-11-19 11:42:17.000000000",
+        "id": "0071fcb1f34dc6a2bbd2a1331bac8173c025fdd4",
+        "message": "Patch Set 1: Code-Review-2\n\n[INFO] 该change未关联补丁集, 请登录DCN系统 (EDN网络):http://10.59.44.1/repository/patchset\n (CIN网络):http://172.19.21.35/repository/patchset 进行关联"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-11-19 11:42:29.000000000",
+        "id": "3979221b3193971e53b0cadbe048d196dc25ac64",
+        "message": "Patch Set 1:\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2025-11-20 12:09:54.000000000",
+        "id": "369d854c444c6ab037e47a7640936bf709216fd4",
+        "message": "Patch Set 1:\n\n(27 comments)"
+      },
+      {
+        "_revision_number": 1,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-11-20 12:10:17.000000000",
+        "id": "8b3f3defac9fb4d81fe38d7b52e1891213e6360c",
+        "message": "Patch Set 1:\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-11-26 13:17:37.000000000",
+        "id": "a05593b3b4172f53f328ee494588c949631a11da",
+        "message": "Uploaded patch set 2.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-11-26 13:17:54.000000000",
+        "id": "ac7cc8978b7d346695efd83661e45d93a6d047fb",
+        "message": "Patch Set 2: Code-Review-2\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-11-26 13:26:32.000000000",
+        "id": "f16b45d85e1b34b2cfb851b1cbe020526601c06d",
+        "message": "Patch Set 2:\n\n(27 comments)"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-11-26 13:26:47.000000000",
+        "id": "1ab96c896367557826f2acdccf1588a6d0ec425a",
+        "message": "Patch Set 2:\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2025-11-26 13:27:39.000000000",
+        "id": "b2168cb28e59985ccdbe09fcefe1017b899ce0d2",
+        "message": "Patch Set 2: Code-Review-2\n\n[INFO] 该补丁还未批准合入, 请查看DCN系统单 (EDN网络):http://10.59.44.1/repository/patchset_edit/1099\n (CIN网络):http://172.19.21.35/repository/patchset_edit/1099 的审批状态"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-11-26 13:27:52.000000000",
+        "id": "a3d197e64b4df5f8f6588ac2cf0f92c6a2e3db37",
+        "message": "Patch Set 2:\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2025-11-26 13:46:32.000000000",
+        "id": "45929b3490d344b6bf78610e695ed640f45cf6f3",
+        "message": "Patch Set 2:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/3470/"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2025-11-26 23:13:30.000000000",
+        "id": "77e8745e7cced32a33a666d74b9f56c53b94d7ea",
+        "message": "Patch Set 2: Verified-1\n\nJenkins Pre-CheckIn Failed in http://10.59.44.1:8080/job/COMPILER_PreCheckin/3470/"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "date": "2025-11-27 08:22:28.000000000",
+        "id": "13b0c14aeffb800a204149e4a5c59f8e77c61bbd",
+        "message": "Patch Set 2:\n\n(27 comments)"
+      },
+      {
+        "_revision_number": 2,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-11-27 08:22:42.000000000",
+        "id": "3ebd76b5a534d09ab899e16e757c1a0ccbc771d2",
+        "message": "Patch Set 2:\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 3,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-11-28 07:58:52.000000000",
+        "id": "ddabc6d3d75a2f0428156c579ae86c8acc3419e1",
+        "message": "Uploaded patch set 3.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n\nOutdated Votes:\n* Verified-1 (copy condition: \"changekind:NO_CHANGE OR changekind:NO_CODE_CHANGE\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 3,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-11-28 08:00:06.000000000",
+        "id": "496abccfede7812022e2d7eb79300b7f9fac81fc",
+        "message": "Patch Set 3: Code-Review-2\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 4,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-12-04 06:02:27.000000000",
+        "id": "b7b9066f4a03d84c37d98689c1e4dd06978c01ef",
+        "message": "Patch Set 4: Patch Set 3 was rebased\n\nThe following files contain Git conflicts:\n* build-script/build-setup.sh\n* plugin/hcc1/plugin-with-passes.cc\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newWipPatchSet"
+      },
+      {
+        "_revision_number": 5,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-12-04 06:07:08.000000000",
+        "id": "020b7dd007937e441de9e80225c22bc32392e82c",
+        "message": "Patch Set 5: Published edit on patch set 4.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newWipPatchSet"
+      },
+      {
+        "_revision_number": 6,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-12-04 06:08:12.000000000",
+        "id": "90f60124ea3d0b15b4c424f0030b79dde1581bd2",
+        "message": "Patch Set 6: Published edit on patch set 5.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newWipPatchSet"
+      },
+      {
+        "_revision_number": 6,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-12-04 06:08:34.000000000",
+        "id": "e6f1813055197dfc45a30a6628bbd71d52fc0bc9",
+        "message": "Set Ready For Review",
+        "tag": "autogenerated:gerrit:setReadyForReview"
+      },
+      {
+        "_revision_number": 7,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-12-04 08:00:50.000000000",
+        "id": "d82c79844d9ce5eb655e48b362abdb29c1bd94da",
+        "message": "Uploaded patch set 7.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 7,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-12-04 08:01:04.000000000",
+        "id": "f19809379004581c069564c258b4f2cc7bd7cfdd",
+        "message": "Patch Set 7: Code-Review-2\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-12-04 08:01:38.000000000",
+        "id": "c5d64b9a2bf534d6b374e618a3ebef3a83211e36",
+        "message": "Uploaded patch set 8.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 8,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-12-04 08:01:49.000000000",
+        "id": "a0a93d06a9ea956393e8992ea2d8e75b1fdab594",
+        "message": "Patch Set 8: Code-Review-2\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-12-04 09:28:44.000000000",
+        "id": "b5092d4ef9c036a79b0b96dc10bc33c42663eaf9",
+        "message": "Uploaded patch set 9.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 9,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-12-04 09:29:05.000000000",
+        "id": "9fe1b7b6e96ae91d504f9bf4861c05b309130023",
+        "message": "Patch Set 9: Code-Review-2\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-12-08 02:24:05.000000000",
+        "id": "a5994ce953d4dd72efd084a28902d42d85640449",
+        "message": "Uploaded patch set 10.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 10,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-12-08 02:24:20.000000000",
+        "id": "8e4196cd842dfd917710b27bcc062f3076da605a",
+        "message": "Patch Set 10: Code-Review-2\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 11,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-12-08 02:42:04.000000000",
+        "id": "93e25d7b5103c50c65e8a7cf4f07717ca86427fe",
+        "message": "Uploaded patch set 11: Patch Set 10 was rebased.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR **changekind:TRIVIAL_REBASE** OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 11,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2025-12-08 13:37:09.000000000",
+        "id": "b091199083b07e039c21eaf093f1cdcb4613f4a6",
+        "message": "Patch Set 11:\n\nJenkins Pre-CheckIn started in http://10.59.44.1:8080/job/COMPILER_PreCheckin/3641/"
+      },
+      {
+        "_revision_number": 11,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "date": "2025-12-09 08:39:05.000000000",
+        "id": "9dc291004dc28315fa1f6848d57c7f03c160602c",
+        "message": "Patch Set 11: Verified+1\n\nJenkins Pre-CheckIn Succeeded in http://10.59.44.1:8080/job/COMPILER_PreCheckin/3641/"
+      },
+      {
+        "_revision_number": 11,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-12-09 08:39:22.000000000",
+        "id": "99d909b6c54c3bfa2d119fe551132bdd794b06e8",
+        "message": "Patch Set 11: Code-Review-2\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000573,
+          "email": "changruochen@hygon.cn",
+          "name": "常若辰",
+          "username": "changruochen"
+        },
+        "date": "2025-12-12 07:41:14.000000000",
+        "id": "ace3ca707620689011331b77a434b74020b6a970",
+        "message": "Uploaded patch set 12.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n\nOutdated Votes:\n* Verified+1 (copy condition: \"changekind:NO_CHANGE OR changekind:NO_CODE_CHANGE\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 12,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-12-12 07:41:29.000000000",
+        "id": "7daef64a6fd5907f6e37b0cd203b587fc1d5bf83",
+        "message": "Patch Set 12: Code-Review-2\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 13,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2025-12-17 02:13:16.000000000",
+        "id": "51d67f67cf1c02b32ec9b22f982ccf534a037ca3",
+        "message": "Uploaded patch set 13.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 13,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2025-12-17 02:13:29.000000000",
+        "id": "4dddf8877e6768ae1e940a28923b166b2bf2e1ad",
+        "message": "Patch Set 13: Code-Review-2\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 14,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2026-01-04 09:41:42.000000000",
+        "id": "10846c55adcf2e38b215dfd84883fa1ff37e5594",
+        "message": "Uploaded patch set 14.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 14,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-01-04 09:42:13.000000000",
+        "id": "84fcebe4e1fab437084277df9866e3e6e224d2f9",
+        "message": "Patch Set 14: Code-Review-2\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 15,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2026-01-05 04:00:29.000000000",
+        "id": "63e16c5294c909fb3ac83becfe4150e8f207007e",
+        "message": "Uploaded patch set 15.\n\nCopied Votes:\n* Code-Review-2 (copy condition: \"changekind:NO_CHANGE OR changekind:TRIVIAL_REBASE OR **is:MIN**\")\n",
+        "tag": "autogenerated:gerrit:newPatchSet"
+      },
+      {
+        "_revision_number": 15,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "date": "2026-01-05 04:00:44.000000000",
+        "id": "537266666a09d5e6e4daf8b88431792ab93c71e9",
+        "message": "Patch Set 15: Code-Review-2\n\n1. Jira ID or DCN review missing\n2. Need someone code review +2"
+      },
+      {
+        "_revision_number": 15,
+        "accounts_in_message": [],
+        "author": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "date": "2026-05-13 08:16:51.000000000",
+        "id": "be76aa8544c66c76f3c8e20aaf7c713236548c5b",
+        "message": "Abandoned\n\nplugin has moved to another location, started another patch",
+        "tag": "autogenerated:gerrit:abandon"
+      }
+    ],
+    "meta_rev_id": "be76aa8544c66c76f3c8e20aaf7c713236548c5b",
+    "owner": {
+      "_account_id": 1000486,
+      "email": "liduoshun@hygon.cn",
+      "name": "李多顺",
+      "username": "liduoshun"
+    },
+    "pending_reviewers": {},
+    "permitted_labels": {},
+    "project": "hgcc",
+    "removable_labels": {},
+    "removable_reviewers": [],
+    "removed_from_attention_set": {
+      "1000145": {
+        "account": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "last_update": "2026-05-13 08:16:51.000000000",
+        "reason": "Change was abandoned"
+      },
+      "1000486": {
+        "account": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        },
+        "last_update": "2026-05-13 08:16:51.000000000",
+        "reason": "Change was abandoned"
+      },
+      "1000573": {
+        "account": {
+          "_account_id": 1000573,
+          "email": "changruochen@hygon.cn",
+          "name": "常若辰",
+          "username": "changruochen"
+        },
+        "last_update": "2025-12-17 02:13:29.000000000",
+        "reason": "Only change owner, uploader, reviewers, and cc can be in the attention set"
+      }
+    },
+    "requirements": [],
+    "reviewer_updates": [
+      {
+        "reviewer": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        "state": "REVIEWER",
+        "updated": "2025-11-19 11:41:08.000000000",
+        "updated_by": {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        }
+      },
+      {
+        "reviewer": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        "state": "REVIEWER",
+        "updated": "2025-11-19 11:42:17.000000000",
+        "updated_by": {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        }
+      },
+      {
+        "reviewer": {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        },
+        "state": "REVIEWER",
+        "updated": "2025-11-19 12:30:32.000000000",
+        "updated_by": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      }
+    ],
+    "reviewers": {
+      "REVIEWER": [
+        {
+          "_account_id": 1000053,
+          "email": "niuwei@hygon.cn",
+          "name": "牛伟",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "niuwei"
+        },
+        {
+          "_account_id": 1000071,
+          "email": "autoinfra.admin@hygon.cn",
+          "name": "autoinfra.admin",
+          "tags": [
+            "SERVICE_USER"
+          ],
+          "username": "autoinfra.admin"
+        },
+        {
+          "_account_id": 1000145,
+          "email": "hedian@hygon.cn",
+          "name": "何典",
+          "username": "hedian"
+        }
+      ]
+    },
+    "revisions": {
+      "05cc5baa473ceb7a250caf524d0ffc747caa008f": {
+        "_number": 7,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-12-04 08:00:50.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/7",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/7",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/7",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "11357c6e8d1fc7ccea933786f9c94087ef0bc288": {
+        "_number": 4,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-12-04 06:02:27.000000000",
+        "description": "Rebase",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/4",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/4",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/4",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "18b6c41f9d1c9ff9a42f1489a1a6535cadf07e32": {
+        "_number": 3,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-11-28 07:58:52.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/3",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/3",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/3",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "4e27b7b3f1a356458a9314b0a6e489f4e8093189": {
+        "_number": 11,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-12-08 02:42:04.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/11",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/11",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "TRIVIAL_REBASE",
+        "ref": "refs/changes/76/60976/11",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "53cdd0c799760868bb4e3b3f32e8707d595aec67": {
+        "_number": 10,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-12-08 02:24:05.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/10",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/10",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/10",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "5980cdb92dc3ff5bcdf2a79a1d9c45d0b25b4d56": {
+        "_number": 9,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-12-04 09:28:44.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/9",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/9",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/9",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "762532547188e08ba555dea63d5e00c9928a94a4": {
+        "_number": 15,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-01-05 04:00:29.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/15",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/15",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/15",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "9dd73ba6ca389e4667adee5b356f6575a7307641": {
+        "_number": 6,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-12-04 06:08:12.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/6",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/6",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/6",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "9e9e6eb6857deccf2c7244ca0c1f18f0e5c9dd68": {
+        "_number": 1,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-11-19 11:40:56.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/1",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/1",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/1",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "aa83d016f22c64c08a228486cbb2b67b74e64a93": {
+        "_number": 2,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-11-26 13:17:37.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/2",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/2",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/2",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "baed5dbfd675a68dc1f6d2b6b6f44b148c677328": {
+        "_number": 13,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-12-17 02:13:16.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/13",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/13",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/13",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "d7fad335c2c09c43a9dc66bc1e509bead1d4e94d": {
+        "_number": 5,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-12-04 06:07:08.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/5",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/5",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/5",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "e5df5404af951448f57336350eb107f5b8e0eba8": {
+        "_number": 8,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-12-04 08:01:38.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/8",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/8",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/8",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      },
+      "ee6d2edccbac07e54b84a4506da7f227af9de3d8": {
+        "_number": 12,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2025-12-12 07:41:14.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/12",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/12",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/12",
+        "uploader": {
+          "_account_id": 1000573,
+          "email": "changruochen@hygon.cn",
+          "name": "常若辰",
+          "username": "changruochen"
+        }
+      },
+      "f9006e506b91463bb6e2bf62957fa7e20fb91de3": {
+        "_number": 14,
+        "branch": "refs/heads/hygon-12.3.0",
+        "created": "2026-01-04 09:41:42.000000000",
+        "fetch": {
+          "http": {
+            "ref": "refs/changes/76/60976/14",
+            "url": "https://wangxinw@gerrit.hygon.cn:443/a/hgcc"
+          },
+          "ssh": {
+            "ref": "refs/changes/76/60976/14",
+            "url": "ssh://wangxinw@gerrit.hygon.cn:29418/hgcc"
+          }
+        },
+        "kind": "REWORK",
+        "ref": "refs/changes/76/60976/14",
+        "uploader": {
+          "_account_id": 1000486,
+          "email": "liduoshun@hygon.cn",
+          "name": "李多顺",
+          "username": "liduoshun"
+        }
+      }
+    },
+    "status": "ABANDONED",
+    "subject": "[feat]Small loop do pre unroll",
+    "submit_records": [],
+    "total_comment_count": 81,
+    "triplet_id": "hgcc~hygon-12.3.0~Ia079054fbb6210234283c12f9e589b1dbabceb11",
+    "unresolved_comment_count": 4,
+    "updated": "2026-05-13 08:16:51.000000000",
+    "virtual_id_number": 60976
+  },
+  "exported_at": "2026-07-10T04:07:54Z",
+  "robot_comments": {},
+  "schema_version": 1
+}

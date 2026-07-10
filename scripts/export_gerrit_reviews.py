@@ -22,6 +22,14 @@ from scripts.gerrit_review_lib import GerritClient, GerritError
 
 SCHEMA_VERSION = 1
 ALLOWED_PROJECTS = ("hgcc", "hgcc-plugin")
+FORBIDDEN_AUTH_FIELDS = {
+    "access_token",
+    "authorization",
+    "cookie",
+    "gerrit_cookie",
+    "http_password",
+    "refresh_token",
+}
 DETAIL_OPTIONS = ("ALL_REVISIONS", "MESSAGES", "DETAILED_ACCOUNTS")
 
 
@@ -277,6 +285,19 @@ def validation_error(
     return error
 
 
+def contains_authentication_field(value: object) -> bool:
+    if isinstance(value, dict):
+        for key, child in value.items():
+            normalized = str(key).strip().lower().replace("-", "_")
+            if normalized in FORBIDDEN_AUTH_FIELDS:
+                return True
+            if contains_authentication_field(child):
+                return True
+    elif isinstance(value, list):
+        return any(contains_authentication_field(child) for child in value)
+    return False
+
+
 def validate_export(output: Path) -> dict[str, Any]:
     errors: list[dict[str, object]] = []
     manifest_path = output / "export-manifest.json"
@@ -296,6 +317,14 @@ def validate_export(output: Path) -> dict[str, Any]:
             "bundle_count": 0,
             "inline_comments": 0,
         }
+
+    if contains_authentication_field(manifest):
+        errors.append(
+            validation_error(
+                "credential_material",
+                "export manifest contains a forbidden authentication field",
+            )
+        )
 
     listed = manifest.get("listed_changes")
     if not isinstance(listed, list):
@@ -361,6 +390,16 @@ def validate_export(output: Path) -> dict[str, Any]:
                 )
             )
             continue
+
+        if contains_authentication_field(bundle):
+            errors.append(
+                validation_error(
+                    "credential_material",
+                    "change bundle contains a forbidden authentication field",
+                    project=project,
+                    change_number=number,
+                )
+            )
 
         change = bundle.get("change", {})
         if (

@@ -59,28 +59,44 @@ class FakeGerritClient:
 
 
 class GerritReviewRepositoryTests(unittest.TestCase):
-    def test_private_corpus_is_ignored(self) -> None:
+    def test_private_corpus_is_git_managed_and_complete(self) -> None:
         patterns = {
             line.strip()
             for line in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.lstrip().startswith("#")
         }
 
-        self.assertIn("review-data/", patterns)
+        self.assertNotIn("review-data/", patterns)
+        attributes = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+        self.assertIn("review-data/raw/**", attributes)
+        self.assertIn("review-data/derived/*.jsonl", attributes)
+
+        corpus = ROOT / "review-data"
+        manifest = json.loads(
+            (corpus / "export-manifest.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(679, manifest["expected_changes"])
+        self.assertEqual(679, manifest["completed_changes"])
+        self.assertEqual([], manifest["failed_changes"])
+        self.assertEqual(679, len(list((corpus / "raw").glob("*/*.json"))))
 
     def test_corpus_documentation_states_security_and_visibility_boundaries(self) -> None:
         path = ROOT / "docs" / "gerrit-review-corpus.md"
         self.assertTrue(path.is_file(), f"missing {path.relative_to(ROOT)}")
 
         text = path.read_text(encoding="utf-8")
+        normalized = " ".join(text.split())
         for phrase in [
             "published comments visible to the authenticated account",
             "Raw Bundle Schema",
             "Export Manifest Schema",
-            "must never be committed",
+            "plain-text corpus is versioned",
+            "public GitHub remote",
+            "must never be pushed without explicit authorization",
+            "must never contain authentication credentials",
             "OpenCLI",
         ]:
-            self.assertIn(phrase, text)
+            self.assertIn(phrase, normalized)
 
 
 class GerritReviewClientTests(unittest.TestCase):
@@ -380,6 +396,24 @@ class GerritReviewValidatorTests(unittest.TestCase):
             report = validate_export(output)
 
             self.assertIn("duplicate_change", {e["code"] for e in report["errors"]})
+
+    def test_validator_rejects_persisted_authentication_fields(self) -> None:
+        from scripts.export_gerrit_reviews import validate_export
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            self.create_export(output)
+            bundle_path = output / "raw" / "hgcc" / "41.json"
+            bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+            bundle["cookie"] = "GerritAccount=must-not-be-persisted"
+            bundle_path.write_text(json.dumps(bundle), encoding="utf-8")
+
+            report = validate_export(output)
+
+            self.assertIn(
+                "credential_material", {error["code"] for error in report["errors"]}
+            )
+            self.assertNotIn("must-not-be-persisted", json.dumps(report))
 
 
 class GerritReviewAnalyzerTests(unittest.TestCase):

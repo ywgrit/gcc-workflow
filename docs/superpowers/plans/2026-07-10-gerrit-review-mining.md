@@ -4,22 +4,26 @@
 
 **Goal:** Export and analyze every visible published review comment for `hgcc` and `hgcc-plugin`, then enforce evidence-backed project review guidance in GCC Workflow Agents.
 
-**Architecture:** A resumable standard-library Gerrit exporter writes private per-change bundles under ignored storage. Separate normalizer, analyzer, and query commands derive review threads and searchable categories without modifying raw records. `gcc-skill` consumes a committed review playbook while runtime retrieval uses the private local corpus only as non-authoritative evidence.
+**Architecture:** A resumable standard-library Gerrit exporter writes versioned
+per-change bundles under `review-data/`. Separate normalizer, analyzer, and
+query commands derive review threads and searchable categories without
+modifying raw records. `gcc-skill` consumes a committed review playbook while
+runtime retrieval uses the corpus only as non-authoritative evidence.
 
 **Tech Stack:** Python 3 standard library, Gerrit 3.9 REST API, OpenCLI browser bridge, `unittest`, Markdown skills and references.
 
 ---
 
-### Task 1: Private storage and schema contract
+### Task 1: Versioned storage and schema contract
 
 **Files:**
 - Modify: `.gitignore`
 - Create: `docs/gerrit-review-corpus.md`
 - Test: `tests/test_gerrit_review_tools.py`
 
-- [ ] **Step 1: Write a failing test** that requires `review-data/` to be ignored and the corpus documentation to state the privacy and observable-data boundaries.
+- [ ] **Step 1: Write a failing test** that requires `review-data/` to be Git-managed and the corpus documentation to state the disclosure and observable-data boundaries.
 - [ ] **Step 2: Run** `python3 -m unittest tests.test_gerrit_review_tools.GerritReviewRepositoryTests -v` and confirm failure because the paths and documentation do not exist.
-- [ ] **Step 3: Add** the ignore entry and corpus documentation, including the raw bundle and manifest schemas.
+- [ ] **Step 3: Add** corpus attributes and documentation, including the raw bundle and manifest schemas.
 - [ ] **Step 4: Re-run** the focused test and confirm it passes.
 
 ### Task 2: Gerrit REST client and XSSI parsing
@@ -82,9 +86,9 @@
 ### Task 7: Full private export and analysis
 
 **Files:**
-- Generate ignored: `review-data/raw/**`
-- Generate ignored: `review-data/derived/**`
-- Generate ignored: `review-data/export-manifest.json`
+- Generate and track: `review-data/raw/**`
+- Generate and track: `review-data/derived/**`
+- Generate and track: `review-data/export-manifest.json`
 - Create sanitized: `docs/gerrit-review-analysis.md`
 
 - [ ] **Step 1: Open** the Gerrit dashboard through OpenCLI and verify the authenticated account without printing credentials.
@@ -104,7 +108,7 @@
 - Modify: `README.md`
 - Test: `tests/test_workflow_quality.py`
 
-- [ ] **Step 1: Write failing repository tests** requiring the review flow, novelty-evidence table, current-tree verification rule, review corpus query, and privacy boundary.
+- [ ] **Step 1: Write failing repository tests** requiring the review flow, novelty-evidence table, current-tree verification rule, review corpus query, and disclosure boundary.
 - [ ] **Step 2: Run** the focused workflow tests and confirm failures.
 - [ ] **Step 3: Add** the review playbook based on promoted corpus findings and authoritative current GCC evidence.
 - [ ] **Step 4: Wire** the playbook and per-round retrieval requirement into `gcc-skill`, `AGENTS.md`, and operational documentation.
@@ -120,7 +124,7 @@
 
 - [ ] **Step 1: Write failing tests** for chronological splits, root-comment labels, accepted/resolved thread signals, and leakage prevention.
 - [ ] **Step 2: Run** replay tests and confirm failures.
-- [ ] **Step 3: Implement** a private replay manifest generator that references raw bundles without copying comments into tracked files.
+- [ ] **Step 3: Implement** a replay manifest generator that references raw bundles without duplicating comments in the label rows.
 - [ ] **Step 4: Document** baseline, checklist-only, retrieval-only, and hybrid evaluation commands and metrics.
 - [ ] **Step 5: Re-run** replay tests and confirm they pass.
 
@@ -132,6 +136,6 @@
 - [ ] **Step 1: Run** `python3 -m unittest discover -s tests -p 'test_*.py' -v`.
 - [ ] **Step 2: Run** `python3 skills/gccwiki/scripts/validate.py`.
 - [ ] **Step 3: Run** exporter validation and analyzer/query smoke tests against the private corpus.
-- [ ] **Step 4: Inspect** `git diff --check`, `git status --short`, and confirm no `review-data/` content is tracked.
+- [ ] **Step 4: Inspect** `git diff --check`, `git status --short`, and confirm the complete `review-data/` snapshot is tracked without authentication material.
 - [ ] **Step 5: Run** `/home/wx/.codex-config/scripts/bootstrap.sh` because `gcc-skill` is shared across Codex accounts, then inspect `/home/wx/.codex-config` git status without reverting pre-existing user changes.
-- [ ] **Step 6: Commit** repository-facing changes with an English title and a detailed body covering behavior, rationale, corpus boundaries, and verification results. Do not push without explicit user approval.
+- [ ] **Step 6: Commit** tooling, guidance, and corpus changes with English titles and detailed bodies covering behavior, rationale, disclosure boundaries, and verification results. Do not push without explicit user approval for the corpus.

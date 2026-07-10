@@ -1,19 +1,27 @@
 # Gerrit Review Corpus
 
-This repository can build a private local corpus for `hgcc` and `hgcc-plugin`.
+This repository contains a versioned internal corpus for `hgcc` and
+`hgcc-plugin` and can refresh it from Gerrit.
 The observable scope is all published comments visible to the authenticated account.
 Deleted comments, other users' drafts, and inaccessible changes cannot be exported.
 
 ## Security Boundary
 
-Everything below `review-data/` is internal and must never be committed. Raw
-bundles can contain source excerpts, reviewer names, email addresses, usernames,
-Jira links, and discussion text. The directory is ignored by git and is not a
-source for repository-facing documentation without manual sanitization.
+Everything below `review-data/` is internal. Raw bundles can contain source
+excerpts, reviewer names, email addresses, usernames, Jira links, and discussion
+text. At the user's explicit direction, the plain-text corpus is versioned in
+this Git repository rather than ignored.
+
+This repository currently has a public GitHub remote. A local commit does not
+publish the data, but the corpus must never be pushed without explicit
+authorization for that specific push. Clones, mirrors, CI uploads, archives,
+and pull requests have the same disclosure risk as a direct push.
 
 Authentication comes from an existing Chrome login through OpenCLI or from the
-short-lived `GERRIT_COOKIE` environment variable. Cookies and authorization
-headers must never be written to logs, manifests, exceptions, or data files.
+short-lived `GERRIT_COOKIE` environment variable. The corpus must never contain
+authentication credentials. Cookies, authorization headers, HTTP passwords,
+and access or refresh tokens must never be written to logs, manifests,
+exceptions, or data files. Export validation rejects credential-shaped fields.
 
 ## Directory Layout
 
@@ -74,12 +82,24 @@ The manifest must identify every failed or missing change. A partial run is not
 complete merely because some bundles exist. Re-running in resume mode skips a
 bundle only when its stored `updated` value matches the current Gerrit listing.
 
-## Sanitized Outputs
+## Sanitized Guidance
 
-Repository-facing analysis may contain aggregate counts and paraphrased rules.
-It must not contain verbatim internal comments, identities, Jira URLs, browser
-cookies, or internal source excerpts. Historical review guidance remains a
-hypothesis until a reviewer verifies it against the current checkout.
+Narrative analysis and agent review findings contain aggregate counts,
+paraphrased rules, and Gerrit provenance rather than repeating private text or
+identities. The explicitly versioned raw corpus is the source-of-record
+exception. Historical review guidance remains a hypothesis until a reviewer
+verifies it against the current checkout.
+
+## Git Snapshot Policy
+
+- Commit `export-manifest.json`, all `raw/<project>/<change>.json` bundles, and
+  regenerated `derived/analysis.json`, `comments.jsonl`, `threads.jsonl`, and
+  `replay.jsonl` together.
+- Do not commit ad hoc query results, reconstructed patches, browser state, or
+  credentials.
+- Run export validation and analyzer/replay regeneration before staging data.
+- Review aggregate counts and credential scans before every corpus commit.
+- Do not push a corpus commit without a new explicit authorization.
 
 ## Commands
 

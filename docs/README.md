@@ -45,6 +45,10 @@ gcc-workflow-agents/
 │   ├── verify-pass.sh
 │   ├── verify-records.py
 │   └── verify-workflow-task.py
+├── review-data/
+│   ├── export-manifest.json
+│   ├── raw/
+│   └── derived/
 └── skills/
     ├── GCCWiki/
     ├── gcc-skill/
@@ -61,6 +65,7 @@ gcc-workflow-agents/
 | `gccwiki-architecture.md` | Knowledge-base structure and governance |
 | `gerrit-review-analysis.md` | Sanitized findings from the private review corpus |
 | `gerrit-review-evaluation.md` | Leakage-resistant historical replay protocol |
+| `gerrit-review-corpus.md` | Versioned corpus schema, refresh, and disclosure policy |
 | `upstream-checklist.md` | Checks before any human-approved upstream work |
 
 ## Quality Expectations

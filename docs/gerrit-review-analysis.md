@@ -151,5 +151,6 @@ name and opening brace at column one on separate lines. See the
   statements contradicted by current GCC source or authoritative docs.
 
 No reviewer identities, emails, Jira IDs, verbatim comments, or internal source
-excerpts appear in this document. Raw and normalized data remain ignored under
-`review-data/` and must not be committed.
+excerpts appear in this document. The complete raw and normalized source corpus
+is versioned separately under `review-data/` by explicit user direction; it is
+not copied into this narrative analysis or into agent findings.
