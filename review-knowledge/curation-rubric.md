@@ -54,13 +54,13 @@ rule.
 
 ## Experience Card Admission
 
-An active card must state the reviewer intent, desired quality, lesson, and
-rationale in its own words. It must also have a nonempty title, category,
-scope, confidence statement, and enforcement statement. Its `applicability`
-object must use the canonical `paths`, `languages`, `ir`, `keywords`, and
-`change_kinds` trigger arrays; exclusions belong in counterexamples and
-negative near misses rather than in an alternate applicability shape. It must
-include:
+An active, conflicted, or retired card retains the full canonical judgment. It
+must state the reviewer intent, desired quality, lesson, and rationale in its
+own words. It must also have a nonempty title, category, scope, confidence
+statement, and enforcement statement. Its `applicability` object must use
+nonempty canonical `paths`, `languages`, `ir`, `keywords`, and `change_kinds`
+trigger arrays; exclusions belong in counterexamples and negative near misses
+rather than in an alternate applicability shape. It must include:
 
 - at least one executable check string that states the procedure and expected
   result;
@@ -83,9 +83,25 @@ broaden a singleton merely because no second occurrence has been found.
 Use `draft` while a card is incomplete, `active` only after every acceptance
 field is supported, `conflicted` when current evidence supports incompatible
 guidance, and `retired` when the guidance no longer describes the current
-system. State conflicts rather than averaging them into vague advice. Every
-`related_ids` and `conflicts` reference must resolve even on conflicted or
-retired cards.
+system. Every status retains at least one source intent. A draft batch card may
+use exactly one of two shapes while curation is in progress: the complete set
+of canonical base fields with no judgment fields, or the entire canonical
+experience field set. An arbitrary partial set of judgment fields is invalid,
+and every field in a full draft must already have its exact canonical shape.
+Draft cards never belong in a complete snapshot.
+
+Conflicted and retired cards retain the same judgment, examples, checks,
+counterexamples, and verification fields as active cards. State conflicts
+rather than averaging them into vague advice: a conflicted card must cite at
+least one conflicting card. A retired card may have no conflict while retaining
+the traceable judgment that was invalidated. Every `related_ids` and
+`conflicts` reference must resolve in a complete snapshot.
+
+The deterministic Python validator is authoritative for disposition-specific
+empty intent reference arrays, duplicate record IDs, duplicate list references,
+and the requirement that a conflicted card name at least one conflict. The
+generation schema supplies the compatible response shape; passing that schema
+alone does not waive these semantic checks.
 
 Only disposition, experience kind, generality, and lifecycle status use the
 closed vocabularies defined by the design. Other required descriptive fields

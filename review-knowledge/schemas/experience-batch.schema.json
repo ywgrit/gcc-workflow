@@ -10,12 +10,12 @@
     "experiences": {
       "type": "array",
       "items": {
-        "oneOf": [
+        "anyOf": [
           {
-            "$ref": "#/$defs/activeExperience"
+            "$ref": "#/$defs/fullExperience"
           },
           {
-            "$ref": "#/$defs/inactiveExperience"
+            "$ref": "#/$defs/baseDraftExperience"
           }
         ]
       }
@@ -49,7 +49,6 @@
     },
     "idArray": {
       "type": "array",
-      "uniqueItems": true,
       "items": {
         "$ref": "#/$defs/nonEmptyString"
       }
@@ -57,14 +56,6 @@
     "nonEmptyIdArray": {
       "type": "array",
       "minItems": 1,
-      "uniqueItems": true,
-      "items": {
-        "$ref": "#/$defs/nonEmptyString"
-      }
-    },
-    "stringArray": {
-      "type": "array",
-      "uniqueItems": true,
       "items": {
         "$ref": "#/$defs/nonEmptyString"
       }
@@ -72,7 +63,6 @@
     "nonEmptyStringArray": {
       "type": "array",
       "minItems": 1,
-      "uniqueItems": true,
       "items": {
         "$ref": "#/$defs/nonEmptyString"
       }
@@ -89,19 +79,19 @@
       ],
       "properties": {
         "paths": {
-          "$ref": "#/$defs/stringArray"
+          "$ref": "#/$defs/nonEmptyStringArray"
         },
         "languages": {
-          "$ref": "#/$defs/stringArray"
+          "$ref": "#/$defs/nonEmptyStringArray"
         },
         "ir": {
-          "$ref": "#/$defs/stringArray"
+          "$ref": "#/$defs/nonEmptyStringArray"
         },
         "keywords": {
-          "$ref": "#/$defs/stringArray"
+          "$ref": "#/$defs/nonEmptyStringArray"
         },
         "change_kinds": {
-          "$ref": "#/$defs/stringArray"
+          "$ref": "#/$defs/nonEmptyStringArray"
         }
       }
     },
@@ -138,12 +128,27 @@
         },
         "last_verified": {
           "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
           "format": "date",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          "anyOf": [
+            {
+              "pattern": "^(?:000[1-9]|00[1-9][0-9]|0[1-9][0-9]{2}|[1-9][0-9]{3})-(?:01|03|05|07|08|10|12)-(?:0[1-9]|[12][0-9]|3[01])"
+            },
+            {
+              "pattern": "^(?:000[1-9]|00[1-9][0-9]|0[1-9][0-9]{2}|[1-9][0-9]{3})-(?:04|06|09|11)-(?:0[1-9]|[12][0-9]|30)"
+            },
+            {
+              "pattern": "^(?:000[1-9]|00[1-9][0-9]|0[1-9][0-9]{2}|[1-9][0-9]{3})-02-(?:0[1-9]|1[0-9]|2[0-8])"
+            },
+            {
+              "pattern": "^(?:[0-9]{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)-02-29"
+            }
+          ]
         }
       }
     },
-    "activeExperience": {
+    "fullExperience": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -217,7 +222,13 @@
           "$ref": "#/$defs/nonEmptyString"
         },
         "status": {
-          "const": "active"
+          "type": "string",
+          "enum": [
+            "draft",
+            "active",
+            "conflicted",
+            "retired"
+          ]
         },
         "taste_dimensions": {
           "$ref": "#/$defs/nonEmptyStringArray"
@@ -239,7 +250,7 @@
         }
       }
     },
-    "inactiveExperience": {
+    "baseDraftExperience": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -269,27 +280,6 @@
         "kind": {
           "$ref": "#/$defs/kind"
         },
-        "reviewer_intent": {
-          "$ref": "#/$defs/nonEmptyString"
-        },
-        "desired_quality": {
-          "$ref": "#/$defs/nonEmptyString"
-        },
-        "statement": {
-          "$ref": "#/$defs/nonEmptyString"
-        },
-        "rationale": {
-          "$ref": "#/$defs/nonEmptyString"
-        },
-        "applicability": {
-          "$ref": "#/$defs/applicability"
-        },
-        "checks": {
-          "$ref": "#/$defs/nonEmptyStringArray"
-        },
-        "counterexamples": {
-          "$ref": "#/$defs/nonEmptyStringArray"
-        },
         "generality": {
           "$ref": "#/$defs/generality"
         },
@@ -304,26 +294,13 @@
         },
         "status": {
           "type": "string",
-          "enum": [
-            "draft",
-            "conflicted",
-            "retired"
-          ]
-        },
-        "taste_dimensions": {
-          "$ref": "#/$defs/nonEmptyStringArray"
-        },
-        "examples": {
-          "$ref": "#/$defs/examples"
+          "const": "draft"
         },
         "source_intents": {
-          "$ref": "#/$defs/idArray"
+          "$ref": "#/$defs/nonEmptyIdArray"
         },
         "related_ids": {
           "$ref": "#/$defs/idArray"
-        },
-        "verification": {
-          "$ref": "#/$defs/verification"
         },
         "conflicts": {
           "$ref": "#/$defs/idArray"

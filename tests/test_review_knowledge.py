@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import datetime
 import json
+import math
 import re
 import unittest
 from copy import deepcopy
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from scripts.review_knowledge import (
     KnowledgeValidationError,
@@ -57,7 +58,7 @@ EXPERIENCE_BASE_FIELDS = {
     "conflicts",
 }
 
-ACTIVE_EXPERIENCE_FIELDS = EXPERIENCE_BASE_FIELDS | {
+CANONICAL_EXPERIENCE_FIELDS = EXPERIENCE_BASE_FIELDS | {
     "reviewer_intent",
     "desired_quality",
     "statement",
@@ -70,9 +71,37 @@ ACTIVE_EXPERIENCE_FIELDS = EXPERIENCE_BASE_FIELDS | {
     "verification",
 }
 
+CANONICAL_JUDGMENT_FIELDS = (
+    CANONICAL_EXPERIENCE_FIELDS - EXPERIENCE_BASE_FIELDS
+)
+
 
 class SchemaMismatch(AssertionError):
-    """Raised by the JSON Schema subset checker used in these tests."""
+    """A representative fixture violates a Task 1 JSON Schema."""
+
+
+def _is_json_number(value: object) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and (not isinstance(value, float) or math.isfinite(value))
+    )
+
+
+def _json_equal(first: object, second: object) -> bool:
+    if _is_json_number(first) or _is_json_number(second):
+        return _is_json_number(first) and _is_json_number(second) and first == second
+    if type(first) is not type(second):
+        return False
+    if isinstance(first, dict):
+        return set(first) == set(second) and all(
+            _json_equal(first[key], second[key]) for key in first
+        )
+    if isinstance(first, list):
+        return len(first) == len(second) and all(
+            _json_equal(left, right) for left, right in zip(first, second)
+        )
+    return first == second
 
 
 def _schema_type_matches(value: object, expected: str) -> bool:
@@ -83,9 +112,11 @@ def _schema_type_matches(value: object, expected: str) -> bool:
     if expected == "string":
         return isinstance(value, str)
     if expected == "integer":
-        return isinstance(value, int) and not isinstance(value, bool)
+        return _is_json_number(value) and (
+            isinstance(value, int) or value.is_integer()
+        )
     if expected == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
+        return _is_json_number(value)
     if expected == "boolean":
         return isinstance(value, bool)
     if expected == "null":
@@ -101,23 +132,23 @@ def _check_schema(value: object, schema: dict[str, Any], root: dict[str, Any]) -
             raise AssertionError(f"unsupported schema reference: {reference!r}")
         name = reference[len(prefix) :]
         _check_schema(value, root["$defs"][name], root)
-        return
 
-    if "oneOf" in schema:
+    if "anyOf" in schema:
         matches = 0
-        for alternative in schema["oneOf"]:
+        for alternative in schema["anyOf"]:
             try:
                 _check_schema(value, alternative, root)
             except SchemaMismatch:
                 continue
             matches += 1
-        if matches != 1:
-            raise SchemaMismatch(f"expected exactly one matching schema, got {matches}")
-        return
+        if matches == 0:
+            raise SchemaMismatch("expected at least one matching schema")
 
-    if "const" in schema and value != schema["const"]:
+    if "const" in schema and not _json_equal(value, schema["const"]):
         raise SchemaMismatch(f"expected {schema['const']!r}, got {value!r}")
-    if "enum" in schema and value not in schema["enum"]:
+    if "enum" in schema and not any(
+        _json_equal(value, choice) for choice in schema["enum"]
+    ):
         raise SchemaMismatch(f"{value!r} is not in {schema['enum']!r}")
 
     expected_type = schema.get("type")
@@ -148,12 +179,6 @@ def _check_schema(value: object, schema: dict[str, Any], root: dict[str, Any]) -
     if isinstance(value, list):
         if len(value) < schema.get("minItems", 0):
             raise SchemaMismatch("array has too few items")
-        if schema.get("uniqueItems"):
-            serialized = [
-                json.dumps(item, ensure_ascii=False, sort_keys=True) for item in value
-            ]
-            if len(serialized) != len(set(serialized)):
-                raise SchemaMismatch("array items are not unique")
         item_schema = schema.get("items")
         if item_schema is not None:
             for item in value:
@@ -162,20 +187,66 @@ def _check_schema(value: object, schema: dict[str, Any], root: dict[str, Any]) -
     if isinstance(value, str):
         if len(value) < schema.get("minLength", 0):
             raise SchemaMismatch("string is too short")
+        if "maxLength" in schema and len(value) > schema["maxLength"]:
+            raise SchemaMismatch("string is too long")
         pattern = schema.get("pattern")
         if pattern is not None and re.search(pattern, value) is None:
             raise SchemaMismatch(f"string does not match {pattern!r}")
-        if schema.get("format") == "date":
-            try:
-                parsed = datetime.date.fromisoformat(value)
-            except ValueError as error:
-                raise SchemaMismatch("string is not a real calendar date") from error
-            if parsed.isoformat() != value:
-                raise SchemaMismatch("date must use YYYY-MM-DD")
+        # Draft 2020-12 treats format as annotation unless a format-assertion
+        # vocabulary is explicitly enabled. These Task 1 schemas do not enable it.
 
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         if "minimum" in schema and value < schema["minimum"]:
             raise SchemaMismatch(f"number is less than {schema['minimum']!r}")
+
+
+def _schema_keywords(schema: dict[str, Any]) -> set[str]:
+    keywords = set(schema)
+    for name in ("properties", "$defs"):
+        for child in schema.get(name, {}).values():
+            keywords.update(_schema_keywords(child))
+    for name in ("items",):
+        child = schema.get(name)
+        if isinstance(child, dict):
+            keywords.update(_schema_keywords(child))
+    for name in ("anyOf", "oneOf"):
+        for child in schema.get(name, []):
+            keywords.update(_schema_keywords(child))
+    return keywords
+
+
+def _schema_nodes(
+    value: object, path: str = "$"
+) -> Iterator[tuple[str, dict[str, Any]]]:
+    if isinstance(value, dict):
+        yield path, value
+        for name, child in value.items():
+            yield from _schema_nodes(child, f"{path}/{name}")
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            yield from _schema_nodes(child, f"{path}/{index}")
+
+
+INTERPRETED_SCHEMA_KEYWORDS = {
+    "$defs",
+    "$ref",
+    "$schema",
+    "additionalProperties",
+    "anyOf",
+    "const",
+    "enum",
+    "format",
+    "items",
+    "maxLength",
+    "minItems",
+    "minLength",
+    "minimum",
+    "pattern",
+    "properties",
+    "required",
+    "title",
+    "type",
+}
 
 
 def _source_fields(
@@ -344,25 +415,44 @@ def active_experience(
     }
 
 
-def inactive_experience(
+def canonical_experience(
     experience_id: str,
     *,
-    status: str = "retired",
+    status: str,
+    source_intents: list[str] | None = None,
+    related_ids: list[str] | None = None,
+    conflicts: list[str] | None = None,
+) -> dict[str, object]:
+    experience = active_experience(
+        experience_id,
+        source_intents=source_intents,
+    )
+    experience["status"] = status
+    experience["related_ids"] = list(related_ids or [])
+    experience["conflicts"] = list(conflicts or [])
+    return experience
+
+
+def draft_experience(
+    experience_id: str = "HG-DRAFT-001",
+    *,
     source_intents: list[str] | None = None,
     related_ids: list[str] | None = None,
     conflicts: list[str] | None = None,
 ) -> dict[str, object]:
     return {
         "id": experience_id,
-        "title": "Historical experience awaiting or retaining disposition",
-        "category": "historical_context",
+        "title": "Experience judgment still under curation",
+        "category": "curation_pending",
         "kind": "heuristic",
         "generality": "subsystem",
         "scope": "The subsystem named by the source intent",
         "confidence": "limited",
         "enforcement": "advisory",
-        "status": status,
-        "source_intents": list(source_intents or []),
+        "status": "draft",
+        "source_intents": list(
+            source_intents or ["hgcc:314:root-ssa-003"]
+        ),
         "related_ids": list(related_ids or []),
         "conflicts": list(conflicts or []),
     }
@@ -384,6 +474,21 @@ class KnowledgeSchemaTests(unittest.TestCase):
         with self.assertRaises(SchemaMismatch):
             _check_schema(value, schema, schema)
 
+    def assert_matches_exactly_one_item_branch(
+        self, schema_name: str, value: object
+    ) -> None:
+        schema = self.load_schema(schema_name)
+        batch_property = next(iter(schema["properties"].values()))
+        alternatives = batch_property["items"]["anyOf"]
+        matches = 0
+        for alternative in alternatives:
+            try:
+                _check_schema(value, alternative, schema)
+            except SchemaMismatch:
+                continue
+            matches += 1
+        self.assertEqual(1, matches)
+
     def assert_rejected_by_both(
         self,
         schema_name: str,
@@ -399,6 +504,142 @@ class KnowledgeSchemaTests(unittest.TestCase):
         else:
             with self.assertRaisesRegex(KnowledgeValidationError, error_pattern):
                 validator(batch)
+
+    def test_schemas_avoid_unsupported_structured_output_keywords(self) -> None:
+        for name in (
+            "intent-batch.schema.json",
+            "experience-batch.schema.json",
+        ):
+            schema = self.load_schema(name)
+            keywords = _schema_keywords(schema)
+            with self.subTest(schema=name):
+                self.assertIn("anyOf", keywords)
+                self.assertNotIn("oneOf", keywords)
+                self.assertNotIn("uniqueItems", keywords)
+
+    def test_structured_output_consts_avoid_container_values(self) -> None:
+        scalar_string_consts: set[str] = set()
+        container_consts: list[tuple[str, str, object]] = []
+        for name in (
+            "intent-batch.schema.json",
+            "experience-batch.schema.json",
+        ):
+            schema = self.load_schema(name)
+            for path, node in _schema_nodes(schema):
+                if "const" not in node:
+                    continue
+                value = node["const"]
+                if isinstance(value, (list, dict)):
+                    container_consts.append((name, path, value))
+                    continue
+                if isinstance(value, str):
+                    with self.subTest(schema=name, path=path):
+                        self.assertEqual("string", node.get("type"))
+                    scalar_string_consts.add(value)
+
+        self.assertEqual(
+            {
+                "mapped",
+                "unresolvable_context",
+                "ambiguous_pending_context",
+                "draft",
+            },
+            scalar_string_consts,
+        )
+        self.assertEqual([], container_consts)
+
+    def test_record_anyof_branches_are_disjoint_for_each_valid_shape(self) -> None:
+        full_draft = canonical_experience("HG-DRAFT-FULL-001", status="draft")
+        fixtures = (
+            ("intent-batch.schema.json", mapped_intent()),
+            ("intent-batch.schema.json", unresolvable_intent()),
+            ("intent-batch.schema.json", pending_intent()),
+            ("experience-batch.schema.json", draft_experience()),
+            ("experience-batch.schema.json", full_draft),
+            ("experience-batch.schema.json", active_experience()),
+        )
+        for schema_name, value in fixtures:
+            with self.subTest(schema=schema_name, value=value):
+                self.assert_matches_exactly_one_item_branch(schema_name, value)
+
+    def test_schema_interpreter_inventory_exactly_matches_emitted_keywords(
+        self,
+    ) -> None:
+        schemas = [
+            self.load_schema(name)
+            for name in (
+                "intent-batch.schema.json",
+                "experience-batch.schema.json",
+            )
+        ]
+        emitted = set().union(*(_schema_keywords(schema) for schema in schemas))
+        self.assertEqual(INTERPRETED_SCHEMA_KEYWORDS, emitted)
+
+    def test_every_response_object_declares_all_properties_required_and_closed(
+        self,
+    ) -> None:
+        for name in (
+            "intent-batch.schema.json",
+            "experience-batch.schema.json",
+        ):
+            schema = self.load_schema(name)
+            for path, node in _schema_nodes(schema):
+                if "properties" in node:
+                    with self.subTest(schema=name, path=path, rule="required"):
+                        self.assertEqual(
+                            set(node["properties"]),
+                            set(node.get("required", [])),
+                        )
+                if node.get("type") == "object":
+                    with self.subTest(
+                        schema=name,
+                        path=path,
+                        rule="additionalProperties",
+                    ):
+                        self.assertIs(node.get("additionalProperties"), False)
+
+    def test_every_const_schema_declares_its_explicit_json_type(self) -> None:
+        const_types = (
+            (str, "string"),
+            (list, "array"),
+            (dict, "object"),
+            (bool, "boolean"),
+            (type(None), "null"),
+            (int, "integer"),
+            (float, "number"),
+        )
+        for name in (
+            "intent-batch.schema.json",
+            "experience-batch.schema.json",
+        ):
+            schema = self.load_schema(name)
+            for path, node in _schema_nodes(schema):
+                if "const" not in node:
+                    continue
+                expected_type = next(
+                    json_type
+                    for python_type, json_type in const_types
+                    if isinstance(node["const"], python_type)
+                )
+                with self.subTest(schema=name, path=path):
+                    self.assertEqual(expected_type, node.get("type"))
+
+    def test_schema_interpreter_uses_standard_anyof_semantics(self) -> None:
+        overlapping = {
+            "anyOf": [
+                {"type": "integer"},
+                {"type": "number"},
+            ]
+        }
+        _check_schema(314, overlapping, overlapping)
+        with self.assertRaises(SchemaMismatch):
+            _check_schema("314", overlapping, overlapping)
+
+    def test_schema_interpreter_enforces_max_length(self) -> None:
+        bounded = {"type": "string", "minLength": 10, "maxLength": 10}
+        _check_schema("2026-07-10", bounded, bounded)
+        with self.assertRaises(SchemaMismatch):
+            _check_schema("2026-07-10Z", bounded, bounded)
 
     def test_valid_mapped_intent_uses_the_exact_canonical_contract(self) -> None:
         intent = mapped_intent()
@@ -432,7 +673,7 @@ class KnowledgeSchemaTests(unittest.TestCase):
         experience = active_experience()
         batch = {"experiences": [experience]}
 
-        self.assertEqual(ACTIVE_EXPERIENCE_FIELDS, set(experience))
+        self.assertEqual(CANONICAL_EXPERIENCE_FIELDS, set(experience))
         self.assertEqual(1, len(experience["source_intents"]))
         self.assert_schema_accepts("experience-batch.schema.json", batch)
         self.assertIsNone(validate_experience_batch(batch))
@@ -496,11 +737,18 @@ class KnowledgeSchemaTests(unittest.TestCase):
 
         for status in ("draft", "active", "conflicted", "retired"):
             with self.subTest(status=status):
-                experience = (
-                    active_experience()
-                    if status == "active"
-                    else inactive_experience("HG-STATE-001", status=status)
-                )
+                if status == "draft":
+                    experience = draft_experience("HG-STATE-001")
+                elif status == "conflicted":
+                    experience = canonical_experience(
+                        "HG-STATE-001",
+                        status=status,
+                        conflicts=["HG-OTHER-001"],
+                    )
+                else:
+                    experience = canonical_experience(
+                        "HG-STATE-001", status=status
+                    )
                 batch = {"experiences": [experience]}
                 self.assert_schema_accepts("experience-batch.schema.json", batch)
                 self.assertIsNone(validate_experience_batch(batch))
@@ -589,22 +837,51 @@ class KnowledgeSchemaTests(unittest.TestCase):
                         "intent-batch.schema.json", batch, validate_intent_batch
                     )
 
-    def test_disposition_specific_mapping_cardinality_is_enforced(self) -> None:
+    def test_mapped_intent_requires_at_least_one_experience(self) -> None:
         mapped = mapped_intent()
         mapped["experience_ids"] = []
-        permanent = unresolvable_intent()
-        permanent["experience_ids"] = ["HG-SSA-003"]
-        pending = pending_intent()
-        pending["experience_ids"] = ["HG-SSA-003"]
+        self.assert_rejected_by_both(
+            "intent-batch.schema.json",
+            {"intents": [mapped]},
+            validate_intent_batch,
+            error_pattern=str(mapped["intent_id"]),
+        )
 
-        for intent in (mapped, permanent, pending):
-            with self.subTest(disposition=intent["disposition"]):
-                self.assert_rejected_by_both(
-                    "intent-batch.schema.json",
-                    {"intents": [intent]},
-                    validate_intent_batch,
-                    error_pattern=str(intent["intent_id"]),
-                )
+    def test_python_enforces_unresolved_reference_emptiness_beyond_schema_shape(
+        self,
+    ) -> None:
+        mutations = (
+            (
+                "experience_ids",
+                "HG-SSA-003",
+                "cannot map to experience cards",
+            ),
+            (
+                "conflicting_intent_ids",
+                "hgcc:314:root-ssa-003",
+                "cannot assert semantic conflicts",
+            ),
+        )
+        for factory in (unresolvable_intent, pending_intent):
+            for field, reference, reason in mutations:
+                intent = factory()
+                intent[field] = [reference]
+                batch = {"intents": [intent]}
+                with self.subTest(
+                    disposition=intent["disposition"], field=field
+                ):
+                    self.assert_schema_accepts(
+                        "intent-batch.schema.json", batch
+                    )
+                    self.assert_matches_exactly_one_item_branch(
+                        "intent-batch.schema.json", intent
+                    )
+                    with self.assertRaises(KnowledgeValidationError) as caught:
+                        validate_intent_batch(batch)
+                    diagnostic = str(caught.exception)
+                    self.assertIn(str(intent["intent_id"]), diagnostic)
+                    self.assertIn("JSONL line 1", diagnostic)
+                    self.assertIn(reason, diagnostic)
 
     def test_unresolved_dispositions_forbid_invented_semantics(self) -> None:
         permanent = unresolvable_intent()
@@ -670,21 +947,27 @@ class KnowledgeSchemaTests(unittest.TestCase):
                     validate_intent_batch,
                 )
 
-    def test_every_active_experience_field_is_required(self) -> None:
-        for field in sorted(ACTIVE_EXPERIENCE_FIELDS):
-            experience = active_experience()
-            del experience[field]
-            batch = {"experiences": [experience]}
-            with self.subTest(field=field):
-                self.assert_rejected_by_both(
-                    "experience-batch.schema.json",
-                    batch,
-                    validate_experience_batch,
+    def test_every_canonical_field_is_required_for_full_lifecycle_cards(self) -> None:
+        for status in ("active", "conflicted", "retired"):
+            conflicts = ["HG-OTHER-001"] if status == "conflicted" else []
+            for field in sorted(CANONICAL_EXPERIENCE_FIELDS):
+                experience = canonical_experience(
+                    "HG-LIFECYCLE-001",
+                    status=status,
+                    conflicts=conflicts,
                 )
+                del experience[field]
+                batch = {"experiences": [experience]}
+                with self.subTest(status=status, field=field):
+                    self.assert_rejected_by_both(
+                        "experience-batch.schema.json",
+                        batch,
+                        validate_experience_batch,
+                    )
 
-    def test_inactive_cards_require_the_canonical_base_fields(self) -> None:
+    def test_draft_cards_require_the_canonical_base_fields(self) -> None:
         for field in sorted(EXPERIENCE_BASE_FIELDS):
-            experience = inactive_experience("HG-DRAFT-001", status="draft")
+            experience = draft_experience()
             del experience[field]
             batch = {"experiences": [experience]}
             with self.subTest(field=field):
@@ -694,8 +977,166 @@ class KnowledgeSchemaTests(unittest.TestCase):
                     validate_experience_batch,
                 )
 
-    def test_active_acceptance_collections_must_be_nonempty(self) -> None:
+    def test_draft_batch_cards_accept_exact_base_or_full_shapes(self) -> None:
+        base = draft_experience()
+        full = canonical_experience("HG-DRAFT-FULL-001", status="draft")
+
+        for experience in (base, full):
+            with self.subTest(fields=sorted(experience)):
+                batch = {"experiences": [experience]}
+                self.assert_schema_accepts(
+                    "experience-batch.schema.json", batch
+                )
+                self.assertIsNone(validate_experience_batch(batch))
+
+        self.assertEqual(EXPERIENCE_BASE_FIELDS, set(base))
+        self.assertEqual(
+            CANONICAL_JUDGMENT_FIELDS,
+            set(full) - EXPERIENCE_BASE_FIELDS,
+        )
+
+    def test_draft_batch_cards_reject_every_partial_judgment_shape(self) -> None:
+        full = canonical_experience("HG-DRAFT-FULL-001", status="draft")
+        for field in sorted(CANONICAL_JUDGMENT_FIELDS):
+            one_field = draft_experience()
+            one_field[field] = deepcopy(full[field])
+            missing_one = deepcopy(full)
+            del missing_one[field]
+
+            for shape, experience in (
+                ("one-judgment-field", one_field),
+                ("one-judgment-field-missing", missing_one),
+            ):
+                with self.subTest(shape=shape, field=field):
+                    self.assert_rejected_by_both(
+                        "experience-batch.schema.json",
+                        {"experiences": [experience]},
+                        validate_experience_batch,
+                    )
+
+    def test_full_draft_validates_every_canonical_judgment_field(self) -> None:
+        invalid_mutations = (
+            ("reviewer_intent", lambda card: card.update(reviewer_intent="   ")),
+            ("desired_quality", lambda card: card.update(desired_quality="   ")),
+            ("statement", lambda card: card.update(statement="   ")),
+            ("rationale", lambda card: card.update(rationale="   ")),
+            (
+                "applicability",
+                lambda card: card.update(
+                    applicability={
+                        "paths": [],
+                        "languages": ["c++"],
+                        "ir": ["gimple"],
+                        "keywords": ["SSA_NAME"],
+                        "change_kinds": ["implementation"],
+                    }
+                ),
+            ),
+            ("checks", lambda card: card.update(checks=[])),
+            ("counterexamples", lambda card: card.update(counterexamples=[])),
+            (
+                "taste_dimensions",
+                lambda card: card.update(taste_dimensions=[]),
+            ),
+            (
+                "examples",
+                lambda card: card.update(
+                    examples={
+                        "positive": [],
+                        "negative_near_miss": ["Near miss."],
+                    }
+                ),
+            ),
+            (
+                "verification",
+                lambda card: card.update(
+                    verification={
+                        "current_source": [],
+                        "authoritative_sources": ["gccint"],
+                        "last_verified": "2026-07-10",
+                    }
+                ),
+            ),
+        )
+        self.assertEqual(
+            CANONICAL_JUDGMENT_FIELDS,
+            {field for field, _ in invalid_mutations},
+        )
+        for field, mutate in invalid_mutations:
+            invalid = canonical_experience(
+                "HG-DRAFT-FULL-INVALID-001", status="draft"
+            )
+            mutate(invalid)
+            with self.subTest(field=field):
+                self.assert_rejected_by_both(
+                    "experience-batch.schema.json",
+                    {"experiences": [invalid]},
+                    validate_experience_batch,
+                )
+
+    def test_every_lifecycle_status_requires_source_provenance(self) -> None:
+        cards = (
+            draft_experience(),
+            canonical_experience("HG-ACTIVE-001", status="active"),
+            canonical_experience(
+                "HG-CONFLICTED-001",
+                status="conflicted",
+                conflicts=["HG-OTHER-001"],
+            ),
+            canonical_experience("HG-RETIRED-001", status="retired"),
+        )
+        for experience in cards:
+            experience["source_intents"] = []
+            with self.subTest(status=experience["status"]):
+                self.assert_rejected_by_both(
+                    "experience-batch.schema.json",
+                    {"experiences": [experience]},
+                    validate_experience_batch,
+                )
+
+    def test_python_requires_conflicted_references_beyond_schema_shape(self) -> None:
+        conflicted = canonical_experience(
+            "HG-CONFLICTED-001", status="conflicted"
+        )
+        conflicted_batch = {"experiences": [conflicted]}
+        self.assert_schema_accepts(
+            "experience-batch.schema.json", conflicted_batch
+        )
+        with self.assertRaises(KnowledgeValidationError) as caught:
+            validate_experience_batch(conflicted_batch)
+        self.assertIn("HG-CONFLICTED-001", str(caught.exception))
+        self.assertIn("JSONL line 1", str(caught.exception))
+        self.assertIn("conflicts", str(caught.exception))
+
+        retired = canonical_experience("HG-RETIRED-001", status="retired")
+        batch = {"experiences": [retired]}
+        self.assertEqual([], retired["conflicts"])
+        self.assertEqual(CANONICAL_EXPERIENCE_FIELDS, set(retired))
+        self.assert_schema_accepts("experience-batch.schema.json", batch)
+        self.assertIsNone(validate_experience_batch(batch))
+
+    def test_full_card_actionability_and_provenance_must_be_nonempty(self) -> None:
         mutations = (
+            (
+                "applicability.paths",
+                lambda card: card["applicability"]["paths"].clear(),
+            ),
+            (
+                "applicability.languages",
+                lambda card: card["applicability"]["languages"].clear(),
+            ),
+            (
+                "applicability.ir",
+                lambda card: card["applicability"]["ir"].clear(),
+            ),
+            (
+                "applicability.keywords",
+                lambda card: card["applicability"]["keywords"].clear(),
+            ),
+            (
+                "applicability.change_kinds",
+                lambda card: card["applicability"]["change_kinds"].clear(),
+            ),
             ("checks", lambda card: card["checks"].clear()),
             ("counterexamples", lambda card: card["counterexamples"].clear()),
             ("taste_dimensions", lambda card: card["taste_dimensions"].clear()),
@@ -719,16 +1160,22 @@ class KnowledgeSchemaTests(unittest.TestCase):
                 ].clear(),
             ),
         )
-        for name, mutate in mutations:
-            experience = active_experience()
-            mutate(experience)
-            batch = {"experiences": [experience]}
-            with self.subTest(field=name):
-                self.assert_rejected_by_both(
-                    "experience-batch.schema.json",
-                    batch,
-                    validate_experience_batch,
+        for status in ("active", "conflicted", "retired"):
+            conflicts = ["HG-OTHER-001"] if status == "conflicted" else []
+            for name, mutate in mutations:
+                experience = canonical_experience(
+                    "HG-LIFECYCLE-001",
+                    status=status,
+                    conflicts=conflicts,
                 )
+                mutate(experience)
+                batch = {"experiences": [experience]}
+                with self.subTest(status=status, field=name):
+                    self.assert_rejected_by_both(
+                        "experience-batch.schema.json",
+                        batch,
+                        validate_experience_batch,
+                    )
 
     def test_canonical_nested_experience_shapes_are_strict(self) -> None:
         invalid: list[tuple[str, dict[str, object]]] = []
@@ -832,6 +1279,10 @@ class KnowledgeSchemaTests(unittest.TestCase):
         experience_fields = (
             "title",
             "category",
+            "reviewer_intent",
+            "desired_quality",
+            "statement",
+            "rationale",
             "scope",
             "confidence",
             "enforcement",
@@ -852,11 +1303,21 @@ class KnowledgeSchemaTests(unittest.TestCase):
         self.assert_schema_accepts("intent-batch.schema.json", batch)
         self.assertIsNone(validate_intent_batch(batch))
 
+        integral_float = mapped_intent(change_number=314.0)
+        integral_float_batch = {"intents": [integral_float]}
+        self.assert_schema_accepts(
+            "intent-batch.schema.json", integral_float_batch
+        )
+        self.assertIsNone(validate_intent_batch(integral_float_batch))
+
         for field, value in (
             ("change_number", 0),
             ("patch_set", 0),
             ("line", 0),
             ("change_number", True),
+            ("change_number", 314.5),
+            ("change_number", float("inf")),
+            ("change_number", float("nan")),
         ):
             intent = mapped_intent()
             intent[field] = value
@@ -870,28 +1331,32 @@ class KnowledgeSchemaTests(unittest.TestCase):
     def test_duplicate_ids_are_rejected_with_id_and_jsonl_line(self) -> None:
         duplicate_intent = mapped_intent()
         duplicate_intent["root_id"] = "a-different-source-with-the-same-id"
+        intent_batch = {"intents": [mapped_intent(), duplicate_intent]}
+        self.assert_schema_accepts("intent-batch.schema.json", intent_batch)
         with self.assertRaises(KnowledgeValidationError) as caught:
-            validate_intent_batch(
-                {"intents": [mapped_intent(), duplicate_intent]}
-            )
+            validate_intent_batch(intent_batch)
         self.assertIn("hgcc:314:root-ssa-003", str(caught.exception))
         self.assertIn("JSONL line 2", str(caught.exception))
+        self.assertIn("JSONL line 1", str(caught.exception))
 
         duplicate_experience = active_experience()
         duplicate_experience["statement"] = (
             "A different statement attached to the same card ID."
         )
+        experience_batch = {
+            "experiences": [
+                active_experience(),
+                duplicate_experience,
+            ]
+        }
+        self.assert_schema_accepts(
+            "experience-batch.schema.json", experience_batch
+        )
         with self.assertRaises(KnowledgeValidationError) as caught:
-            validate_experience_batch(
-                {
-                    "experiences": [
-                        active_experience(),
-                        duplicate_experience,
-                    ]
-                }
-            )
+            validate_experience_batch(experience_batch)
         self.assertIn("HG-SSA-003", str(caught.exception))
         self.assertIn("JSONL line 2", str(caught.exception))
+        self.assertIn("JSONL line 1", str(caught.exception))
 
     def test_missing_intent_id_error_names_the_jsonl_line(self) -> None:
         intent = mapped_intent()
@@ -912,6 +1377,31 @@ class KnowledgeSchemaTests(unittest.TestCase):
             KnowledgeValidationError, "hgcc:314:root-ssa-003"
         ):
             validate_snapshot([mapped_intent()], [experience])
+
+    def test_complete_snapshot_rejects_every_draft_card(self) -> None:
+        intent_id = "hgcc:314:root-ssa-003"
+        mirrored_intent = mapped_intent(
+            intent_id, ["HG-DRAFT-MIRRORED-001"]
+        )
+        mirrored_draft = draft_experience(
+            "HG-DRAFT-MIRRORED-001", source_intents=[intent_id]
+        )
+        with self.assertRaisesRegex(
+            KnowledgeValidationError, "draft.*complete snapshot"
+        ):
+            validate_snapshot([mirrored_intent], [mirrored_draft])
+
+        active = active_experience(source_intents=[intent_id])
+        unreferenced_draft = draft_experience(
+            "HG-DRAFT-UNREFERENCED-001", source_intents=[intent_id]
+        )
+        with self.assertRaisesRegex(
+            KnowledgeValidationError, "draft.*complete snapshot"
+        ):
+            validate_snapshot(
+                [mapped_intent(intent_id, ["HG-SSA-003"])],
+                [active, unreferenced_draft],
+            )
 
     def test_experience_requires_existing_mirrored_source_intent(self) -> None:
         experience = active_experience()
@@ -959,63 +1449,179 @@ class KnowledgeSchemaTests(unittest.TestCase):
         active = active_experience()
         active["related_ids"] = ["HG-OLD-001"]
         active["conflicts"] = ["HG-OLD-001"]
-        retired = inactive_experience(
+        retired = canonical_experience(
             "HG-OLD-001",
             status="retired",
+            source_intents=["hgcc:314:root-ssa-003"],
             related_ids=["HG-SSA-003"],
             conflicts=["HG-SSA-003"],
         )
 
-        self.assertIsNone(validate_snapshot([mapped_intent()], [active, retired]))
+        intent = mapped_intent(
+            experience_ids=["HG-SSA-003", "HG-OLD-001"]
+        )
+        self.assertIsNone(validate_snapshot([intent], [active, retired]))
 
         retired["conflicts"] = ["HG-MISSING-001"]
         with self.assertRaises(KnowledgeValidationError) as caught:
-            validate_snapshot([mapped_intent()], [active, retired])
+            validate_snapshot([intent], [active, retired])
         self.assertIn("HG-OLD-001", str(caught.exception))
         self.assertIn("HG-MISSING-001", str(caught.exception))
 
-    def test_duplicate_and_missing_references_are_actionable(self) -> None:
+    def test_snapshot_resolves_conflicted_card_conflicts(self) -> None:
+        intent_id = "hgcc:314:root-ssa-003"
+        intent = mapped_intent(
+            intent_id, ["HG-CONFLICTED-001", "HG-OTHER-001"]
+        )
+        conflicted = canonical_experience(
+            "HG-CONFLICTED-001",
+            status="conflicted",
+            source_intents=[intent_id],
+            conflicts=["HG-OTHER-001"],
+        )
+        other = active_experience(
+            "HG-OTHER-001", source_intents=[intent_id]
+        )
+
+        self.assertIsNone(validate_snapshot([intent], [conflicted, other]))
+
+        conflicted["conflicts"] = ["HG-MISSING-001"]
+        with self.assertRaisesRegex(
+            KnowledgeValidationError, "HG-MISSING-001"
+        ):
+            validate_snapshot([intent], [conflicted, other])
+
+    def test_python_uniqueness_errors_name_duplicate_references_and_lines(
+        self,
+    ) -> None:
+        duplicate_intent_id = "hgcc:315:root-ssa-004"
         intent = mapped_intent()
         intent["conflicting_intent_ids"] = [
-            "hgcc:315:root-ssa-004",
-            "hgcc:315:root-ssa-004",
+            duplicate_intent_id,
+            duplicate_intent_id,
         ]
-        with self.assertRaisesRegex(
-            KnowledgeValidationError, "hgcc:314:root-ssa-003"
-        ):
-            validate_intent_batch({"intents": [intent]})
+        intent_batch = {"intents": [intent]}
+        self.assert_schema_accepts("intent-batch.schema.json", intent_batch)
+        with self.assertRaises(KnowledgeValidationError) as caught:
+            validate_intent_batch(intent_batch)
+        self.assertIn("hgcc:314:root-ssa-003", str(caught.exception))
+        self.assertIn(duplicate_intent_id, str(caught.exception))
+        self.assertIn("JSONL line 1", str(caught.exception))
 
+        duplicate_experience_id = "HG-OTHER-001"
         experience = active_experience()
-        experience["related_ids"] = ["HG-OTHER-001", "HG-OTHER-001"]
-        with self.assertRaisesRegex(KnowledgeValidationError, "HG-SSA-003"):
-            validate_experience_batch({"experiences": [experience]})
+        experience["related_ids"] = [
+            duplicate_experience_id,
+            duplicate_experience_id,
+        ]
+        experience_batch = {"experiences": [experience]}
+        self.assert_schema_accepts(
+            "experience-batch.schema.json", experience_batch
+        )
+        with self.assertRaises(KnowledgeValidationError) as caught:
+            validate_experience_batch(experience_batch)
+        self.assertIn("HG-SSA-003", str(caught.exception))
+        self.assertIn(duplicate_experience_id, str(caught.exception))
+        self.assertIn("JSONL line 1", str(caught.exception))
 
-    def test_schema_and_python_agree_on_real_calendar_dates(self) -> None:
-        leap_day = active_experience()
-        leap_day["verification"]["last_verified"] = "2024-02-29"
-        valid_batch = {"experiences": [leap_day]}
-        self.assert_schema_accepts("experience-batch.schema.json", valid_batch)
-        self.assertIsNone(validate_experience_batch(valid_batch))
+    def test_date_schema_uses_length_bounds_and_start_anchored_patterns(
+        self,
+    ) -> None:
+        schema = self.load_schema("experience-batch.schema.json")
+        date_schema = schema["$defs"]["verification"]["properties"][
+            "last_verified"
+        ]
 
-        for bad_date in ("2026-02-30", "2026-7-10"):
+        self.assertEqual(10, date_schema.get("minLength"))
+        self.assertEqual(10, date_schema.get("maxLength"))
+        self.assertEqual(4, len(date_schema["anyOf"]))
+        for branch in date_schema["anyOf"]:
+            pattern = branch["pattern"]
+            with self.subTest(pattern=pattern):
+                self.assertTrue(pattern.startswith("^"))
+                self.assertNotIn("(?!", pattern)
+                self.assertNotIn("$", pattern)
+
+    def test_schema_patterns_exhaustively_agree_with_python_gregorian_calendar(
+        self,
+    ) -> None:
+        schema = self.load_schema("experience-batch.schema.json")
+        date_schema = schema["$defs"]["verification"]["properties"][
+            "last_verified"
+        ]
+        patterns = [
+            re.compile(branch["pattern"]) for branch in date_schema["anyOf"]
+        ]
+        minimum_length = date_schema.get("minLength", 0)
+        maximum_length = date_schema.get("maxLength", math.inf)
+
+        for year in range(0, 10_000):
+            for month in range(1, 13):
+                for day in range(1, 32):
+                    value = f"{year:04d}-{month:02d}-{day:02d}"
+                    schema_accepts = (
+                        minimum_length <= len(value) <= maximum_length
+                        and any(pattern.search(value) for pattern in patterns)
+                    )
+                    try:
+                        datetime.date(year, month, day)
+                    except ValueError:
+                        python_accepts = False
+                    else:
+                        python_accepts = True
+                    if schema_accepts != python_accepts:
+                        self.fail(
+                            f"schema/Python Gregorian mismatch for {value}: "
+                            f"schema={schema_accepts}, Python={python_accepts}"
+                        )
+
+    def test_schema_and_python_agree_on_representative_calendar_dates(self) -> None:
+        for valid_date in (
+            "0001-01-01",
+            "2023-02-28",
+            "2024-02-29",
+            "2000-02-29",
+            "9999-12-31",
+        ):
             experience = active_experience()
-            experience["verification"]["last_verified"] = bad_date
+            experience["verification"]["last_verified"] = valid_date
             batch = {"experiences": [experience]}
-            with self.subTest(date=bad_date):
+            with self.subTest(valid_date=valid_date):
+                self.assert_schema_accepts(
+                    "experience-batch.schema.json", batch
+                )
+                self.assertIsNone(validate_experience_batch(batch))
+
+        for invalid_date in (
+            "0000-01-01",
+            "2023-02-29",
+            "1900-02-29",
+            "2100-02-29",
+            "2024-02-30",
+            "2026-04-31",
+            "2026-7-10",
+            "10000-01-01",
+            "2024-02-29\n",
+            "2024-02-29Z",
+            "2024-02-29suffix",
+        ):
+            experience = active_experience()
+            experience["verification"]["last_verified"] = invalid_date
+            batch = {"experiences": [experience]}
+            with self.subTest(invalid_date=invalid_date):
                 self.assert_rejected_by_both(
                     "experience-batch.schema.json",
                     batch,
                     validate_experience_batch,
                 )
 
-    def test_schema_date_format_assertion_rejects_impossible_date(self) -> None:
-        schema = self.load_schema("experience-batch.schema.json")
-        date_schema = schema["$defs"]["verification"]["properties"][
-            "last_verified"
-        ]
-
-        with self.assertRaises(SchemaMismatch):
-            _check_schema("2026-02-30", date_schema, schema)
+    def test_schema_format_is_annotation_only(self) -> None:
+        annotation_only_schema = {"type": "string", "format": "date"}
+        _check_schema(
+            "not-a-calendar-date",
+            annotation_only_schema,
+            annotation_only_schema,
+        )
 
     def test_top_level_and_record_fields_are_exact(self) -> None:
         intent_batch = {"intents": [mapped_intent()], "notes": "not canonical"}

@@ -10,7 +10,7 @@
     "intents": {
       "type": "array",
       "items": {
-        "oneOf": [
+        "anyOf": [
           {
             "$ref": "#/$defs/mappedIntent"
           },
@@ -42,7 +42,7 @@
       "minimum": 1
     },
     "nullableNonEmptyString": {
-      "oneOf": [
+      "anyOf": [
         {
           "$ref": "#/$defs/nonEmptyString"
         },
@@ -53,7 +53,6 @@
     },
     "idArray": {
       "type": "array",
-      "uniqueItems": true,
       "items": {
         "$ref": "#/$defs/nonEmptyString"
       }
@@ -61,7 +60,6 @@
     "nonEmptyIdArray": {
       "type": "array",
       "minItems": 1,
-      "uniqueItems": true,
       "items": {
         "$ref": "#/$defs/nonEmptyString"
       }
@@ -144,6 +142,7 @@
           "$ref": "#/$defs/nullableNonEmptyString"
         },
         "disposition": {
+          "type": "string",
           "const": "mapped"
         },
         "experience_ids": {
@@ -205,13 +204,14 @@
           "$ref": "#/$defs/nonEmptyString"
         },
         "disposition": {
+          "type": "string",
           "const": "unresolvable_context"
         },
         "experience_ids": {
-          "const": []
+          "$ref": "#/$defs/idArray"
         },
         "conflicting_intent_ids": {
-          "const": []
+          "$ref": "#/$defs/idArray"
         },
         "unresolvable_evidence": {
           "$ref": "#/$defs/unresolvableEvidence"
@@ -268,13 +268,14 @@
           "$ref": "#/$defs/nonEmptyString"
         },
         "disposition": {
+          "type": "string",
           "const": "ambiguous_pending_context"
         },
         "experience_ids": {
-          "const": []
+          "$ref": "#/$defs/idArray"
         },
         "conflicting_intent_ids": {
-          "const": []
+          "$ref": "#/$defs/idArray"
         }
       }
     },
@@ -293,7 +294,6 @@
         "attempts": {
           "type": "array",
           "minItems": 1,
-          "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/nonEmptyString"
           }

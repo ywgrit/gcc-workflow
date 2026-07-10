@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import datetime
+import math
 from typing import Any
 
 
@@ -74,7 +75,7 @@ _EXPERIENCE_BASE_FIELDS = frozenset(
         "conflicts",
     }
 )
-_ACTIVE_EXPERIENCE_FIELDS = frozenset(
+_CANONICAL_JUDGMENT_FIELDS = frozenset(
     {
         "reviewer_intent",
         "desired_quality",
@@ -88,7 +89,7 @@ _ACTIVE_EXPERIENCE_FIELDS = frozenset(
         "verification",
     }
 )
-_ALL_EXPERIENCE_FIELDS = _EXPERIENCE_BASE_FIELDS | _ACTIVE_EXPERIENCE_FIELDS
+_ALL_EXPERIENCE_FIELDS = _EXPERIENCE_BASE_FIELDS | _CANONICAL_JUDGMENT_FIELDS
 
 _APPLICABILITY_FIELDS = frozenset(
     {"paths", "languages", "ir", "keywords", "change_kinds"}
@@ -170,15 +171,26 @@ def _require_enum(
     return value
 
 
-def _require_positive_integer(value: object, field: str, label: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+def _require_positive_integer(
+    value: object, field: str, label: str
+) -> int | float:
+    if isinstance(value, bool):
+        _fail(label, f"field '{field}' must be a positive integer")
+    if isinstance(value, int):
+        pass
+    elif isinstance(value, float):
+        if not math.isfinite(value) or not value.is_integer():
+            _fail(label, f"field '{field}' must be a positive integer")
+    else:
+        _fail(label, f"field '{field}' must be a positive integer")
+    if value < 1:
         _fail(label, f"field '{field}' must be a positive integer")
     return value
 
 
 def _require_nullable_positive_integer(
     value: object, field: str, label: str
-) -> int | None:
+) -> int | float | None:
     if value is None:
         return None
     return _require_positive_integer(value, field, label)
@@ -201,8 +213,18 @@ def _require_string_list(
         if not isinstance(item, str) or not item.strip():
             _fail(label, f"field '{field}' item {index} must be a nonempty string")
         strings.append(item)
-    if len(strings) != len(set(strings)):
-        _fail(label, f"field '{field}' must not contain duplicate values")
+    seen: set[str] = set()
+    duplicates: set[str] = set()
+    for item in strings:
+        if item in seen:
+            duplicates.add(item)
+        seen.add(item)
+    if duplicates:
+        _fail(
+            label,
+            f"field '{field}' must not contain duplicate value(s): "
+            f"{', '.join(sorted(duplicates))}",
+        )
     return strings
 
 
@@ -303,7 +325,10 @@ def _validate_applicability(value: object, label: str) -> None:
     _require_exact_fields(applicability, _APPLICABILITY_FIELDS, label)
     for field in sorted(_APPLICABILITY_FIELDS):
         _require_string_list(
-            applicability[field], f"applicability.{field}", label
+            applicability[field],
+            f"applicability.{field}",
+            label,
+            minimum=1,
         )
 
 
@@ -392,21 +417,34 @@ def _validate_experience(record: object, line: int) -> dict[str, Any]:
     status = _require_enum(
         experience["status"], "status", LIFECYCLE_STATUSES, label
     )
-    source_intents = _require_string_list(
-        experience["source_intents"], "source_intents", label
+    _require_string_list(
+        experience["source_intents"], "source_intents", label, minimum=1
     )
     _require_string_list(experience["related_ids"], "related_ids", label)
-    _require_string_list(experience["conflicts"], "conflicts", label)
+    conflicts = _require_string_list(
+        experience["conflicts"], "conflicts", label
+    )
 
-    if status == "active":
-        missing = sorted(_ACTIVE_EXPERIENCE_FIELDS - experience.keys())
+    judgment_fields = _CANONICAL_JUDGMENT_FIELDS & experience.keys()
+    if status == "draft":
+        if judgment_fields and judgment_fields != _CANONICAL_JUDGMENT_FIELDS:
+            missing = sorted(_CANONICAL_JUDGMENT_FIELDS - judgment_fields)
+            _fail(
+                label,
+                "draft card must use either the base-only or full canonical "
+                "shape; partial judgment is missing field(s): "
+                f"{', '.join(missing)}",
+            )
+    else:
+        missing = sorted(_CANONICAL_JUDGMENT_FIELDS - experience.keys())
         if missing:
             _fail(
                 label,
-                f"active card missing acceptance field(s): {', '.join(missing)}",
+                f"{status} card missing canonical judgment field(s): "
+                f"{', '.join(missing)}",
             )
-        if not source_intents:
-            _fail(label, "active card field 'source_intents' must not be empty")
+    if status == "conflicted" and not conflicts:
+        _fail(label, "conflicted card field 'conflicts' must not be empty")
     _validate_acceptance_fields(experience, label)
     return experience
 
@@ -472,6 +510,15 @@ def validate_snapshot(intents: object, experiences: object) -> None:
     experience_lines = {
         item["id"]: line for line, item in enumerate(valid_experiences, 1)
     }
+
+    for experience in valid_experiences:
+        if experience["status"] == "draft":
+            label = _record_label(
+                "experience",
+                experience_lines[experience["id"]],
+                experience,
+            )
+            _fail(label, "draft card is not allowed in a complete snapshot")
 
     for intent in valid_intents:
         intent_id = intent["intent_id"]
