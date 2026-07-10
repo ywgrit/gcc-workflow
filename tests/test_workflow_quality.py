@@ -361,6 +361,97 @@ class WorkflowQualityTests(unittest.TestCase):
 
         self.assertEqual([], missing)
 
+    def test_gcc_review_playbook_requires_current_evidence_and_reuse_search(self) -> None:
+        skill_root = ROOT / "skills" / "gcc-skill"
+        skill = read(skill_root / "SKILL.md")
+        playbook_path = skill_root / "reference" / "review-playbook.md"
+
+        self.assertTrue(playbook_path.is_file())
+        self.assertIn("reference/review-playbook.md", skill)
+        playbook = read(playbook_path)
+        normalized = " ".join(playbook.split())
+        for phrase in [
+            "Current source and tests are authoritative",
+            "Novelty Evidence",
+            "Current callers",
+            "Candidates searched",
+            "Why reuse is insufficient",
+            "git log -S",
+            "query_gerrit_reviews.py",
+            "stmt_dominates_stmt_p",
+            "Historical comments are retrieval hints",
+            "file and line evidence",
+        ]:
+            self.assertIn(phrase, normalized)
+
+    def test_review_guidance_is_wired_into_manual_and_humanize_review(self) -> None:
+        agents = read(ROOT / "AGENTS.md")
+        readme = read(ROOT / "README.md")
+
+        for text in [agents, readme]:
+            lowered = text.lower()
+            self.assertIn("reference/review-playbook.md", lowered)
+            self.assertIn("every humanize review round", lowered)
+            self.assertIn("manual review", lowered)
+
+    def test_review_checklist_covers_mined_high_value_gates(self) -> None:
+        checklist = read(GCCWIKI / "wiki" / "conventions" / "review-checklist.md")
+        lowered = checklist.lower()
+
+        for phrase in [
+            "Existing API and redundancy",
+            "Transformation legality",
+            "SSA, CFG, and memory SSA",
+            "Resource lifetime",
+            "Positive, negative, boundary, and unsupported cases",
+            "compile-time cost",
+        ]:
+            self.assertIn(phrase.lower(), lowered)
+
+    def test_coding_style_matches_official_gnu_function_brace_rule(self) -> None:
+        style = read(GCCWIKI / "wiki" / "conventions" / "coding-style.md")
+
+        self.assertNotIn(
+            "Opening brace on the same line as function/if/for/while", style
+        )
+        self.assertIn("Function definitions start in column one", style)
+        self.assertIn("opening brace starts in column one", style)
+        self.assertIn("https://gcc.gnu.org/codingconventions.html", style)
+        self.assertIn(
+            "https://www.gnu.org/prep/standards/html_node/Formatting.html", style
+        )
+
+    def test_sanitized_review_analysis_documents_complete_corpus(self) -> None:
+        analysis_path = ROOT / "docs" / "gerrit-review-analysis.md"
+        evaluation_path = ROOT / "docs" / "gerrit-review-evaluation.md"
+
+        self.assertTrue(analysis_path.is_file())
+        self.assertTrue(evaluation_path.is_file())
+        analysis = read(analysis_path)
+        normalized_analysis = " ".join(analysis.split())
+        for phrase in [
+            "679 changes",
+            "8,236 published inline comments",
+            "38,592 normalized records",
+            "3,103 substantive root comments",
+            "Reuse and redundancy",
+            "No reviewer identities",
+            "not ground truth",
+        ]:
+            self.assertIn(phrase, normalized_analysis)
+
+        evaluation = read(evaluation_path)
+        normalized_evaluation = " ".join(evaluation.split())
+        for phrase in [
+            "chronological",
+            "change-level split",
+            "precision",
+            "recall",
+            "holdout",
+            "must not expose private comment text",
+        ]:
+            self.assertIn(phrase, normalized_evaluation)
+
     def test_gccwiki_validate_rejects_dead_references(self) -> None:
         result = subprocess.run(
             [sys.executable, "scripts/validate.py"],

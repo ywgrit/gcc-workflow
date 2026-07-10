@@ -80,3 +80,29 @@ Repository-facing analysis may contain aggregate counts and paraphrased rules.
 It must not contain verbatim internal comments, identities, Jira URLs, browser
 cookies, or internal source excerpts. Historical review guidance remains a
 hypothesis until a reviewer verifies it against the current checkout.
+
+## Commands
+
+Refresh both allowed projects through the existing Chrome login, validate the
+export, normalize it, and build the private replay manifest:
+
+```bash
+./scripts/export-gerrit-reviews.sh
+python3 scripts/export_gerrit_reviews.py --output review-data --validate-only
+python3 scripts/analyze_gerrit_reviews.py --corpus review-data
+python3 scripts/build_review_replay.py --corpus review-data
+```
+
+Query by exact API name and IR concept. Optional project, file-prefix, and
+category filters narrow the result:
+
+```bash
+python3 scripts/query_gerrit_reviews.py \
+  'stmt_dominates_stmt_p dominance helper' \
+  --corpus review-data --project hgcc \
+  --category reuse_redundancy --limit 10
+```
+
+The verified 2026-07-10 snapshot contains 679 complete change bundles, 8,236
+published inline comments, 30,356 change-level messages, and zero export
+failures. See `docs/gerrit-review-analysis.md` for sanitized conclusions.

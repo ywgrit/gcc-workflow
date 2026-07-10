@@ -45,6 +45,25 @@ follow-up. Do not let `/humanize:gen-plan` convert optional follow-ups into
 blocking user-decision tasks, acceptance criteria, or unresolved decisions; the
 default RLCR outcome should preserve the evidence and stop without a patch.
 
+## Code Review
+
+For every manual review and every Humanize review round, read gcc-skill
+`reference/review-playbook.md` and refresh the task-relevant GCCWiki page
+bodies. This applies to standalone review requests and to each Codex review in
+an RLCR loop.
+
+- Establish an explicit, current review base and inspect only the task diff.
+- Inventory every added or visibility-expanded interface. Require current
+  callers, candidates searched, and a current-tree reason reuse is insufficient.
+- Search the current tree, neighboring passes, `match.pd`, shared utilities,
+  target hooks, and history before accepting duplicate logic or a new API.
+- Query the private Gerrit corpus when available, but treat its comments as
+  hypotheses. Never report a finding solely because an old reviewer said it.
+- Apply the playbook's legality, state maintenance, lifetime, tests,
+  performance, interface, build, diagnostics, and style gates.
+- Findings must cite current file/line evidence and a concrete failure mode.
+  If private retrieval is unavailable, note that and continue the review.
+
 ## Pass Development
 When the user asks to develop a GCC pass:
 1. **Brainstorm** — use the brainstorming skill. Explore requirements, ask clarifying questions one at a time, propose 2-3 approaches with trade-offs. Ensure these GCC-specific concerns are covered in the design:

@@ -1,6 +1,6 @@
 ---
 name: gcc-skill
-description: Use when designing or implementing GCC passes, fixing GCC bugs, selecting pass insertion points, comparing GIMPLE dumps, diagnosing pass interactions, measuring compile-time cost, or preparing Humanize gen-plan handoff from draft or triage.
+description: Use when designing, implementing, or reviewing GCC passes and patches, fixing GCC bugs, selecting pass insertion points, comparing GIMPLE dumps, diagnosing pass interactions, measuring compile-time cost, or preparing Humanize gen-plan handoff from draft or triage.
 ---
 
 # gcc-skill — GCC Development Skills
@@ -41,6 +41,26 @@ When triaging a GCC bug:
    `reference/diagnosis-playbook.md`.
 5. Write `docs/triage.md` and stop unless the user explicitly starts a fix
    phase.
+
+## Review Flow
+
+For every manual review and every Humanize review round, open
+`reference/review-playbook.md` and the task-relevant GCCWiki page bodies before
+approving GCC internals decisions.
+
+1. Establish the explicit review base and task-only diff.
+2. Inventory every new or visibility-expanded interface and complete its
+   Novelty Evidence: current callers, current-tree candidates searched, and why
+   reuse is insufficient.
+3. Search current GCC source, neighboring passes, `match.pd`, shared helpers,
+   target hooks, and history before accepting a new abstraction.
+4. Query task-relevant GCCWiki pages and, when locally available, the private
+   Gerrit review corpus. Treat historical comments only as retrieval hints.
+5. Apply the legality, SSA/CFG state, ownership, tests, compile-time,
+   performance, interface, build, diagnostics, and style gates in the playbook.
+6. Report findings only with current file/line evidence and a concrete failure
+   mode. Keep unavailable private retrieval and residual test risk separate
+   from findings.
 
 ## Humanize Handoff
 
@@ -93,6 +113,7 @@ explicit base commit matching the worktree under test.
 | Compile-time diagnosis | `reference/diagnosis-playbook.md` |
 | `-ftime-report` interpretation | `reference/ftime-report.md` |
 | Perf profiling | `reference/perf-profiling.md` |
+| GCC/Hygon patch review | `reference/review-playbook.md` |
 | First dump divergence | `helpers/find_first_divergence.sh` |
 | GIMPLE dump equivalence | `helpers/compare_gimple_dumps.py` |
 | Compare `-ftime-report` output | `helpers/compare_ftime.py` |
@@ -103,3 +124,5 @@ explicit base commit matching the worktree under test.
 - Choosing a pass insertion point without dump evidence or candidate analysis.
 - Treating structural GIMPLE equivalence as semantic proof; still run tests.
 - Losing GCCWiki and gcc-skill evidence during Humanize plan generation.
+- Accepting a new interface without current caller and reuse-search evidence.
+- Repeating a historical Gerrit opinion without proving it in the current diff.

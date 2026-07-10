@@ -14,6 +14,8 @@ scripts. It does not contain task templates that users copy and edit.
 4. For bug work, the agent writes `docs/triage.md` and stops.
 5. The user reviews the document and decides whether to start Humanize for plan
    generation and implementation.
+6. Manual and Humanize code review use gcc-skill's review playbook, current-tree
+   evidence, GCCWiki, and the optional private Gerrit retrieval corpus.
 
 This boundary is intentional. GCC changes require careful human review,
 target-specific validation, and explicit approval before upstream submission.
@@ -29,8 +31,14 @@ gcc-workflow-agents/
 │   ├── testing-guide.md
 │   ├── workflow-design.md
 │   ├── gccwiki-architecture.md
+│   ├── gerrit-review-analysis.md
+│   ├── gerrit-review-evaluation.md
 │   └── upstream-checklist.md
 ├── scripts/
+│   ├── export_gerrit_reviews.py
+│   ├── analyze_gerrit_reviews.py
+│   ├── query_gerrit_reviews.py
+│   ├── build_review_replay.py
 │   ├── build-gcc.sh
 │   ├── smoke-test.sh
 │   ├── verify-bug-fix.sh
@@ -51,6 +59,8 @@ gcc-workflow-agents/
 | `testing-guide.md` | Infrastructure and workflow verification |
 | `workflow-design.md` | Design rationale and Humanize integration |
 | `gccwiki-architecture.md` | Knowledge-base structure and governance |
+| `gerrit-review-analysis.md` | Sanitized findings from the private review corpus |
+| `gerrit-review-evaluation.md` | Leakage-resistant historical replay protocol |
 | `upstream-checklist.md` | Checks before any human-approved upstream work |
 
 ## Quality Expectations

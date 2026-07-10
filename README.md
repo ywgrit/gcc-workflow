@@ -143,6 +143,29 @@ Agent 使用 brainstorming skill → 参考 GCCWiki 和 gcc-skill → 写 `docs/
    - `/humanize:start-rlcr-loop` 会启动实现、Codex review、修复、再验证的循环。
    - 每一轮都应该刷新 task-relevant GCCWiki / gcc-skill 上下文，而不是只在第一轮读取一次。
 
+### Review policy
+
+Every Humanize review round and every manual review must open
+`gcc-skill/reference/review-playbook.md`. The reviewer establishes the current
+base, inventories new interfaces, proves current callers and reuse searches,
+and reports only findings supported by the current checkout. Historical Gerrit
+comments are retrieval hints, never findings by themselves.
+
+The private `hgcc` and `hgcc-plugin` review corpus can be refreshed and queried
+locally:
+
+```bash
+./scripts/export-gerrit-reviews.sh
+python3 scripts/export_gerrit_reviews.py --output review-data --validate-only
+python3 scripts/analyze_gerrit_reviews.py --corpus review-data
+python3 scripts/query_gerrit_reviews.py 'API or IR concept' \
+  --corpus review-data --category reuse_redundancy
+```
+
+Raw comments and normalized records stay under ignored `review-data/`. Only
+aggregate, sanitized analysis may enter the repository; see
+`docs/gerrit-review-analysis.md` and `docs/gerrit-review-evaluation.md`.
+
 ### 重要边界
 
 - Agent 在 draft/triage 阶段主要做调研、设计和证据沉淀，不应直接跳过用户审查开始改 GCC 源码。
@@ -171,7 +194,7 @@ Agent 只负责到 `docs/draft.md`。后续由用户和 humanize 驱动。
 | Skill | 用途 |
 |------|------|
 | **gccwiki** | GCC 内部：GIMPLE, RTL, IPA, pass 管理器, API, 编码规范 |
-| **gcc-skill** | Pass 开发, bug 修复, 性能分析, pass 插入, 诊断 playbook |
+| **gcc-skill** | Pass 开发, bug 修复, code review, 性能分析, pass 插入, 诊断 playbook |
 | **creduce-skill** | 测试用例简化: C-Reduce/CVise |
 
 ## 目标平台
