@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Review Knowledge Experience Batch",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "experiences"
+  ],
+  "properties": {
+    "experiences": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/activeExperience"
+          },
+          {
+            "$ref": "#/$defs/inactiveExperience"
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "invariant",
+        "heuristic",
+        "taste",
+        "smell",
+        "review_question",
+        "case_lesson"
+      ]
+    },
+    "generality": {
+      "type": "string",
+      "enum": [
+        "cross_cutting",
+        "gcc_domain",
+        "subsystem",
+        "case_specific"
+      ]
+    },
+    "idArray": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      }
+    },
+    "nonEmptyIdArray": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      }
+    },
+    "stringArray": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      }
+    },
+    "nonEmptyStringArray": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      }
+    },
+    "applicability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "paths",
+        "languages",
+        "ir",
+        "keywords",
+        "change_kinds"
+      ],
+      "properties": {
+        "paths": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "languages": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "ir": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "keywords": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "change_kinds": {
+          "$ref": "#/$defs/stringArray"
+        }
+      }
+    },
+    "examples": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "positive",
+        "negative_near_miss"
+      ],
+      "properties": {
+        "positive": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "negative_near_miss": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "current_source",
+        "authoritative_sources",
+        "last_verified"
+      ],
+      "properties": {
+        "current_source": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "authoritative_sources": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "last_verified": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        }
+      }
+    },
+    "activeExperience": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "category",
+        "kind",
+        "reviewer_intent",
+        "desired_quality",
+        "statement",
+        "rationale",
+        "applicability",
+        "checks",
+        "counterexamples",
+        "generality",
+        "scope",
+        "confidence",
+        "enforcement",
+        "status",
+        "taste_dimensions",
+        "examples",
+        "source_intents",
+        "related_ids",
+        "verification",
+        "conflicts"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "category": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "kind": {
+          "$ref": "#/$defs/kind"
+        },
+        "reviewer_intent": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "desired_quality": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "statement": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "rationale": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "applicability": {
+          "$ref": "#/$defs/applicability"
+        },
+        "checks": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "counterexamples": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "generality": {
+          "$ref": "#/$defs/generality"
+        },
+        "scope": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "confidence": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "enforcement": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "status": {
+          "const": "active"
+        },
+        "taste_dimensions": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "examples": {
+          "$ref": "#/$defs/examples"
+        },
+        "source_intents": {
+          "$ref": "#/$defs/nonEmptyIdArray"
+        },
+        "related_ids": {
+          "$ref": "#/$defs/idArray"
+        },
+        "verification": {
+          "$ref": "#/$defs/verification"
+        },
+        "conflicts": {
+          "$ref": "#/$defs/idArray"
+        }
+      }
+    },
+    "inactiveExperience": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "category",
+        "kind",
+        "generality",
+        "scope",
+        "confidence",
+        "enforcement",
+        "status",
+        "source_intents",
+        "related_ids",
+        "conflicts"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "category": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "kind": {
+          "$ref": "#/$defs/kind"
+        },
+        "reviewer_intent": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "desired_quality": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "statement": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "rationale": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "applicability": {
+          "$ref": "#/$defs/applicability"
+        },
+        "checks": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "counterexamples": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "generality": {
+          "$ref": "#/$defs/generality"
+        },
+        "scope": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "confidence": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "enforcement": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "conflicted",
+            "retired"
+          ]
+        },
+        "taste_dimensions": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "examples": {
+          "$ref": "#/$defs/examples"
+        },
+        "source_intents": {
+          "$ref": "#/$defs/idArray"
+        },
+        "related_ids": {
+          "$ref": "#/$defs/idArray"
+        },
+        "verification": {
+          "$ref": "#/$defs/verification"
+        },
+        "conflicts": {
+          "$ref": "#/$defs/idArray"
+        }
+      }
+    }
+  }
+}
