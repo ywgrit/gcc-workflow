@@ -1,7 +1,7 @@
 # Gerrit-Grounded Review Experience Design
 
 **Date:** 2026-07-10
-**Status:** Third independent review findings addressed; pending user review
+**Status:** Approved for implementation; planning review clarifications applied
 **Scope:** `hgcc` and `hgcc-plugin` review guidance in GCC Workflow Agents
 
 ## Problem
@@ -462,6 +462,10 @@ experiences, retrieval limits, and whether missing evidence is blocking. The
 wrapper accepts only a config whose resolved path is inside the pinned workflow
 snapshot and whose digest matches that snapshot's manifest.
 
+`--config` belongs to the GCC wrapper. The wrapper consumes that option and
+passes only the remaining original arguments to Humanize; the unchanged
+Humanize gate never receives an option it does not support.
+
 No overlay, config, or marker is copied into the compiler checkout. Calling the
 ordinary Humanize gate remains the unmodified, feature-disabled path. This
 makes opt-in explicit while keeping every persistent implementation and
@@ -478,7 +482,8 @@ configuration change in `gcc-workflow-agents`.
    binding;
 4. resolves the real Codex executable;
 5. prepends the repository-owned Codex shim to `PATH`;
-6. calls the existing Humanize `rlcr-stop-gate.sh` unchanged.
+6. calls the existing Humanize `rlcr-stop-gate.sh` unchanged with only the
+   remaining Humanize arguments.
 
 ### Codex Review Shim
 
@@ -523,11 +528,18 @@ selected experience set. It cannot prove perfect semantic understanding.
 Finding quality is measured separately through replay and unsupported-finding
 review.
 
-The gate rejects every untracked or ignored path outside the exact runtime
-context directory. During review that directory may contain only the two sealed
-context files; an extra reviewer-visible path is blocking. Tracked worktree and
-index changes, and every allowed untracked input, are hashed by bytes, modes,
-symlink targets, and relative paths rather than merely by path.
+The config contains a digest-bound, lifecycle-aware runtime allowlist for
+Humanize's reviewer-visible `.humanize/bitlesson.md`, optional known config,
+and `.humanize/rlcr/**` state. Evaluation and documented setup invoke
+Humanize's unchanged post-Bash hook immediately after `setup-rlcr-loop.sh`, so
+`.humanize/.pending-session-id` is consumed before review; a remaining pending
+signal is blocking. The gate rejects every untracked or ignored path outside
+the allowlist and exact Gerrit context directory. Allowed Humanize runtime
+inputs are included in the external-state digest by bytes, modes, symlink
+targets, and relative paths. During review the Gerrit context directory may
+contain only the two sealed context files; an extra path is blocking. Tracked
+worktree and index changes are likewise hashed by content and mode rather than
+merely by path.
 
 Locks, atomic-write temporaries, captured output, and mutable audit records live
 in wrapper-owned storage outside the Codex filesystem sandbox. Audit records are
@@ -601,6 +613,10 @@ worktree. Context generation and review obey these controls:
   `0600`;
 - the project must prove `.humanize/` is Git-excluded and untracked before
   context generation; otherwise the gate blocks;
+- configured Humanize runtime paths (`bitlesson.md`, known config, and
+  `.humanize/rlcr/**`) are readable review inputs and are sealed into the
+  external-state digest; they may not change while the real Codex subprocess is
+  running, and the one-shot pending-session signal must already be consumed;
 - context includes original message text and material replies but omits reviewer
   names, emails, account IDs, and unrelated source excerpts;
 - every historical message is rendered as quoted, length-bounded, escaped data
@@ -693,7 +709,28 @@ Completion requires the review agent itself to review real `hgcc` and
 `hgcc-plugin` patches. Unit fixtures and offline ranking metrics are necessary
 but insufficient.
 
-Build two deterministic, stratified real-task cohorts.
+Historical Hygon evaluation and the final production knowledge base use two
+explicit snapshots. Before semantic curation, create a deterministic
+chronological cutoff and partition by whole Gerrit change, never by individual
+thread. A change with any substantive root, reply, outcome, or other review
+evidence after the cutoff is absent from evaluation training and belongs to the
+blind pool or an unused buffer. The evaluation source view also rejects every
+evidence field timestamped after the cutoff and omits present-day change status
+that was not known then. Curation/tuning agents can read only this pre-cutoff,
+change-disjoint view. Final Hygon tasks come from the sealed blind pool, so no
+early thread, late reply, resolution outcome, or later comment from a target
+change can enter the evaluated intent or experience cards.
+
+After the blind Hygon batch is adjudicated and frozen, curate the held-out
+sources and build the complete production snapshot required by this project.
+The report must not claim that the historical Hygon score is an unbiased score
+of this later full snapshot. Reserve a separate out-of-corpus GCC confirmation
+set, never used for implementation or tuning, to run against the final full
+snapshot and detect regressions introduced by the held-out experience. Future
+Hygon changes provide prospective validation of the full snapshot.
+
+Build two deterministic, stratified real-task cohorts for the blind evaluation,
+plus the reserved external confirmation set for the final production snapshot.
 
 **Cohort A: blind Hygon Gerrit replay**
 
@@ -751,10 +788,17 @@ mode. A difference in comment count alone is not evidence of improvement.
 ### Evaluation Isolation
 
 Each task is exported into a new repository containing only two commits: the
-allowed base snapshot and the pre-comment patch snapshot. It has no remote,
-alternate object store, extra refs, reflogs, later commits, or target answers.
-Using a worktree that shares the full source repository object database is not
-sufficient isolation.
+allowed base snapshot and the pre-comment patch snapshot. It has exactly two
+local heads, `review-base` at the first commit and `review-task` at the second,
+with `review-task` checked out. It has no remote, alternate object store, other
+refs, reflogs, later commits, or target answers. Using a worktree that shares
+the full source repository object database is not sufficient isolation.
+
+Both arms initialize the unchanged Humanize review-only lifecycle with
+`setup-rlcr-loop.sh --skip-impl --base-branch review-base`, invoke Humanize's
+unchanged post-Bash hook to consume `.humanize/.pending-session-id`, and verify
+that recorded `base_commit` equals the first commit while `HEAD` equals the
+second. Auto-detected bases are invalid evaluation input.
 
 The A baseline receives immutable `AGENTS.md`, gcc-skill, and GCCWiki snapshots
 from `d08ab15`. The B treatment receives the same baseline materials; the shim
@@ -767,6 +811,19 @@ wrapper. Neither Codex run can read the live `gcc-workflow-agents` checkout,
 raw corpus, hidden answers, or later guidance. The outer runner may read only a
 sealed evaluation snapshot of the production wrapper, config, overlay, builder,
 and knowledge inputs needed to prepare and validate B.
+
+Before a batch, materialize that evaluation snapshot into a new read-only tree
+containing the exact production wrapper, shim, gate module, context builder,
+overlay, config, cutoff knowledge, allowed cutoff corpus artifacts, and a
+read-only copy of the unchanged Humanize scripts/hooks/templates used by both
+arms, plus the `d08ab15` baseline AGENTS/gcc-skill/GCCWiki inputs loaded by both
+arms. A manifest records every relative path, mode, and SHA-256 digest, proves
+the GCC files are byte-identical to the frozen production commit, and proves
+both arms use the same Humanize and baseline bytes. The outer runner uses only
+this tree; Codex receives only the task repository, composed overlay, sealed
+per-diff context, minimal `CODEX_HOME` containing the baseline inputs, and
+declared runtime files. A missing, extra, writable, or digest-mismatched
+snapshot file invalidates B.
 
 This A/B comparison intentionally measures the deployable system as a bundle:
 the instruction that requires context use plus the context's distilled and raw
@@ -790,6 +847,17 @@ The evaluation manifest records SHA-256 digests of every visible instruction,
 skill, context, task commit, and configuration file. Any unexpected readable
 evaluation input invalidates the run.
 
+External task storage has three layers. A tracked text-free pool manifest holds
+only opaque task IDs, strata, and ciphertext digests. Git-managed GPG ciphertext
+stores task locators separately from regression/test answer evidence; the key
+lives in private runtime state outside the repository. A trusted exporter may
+decrypt locators in memory to materialize a task, then destroys that plaintext
+before either review arm starts. Answer ciphertext is not decrypted until both
+arms finish. Curation, tuning, review, and ordinary adjudication sandboxes never
+mount the key or either ciphertext; only the post-pair adjudication custodian
+receives the answer plaintext. Missing ciphertext, key-permission, digest, or
+plaintext-cleanup evidence invalidates the task.
+
 ### Anti-Overfitting Controls
 
 - Commit the task-selection manifest and its digest before running reviews.
@@ -806,6 +874,9 @@ evaluation input invalidates the run.
   contaminated and replace it in the final blind set.
 - Keep the out-of-corpus cohort unchanged while evaluating whether historical
   Hygon taste transfers rather than memorizes.
+- Partition and freeze a second external confirmation set before any blind run;
+  do not reveal or run it until the complete post-evaluation production
+  knowledge snapshot is frozen.
 
 Every treatment task runs a real review-only Humanize gate invocation through
 the GCC wrapper in its isolated task repository. This proves that context
@@ -853,6 +924,18 @@ with the evaluation trace.
 The hybrid system is not complete merely because the gate runs. It must satisfy
 the frozen decision policy. If results fail, revise on development tasks and run
 a new uncontaminated blind batch rather than tuning against final answers.
+
+Before selecting the reserved full-production confirmation set, commit a
+separate `full-production-policy.json`. It requires at least eight external
+tasks containing 12 independently known issues across four behavioral
+categories. The paired task bootstrap 95% lower bound must be at least -5
+percentage points for known-issue recall and -2 points for supported-finding
+precision; unsupported findings per task must not increase. At least 25% of
+tasks must gain a supported actionable finding and no more than 10% may lose
+one. When evidence is insufficient, expand by four tasks at a time to 16; not
+meeting minimum evidence at that limit is `inconclusive`. Failure blocks rollout
+and may be addressed only on separate development tasks before a newly frozen,
+untouched confirmation batch.
 
 ### Experience Acceptance
 
@@ -914,8 +997,11 @@ running the next blind batch.
 - valid context footer preserves real review output and exit status;
 - missing, stale, or incomplete footer appends a `[P1]` finding;
 - the shim binds context to the actual `--base`, HEAD, index, worktree, all
-  reviewer-visible file bytes and modes, sealed context, frozen overlay/config,
-  and knowledge snapshot immediately around the real review command;
+  reviewer-visible file bytes and modes (including allowlisted Humanize state),
+  sealed context, frozen overlay/config, and knowledge snapshot immediately
+  around the real review command;
+- the unchanged Humanize post-Bash hook consumes `.pending-session-id`, while
+  `bitlesson.md` and active RLCR files are allowlisted and state-hashed;
 - context regeneration does not hash mutable locks, temporary files, output, or
   audit records into itself;
 - custom caller prompts and stdin prompts are preserved after the verified
@@ -930,6 +1016,8 @@ running the next blind batch.
 - `AGENTS.md` and `gcc-skill` require the GCC wrapper for opted-in projects;
 - setup documentation uses the explicit repository-owned config and does not
   copy review infrastructure into a compiler checkout;
+- wrapper-only `--config` is consumed before all remaining arguments reach the
+  unchanged Humanize gate;
 - trace validation rejects a GCC RLCR review that calls only the global gate;
 - full repository tests, GCCWiki validation, corpus validation, and shell/Python
   syntax checks pass;
@@ -941,12 +1029,20 @@ running the next blind batch.
 - isolated real `hgcc` and `hgcc-plugin` worktrees, never the user's dirty
   checkout;
 - deterministic task-selection manifest and pre-comment patch reconstruction;
+- change-disjoint chronological training/blind split with no post-cutoff reply,
+  outcome, status, or target-change evidence in evaluation knowledge;
 - baseline and hybrid reviews with identical model and effort settings;
 - target-change comment leakage checks;
 - out-of-corpus GCC tasks with known independent evidence;
 - fresh-session and contamination-ledger checks;
 - two-commit repository isolation with no remotes, later objects, shared refs, or
   live workflow/corpus mounts;
+- exact `review-base` and `review-task` heads, explicit Humanize base setup, and
+  recorded base/HEAD verification;
+- read-only sealed production-treatment snapshot with a complete path/mode/hash
+  manifest and no live workflow dependency;
+- text-free external pool plus separately encrypted locator/answer stores whose
+  plaintext/key are unavailable to curation, tuning, and review sessions;
 - minimal `CODEX_HOME`, filesystem allowlist, and hidden-answer canaries that
   cause the run to fail if observed;
 - semantic matching plus current-patch adjudication of novel findings;
@@ -954,23 +1050,28 @@ running the next blind batch.
   production shim, and unchanged Humanize review-only gate;
 - committed aggregate report with failures and regressions included, not only
   successful examples.
+- a separately frozen full-production confirmation policy with minimum evidence,
+  margins, expansion limit, and inconclusive behavior.
 
 ## Rollout
 
 1. Fetch and validate review-time source context for every substantive comment.
 2. Define and validate the intent and experience schemas.
-3. Produce an intent disposition for every substantive thread.
-4. Curate singleton and consolidated experiences, then generate topic and taste
-   documentation.
-5. Build per-diff experience selection and original-thread retrieval.
-6. Add the project-local wrapper and Codex shim.
-7. Wire GCC workflow instructions and explicit repository-owned opt-in config.
-8. Run synthetic gate tests and historical replay comparisons.
-9. Freeze task manifests and run blind A/B reviews on real Hygon and
-   out-of-corpus GCC patches; iterate only on separate development tasks until
-   the quality gate is met.
-10. Audit that every treatment run used the real wrapper and passed footer and
-    state-digest validation.
+3. Commit the chronological Hygon split and seal post-cutoff sources before
+   semantic curation.
+4. Curate and audit the pre-cutoff evaluation intent/experience snapshot.
+5. Build per-diff selection, original-thread retrieval, wrapper, shim, workflow
+   instructions, and explicit repository-owned opt-in config.
+6. Run synthetic gate tests and development-only historical replay comparisons.
+7. Materialize the sealed production-treatment tree, freeze task manifests,
+   and run blind A/B reviews on Hygon and out-of-corpus GCC patches.
+8. Audit that every treatment run used the real wrapper and passed footer and
+   state-digest validation; iterate only on separate development tasks and a new
+   uncontaminated batch when the frozen policy fails.
+9. After blind Hygon adjudication, curate every held-out source and build/audit
+   the complete production knowledge snapshot.
+10. Run the reserved out-of-corpus confirmation set against that full snapshot
+    and report it separately from the historical Hygon score.
 11. Enable the supported wrapper command for `gcc-workflow-agents`, then for
     selected GCC worktrees.
 
@@ -979,6 +1080,12 @@ running the next blind batch.
 - The complete historical corpus remains searchable and source-of-record.
 - Every substantive review thread has a source-grounded intent record or an
   evidenced permanent missing-context disposition, with zero pending ambiguity.
+- Blind Hygon treatment uses only the pre-cutoff evaluation snapshot; held-out
+  target changes are wholly absent, and later replies/outcomes/status are absent
+  from both its intent and experience data.
+- After blind adjudication, the complete production snapshot incorporates and
+  audits every held-out substantive source, then passes the reserved external
+  confirmation run.
 - Single-occurrence reviewer intent is preserved as experience and taste rather
   than discarded for lack of recurrence.
 - Every active experience passes schema, provenance, applicability,
@@ -1002,6 +1109,11 @@ running the next blind batch.
   review-only gate; missing acknowledgement or changed state invalidates it.
 - Baseline and treatment runs cannot read later Git history, hidden comments,
   the live corpus, or each other's state.
+- Each evaluation task has explicit `review-base`/`review-task` refs and each B
+  run uses a verified read-only snapshot of the production treatment files.
+- External locators/answers remain encrypted and unmounted at their prohibited
+  phases, and the full-production confirmation satisfies its frozen quantitative
+  policy or reports failure/inconclusive rather than passing by inspection.
 - Temporary original-comment context is contained, private-permissioned,
   Git-excluded, injection-safe, and removed after the active review loop.
 - All implementation and configuration files live in `gcc-workflow-agents`.
