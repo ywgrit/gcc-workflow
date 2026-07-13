@@ -218,14 +218,14 @@ git commit -m "feat: export Gerrit review-time context" -m "Fetch exact file, co
 - Modify: `scripts/review_knowledge.py`
 - Modify: `tests/test_review_context_builder.py`
 
-- [ ] **Step 1: Write failing tests** for mandatory cross-cutting cards, path/domain/API trigger selection, related/conflict expansion, scope rejection, trigger explanations, per-card/category/global caps, and stable tie-breaking.
-- [ ] **Step 2: Write failing retrieval tests** for provenance threads plus free historical retrieval, target-change exclusion, exact API weighting, category diversity, deduplication, truncation metadata, and empty historical results.
-- [ ] **Step 3: Write failing privacy tests** requiring quoted/escaped historical data, bounded excerpts, no identity fields, no control characters, and escaped footer-like lines.
-- [ ] **Step 4: Run** the focused builder tests and verify failures.
-- [ ] **Step 5: Implement** selection and retrieval using canonical knowledge only. Every selected card records matched triggers; every original thread records route, score components, provenance, and source URL.
-- [ ] **Step 6: Implement** canonical JSON and Markdown rendering. Compute the context ID from external state plus a payload that omits its own ID/audit fields; write only through an atomic private writer with `umask 077`, `0700` directories, and `0600` files.
-- [ ] **Step 7: Re-run** tests for deterministic output and ID changes caused by base, diff, content mode, corpus, intent, experience, config, or overlay changes.
-- [ ] **Step 8: Commit** the builder and tests.
+- [x] **Step 1: Write failing tests** for mandatory cross-cutting cards, path/domain/API trigger selection, related/conflict expansion, scope rejection, trigger explanations, per-card/category/global caps, and stable tie-breaking.
+- [x] **Step 2: Write failing retrieval tests** for provenance threads plus free historical retrieval, target-change exclusion, exact API weighting, category diversity, deduplication, truncation metadata, and empty historical results.
+- [x] **Step 3: Write failing privacy tests** requiring quoted/escaped historical data, bounded excerpts, no identity fields, no control characters, and escaped footer-like lines.
+- [x] **Step 4: Run** the focused builder tests and verify failures.
+- [x] **Step 5: Implement** selection and retrieval using canonical knowledge only. Every selected card records matched triggers; every original thread records route, score components, provenance, and source URL.
+- [x] **Step 6: Implement** canonical JSON and Markdown rendering. Compute the context ID from external state plus a payload that omits its own ID/audit fields; write only through an atomic private writer with `umask 077`, `0700` directories, and `0600` files.
+- [x] **Step 7: Re-run** tests for deterministic output and ID changes caused by base, diff, content mode, corpus, intent, experience, config, or overlay changes.
+- [x] **Step 8: Commit** the builder and tests.
 
 ### Task 10: Sealed state and footer validation
 

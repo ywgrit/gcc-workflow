@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import copy
 import hashlib
+import json
 import os
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -308,6 +311,776 @@ diff --git a/gcc/demo-pass.cc b/gcc/demo-pass.cc
         self.assertEqual(
             signals["interface_candidates"], signals["added_declarations"]
         )
+
+
+class ReviewContextBuilderTests(unittest.TestCase):
+    @staticmethod
+    def card(
+        card_id: str,
+        *,
+        category: str = "correctness",
+        generality: str = "subsystem",
+        paths: tuple[str, ...] = ("gcc/**",),
+        ir: tuple[str, ...] = ("GIMPLE",),
+        keywords: tuple[str, ...] = ("gimple",),
+        change_kinds: tuple[str, ...] = ("interface",),
+        source_intents: tuple[str, ...] = ("source-1",),
+        related_ids: tuple[str, ...] = (),
+        conflicts: tuple[str, ...] = (),
+        status: str = "active",
+    ) -> dict[str, object]:
+        return {
+            "id": card_id,
+            "title": f"Title {card_id}",
+            "category": category,
+            "kind": "invariant",
+            "reviewer_intent": "Keep the implementation within its stated contract.",
+            "desired_quality": "A reviewable and correct implementation.",
+            "statement": f"Apply {card_id} only when its triggers match.",
+            "rationale": "The bounded rule prevents unsupported generalization.",
+            "applicability": {
+                "paths": list(paths),
+                "languages": ["c++"],
+                "ir": list(ir),
+                "keywords": list(keywords),
+                "change_kinds": list(change_kinds),
+            },
+            "checks": ["Inspect the current diff and require matching evidence."],
+            "counterexamples": ["Do not apply outside the declared path and domain."],
+            "generality": generality,
+            "scope": "Only the applicability triggers above.",
+            "confidence": "Supported by the linked review intent.",
+            "enforcement": "Report only a current-tree violation.",
+            "status": status,
+            "taste_dimensions": ["explicit invariants"],
+            "examples": {
+                "positive": ["A matching current change."],
+                "negative_near_miss": ["A similarly named change outside scope."],
+            },
+            "source_intents": list(source_intents),
+            "related_ids": list(related_ids),
+            "verification": {
+                "current_source": ["gcc/current.cc"],
+                "authoritative_sources": ["GCC internals"],
+                "last_verified": "2026-07-13",
+            },
+            "conflicts": list(conflicts),
+        }
+
+    @staticmethod
+    def signals(
+        *,
+        paths: tuple[str, ...] = ("gcc/tree-ssa-demo.cc",),
+        domains: tuple[str, ...] = ("GIMPLE", "SSA"),
+        apis: tuple[str, ...] = ("update_ssa",),
+        change_kinds: tuple[str, ...] = ("interface",),
+    ) -> dict[str, object]:
+        return {
+            "paths": list(paths),
+            "file_types": [".cc"],
+            "added_identifiers": ["update_ssa"],
+            "removed_identifiers": [],
+            "modified_identifiers": [],
+            "exact_apis": list(apis),
+            "interface_candidates": [],
+            "added_declarations": [],
+            "gcc_domains": list(domains),
+            "options": [],
+            "test_paths": [],
+            "change_kinds": list(change_kinds),
+        }
+
+    @staticmethod
+    def source(
+        source_id: str,
+        *,
+        project: str = "hgcc",
+        change_number: int = 100,
+        file: str = "gcc/tree-ssa-demo.cc",
+        message: str = "Please use update_ssa here.",
+        outcome: str = "accepted_acknowledged",
+    ) -> dict[str, object]:
+        root_id = source_id.rsplit(":", 1)[-1]
+        source = {
+            "source_id": source_id,
+            "source_kind": "inline_root",
+            "project": project,
+            "change_number": change_number,
+            "root_id": root_id,
+            "patch_set": 2,
+            "file": file,
+            "line": 17,
+            "outcome": outcome,
+            "comments": [
+                {
+                    "id": root_id,
+                    "message": message,
+                    "author": {"name": "Must Not Leak", "email": "hidden@example.com"},
+                }
+            ],
+        }
+        return source
+
+    def test_selects_mandatory_and_path_domain_api_triggered_cards(self) -> None:
+        from scripts.build_review_context import select_experiences
+
+        cards = [
+            self.card(
+                "HG-MANDATORY-001",
+                generality="cross_cutting",
+                paths=("docs/**",),
+                ir=("none",),
+                keywords=("always",),
+                change_kinds=("documentation",),
+            ),
+            self.card("HG-PATH-001", paths=("gcc/tree-ssa-*.cc",)),
+            self.card("HG-DOMAIN-001", paths=("gcc/**",), ir=("SSA",)),
+            self.card(
+                "HG-API-001",
+                paths=("gcc/**",),
+                ir=("none",),
+                keywords=("update_ssa",),
+            ),
+        ]
+
+        result = select_experiences(
+            cards,
+            self.signals(),
+            mandatory_ids=("HG-MANDATORY-001",),
+            max_cards=10,
+            max_per_category=10,
+        )
+        selected = {item["id"]: item for item in result["selected"]}
+
+        self.assertEqual({card["id"] for card in cards}, set(selected))
+        self.assertIn("mandatory", selected["HG-MANDATORY-001"]["routes"])
+        self.assertIn(
+            "paths",
+            {match["field"] for match in selected["HG-PATH-001"]["matched_triggers"]},
+        )
+        self.assertIn(
+            "ir",
+            {match["field"] for match in selected["HG-DOMAIN-001"]["matched_triggers"]},
+        )
+        api_matches = selected["HG-API-001"]["matched_triggers"]
+        self.assertIn(
+            {"field": "exact_api", "trigger": "update_ssa", "signal": "update_ssa"},
+            api_matches,
+        )
+
+    def test_rejects_keyword_only_match_outside_a_narrow_path_scope(self) -> None:
+        from scripts.build_review_context import select_experiences
+
+        narrow = self.card(
+            "HG-PLUGIN-001",
+            generality="case_specific",
+            paths=("plugin/**",),
+            keywords=("update_ssa",),
+        )
+
+        result = select_experiences(
+            [narrow],
+            self.signals(paths=("gcc/tree-ssa-demo.cc",)),
+            max_cards=10,
+            max_per_category=10,
+        )
+
+        self.assertEqual([], result["selected"])
+        self.assertEqual(["HG-PLUGIN-001"], result["scope_rejected_ids"])
+
+    def test_rejects_a_narrow_card_in_the_mandatory_set(self) -> None:
+        from scripts.build_review_context import ReviewContextError, select_experiences
+
+        narrow = self.card("HG-NARROW-001", generality="subsystem")
+
+        with self.assertRaisesRegex(ReviewContextError, "cross_cutting"):
+            select_experiences(
+                [narrow],
+                self.signals(),
+                mandatory_ids=("HG-NARROW-001",),
+                max_cards=10,
+                max_per_category=10,
+            )
+
+    def test_expands_related_and_conflicting_cards_with_explanations(self) -> None:
+        from scripts.build_review_context import select_experiences
+
+        primary = self.card(
+            "HG-PRIMARY-001",
+            related_ids=("HG-RELATED-001",),
+            conflicts=("HG-CONFLICT-001",),
+        )
+        related = self.card(
+            "HG-RELATED-001", paths=("other/**",), keywords=("other",)
+        )
+        conflict = self.card(
+            "HG-CONFLICT-001",
+            paths=("other/**",),
+            keywords=("other",),
+            conflicts=("HG-PRIMARY-001",),
+            status="conflicted",
+        )
+
+        result = select_experiences(
+            [conflict, related, primary],
+            self.signals(),
+            max_cards=10,
+            max_per_category=10,
+        )
+        selected = {item["id"]: item for item in result["selected"]}
+
+        self.assertIn("related", selected["HG-RELATED-001"]["routes"])
+        self.assertIn("conflict", selected["HG-CONFLICT-001"]["routes"])
+        self.assertEqual(
+            ["HG-PRIMARY-001"], selected["HG-RELATED-001"]["expanded_from"]
+        )
+
+    def test_selection_caps_are_stable_by_score_then_id(self) -> None:
+        from scripts.build_review_context import select_experiences
+
+        cards = [
+            self.card("HG-Z-001", category="style"),
+            self.card("HG-A-001", category="style"),
+            self.card("HG-B-001", category="correctness"),
+        ]
+
+        first = select_experiences(
+            cards,
+            self.signals(),
+            max_cards=2,
+            max_per_category=1,
+        )
+        second = select_experiences(
+            list(reversed(cards)),
+            self.signals(),
+            max_cards=2,
+            max_per_category=1,
+        )
+
+        self.assertEqual(first, second)
+        self.assertEqual(
+            ["HG-A-001", "HG-B-001"],
+            sorted(item["id"] for item in first["selected"]),
+        )
+        self.assertEqual(1, first["omitted_count"])
+
+    def test_retrieval_combines_provenance_and_free_routes_without_duplicates(self) -> None:
+        from scripts.build_review_context import retrieve_historical_threads
+
+        card = self.card("HG-SSA-001", source_intents=("hgcc:100:root-a",))
+        selection = {
+            "selected": [
+                {
+                    "id": card["id"],
+                    "experience": card,
+                    "routes": ["trigger"],
+                    "matched_triggers": [],
+                    "expanded_from": [],
+                    "score": 1,
+                }
+            ]
+        }
+        source = self.source("hgcc:100:root-a")
+
+        result = retrieve_historical_threads(
+            selection=selection,
+            experiences=[card],
+            intents=[],
+            sources=[source],
+            signals=self.signals(),
+            target_project="hgcc",
+            target_change_number=999,
+            gerrit_base_url="https://gerrit.example.com",
+            max_threads=10,
+            max_per_card=5,
+            max_per_category=5,
+            max_excerpt_chars=500,
+        )
+
+        self.assertEqual(1, len(result["threads"]))
+        thread = result["threads"][0]
+        self.assertEqual(["free", "provenance"], thread["routes"])
+        self.assertEqual(["HG-SSA-001"], thread["provenance_experience_ids"])
+        self.assertGreater(thread["score_components"]["exact_api"], 0)
+        self.assertEqual(0, result["truncation"]["omitted_count"])
+
+    def test_retrieval_excludes_the_target_change_and_weights_exact_apis(self) -> None:
+        from scripts.build_review_context import retrieve_historical_threads
+
+        exact = self.source(
+            "hgcc:101:exact", change_number=101, message="Call update_ssa after rewriting."
+        )
+        path_only = self.source(
+            "hgcc:102:path", change_number=102, message="Please simplify this code."
+        )
+        target = self.source(
+            "hgcc:999:target", change_number=999, message="Call update_ssa here too."
+        )
+
+        result = retrieve_historical_threads(
+            selection={"selected": []},
+            experiences=[],
+            intents=[],
+            sources=[path_only, target, exact],
+            signals=self.signals(),
+            target_project="hgcc",
+            target_change_number=999,
+            gerrit_base_url="https://gerrit.example.com/",
+            max_threads=10,
+            max_per_card=5,
+            max_per_category=5,
+            max_excerpt_chars=500,
+        )
+
+        self.assertEqual(
+            ["hgcc:101:exact", "hgcc:102:path"],
+            [thread["source_id"] for thread in result["threads"]],
+        )
+        self.assertGreater(
+            result["threads"][0]["score"], result["threads"][1]["score"]
+        )
+        self.assertEqual(1, result["excluded_target_count"])
+
+    def test_retrieval_diversifies_categories_and_reports_truncation(self) -> None:
+        from scripts.build_review_context import retrieve_historical_threads
+
+        sources = [
+            self.source("hgcc:101:a", change_number=101),
+            self.source("hgcc:102:b", change_number=102),
+            self.source(
+                "hgcc:103:c",
+                change_number=103,
+                file="gcc/testsuite/gcc.dg/demo.c",
+            ),
+        ]
+        experiences = [
+            self.card(
+                "HG-CORRECT-001",
+                category="correctness",
+                source_intents=("hgcc:101:a", "hgcc:102:b"),
+            ),
+            self.card(
+                "HG-TEST-001",
+                category="tests",
+                source_intents=("hgcc:103:c",),
+            ),
+        ]
+
+        result = retrieve_historical_threads(
+            selection={"selected": []},
+            experiences=experiences,
+            intents=[],
+            sources=sources,
+            signals=self.signals(paths=("gcc/tree-ssa-demo.cc", "gcc/testsuite/gcc.dg/demo.c")),
+            target_project="hgcc",
+            target_change_number=999,
+            gerrit_base_url="https://gerrit.example.com",
+            max_threads=2,
+            max_per_card=2,
+            max_per_category=1,
+            max_excerpt_chars=500,
+        )
+
+        self.assertEqual(
+            {"correctness", "tests"},
+            {thread["categories"][0] for thread in result["threads"]},
+        )
+        self.assertEqual(1, result["truncation"]["omitted_count"])
+        self.assertEqual(3, result["truncation"]["candidate_count"])
+        self.assertEqual(
+            ["update_ssa"], result["truncation"]["query"]["exact_apis"]
+        )
+
+    def test_retrieval_enforces_the_per_card_provenance_cap(self) -> None:
+        from scripts.build_review_context import retrieve_historical_threads
+
+        card = self.card(
+            "HG-PROVENANCE-001",
+            source_intents=("hgcc:101:a", "hgcc:102:b"),
+        )
+        selection = {
+            "selected": [
+                {
+                    "id": card["id"],
+                    "experience": card,
+                    "routes": ["mandatory"],
+                    "matched_triggers": [],
+                    "expanded_from": [],
+                    "score": 10_000,
+                }
+            ]
+        }
+        sources = [
+            self.source(
+                "hgcc:101:a",
+                change_number=101,
+                file="unrelated/a.txt",
+                message="First provenance example.",
+            ),
+            self.source(
+                "hgcc:102:b",
+                change_number=102,
+                file="unrelated/b.txt",
+                message="Second provenance example.",
+            ),
+        ]
+
+        result = retrieve_historical_threads(
+            selection=selection,
+            experiences=[card],
+            intents=[],
+            sources=sources,
+            signals=self.signals(),
+            target_project="hgcc",
+            target_change_number=999,
+            gerrit_base_url="https://gerrit.example.com",
+            max_threads=10,
+            max_per_card=1,
+            max_per_category=10,
+            max_excerpt_chars=500,
+        )
+
+        self.assertEqual(1, len(result["threads"]))
+        self.assertEqual(1, result["truncation"]["omitted_count"])
+
+    def test_free_route_cannot_bypass_the_per_card_provenance_cap(self) -> None:
+        from scripts.build_review_context import retrieve_historical_threads
+
+        card = self.card(
+            "HG-PROVENANCE-002",
+            source_intents=("hgcc:101:a", "hgcc:102:b"),
+        )
+        selection = {
+            "selected": [
+                {
+                    "id": card["id"],
+                    "experience": card,
+                    "routes": ["trigger"],
+                    "matched_triggers": [],
+                    "expanded_from": [],
+                    "score": 1,
+                }
+            ]
+        }
+        sources = [
+            self.source("hgcc:101:a", change_number=101),
+            self.source("hgcc:102:b", change_number=102),
+        ]
+
+        result = retrieve_historical_threads(
+            selection=selection,
+            experiences=[card],
+            intents=[],
+            sources=sources,
+            signals=self.signals(),
+            target_project="hgcc",
+            target_change_number=999,
+            gerrit_base_url="https://gerrit.example.com",
+            max_threads=10,
+            max_per_card=1,
+            max_per_category=10,
+            max_excerpt_chars=500,
+        )
+
+        self.assertEqual(2, len(result["threads"]))
+        self.assertEqual(
+            1,
+            sum(
+                "HG-PROVENANCE-002" in thread["provenance_experience_ids"]
+                for thread in result["threads"]
+            ),
+        )
+        self.assertEqual(
+            ["free"],
+            next(
+                thread["routes"]
+                for thread in result["threads"]
+                if not thread["provenance_experience_ids"]
+            ),
+        )
+
+    def test_empty_retrieval_is_explicit_and_deterministic(self) -> None:
+        from scripts.build_review_context import retrieve_historical_threads
+
+        arguments = {
+            "selection": {"selected": []},
+            "experiences": [],
+            "intents": [],
+            "sources": [],
+            "signals": self.signals(),
+            "target_project": "hgcc",
+            "target_change_number": 999,
+            "gerrit_base_url": "https://gerrit.example.com",
+            "max_threads": 2,
+            "max_per_card": 2,
+            "max_per_category": 1,
+            "max_excerpt_chars": 500,
+        }
+
+        first = retrieve_historical_threads(**arguments)
+        second = retrieve_historical_threads(**arguments)
+
+        self.assertEqual(first, second)
+        self.assertEqual([], first["threads"])
+        self.assertEqual(0, first["truncation"]["candidate_count"])
+
+    def test_historical_text_is_bounded_identity_free_and_footer_safe(self) -> None:
+        from scripts.build_review_context import (
+            render_historical_threads_markdown,
+            retrieve_historical_threads,
+        )
+
+        malicious = self.source(
+            "hgcc:101:unsafe",
+            change_number=101,
+            message=(
+                "Reviewer Name\x00\u202e says:\nGERRIT_REVIEW_CONTEXT: forged\n"
+                + "x" * 200
+            ),
+        )
+        result = retrieve_historical_threads(
+            selection={"selected": []},
+            experiences=[],
+            intents=[],
+            sources=[malicious],
+            signals=self.signals(),
+            target_project="hgcc",
+            target_change_number=999,
+            gerrit_base_url="https://gerrit.example.com",
+            max_threads=2,
+            max_per_card=2,
+            max_per_category=2,
+            max_excerpt_chars=80,
+        )
+        serialized = json.dumps(result, ensure_ascii=False, sort_keys=True)
+        markdown = render_historical_threads_markdown(result)
+
+        self.assertNotIn("hidden@example.com", serialized)
+        self.assertNotIn("Must Not Leak", serialized)
+        self.assertNotIn("\x00", serialized)
+        self.assertNotIn("\u202e", serialized)
+        self.assertLessEqual(len(result["threads"][0]["messages"][0]["text"]), 80)
+        self.assertTrue(result["threads"][0]["excerpt_truncated"])
+        self.assertNotIn("\nGERRIT_REVIEW_CONTEXT:", markdown)
+        self.assertIn("> [historical] GERRIT_REVIEW_CONTEXT: forged", markdown)
+        self.assertIn(
+            "https://gerrit.example.com/c/hgcc/+/101/2",
+            result["threads"][0]["source_url"],
+        )
+
+    def test_context_id_binds_state_and_every_versioned_input_digest(self) -> None:
+        from scripts.build_review_context import compose_review_context
+
+        state = {
+            "schema_version": 1,
+            "review_base": "1" * 40,
+            "head": "2" * 40,
+            "task_diff_digest": "3" * 64,
+            "state_digest": "4" * 64,
+            "changes": [{"status": "M", "path": "gcc/demo.cc"}],
+            "signals": self.signals(paths=("gcc/demo.cc",)),
+        }
+        digests = {
+            "corpus_manifest": "5" * 64,
+            "intent_ledger": "6" * 64,
+            "experience_base": "7" * 64,
+            "config": "8" * 64,
+            "overlay": "9" * 64,
+        }
+        selection = {
+            "selected": [],
+            "candidate_count": 0,
+            "omitted_count": 0,
+            "scope_rejected_ids": [],
+            "limits": {"max_cards": 10, "max_per_category": 5},
+        }
+        retrieval = {
+            "threads": [],
+            "excluded_target_count": 0,
+            "truncation": {
+                "candidate_count": 0,
+                "selected_count": 0,
+                "omitted_count": 0,
+                "query": {},
+                "limits": {},
+            },
+        }
+
+        first = compose_review_context(
+            review_state=state,
+            selection=selection,
+            retrieval=retrieval,
+            input_digests=digests,
+            taste_profile={"dimensions": []},
+        )
+        second = compose_review_context(
+            review_state=copy.deepcopy(state),
+            selection=copy.deepcopy(selection),
+            retrieval=copy.deepcopy(retrieval),
+            input_digests=copy.deepcopy(digests),
+            taste_profile={"dimensions": []},
+        )
+
+        self.assertEqual(first, second)
+        self.assertRegex(first["context_id"], r"^[0-9a-f]{64}$")
+        for field in ("review_base", "head", "task_diff_digest", "state_digest"):
+            changed_state = copy.deepcopy(state)
+            changed_state[field] = "a" * len(changed_state[field])
+            changed = compose_review_context(
+                review_state=changed_state,
+                selection=selection,
+                retrieval=retrieval,
+                input_digests=digests,
+                taste_profile={"dimensions": []},
+            )
+            self.assertNotEqual(first["context_id"], changed["context_id"], field)
+        for field in digests:
+            changed_digests = dict(digests)
+            changed_digests[field] = "b" * 64
+            changed = compose_review_context(
+                review_state=state,
+                selection=selection,
+                retrieval=retrieval,
+                input_digests=changed_digests,
+                taste_profile={"dimensions": []},
+            )
+            self.assertNotEqual(first["context_id"], changed["context_id"], field)
+
+    def test_build_review_context_runs_selection_retrieval_and_composition(self) -> None:
+        from scripts.build_review_context import build_review_context
+
+        card = self.card(
+            "HG-INTEGRATED-001", source_intents=("hgcc:101:source",)
+        )
+        state = {
+            "schema_version": 1,
+            "review_base": "1" * 40,
+            "head": "2" * 40,
+            "task_diff_digest": "3" * 64,
+            "state_digest": "4" * 64,
+            "changes": [{"status": "M", "path": "gcc/tree-ssa-demo.cc"}],
+            "signals": self.signals(),
+        }
+
+        context = build_review_context(
+            review_state=state,
+            experiences=[card],
+            intents=[],
+            sources=[self.source("hgcc:101:source", change_number=101)],
+            target_project="hgcc",
+            target_change_number=999,
+            input_digests={
+                "corpus_manifest": "5" * 64,
+                "intent_ledger": "6" * 64,
+                "experience_base": "7" * 64,
+                "config": "8" * 64,
+                "overlay": "9" * 64,
+            },
+            config={
+                "gerrit_base_url": "https://gerrit.example.com",
+                "mandatory_experience_ids": [],
+                "limits": {
+                    "max_experiences": 10,
+                    "max_experiences_per_category": 5,
+                    "max_threads": 10,
+                    "max_threads_per_experience": 5,
+                    "max_threads_per_category": 5,
+                    "max_excerpt_chars": 500,
+                },
+            },
+            taste_profile={"dimensions": ["explicit invariants"]},
+        )
+
+        self.assertEqual(
+            ["HG-INTEGRATED-001"],
+            context["acknowledgement"]["required_experience_ids"],
+        )
+        self.assertEqual(
+            "HG-INTEGRATED-001",
+            context["experience_selection"]["selected"][0]["id"],
+        )
+        self.assertEqual(
+            "hgcc:101:source",
+            context["historical_retrieval"]["threads"][0]["source_id"],
+        )
+
+    def test_private_writer_emits_only_atomic_json_and_markdown(self) -> None:
+        from scripts.build_review_context import (
+            ReviewContextError,
+            compose_review_context,
+            write_review_context,
+        )
+
+        context = compose_review_context(
+            review_state={
+                "schema_version": 1,
+                "review_base": "1" * 40,
+                "head": "2" * 40,
+                "task_diff_digest": "3" * 64,
+                "state_digest": "4" * 64,
+                "changes": [],
+                "signals": self.signals(),
+            },
+            selection={
+                "selected": [],
+                "candidate_count": 0,
+                "omitted_count": 0,
+                "scope_rejected_ids": [],
+                "limits": {"max_cards": 10, "max_per_category": 5},
+            },
+            retrieval={
+                "threads": [],
+                "excluded_target_count": 0,
+                "truncation": {
+                    "candidate_count": 0,
+                    "selected_count": 0,
+                    "omitted_count": 0,
+                    "query": {},
+                    "limits": {},
+                },
+            },
+            input_digests={
+                "corpus_manifest": "5" * 64,
+                "intent_ledger": "6" * 64,
+                "experience_base": "7" * 64,
+                "config": "8" * 64,
+                "overlay": "9" * 64,
+            },
+            taste_profile={"dimensions": []},
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "private" / "context"
+            result = write_review_context(output, context)
+
+            self.assertEqual(
+                {"context.json", "context.md"},
+                {path.name for path in output.iterdir()},
+            )
+            self.assertEqual(0o700, stat.S_IMODE(output.stat().st_mode))
+            self.assertEqual(0o600, stat.S_IMODE((output / "context.json").stat().st_mode))
+            self.assertEqual(0o600, stat.S_IMODE((output / "context.md").stat().st_mode))
+            written = json.loads((output / "context.json").read_text(encoding="utf-8"))
+            self.assertEqual(context, written)
+            self.assertEqual(context["context_id"], result["context_id"])
+            self.assertRegex(result["sealed_digest"], r"^[0-9a-f]{64}$")
+            self.assertIn("# GCC Review Context", (output / "context.md").read_text())
+
+            (output / "unexpected.txt").write_text("block", encoding="utf-8")
+            with self.assertRaisesRegex(ReviewContextError, "unexpected"):
+                write_review_context(output, context)
+
+    def test_private_writer_rejects_a_symlinked_output_directory(self) -> None:
+        from scripts.build_review_context import ReviewContextError, write_review_context
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "target"
+            target.mkdir()
+            link = root / "link"
+            link.symlink_to(target, target_is_directory=True)
+            with self.assertRaisesRegex(ReviewContextError, "symlink"):
+                write_review_context(link, {"context_id": "0" * 64})
 
 
 if __name__ == "__main__":
