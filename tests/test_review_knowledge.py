@@ -3759,6 +3759,122 @@ else:
                 self.assertEqual(2, main(wrong_digest))
             self.assertEqual(accepted_bytes, ledger.read_bytes())
 
+    def test_replace_intent_batch_is_whole_batch_atomic_and_ledger_bound(self) -> None:
+        from scripts.build_review_knowledge import (
+            _load_json,
+            main,
+            write_json,
+            write_jsonl,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = [self._source(101), self._source(102), self._source(103)]
+            source_set = self._write_split(root, sources)
+            batches = self._write_batches(root, sources, max_sources=2)
+            batch_path = sorted(batches.glob("intent-*.json"))[0]
+            batch = _load_json(batch_path)
+            batch_digest = hashlib.sha256(batch_path.read_bytes()).hexdigest()
+            ledger = root / "intent-ledger.jsonl"
+            original = [self._intent_for_source(source) for source in sources]
+            write_jsonl(ledger, original)
+            original_bytes = ledger.read_bytes()
+            original_digest = hashlib.sha256(original_bytes).hexdigest()
+
+            replacements = [
+                self._intent_for_source(source) for source in batch["sources"]
+            ]
+            for replacement in replacements:
+                replacement["strength"] = "recurated whole-batch requirement"
+            output = root / "replacement.json"
+            write_json(output, {"intents": replacements})
+            command = [
+                "replace-intent-batch",
+                "--batch",
+                str(batch_path),
+                "--batch-digest",
+                batch_digest,
+                "--output",
+                str(output),
+                "--source-set",
+                str(source_set),
+                "--partition",
+                self.PARTITION,
+                "--ledger",
+                str(ledger),
+                "--ledger-digest",
+                original_digest,
+            ]
+
+            with mock.patch("sys.stdout"):
+                self.assertEqual(0, main(command))
+            replaced = {
+                item["intent_id"]: item
+                for item in (
+                    json.loads(line)
+                    for line in ledger.read_text(encoding="utf-8").splitlines()
+                )
+            }
+            self.assertEqual(3, len(replaced))
+            self.assertTrue(
+                all(
+                    replaced[source["source_id"]]["strength"]
+                    == "recurated whole-batch requirement"
+                    for source in batch["sources"]
+                )
+            )
+            self.assertEqual(
+                original[2],
+                replaced[sources[2]["source_id"]],
+            )
+            accepted_bytes = ledger.read_bytes()
+
+            stale = [*command]
+            stale[stale.index("--ledger-digest") + 1] = original_digest
+            with mock.patch("sys.stderr"):
+                self.assertEqual(2, main(stale))
+            self.assertEqual(accepted_bytes, ledger.read_bytes())
+
+            write_jsonl(ledger, [original[0], original[2]])
+            incomplete_bytes = ledger.read_bytes()
+            incomplete = [*command]
+            incomplete[incomplete.index("--ledger-digest") + 1] = hashlib.sha256(
+                incomplete_bytes
+            ).hexdigest()
+            with mock.patch("sys.stderr"):
+                self.assertEqual(2, main(incomplete))
+            self.assertEqual(incomplete_bytes, ledger.read_bytes())
+
+    def test_intent_batch_rejects_generality_token_as_strength(self) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            _load_json,
+            load_partition_source_set,
+            validate_intent_output_for_batch,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = self._source(101)
+            source_set_path = self._write_split(root, [source])
+            batches = self._write_batches(root, [source], max_sources=1)
+            batch = _load_json(next(batches.glob("intent-*.json")))
+            intent = self._intent_for_source(source)
+            intent["strength"] = "case_specific"
+            source_set = load_partition_source_set(
+                source_set_path, self.PARTITION
+            )
+
+            with self.assertRaisesRegex(
+                ReviewSourceError,
+                "strength.*enforcement.*generality",
+            ):
+                validate_intent_output_for_batch(
+                    batch,
+                    {"intents": [intent]},
+                    source_set["source_refs"],
+                )
+
     def test_validate_intents_requires_exact_source_coverage(self) -> None:
         from scripts.build_review_knowledge import (
             ReviewSourceError,

@@ -20,6 +20,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.review_knowledge import (
+    GENERALITIES,
     KnowledgeValidationError,
     SPECIAL_REVIEW_PATHS,
     validate_experience_batch,
@@ -1704,6 +1705,14 @@ def validate_intent_output_for_batch(
                     f"intent {intent['intent_id']!r} changes source field {field!r}"
                 )
         if intent["disposition"] == "mapped":
+            normalized_strength = re.sub(
+                r"[-\s]+", "_", intent["strength"].strip().lower()
+            )
+            if normalized_strength in GENERALITIES:
+                raise ReviewSourceError(
+                    f"intent {intent['intent_id']!r} strength must describe "
+                    "enforcement or review priority, not generality"
+                )
             expected_draft_ids = [
                 f"DRAFT:{intent['intent_id']}:{ordinal}"
                 for ordinal in range(1, len(intent["experience_ids"]) + 1)
@@ -1799,6 +1808,110 @@ def import_intent_batch(
         "batch_id": batch["batch_id"],
         "imported": imported,
         "intent_count": len(intents),
+        "output_digest": _digest_file(output_path),
+        "source_set_digest": source_set["source_set_digest"],
+    }
+
+
+def replace_intent_batch(
+    *,
+    batch_path: Path,
+    output_path: Path,
+    source_set_path: Path,
+    partition: str,
+    ledger_path: Path,
+    expected_batch_digest: str,
+    expected_ledger_digest: str,
+) -> dict[str, Any]:
+    """Atomically replace every existing disposition from one validated batch."""
+    if _SHA256_RE.fullmatch(expected_batch_digest) is None:
+        raise ReviewSourceError("expected batch digest is invalid")
+    if _SHA256_RE.fullmatch(expected_ledger_digest) is None:
+        raise ReviewSourceError("expected ledger digest is invalid")
+    if not ledger_path.is_file():
+        raise ReviewSourceError("intent ledger does not exist for replacement")
+    if _digest_file(batch_path) != expected_batch_digest:
+        raise ReviewSourceError("batch digest mismatch before intent replacement")
+    if _digest_file(ledger_path) != expected_ledger_digest:
+        raise ReviewSourceError("ledger digest mismatch before intent replacement")
+
+    source_set = load_partition_source_set(source_set_path, partition)
+    source_set_file_digest = source_set["file_digest"]
+    batch = _load_json(batch_path)
+    if batch.get("partition") != partition:
+        raise ReviewSourceError("batch partition differs from requested partition")
+    output = _load_json(output_path)
+    intents = validate_intent_output_for_batch(
+        batch, output, source_set["source_refs"]
+    )
+
+    existing = read_jsonl(ledger_path)
+    try:
+        validate_intent_batch({"intents": existing})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(
+            f"existing intent ledger is invalid: {exc}"
+        ) from exc
+    merged = {intent["intent_id"]: intent for intent in existing}
+    if len(merged) != len(existing):
+        raise ReviewSourceError("existing intent ledger repeats an intent ID")
+    existing_sources = {
+        (
+            intent["source_kind"],
+            intent["project"],
+            int(intent["change_number"]),
+            intent["root_id"],
+        ): intent["intent_id"]
+        for intent in existing
+    }
+    if len(existing_sources) != len(existing):
+        raise ReviewSourceError("existing intent ledger repeats a source disposition")
+
+    replaced = 0
+    prior_records: list[dict[str, Any]] = []
+    for intent in intents:
+        prior = merged.get(intent["intent_id"])
+        if prior is None:
+            raise ReviewSourceError(
+                f"whole-batch replacement is missing existing intent "
+                f"{intent['intent_id']!r}"
+            )
+        locator = (
+            intent["source_kind"],
+            intent["project"],
+            int(intent["change_number"]),
+            intent["root_id"],
+        )
+        if existing_sources.get(locator) != intent["intent_id"]:
+            raise ReviewSourceError(
+                f"replacement changes the source identity for "
+                f"{intent['intent_id']!r}"
+            )
+        prior_records.append(prior)
+        if prior != intent:
+            replaced += 1
+        merged[intent["intent_id"]] = intent
+
+    if _digest_file(batch_path) != expected_batch_digest:
+        raise ReviewSourceError("batch digest mismatch before atomic ledger write")
+    if _digest_file(source_set_path) != source_set_file_digest:
+        raise ReviewSourceError(
+            "source-set manifest changed before atomic ledger write"
+        )
+    if _digest_file(ledger_path) != expected_ledger_digest:
+        raise ReviewSourceError("ledger digest mismatch before atomic ledger write")
+    write_jsonl(
+        ledger_path,
+        [merged[intent_id] for intent_id in sorted(merged)],
+    )
+    return {
+        "batch_id": batch["batch_id"],
+        "intent_count": len(intents),
+        "replaced": replaced,
+        "previous_ledger_digest": expected_ledger_digest,
+        "ledger_digest": _digest_file(ledger_path),
+        "previous_records_digest": _digest_value(prior_records),
+        "replacement_records_digest": _digest_value(intents),
         "output_digest": _digest_file(output_path),
         "source_set_digest": source_set["source_set_digest"],
     }
@@ -4205,6 +4318,17 @@ def _parser() -> argparse.ArgumentParser:
     )
     import_batch.add_argument("--ledger", type=Path, required=True)
 
+    replace_batch = subparsers.add_parser("replace-intent-batch")
+    replace_batch.add_argument("--batch", type=Path, required=True)
+    replace_batch.add_argument("--batch-digest", required=True)
+    replace_batch.add_argument("--output", type=Path, required=True)
+    replace_batch.add_argument("--source-set", type=Path, required=True)
+    replace_batch.add_argument(
+        "--partition", choices=PARTITIONS, default="evaluation-train"
+    )
+    replace_batch.add_argument("--ledger", type=Path, required=True)
+    replace_batch.add_argument("--ledger-digest", required=True)
+
     validate_intents = subparsers.add_parser("validate-intents")
     validate_intents.add_argument("--source-set", type=Path, required=True)
     validate_intents.add_argument(
@@ -4234,6 +4358,19 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command == "replace-intent-batch":
+            result = replace_intent_batch(
+                batch_path=args.batch,
+                output_path=args.output,
+                source_set_path=args.source_set,
+                partition=args.partition,
+                ledger_path=args.ledger,
+                expected_batch_digest=args.batch_digest,
+                expected_ledger_digest=args.ledger_digest,
+            )
+            print(json.dumps(result, sort_keys=True))
+            return 0
+
         if args.command == "import-intent-batch":
             result = import_intent_batch(
                 batch_path=args.batch,
