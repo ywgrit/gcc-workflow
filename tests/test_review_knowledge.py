@@ -3973,8 +3973,8 @@ class ExperienceConsolidationTests(unittest.TestCase):
                 "downcast."
             ),
             applicability=(
-                "GIMPLE SSA passes that inspect SSA_NAME_DEF_STMT and cast the "
-                "result to gassign."
+                "gcc_domain: GIMPLE SSA passes that inspect SSA_NAME_DEF_STMT "
+                "and cast the result to gassign."
             ),
             conflicts=conflicts,
         )
@@ -4011,6 +4011,51 @@ class ExperienceConsolidationTests(unittest.TestCase):
             ),
         }
 
+    @staticmethod
+    def _verification_evidence(
+        candidates: dict[str, object],
+    ) -> dict[str, object]:
+        from scripts.build_review_knowledge import _digest_value
+
+        evidence: dict[str, object] = {
+            "schema_version": 1,
+            "cutoff": "2026-07-10T00:00:00Z",
+            "verified_on": "2026-07-10",
+            "candidate_set_digest": candidates["candidate_set_digest"],
+            "upstream_gcc": {
+                "remote": "https://github.com/gcc-mirror/gcc.git",
+                "commit": "a" * 40,
+                "commit_timestamp": "2026-07-09T00:00:00Z",
+                "tree": "b" * 40,
+            },
+            "gccwiki": {
+                "root": "/frozen/gccwiki",
+                "page_count": 1,
+                "snapshot_digest": "c" * 64,
+            },
+            "candidate_evidence": [
+                {
+                    "candidate_id": cluster["candidate_id"],
+                    "current_source": [
+                        {
+                            "evidence_id": "gcc/tree-ssa.cc",
+                            "kind": "fixture",
+                        }
+                    ],
+                    "authoritative_sources": [
+                        {
+                            "evidence_id": "gccint-analysis-ssa",
+                            "kind": "fixture",
+                        }
+                    ],
+                    "limitations": [],
+                }
+                for cluster in candidates["clusters"]
+            ],
+        }
+        evidence["evidence_digest"] = _digest_value(evidence)
+        return evidence
+
     def test_candidate_clusters_are_deterministic_and_merge_compatible_intents(
         self,
     ) -> None:
@@ -4033,9 +4078,34 @@ class ExperienceConsolidationTests(unittest.TestCase):
         self.assertIn("correctness_legality", features["categories"])
         self.assertIn("ssa", features["gcc_domains"])
         self.assertIn("SSA_NAME_DEF_STMT", features["apis"])
+        self.assertNotIn("gcc_domain", features["apis"])
+        self.assertNotIn("GIMPLE", features["apis"])
+        self.assertNotIn("SSA", features["apis"])
         self.assertIn("explicit_invariants", features["taste_dimensions"])
         self.assertTrue(features["desired_quality_terms"])
         self.assertTrue(features["lexical_terms"])
+
+    def test_api_features_exclude_scope_domain_and_generic_review_tokens(self) -> None:
+        from scripts.build_review_knowledge import build_experience_candidates
+
+        intent = self._intent(
+            "hgcc:103:api-feature-root",
+            concern=(
+                "case_specific GCC HGCC GIMPLE SSA CFG API RHS LHS TODO ABI "
+                "RAII ISA SIMD DEFAULT GNU POSIX CPU NULL EULER review of "
+                "SSA_NAME_DEF_STMT and update_stmt."
+            ),
+            reviewer_intent="Validate the real APIs without metadata noise.",
+            desired_quality="Accurate exact-API retrieval signals.",
+            applicability="gcc_domain GIMPLE SSA implementation changes.",
+        )
+
+        result = build_experience_candidates([intent])
+
+        self.assertEqual(
+            ["SSA_NAME_DEF_STMT", "update_stmt"],
+            result["clusters"][0]["features"]["apis"],
+        )
 
     def test_singletons_and_multiple_lessons_from_one_intent_are_never_lost(
         self,
@@ -4547,19 +4617,38 @@ class ExperienceConsolidationTests(unittest.TestCase):
 
             intent = self._ssa_intent("hgcc:1001:ssa-evidence-root")
             candidates = build_experience_candidates([intent])
-            evidence = build_experience_verification_evidence(
-                [intent],
-                candidates,
-                gcc_repo=gcc,
-                gcc_commit=frozen_commit,
-                gccwiki_root=gccwiki,
-                cutoff="2026-05-01T00:00:00Z",
-                verified_on="2026-05-01",
-                max_source_hits=4,
-                max_wiki_pages=4,
-            )
+            real_popen = subprocess.Popen
+            archive_commands: list[list[str]] = []
+
+            def recording_popen(arguments: list[str], *args: Any, **kwargs: Any):
+                if "archive" in arguments:
+                    archive_commands.append(arguments)
+                return real_popen(arguments, *args, **kwargs)
+
+            with mock.patch(
+                "scripts.build_review_knowledge.subprocess.Popen",
+                side_effect=recording_popen,
+            ):
+                evidence = build_experience_verification_evidence(
+                    [intent],
+                    candidates,
+                    gcc_repo=gcc,
+                    gcc_commit=frozen_commit,
+                    gccwiki_root=gccwiki,
+                    cutoff="2026-05-01T00:00:00Z",
+                    verified_on="2026-05-01",
+                    max_source_hits=4,
+                    max_wiki_pages=4,
+                )
 
             self.assertEqual(frozen_commit, evidence["upstream_gcc"]["commit"])
+            self.assertEqual(
+                "gcc implementation tree excluding gcc/testsuite",
+                evidence["upstream_gcc"]["scope"],
+            )
+            self.assertEqual(1, len(archive_commands))
+            self.assertIn("--format=tar", archive_commands[0])
+            self.assertIn(":(exclude)gcc/testsuite", archive_commands[0])
             entry = evidence["candidate_evidence"][0]
             current_text = json.dumps(entry["current_source"], sort_keys=True)
             self.assertIn("SSA_NAME_DEF_STMT", current_text)
@@ -4598,6 +4687,227 @@ class ExperienceConsolidationTests(unittest.TestCase):
                     {"experiences": [fabricated]},
                     verification_evidence=evidence,
                 )
+
+    def test_experience_runtime_batches_import_atomically_and_resume_exactly(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            _write_experience_runtime_batches,
+            build_experience_candidates,
+            import_experience_batch,
+            prepare_experience_batches,
+            read_jsonl,
+            write_json,
+        )
+
+        first = self._ssa_intent("hgcc:1101:ssa-runtime-root")
+        second = self._intent(
+            "hgcc-plugin:1102:style-runtime-root",
+            concern="A shell condition differs from the established local idiom.",
+            reviewer_intent="Use the neighboring shell condition style.",
+            desired_quality="Locally consistent and readable shell code.",
+            applicability="Shell changes next to an established conditional idiom.",
+            file="scripts/build.sh",
+        )
+        intents = [first, second]
+        candidates = build_experience_candidates(intents)
+        evidence = self._verification_evidence(candidates)
+        batches = prepare_experience_batches(
+            intents, candidates, max_candidates=1
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runtime = root / "batches"
+            manifest = _write_experience_runtime_batches(
+                runtime,
+                batches,
+                evidence,
+                intents,
+                candidates,
+            )
+            self.assertEqual(2, manifest["batch_count"])
+            self.assertEqual(2, len(list(runtime.glob("experience-*.json"))))
+            self.assertEqual(2, len(list(runtime.glob("evidence-*.json"))))
+            draft_ledger = root / "draft-experiences.jsonl"
+
+            def output_for(entry: dict[str, object], name: str) -> Path:
+                batch = json.loads(
+                    (runtime / entry["path"]).read_text(encoding="utf-8")
+                )
+                cluster = batch["candidates"][0]
+                card = active_experience(
+                    f"DRAFT-CARD:{cluster['candidate_id']}:1",
+                    source_intents=cluster["intent_ids"],
+                )
+                card["status"] = "draft"
+                path = root / name
+                write_json(path, {"experiences": [card]})
+                return path
+
+            first_entry = manifest["batches"][0]
+            first_output = output_for(first_entry, "first.json")
+            first_result = import_experience_batch(
+                batch_path=runtime / first_entry["path"],
+                evidence_path=runtime / first_entry["evidence_path"],
+                output_path=first_output,
+                draft_ledger_path=draft_ledger,
+                expected_batch_digest=first_entry["digest"],
+                expected_evidence_digest=first_entry["evidence_digest"],
+            )
+            self.assertEqual(1, first_result["imported"])
+            self.assertEqual(1, len(read_jsonl(draft_ledger)))
+
+            second_entry = manifest["batches"][1]
+            invalid = root / "invalid.json"
+            write_json(invalid, {"experiences": []})
+            with self.assertRaisesRegex(ReviewSourceError, "candidate coverage"):
+                import_experience_batch(
+                    batch_path=runtime / second_entry["path"],
+                    evidence_path=runtime / second_entry["evidence_path"],
+                    output_path=invalid,
+                    draft_ledger_path=draft_ledger,
+                    expected_batch_digest=second_entry["digest"],
+                    expected_evidence_digest=second_entry["evidence_digest"],
+                )
+            self.assertEqual(1, len(read_jsonl(draft_ledger)))
+
+            second_output = output_for(second_entry, "second.json")
+            import_experience_batch(
+                batch_path=runtime / second_entry["path"],
+                evidence_path=runtime / second_entry["evidence_path"],
+                output_path=second_output,
+                draft_ledger_path=draft_ledger,
+                expected_batch_digest=second_entry["digest"],
+                expected_evidence_digest=second_entry["evidence_digest"],
+            )
+            resumed = import_experience_batch(
+                batch_path=runtime / first_entry["path"],
+                evidence_path=runtime / first_entry["evidence_path"],
+                output_path=first_output,
+                draft_ledger_path=draft_ledger,
+                expected_batch_digest=first_entry["digest"],
+                expected_evidence_digest=first_entry["evidence_digest"],
+            )
+            self.assertEqual(0, resumed["imported"])
+            self.assertEqual(2, len(read_jsonl(draft_ledger)))
+
+    def test_prepare_experience_cli_writes_complete_runtime_inputs(self) -> None:
+        from scripts.build_review_knowledge import main, write_jsonl
+
+        first = self._ssa_intent("hgcc:1151:ssa-cli-root")
+        second = self._intent(
+            "hgcc-plugin:1152:style-cli-root",
+            concern="A shell condition differs from the established local idiom.",
+            reviewer_intent="Use the neighboring shell condition style.",
+            desired_quality="Locally consistent and readable shell code.",
+            applicability="Shell changes next to an established conditional idiom.",
+            file="scripts/build.sh",
+        )
+        intents = [first, second]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            intent_path = root / "intents.jsonl"
+            write_jsonl(intent_path, intents)
+            runtime = (
+                root
+                / ".humanize"
+                / "gerrit-review-curation"
+                / "experience-batches"
+            )
+
+            def evidence_for(
+                _intents: list[dict[str, Any]],
+                candidates: dict[str, Any],
+                **_kwargs: Any,
+            ) -> dict[str, Any]:
+                return self._verification_evidence(candidates)
+
+            with mock.patch(
+                "scripts.build_review_knowledge.build_experience_verification_evidence",
+                side_effect=evidence_for,
+            ), mock.patch("sys.stdout"):
+                status = main(
+                    [
+                        "prepare-experience-batches",
+                        "--intents",
+                        str(intent_path),
+                        "--gcc-repo",
+                        str(root / "gcc"),
+                        "--gcc-commit",
+                        "a" * 40,
+                        "--gccwiki-root",
+                        str(root / "gccwiki"),
+                        "--cutoff",
+                        "2026-05-01T00:00:00Z",
+                        "--verified-on",
+                        "2026-05-01",
+                        "--max-candidates",
+                        "1",
+                        "--output-dir",
+                        str(runtime),
+                    ]
+                )
+
+            self.assertEqual(0, status)
+            self.assertTrue((runtime / "candidates.json").is_file())
+            self.assertTrue((runtime / "verification-evidence.json").is_file())
+            manifest = json.loads(
+                (runtime / "manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(2, manifest["candidate_count"])
+            self.assertEqual(2, manifest["batch_count"])
+            self.assertEqual(2, len(list(runtime.glob("experience-*.json"))))
+            self.assertEqual(
+                2, len(list(runtime.glob("evidence-experience-*.json")))
+            )
+
+    def test_generated_reconciliation_schema_matches_the_validated_contract(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import build_reconciliation_output_schema
+
+        experience_schema = json.loads(
+            (SCHEMA_DIR / "experience-batch.schema.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        schema = build_reconciliation_output_schema(experience_schema)
+        draft_id = "DRAFT-CARD:CAND-0123456789ABCDEF:1"
+        experience = active_experience(
+            "HG-SSA-CANONICAL",
+            source_intents=["hgcc:314:root-ssa-003"],
+        )
+        valid = {
+            "schema_version": 1,
+            "draft_resolutions": [
+                {
+                    "draft_card_id": draft_id,
+                    "decision": "canonicalized",
+                    "targets": [
+                        {
+                            "experience_id": experience["id"],
+                            "source_intents": experience["source_intents"],
+                        }
+                    ],
+                    "rationale": "This card preserves the distinct lesson.",
+                    "scope_justification": "One source supports case scope.",
+                }
+            ],
+            "experiences": [experience],
+        }
+
+        _check_schema(valid, schema, schema)
+        invalid = deepcopy(valid)
+        del invalid["draft_resolutions"][0]["scope_justification"]
+        with self.assertRaises(SchemaMismatch):
+            _check_schema(invalid, schema, schema)
+        self.assertEqual(
+            {"schema_version", "draft_resolutions", "experiences"},
+            set(schema["properties"]),
+        )
 
 
 if __name__ == "__main__":

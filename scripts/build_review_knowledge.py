@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+import tarfile
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
@@ -282,8 +283,35 @@ _TASTE_TERMS = {
     "test_oracle_quality": ("assert", "expected", "oracle", "test"),
 }
 _TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{2,}")
+_TOKEN_BYTES_RE = re.compile(rb"[A-Za-z][A-Za-z0-9_]{2,}")
 _API_RE = re.compile(
     r"\b(?:[A-Z][A-Z0-9_]{2,}|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+)\b"
+)
+_NON_API_TOKENS = frozenset(
+    {
+        "abi",
+        "api",
+        "case_specific",
+        "cfg",
+        "cross_cutting",
+        "default",
+        "gcc",
+        "gcc_domain",
+        "gimple",
+        "hgcc",
+        "ipa",
+        "isa",
+        "lhs",
+        "lto",
+        "phi",
+        "raii",
+        "rhs",
+        "rtl",
+        "simd",
+        "ssa",
+        "subsystem",
+        "todo",
+    }
 )
 _MAX_CANDIDATE_CLUSTER_SIZE = 12
 _EXPERIENCE_JUDGMENT_FIELDS = frozenset(
@@ -316,6 +344,36 @@ _UPSTREAM_GCC_REMOTE_RE = re.compile(
     r"(?:gcc\.gnu\.org/.*/gcc(?:\.git)?|github\.com[:/]gcc-mirror/gcc(?:\.git)?)$"
 )
 _MAX_VERIFICATION_EXCERPT_CHARS = 12_000
+_MAX_UPSTREAM_SOURCE_BYTES = 16 * 1024 * 1024
+_UPSTREAM_TEXT_SUFFIXES = frozenset(
+    {
+        ".ada",
+        ".awk",
+        ".c",
+        ".cc",
+        ".cp",
+        ".cxx",
+        ".def",
+        ".f",
+        ".f90",
+        ".go",
+        ".h",
+        ".hh",
+        ".hpp",
+        ".in",
+        ".inc",
+        ".m",
+        ".md",
+        ".mm",
+        ".opt",
+        ".pd",
+        ".py",
+        ".rs",
+        ".rst",
+        ".sh",
+        ".texi",
+    }
+)
 
 
 class ReviewSourceError(ValueError):
@@ -1771,7 +1829,13 @@ def _candidate_features(intent: dict[str, Any]) -> dict[str, list[str]]:
     return {
         "categories": sorted(_candidate_hints(searchable_text, _CATEGORY_TERMS)),
         "gcc_domains": sorted(_candidate_hints(searchable_text, _GCC_DOMAIN_TERMS)),
-        "apis": sorted(set(_API_RE.findall(semantic_text))),
+        "apis": sorted(
+            {
+                token
+                for token in _API_RE.findall(semantic_text)
+                if "_" in token and token.lower() not in _NON_API_TOKENS
+            }
+        ),
         "desired_quality_terms": sorted(
             _candidate_tokens(str(intent["desired_quality"]))
         ),
@@ -2184,73 +2248,143 @@ def _git_command(
         raise ReviewSourceError("Git verification output is not UTF-8") from exc
 
 
+def _build_frozen_upstream_index(
+    repo: Path,
+    commit: str,
+    terms: Iterable[str],
+    *,
+    per_term_limit: int,
+) -> dict[str, list[dict[str, Any]]]:
+    """Index bounded exact identifier hits from one frozen GCC tree scan."""
+    wanted = frozenset(terms)
+    index: dict[str, list[dict[str, Any]]] = {
+        term: [] for term in sorted(wanted)
+    }
+    if not wanted:
+        return index
+    wanted_bytes = {term.encode("ascii"): term for term in wanted}
+    command = [
+        "git",
+        "-C",
+        str(repo),
+        "archive",
+        "--format=tar",
+        commit,
+        "gcc",
+        ":(exclude)gcc/testsuite",
+    ]
+    try:
+        process = subprocess.Popen(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except OSError as exc:
+        raise ReviewSourceError(
+            f"cannot run Git archive for verification: {exc}"
+        ) from exc
+    assert process.stdout is not None
+    assert process.stderr is not None
+    archive_error: Exception | None = None
+    try:
+        with process.stdout:
+            try:
+                with tarfile.open(fileobj=process.stdout, mode="r|") as archive:
+                    for member in archive:
+                        if (
+                            not member.isfile()
+                            or member.size > _MAX_UPSTREAM_SOURCE_BYTES
+                        ):
+                            continue
+                        path = member.name.removeprefix("./")
+                        path_object = Path(path)
+                        if (
+                            not path.startswith("gcc/")
+                            or path.startswith("gcc/testsuite/")
+                            or "ChangeLog" in path_object.name
+                            or path_object.suffix.lower() not in _UPSTREAM_TEXT_SUFFIXES
+                            or any(ord(character) < 32 for character in path)
+                            or ".." in path_object.parts
+                        ):
+                            continue
+                        source = archive.extractfile(member)
+                        if source is None:
+                            continue
+                        lines = source.read().splitlines()
+                        for line_number, line in enumerate(lines, start=1):
+                            matched = {
+                                wanted_bytes[token]
+                                for token in _TOKEN_BYTES_RE.findall(line)
+                                if token in wanted_bytes
+                            }
+                            matched = {
+                                term
+                                for term in matched
+                                if len(index[term]) < per_term_limit
+                            }
+                            if not matched:
+                                continue
+                            start = max(1, line_number - 3)
+                            end = min(len(lines), line_number + 3)
+                            excerpt = "\n".join(
+                                f"{number}: "
+                                f"{lines[number - 1].decode('utf-8', 'replace')}"
+                                for number in range(start, end + 1)
+                            )[:_MAX_VERIFICATION_EXCERPT_CHARS]
+                            hit = {
+                                "path": path,
+                                "line": line_number,
+                                "excerpt": excerpt,
+                            }
+                            for term in sorted(matched):
+                                index[term].append(hit)
+            except (OSError, tarfile.TarError) as exc:
+                archive_error = exc
+    finally:
+        stderr = process.stderr.read()
+        process.stderr.close()
+        returncode = process.wait()
+    if archive_error is not None:
+        raise ReviewSourceError(
+            f"cannot read frozen GCC archive: {archive_error}"
+        ) from archive_error
+    if returncode != 0:
+        diagnostic = stderr.decode("utf-8", "replace").strip()[:400]
+        raise ReviewSourceError(
+            f"Git archive verification command failed ({returncode}): {diagnostic}"
+        )
+    return index
+
+
 def _upstream_source_hits(
     repo: Path,
     commit: str,
     candidate: dict[str, Any],
+    index: dict[str, list[dict[str, Any]]],
+    blob_ids: dict[str, str],
     *,
     max_hits: int,
 ) -> list[dict[str, Any]]:
-    terms = candidate["features"]["apis"][:12]
-    if not terms:
-        return []
-    arguments = ["grep", "-n", "-z", "-I", "-F"]
-    for term in terms:
-        arguments.extend(("-e", term))
-    arguments.extend((commit, "--", "gcc"))
-    raw = _git_command(
-        repo,
-        arguments,
-        allowed_statuses=frozenset({0, 1}),
-        binary=True,
-    )
-    assert isinstance(raw, bytes)
     matches: dict[tuple[str, int], dict[str, Any]] = {}
-    prefix = f"{commit}:"
-    for record in raw.splitlines():
-        parts = record.split(b"\0", 2)
-        if len(parts) != 3:
-            continue
-        try:
-            location = parts[0].decode("utf-8")
-            line = int(parts[1].decode("ascii"))
-            matched_line = parts[2].decode("utf-8", "replace")
-        except (UnicodeDecodeError, ValueError):
-            continue
-        if not location.startswith(prefix):
-            continue
-        path = location[len(prefix) :]
-        if (
-            not path.startswith("gcc/")
-            or "ChangeLog" in Path(path).name
-            or any(ord(character) < 32 for character in path)
-        ):
-            continue
-        matched_terms = sorted(term for term in terms if term in matched_line)
-        if not matched_terms:
-            continue
-        key = (path, line)
-        item = matches.setdefault(
-            key,
-            {
-                "path": path,
-                "line": line,
-                "matched_terms": set(),
-            },
-        )
-        item["matched_terms"].update(matched_terms)
+    for term in candidate["features"]["apis"][:12]:
+        for record in index.get(term, []):
+            key = (record["path"], record["line"])
+            item = matches.setdefault(
+                key,
+                {
+                    "path": record["path"],
+                    "line": record["line"],
+                    "excerpt": record["excerpt"],
+                    "matched_terms": set(),
+                },
+            )
+            item["matched_terms"].add(term)
     hits: list[dict[str, Any]] = []
     for (path, line), match in sorted(matches.items())[:max_hits]:
-        content = _git_command(repo, ["show", f"{commit}:{path}"], binary=True)
-        assert isinstance(content, bytes)
-        lines = content.decode("utf-8", "replace").splitlines()
-        start = max(1, line - 3)
-        end = min(len(lines), line + 3)
-        excerpt = "\n".join(
-            f"{number}: {lines[number - 1]}" for number in range(start, end + 1)
-        )
-        blob_id = _git_command(repo, ["rev-parse", f"{commit}:{path}"])
-        assert isinstance(blob_id, str)
+        if path not in blob_ids:
+            blob_id = _git_command(repo, ["rev-parse", f"{commit}:{path}"])
+            assert isinstance(blob_id, str)
+            blob_ids[path] = blob_id
         hits.append(
             {
                 "evidence_id": f"upstream-gcc:{commit[:12]}:{path}:{line}",
@@ -2259,8 +2393,8 @@ def _upstream_source_hits(
                 "path": path,
                 "line": line,
                 "matched_terms": sorted(match["matched_terms"]),
-                "blob_id": blob_id,
-                "excerpt": excerpt[:_MAX_VERIFICATION_EXCERPT_CHARS],
+                "blob_id": blob_ids[path],
+                "excerpt": match["excerpt"],
             }
         )
     return hits
@@ -2405,6 +2539,17 @@ def build_experience_verification_evidence(
     tree = _git_command(gcc_repo, ["rev-parse", f"{gcc_commit}^{{tree}}"])
     assert isinstance(tree, str)
     pages, wiki_snapshot_digest = _gccwiki_pages(gccwiki_root.resolve())
+    upstream_index = _build_frozen_upstream_index(
+        gcc_repo,
+        gcc_commit,
+        {
+            term
+            for candidate in clusters
+            for term in candidate["features"]["apis"][:12]
+        },
+        per_term_limit=max_source_hits,
+    )
+    blob_ids: dict[str, str] = {}
 
     candidate_evidence: list[dict[str, Any]] = []
     for candidate in clusters:
@@ -2412,6 +2557,8 @@ def build_experience_verification_evidence(
             gcc_repo,
             gcc_commit,
             candidate,
+            upstream_index,
+            blob_ids,
             max_hits=max_source_hits,
         )
         limitations: list[str] = []
@@ -2471,6 +2618,7 @@ def build_experience_verification_evidence(
             "commit": gcc_commit,
             "commit_timestamp": canonical_commit_timestamp,
             "tree": tree,
+            "scope": "gcc implementation tree excluding gcc/testsuite",
         },
         "gccwiki": {
             "root": gccwiki_root.resolve().as_posix(),
@@ -2596,6 +2744,219 @@ def prepare_experience_batches(
             }
         )
     return batches
+
+
+def _experience_batch_candidate_ids(batch: dict[str, Any]) -> list[str]:
+    required = {
+        "schema_version",
+        "batch_id",
+        "candidate_set_digest",
+        "candidate_ids",
+        "candidates",
+        "intents",
+    }
+    if not isinstance(batch, dict) or set(batch) != required:
+        raise ReviewSourceError("experience batch fields differ from contract")
+    if batch.get("schema_version") != SCHEMA_VERSION:
+        raise ReviewSourceError("experience batch schema version is unsupported")
+    _require_string(batch.get("batch_id"), "experience batch ID")
+    digest = batch.get("candidate_set_digest")
+    if not isinstance(digest, str) or _SHA256_RE.fullmatch(digest) is None:
+        raise ReviewSourceError("experience batch candidate-set digest is invalid")
+    candidates = batch.get("candidates")
+    candidate_ids = batch.get("candidate_ids")
+    if not isinstance(candidates, list) or not candidates:
+        raise ReviewSourceError("experience batch has no candidates")
+    if (
+        not isinstance(candidate_ids, list)
+        or candidate_ids != [item.get("candidate_id") for item in candidates]
+        or len(candidate_ids) != len(set(candidate_ids))
+    ):
+        raise ReviewSourceError("experience batch candidate IDs are invalid")
+    intents = batch.get("intents")
+    try:
+        validate_intent_batch({"intents": intents})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"experience batch intents are invalid: {exc}") from exc
+    assert isinstance(intents, list)
+    intent_ids = {intent["intent_id"] for intent in intents}
+    expected_intent_ids = {
+        intent_id
+        for candidate in candidates
+        for intent_id in candidate["intent_ids"]
+    }
+    if intent_ids != expected_intent_ids:
+        raise ReviewSourceError("experience batch intent coverage mismatch")
+    return candidate_ids
+
+
+def _subset_verification_evidence(
+    evidence: dict[str, Any], candidate_ids: Sequence[str]
+) -> dict[str, Any]:
+    by_candidate = _verification_evidence_by_candidate(
+        evidence, evidence.get("candidate_set_digest")
+    )
+    missing = sorted(set(candidate_ids) - set(by_candidate))
+    if missing:
+        raise ReviewSourceError(
+            f"verification evidence is missing candidate(s): {missing!r}"
+        )
+    subset = {
+        key: deepcopy(value)
+        for key, value in evidence.items()
+        if key not in {"candidate_evidence", "evidence_digest"}
+    }
+    subset["candidate_evidence"] = [
+        deepcopy(by_candidate[candidate_id]) for candidate_id in candidate_ids
+    ]
+    subset["evidence_digest"] = _digest_value(subset)
+    return subset
+
+
+def _write_experience_runtime_batches(
+    output_dir: Path,
+    batches: Sequence[dict[str, Any]],
+    verification_evidence: dict[str, Any],
+    intents: Sequence[dict[str, Any]],
+    candidates: dict[str, Any],
+) -> dict[str, Any]:
+    """Write immutable experience batches and their bounded evidence subsets."""
+    if not batches:
+        raise ReviewSourceError("experience runtime batch set is empty")
+    try:
+        validate_intent_batch({"intents": list(intents)})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"experience runtime intents are invalid: {exc}") from exc
+    intents_by_id = {intent["intent_id"]: intent for intent in intents}
+    clusters = _validate_candidate_set(candidates, intents_by_id)
+    evidence_by_candidate = _verification_evidence_by_candidate(
+        verification_evidence, candidates["candidate_set_digest"]
+    )
+    expected_candidate_ids = [cluster["candidate_id"] for cluster in clusters]
+    if set(evidence_by_candidate) != set(expected_candidate_ids):
+        raise ReviewSourceError(
+            "verification evidence does not exactly cover the candidate set"
+        )
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for pattern in ("experience-*.json", "evidence-*.json"):
+        for stale in output_dir.glob(pattern):
+            stale.unlink()
+    entries: list[dict[str, Any]] = []
+    covered: list[str] = []
+    for batch in batches:
+        candidate_ids = _experience_batch_candidate_ids(batch)
+        if batch["candidate_set_digest"] != candidates["candidate_set_digest"]:
+            raise ReviewSourceError("experience batch candidate-set digest mismatch")
+        batch_id = batch["batch_id"]
+        batch_path = output_dir / f"{batch_id}.json"
+        evidence_path = output_dir / f"evidence-{batch_id}.json"
+        subset = _subset_verification_evidence(
+            verification_evidence, candidate_ids
+        )
+        write_json(batch_path, batch)
+        write_json(evidence_path, subset)
+        entries.append(
+            {
+                "batch_id": batch_id,
+                "path": batch_path.name,
+                "digest": _digest_file(batch_path),
+                "evidence_path": evidence_path.name,
+                "evidence_digest": _digest_file(evidence_path),
+                "candidate_ids": candidate_ids,
+                "candidate_ids_digest": _digest_value(candidate_ids),
+            }
+        )
+        covered.extend(candidate_ids)
+    if covered != expected_candidate_ids or len(covered) != len(set(covered)):
+        raise ReviewSourceError(
+            "experience runtime batches reorder, repeat, or omit candidates"
+        )
+    manifest: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "experience_curation",
+        "intent_digest": _digest_value(
+            sorted(intents, key=lambda intent: intent["intent_id"])
+        ),
+        "candidate_set_digest": candidates["candidate_set_digest"],
+        "verification_evidence_digest": verification_evidence["evidence_digest"],
+        "candidate_count": len(covered),
+        "max_candidates_per_batch": max(
+            len(entry["candidate_ids"]) for entry in entries
+        ),
+        "batch_count": len(entries),
+        "batches": entries,
+        "batch_set_digest": _digest_value(entries),
+    }
+    manifest["manifest_digest"] = _manifest_digest(manifest)
+    write_json(output_dir / "manifest.json", manifest)
+    return manifest
+
+
+def prepare_experience_runtime(
+    *,
+    intent_ledger_path: Path,
+    output_dir: Path,
+    gcc_repo: Path,
+    gcc_commit: str,
+    gccwiki_root: Path,
+    cutoff: str,
+    verified_on: str,
+    max_candidates: int = 4,
+    max_source_hits: int = 12,
+    max_wiki_pages: int = 6,
+) -> dict[str, Any]:
+    """Build and persist one complete, auditable experience-curation runtime."""
+    if not _is_runtime_curation_path(output_dir):
+        raise ReviewSourceError(
+            "runtime experience batches must stay under "
+            ".humanize/gerrit-review-curation"
+        )
+    intents = read_jsonl(intent_ledger_path)
+    pending = sorted(
+        intent["intent_id"]
+        for intent in intents
+        if intent.get("disposition") == "ambiguous_pending_context"
+    )
+    if pending:
+        raise ReviewSourceError(
+            f"experience preparation has pending context: {pending!r}"
+        )
+    candidates = build_experience_candidates(intents)
+    evidence = build_experience_verification_evidence(
+        intents,
+        candidates,
+        gcc_repo=gcc_repo,
+        gcc_commit=gcc_commit,
+        gccwiki_root=gccwiki_root,
+        cutoff=cutoff,
+        verified_on=verified_on,
+        max_source_hits=max_source_hits,
+        max_wiki_pages=max_wiki_pages,
+    )
+    batches = prepare_experience_batches(
+        intents,
+        candidates,
+        max_candidates=max_candidates,
+    )
+    manifest = _write_experience_runtime_batches(
+        output_dir,
+        batches,
+        evidence,
+        intents,
+        candidates,
+    )
+    write_json(output_dir / "candidates.json", candidates)
+    write_json(output_dir / "verification-evidence.json", evidence)
+    return {
+        "intent_count": len(intents),
+        "mapped_intent_count": candidates["mapped_intent_count"],
+        "candidate_count": candidates["cluster_count"],
+        "batch_count": manifest["batch_count"],
+        "candidate_set_digest": candidates["candidate_set_digest"],
+        "verification_evidence_digest": evidence["evidence_digest"],
+        "output_dir": output_dir.as_posix(),
+    }
 
 
 def validate_experience_output_for_batch(
@@ -2736,6 +3097,155 @@ def validate_experience_output_for_batch(
                     f"{dangling!r}"
                 )
     return cards
+
+
+def import_experience_batch(
+    *,
+    batch_path: Path,
+    evidence_path: Path,
+    output_path: Path,
+    draft_ledger_path: Path,
+    expected_batch_digest: str,
+    expected_evidence_digest: str,
+) -> dict[str, Any]:
+    """Atomically import one exact experience-agent output into a draft ledger."""
+    for digest, label in (
+        (expected_batch_digest, "expected batch digest"),
+        (expected_evidence_digest, "expected evidence digest"),
+    ):
+        if not isinstance(digest, str) or _SHA256_RE.fullmatch(digest) is None:
+            raise ReviewSourceError(f"{label} is invalid")
+    if _digest_file(batch_path) != expected_batch_digest:
+        raise ReviewSourceError("experience batch digest mismatch before import")
+    if _digest_file(evidence_path) != expected_evidence_digest:
+        raise ReviewSourceError("experience evidence digest mismatch before import")
+    batch = _load_json(batch_path)
+    evidence = _load_json(evidence_path)
+    output = _load_json(output_path)
+    cards = validate_experience_output_for_batch(
+        batch,
+        output,
+        verification_evidence=evidence,
+    )
+
+    existing = read_jsonl(draft_ledger_path) if draft_ledger_path.exists() else []
+    if existing:
+        try:
+            validate_experience_batch({"experiences": existing})
+        except KnowledgeValidationError as exc:
+            raise ReviewSourceError(
+                f"existing draft experience ledger is invalid: {exc}"
+            ) from exc
+        for card in existing:
+            if card["status"] != "draft" or not _EXPERIENCE_JUDGMENT_FIELDS <= card.keys():
+                raise ReviewSourceError(
+                    "existing draft experience ledger contains a non-full draft"
+                )
+    merged = {card["id"]: card for card in existing}
+    if len(merged) != len(existing):
+        raise ReviewSourceError("existing draft experience ledger repeats a card ID")
+    imported = 0
+    for card in cards:
+        prior = merged.get(card["id"])
+        if prior is not None and prior != card:
+            raise ReviewSourceError(
+                f"draft experience {card['id']!r} differs from existing ledger record"
+            )
+        if prior is None:
+            merged[card["id"]] = card
+            imported += 1
+
+    if _digest_file(batch_path) != expected_batch_digest:
+        raise ReviewSourceError("experience batch digest changed before atomic write")
+    if _digest_file(evidence_path) != expected_evidence_digest:
+        raise ReviewSourceError("experience evidence changed before atomic write")
+    write_jsonl(
+        draft_ledger_path,
+        [merged[card_id] for card_id in sorted(merged)],
+    )
+    return {
+        "batch_id": batch["batch_id"],
+        "imported": imported,
+        "card_count": len(cards),
+        "output_digest": _digest_file(output_path),
+        "candidate_set_digest": batch["candidate_set_digest"],
+        "verification_evidence_digest": evidence["evidence_digest"],
+    }
+
+
+def build_reconciliation_output_schema(
+    experience_schema: dict[str, Any],
+) -> dict[str, Any]:
+    """Derive the strict global-reconciliation schema from the card schema."""
+    definitions = experience_schema.get("$defs")
+    if (
+        not isinstance(experience_schema, dict)
+        or not isinstance(definitions, dict)
+        or "fullExperience" not in definitions
+        or "nonEmptyString" not in definitions
+        or "nonEmptyIdArray" not in definitions
+    ):
+        raise ReviewSourceError(
+            "experience schema lacks definitions required for reconciliation"
+        )
+    schema_definitions = deepcopy(definitions)
+    schema_definitions["reconciliationTarget"] = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["experience_id", "source_intents"],
+        "properties": {
+            "experience_id": {"$ref": "#/$defs/nonEmptyString"},
+            "source_intents": {"$ref": "#/$defs/nonEmptyIdArray"},
+        },
+    }
+    schema_definitions["draftResolution"] = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": [
+            "draft_card_id",
+            "decision",
+            "targets",
+            "rationale",
+            "scope_justification",
+        ],
+        "properties": {
+            "draft_card_id": {"$ref": "#/$defs/nonEmptyString"},
+            "decision": {
+                "type": "string",
+                "enum": sorted(_RECONCILIATION_DECISIONS),
+            },
+            "targets": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"$ref": "#/$defs/reconciliationTarget"},
+            },
+            "rationale": {"$ref": "#/$defs/nonEmptyString"},
+            "scope_justification": {"$ref": "#/$defs/nonEmptyString"},
+        },
+    }
+    return {
+        "$schema": experience_schema.get(
+            "$schema", "https://json-schema.org/draft/2020-12/schema"
+        ),
+        "title": "Review Knowledge Global Reconciliation",
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["schema_version", "draft_resolutions", "experiences"],
+        "properties": {
+            "schema_version": {"type": "integer", "const": SCHEMA_VERSION},
+            "draft_resolutions": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"$ref": "#/$defs/draftResolution"},
+            },
+            "experiences": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"$ref": "#/$defs/fullExperience"},
+            },
+        },
+        "$defs": schema_definitions,
+    }
 
 
 def _validate_draft_card_set(
@@ -3569,6 +4079,22 @@ def _parser() -> argparse.ArgumentParser:
     )
     validate_intents.add_argument("--sources", type=Path, required=True)
     validate_intents.add_argument("--ledger", type=Path, required=True)
+
+    prepare_experience = subparsers.add_parser("prepare-experience-batches")
+    prepare_experience.add_argument("--intents", type=Path, required=True)
+    prepare_experience.add_argument("--gcc-repo", type=Path, required=True)
+    prepare_experience.add_argument("--gcc-commit", required=True)
+    prepare_experience.add_argument("--gccwiki-root", type=Path, required=True)
+    prepare_experience.add_argument("--cutoff", default=DEFAULT_CUTOFF)
+    prepare_experience.add_argument("--verified-on", required=True)
+    prepare_experience.add_argument("--max-candidates", type=int, default=4)
+    prepare_experience.add_argument("--max-source-hits", type=int, default=12)
+    prepare_experience.add_argument("--max-wiki-pages", type=int, default=6)
+    prepare_experience.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path(".humanize/gerrit-review-curation/experience-batches"),
+    )
     return parser
 
 
@@ -3593,6 +4119,22 @@ def main(argv: Sequence[str] | None = None) -> int:
                 source_set_path=args.source_set,
                 partition=args.partition,
                 source_view_path=args.sources,
+            )
+            print(json.dumps(result, sort_keys=True))
+            return 0
+
+        if args.command == "prepare-experience-batches":
+            result = prepare_experience_runtime(
+                intent_ledger_path=args.intents,
+                output_dir=args.output_dir,
+                gcc_repo=args.gcc_repo,
+                gcc_commit=args.gcc_commit,
+                gccwiki_root=args.gccwiki_root,
+                cutoff=args.cutoff,
+                verified_on=args.verified_on,
+                max_candidates=args.max_candidates,
+                max_source_hits=args.max_source_hits,
+                max_wiki_pages=args.max_wiki_pages,
             )
             print(json.dumps(result, sort_keys=True))
             return 0
