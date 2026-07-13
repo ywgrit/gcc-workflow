@@ -1,0 +1,269 @@
+{
+  "artifact_key": "hgcc:64168:5:gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Favx512_avoid_vec_perm-3.c",
+  "change_context": {
+    "commit": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+    "comparison_base": null,
+    "parent_commits": [
+      "800b95994dcab0a757d09ab082708a127c415f1f"
+    ],
+    "patch_set_description": null,
+    "subject": "[backport][chengdu] Add a new tune avx512_avoid_vec_perm for m_C86_4G_M7"
+  },
+  "change_number": 64168,
+  "diff_context": 50,
+  "endpoint": "/changes/64168/revisions/5/files/gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Favx512_avoid_vec_perm-3.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 5,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O2 -march=c86-4g-m7 -fdump-tree-vect-details\" } */",
+          "/* { dg-final { scan-tree-dump \"loop vectorized using 64 byte vectors\" \"vect\" { xfail *-*-* } } } */",
+          "/* { dg-final { scan-assembler \"vpermilps\" { xfail *-*-* } } } */",
+          "/* { dg-final { scan-assembler-not \"vpermd.*%zmm\" } } */",
+          "",
+          "int a[512], b[512];",
+          "",
+          "void __attribute__((noinline))",
+          "foo (void)",
+          "{",
+          "  int i;",
+          "  for (i = 0; i < 32; ++i)",
+          "    {",
+          "      b[i*16+0] = a[i*16+0];",
+          "      b[i*16+1] = a[i*16+0];",
+          "      b[i*16+2] = a[i*16+3];",
+          "      b[i*16+3] = a[i*16+3];",
+          "      b[i*16+4] = a[i*16+4];",
+          "      b[i*16+5] = a[i*16+6];",
+          "      b[i*16+6] = a[i*16+4];",
+          "      b[i*16+7] = a[i*16+6];",
+          "      b[i*16+8] = a[i*16+8];",
+          "      b[i*16+9] = a[i*16+8];",
+          "      b[i*16+10] = a[i*16+11];",
+          "      b[i*16+11] = a[i*16+11];",
+          "      b[i*16+12] = a[i*16+12];",
+          "      b[i*16+13] = a[i*16+14];",
+          "      b[i*16+14] = a[i*16+12];",
+          "      b[i*16+15] = a[i*16+14];",
+          "    }",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c b/gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+      "new file mode 100644",
+      "index 0000000..3cf5863",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 33,
+      "name": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F68%2F64168%2F5;f=gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Favx512_avoid_vec_perm-3.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/68/64168/5/gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "aa04b7753271216446b78cc86ba388b0c852bce1bf11e5f09fc24f4d7586c0e7",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "78634ae3_4411088d",
+        "eb5728fe_84d6f45d",
+        "4ee96116_75b9b05a",
+        "1d51fa79_c57cb68f",
+        "ce7b9c56_568654a3"
+      ],
+      "comments": [
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+          "id": "78634ae3_4411088d",
+          "line": 3,
+          "message": "这里我没太get到 现在的cost调整 如果是loop-vect 针对64B的vec_perm都会处理了？ 这个case仍然会做64B向量化么 如果会 需要一个注释解释一下",
+          "message_digest": "f431cf772b2dcd3215a76b14e470132465707d6541ce96486ccbac5f24d84730",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-14 05:51:41.000000000"
+        },
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+          "id": "eb5728fe_84d6f45d",
+          "in_reply_to": "78634ae3_4411088d",
+          "line": 3,
+          "message": "目前 cost 的调整对于 loop-vect 是不区分真假跨 lane 的，都会做降级处理，但是理论上假跨 lane 应该排除。这个测试用例就是假跨 lane 的一个场景，也就是理论上应该排除掉的，所以这里给的是预期失败。",
+          "message_digest": "9f04c98e2d032fe4245f34ddc675a4ba6cf67c097dc0f26b88495c3dedfbeb83",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-14 12:23:22.000000000"
+        },
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+          "id": "4ee96116_75b9b05a",
+          "in_reply_to": "eb5728fe_84d6f45d",
+          "line": 3,
+          "message": "ah 后面有xfail 是预期这个64B不会出现了\n建议添加一个注释解释一下用例的目的 :)",
+          "message_digest": "0fef991a2ede6ea8430321def970936e35551b674be3682451bece06a2977381",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-14 12:31:13.000000000"
+        },
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+          "id": "1d51fa79_c57cb68f",
+          "in_reply_to": "4ee96116_75b9b05a",
+          "line": 3,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-14 12:57:58.000000000"
+        },
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+          "id": "ce7b9c56_568654a3",
+          "in_reply_to": "1d51fa79_c57cb68f",
+          "line": 3,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2026-05-15 01:21:41.000000000"
+        }
+      ],
+      "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+      "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+      "last_patch_set": 5,
+      "last_updated": "2026-05-15 01:21:41.000000000",
+      "line": 3,
+      "message_digests": {
+        "1d51fa79_c57cb68f": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "4ee96116_75b9b05a": "0fef991a2ede6ea8430321def970936e35551b674be3682451bece06a2977381",
+        "78634ae3_4411088d": "f431cf772b2dcd3215a76b14e470132465707d6541ce96486ccbac5f24d84730",
+        "ce7b9c56_568654a3": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "eb5728fe_84d6f45d": "9f04c98e2d032fe4245f34ddc675a4ba6cf67c097dc0f26b88495c3dedfbeb83"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "78634ae3_4411088d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-14 05:51:41.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "8d3ac4b2_aa5ecb9c",
+        "dc5b0222_0b690adb",
+        "ec9fe038_d5429045",
+        "98832da0_a5762555",
+        "ab8b4e91_a4e6c1d9"
+      ],
+      "comments": [
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+          "id": "8d3ac4b2_aa5ecb9c",
+          "line": 9,
+          "message": "Nit: 这里的noinline attribute是多余的 也适用于其他用例。",
+          "message_digest": "9dbf6f5a3b9f0690576e63a40416882ef9fdb45ad8ca958ba37066030a78c90d",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-14 05:51:41.000000000"
+        },
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+          "id": "dc5b0222_0b690adb",
+          "in_reply_to": "8d3ac4b2_aa5ecb9c",
+          "line": 9,
+          "message": "科文老师，这里是直接拷贝的社区的 256 avoid 版本的测试用例，然后将语义修改为 512 的了，原版就有这个 noinline attribute，在这点上我们需要和社区对齐吗",
+          "message_digest": "1b09d2bf258746e6c77513e60799faa4f795b549a2ef4f5593f141ed0a013193",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-14 12:23:22.000000000"
+        },
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+          "id": "ec9fe038_d5429045",
+          "in_reply_to": "dc5b0222_0b690adb",
+          "line": 9,
+          "message": "我觉得不需要 因为公版的这里也是多余",
+          "message_digest": "244a258a22528f45c1a2ab1eae5e8b0d4cdae9f29b29dbf4bcae731f93d8706a",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-14 12:31:13.000000000"
+        },
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+          "id": "98832da0_a5762555",
+          "in_reply_to": "ec9fe038_d5429045",
+          "line": 9,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-14 12:57:58.000000000"
+        },
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+          "id": "ab8b4e91_a4e6c1d9",
+          "in_reply_to": "98832da0_a5762555",
+          "line": 9,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2026-05-15 01:21:41.000000000"
+        }
+      ],
+      "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+      "file": "gcc/testsuite/gcc.target/i386/avx512_avoid_vec_perm-3.c",
+      "last_patch_set": 5,
+      "last_updated": "2026-05-15 01:21:41.000000000",
+      "line": 9,
+      "message_digests": {
+        "8d3ac4b2_aa5ecb9c": "9dbf6f5a3b9f0690576e63a40416882ef9fdb45ad8ca958ba37066030a78c90d",
+        "98832da0_a5762555": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "ab8b4e91_a4e6c1d9": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "dc5b0222_0b690adb": "1b09d2bf258746e6c77513e60799faa4f795b549a2ef4f5593f141ed0a013193",
+        "ec9fe038_d5429045": "244a258a22528f45c1a2ab1eae5e8b0d4cdae9f29b29dbf4bcae731f93d8706a"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "8d3ac4b2_aa5ecb9c",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-14 05:51:41.000000000"
+    }
+  ]
+}

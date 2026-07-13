@@ -1,0 +1,322 @@
+{
+  "artifact_key": "hgcc-plugin:63087:21:hcc1%2Finclude%2Faremap-utils.h",
+  "change_context": {
+    "commit": "6c85744c5d185a3e9ce1dd78b01e0d8ec7873b95",
+    "comparison_base": null,
+    "parent_commits": [
+      "7f5b82398ddc9198033f4f30e0e2607256eb5dcc"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]: improve array-remap and loop-strip-mining"
+  },
+  "change_number": 63087,
+  "diff_context": 50,
+  "endpoint": "/changes/63087/revisions/21/files/hcc1%2Finclude%2Faremap-utils.h/diff?context=50",
+  "file": "hcc1/include/aremap-utils.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 21,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "b": [
+          "#ifndef AREMAP_UTILS",
+          "#define AREMAP_UTILS",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "/* Utilies code header file of 'aremap' pass.",
+          "   Copyright (C) 2023-2025 Free Software Foundation, Inc.",
+          "   Contributed by Dian He <hedian@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "/* This file contains many extern interface which have some commonality used in",
+          " * 'aremap' pass. */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"function.h\"",
+          "#include \"tree-data-ref.h\"",
+          "#include \"cfgloop.h\""
+        ]
+      },
+      {
+        "b": [
+          "#include \"gimple.h\"",
+          "#include \"basic-block.h\""
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "#define DR_ACCESS_STRIDE(dr) ((vec<tree> *) dr->aux)",
+          "/* The number of level1 data cache ways of exe's running machine, in hygon",
+          " * it's 8. */"
+        ]
+      },
+      {
+        "a": [
+          "#define L1_SET_WAYS 8"
+        ],
+        "b": [
+          "#define L1_SET_WAYS (HOST_WIDE_INT) 8",
+          "#define NULL_GIMPLE (gimple *) NULL;",
+          "#define NULL_EDGE (edge *) NULL;",
+          "#define NULL_BB (basic_block) NULL;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "tree get_innermost_type (tree type);",
+          "",
+          "edge get_loop_entry_edge (loop_p loop);",
+          "",
+          "edge get_loop_back_edge (loop_p loop);",
+          "",
+          "loop_p get_innermost_loop (loop_p loop);",
+          "",
+          "loop_p get_outermost_nonroot_loop (loop_p loop);",
+          "",
+          "void compute_dataref_access_stride (loop_p loop_nest, loop_p loop,",
+          "\t\t\t\t    data_reference_p dr);",
+          "",
+          "loop_p compute_datarefs_access_stride (loop_p loop_nest, loop_p loop,",
+          "\t\t\t\t       vec<data_reference_p> &datarefs);",
+          "",
+          "void prune_access_strides_not_in_loop (loop_p loop_nest, loop_p innermost,",
+          "\t\t\t\t       vec<data_reference_p> &datarefs);",
+          "",
+          "bool stmt_inside_loop_p (gimple *g, loop_p loop);",
+          "",
+          "tree find_oldest_vardecl_or_parmdecl_in_cfun (tree t, bool *have_off_p = NULL);",
+          "",
+          "hash_map<tree, tree> *get_oldest_vardecls (tree t, bool *have_off_p = NULL,",
+          "\t\t\t\t\t   bool ipa_transform_p = false,",
+          "\t\t\t\t\t   uint64_t depth = 10);",
+          "",
+          "hash_set<tree> get_oldest_global_vardecls (tree t, bool *have_off_p = NULL,",
+          "\t\t\t\t\t   bool ipa_transform_p = false,",
+          "\t\t\t\t\t   uint64_t depth = 10);",
+          "",
+          "tree compute_dataref_addr_scev_with_step (data_reference_p dr, loop_p loop);",
+          "",
+          "tree compute_dataref_addr_scev_without_step (data_reference_p dr, loop_p loop,",
+          "\t\t\t\t\t     tree *extra_loop_invariant,",
+          "\t\t\t\t\t     tree *extra_coeffients);",
+          "",
+          "void find_all_data_references_in_bb (loop_p loop, basic_block bb,",
+          "\t\t\t\t     vec<data_reference_p> *datarefs);",
+          "",
+          "void find_all_data_references_in_loop (loop_p loop,",
+          "\t\t\t\t       vec<data_reference_p> *datarefs);",
+          "",
+          "tree get_intcst_from_gassign_with_ssa_and_intcst (gimple *g);",
+          "",
+          "bool replace_gassign_intcst (gimple *g, tree new_intcst);",
+          "",
+          "tree scale_tree (tree t, int scale_factor, bool scale_up = false);",
+          "",
+          "void initialize_omp_para_node_caller_edges ();",
+          "",
+          "void finalize_omp_para_node_caller_edges ();",
+          "",
+          "bool omp_para_node_caller_edges_initialized_p ();",
+          "",
+          "void find_all_omp_para_node_caller_edges (bool ipa_transform_p = false);",
+          "",
+          "tree get_expected_type (tree type, tree_code tc);",
+          "",
+          "bool isra_cgraph_node_p (cgraph_node *n);",
+          "",
+          "tree get_oldest_base_from_chrec (tree chrec);",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "tree get_dataref_oldest_base (data_reference_p dr, tree *dr_step = NULL);"
+        ],
+        "b": [
+          "tree get_dr_oldest_base (data_reference_p dr, tree *dr_step = NULL);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "tree compute_scev_and_get_oldest_base (tree t);",
+          "",
+          "tree tree_strip_wrapper_nop_expr (tree t);",
+          "",
+          "tree tree_strip_all_nop_expr (tree t);",
+          "",
+          "int get_expr_op_idx (tree expr, tree tgt_op);",
+          "",
+          "tree expand_ssa_to_expr (tree ssa);",
+          "",
+          "tree get_expr_base (tree ssa, tree iv);",
+          "",
+          "tree get_ssa_base (tree ssa);"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "tree add_a_consecutive_iv_starting_from_zero (loop_p loop);",
+          "",
+          "tree remap_addr (tree addr, tree arr_base, int int_num_logic_fields,",
+          "\t\t int int_num_logic_structs);",
+          "",
+          "loop_p get_dr_loop (data_reference_p dr);",
+          "",
+          "bool innermost_loop_dr_p (data_reference_p dr);",
+          "",
+          "hash_set<tree> find_unremappable_arrs_with_uncertain_dr (data_reference_p dr);",
+          "",
+          "HOST_WIDE_INT",
+          "get_gcd (HOST_WIDE_INT a, HOST_WIDE_INT b);",
+          "",
+          "HOST_WIDE_INT",
+          "get_lcm (HOST_WIDE_INT a, HOST_WIDE_INT b);",
+          "",
+          "bool drs_both_have_same_ref_p (data_reference_p dr, data_reference_p dr1);",
+          "",
+          "void update_stmt_ref (gimple *g, tree new_ref);",
+          "",
+          "void print_gimple_stmt_no_newline (FILE *file, gimple *g, dump_flags_t flags);",
+          "",
+          "tree get_number_of_latch_executions (loop_p loop);",
+          "",
+          "#endif"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/include/aremap-utils.h b/hcc1/include/aremap-utils.h",
+      "index 1d947b2..b4fe33f 100644",
+      "--- a/hcc1/include/aremap-utils.h",
+      "+++ b/hcc1/include/aremap-utils.h"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 112,
+      "name": "hcc1/include/aremap-utils.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=7f5b82398ddc9198033f4f30e0e2607256eb5dcc;f=hcc1%2Finclude%2Faremap-utils.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/7f5b82398ddc9198033f4f30e0e2607256eb5dcc/hcc1/include/aremap-utils.h"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 147,
+      "name": "hcc1/include/aremap-utils.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F87%2F63087%2F21;f=hcc1%2Finclude%2Faremap-utils.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/87/63087/21/hcc1/include/aremap-utils.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "29cb3ccd53d6b17df208cb11a0d67c7ad8e512e17cf2a259952de2b15510b276",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "ab57a975_eabb6ca9",
+        "829cd6b8_ffc7d443",
+        "b0415a26_a30bde27"
+      ],
+      "comments": [
+        {
+          "commit_id": "6c85744c5d185a3e9ce1dd78b01e0d8ec7873b95",
+          "file": "hcc1/include/aremap-utils.h",
+          "id": "ab57a975_eabb6ca9",
+          "line": 2,
+          "message": "Nit: 公版的头文件都是把ifndef 加到copyright header的后面 建议follow下 也适用于其他头文件",
+          "message_digest": "684a2815fbd172052399a88b5b4b35f4c4323ebacf366bb458c35fbc82b5def6",
+          "patch_set": 21,
+          "unresolved": true,
+          "updated": "2026-03-12 12:03:57.000000000"
+        },
+        {
+          "commit_id": "6c85744c5d185a3e9ce1dd78b01e0d8ec7873b95",
+          "file": "hcc1/include/aremap-utils.h",
+          "id": "829cd6b8_ffc7d443",
+          "in_reply_to": "ab57a975_eabb6ca9",
+          "line": 2,
+          "message": "已修改，并一起修改了多个头文件 array-remap, loop-strip-mining，tblock等特性",
+          "message_digest": "14d34250090c4560379971a104f43d0a004c6b0432559ac2fd5b79360176d670",
+          "patch_set": 21,
+          "unresolved": true,
+          "updated": "2026-03-13 03:50:00.000000000"
+        },
+        {
+          "commit_id": "6c85744c5d185a3e9ce1dd78b01e0d8ec7873b95",
+          "file": "hcc1/include/aremap-utils.h",
+          "id": "b0415a26_a30bde27",
+          "in_reply_to": "829cd6b8_ffc7d443",
+          "line": 2,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 21,
+          "unresolved": false,
+          "updated": "2026-03-13 11:55:36.000000000"
+        }
+      ],
+      "commit_id": "6c85744c5d185a3e9ce1dd78b01e0d8ec7873b95",
+      "file": "hcc1/include/aremap-utils.h",
+      "last_patch_set": 21,
+      "last_updated": "2026-03-13 11:55:36.000000000",
+      "line": 2,
+      "message_digests": {
+        "829cd6b8_ffc7d443": "14d34250090c4560379971a104f43d0a004c6b0432559ac2fd5b79360176d670",
+        "ab57a975_eabb6ca9": "684a2815fbd172052399a88b5b4b35f4c4323ebacf366bb458c35fbc82b5def6",
+        "b0415a26_a30bde27": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 21,
+      "resolved": true,
+      "root_id": "ab57a975_eabb6ca9",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-12 12:03:57.000000000"
+    }
+  ]
+}

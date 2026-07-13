@@ -1,0 +1,137 @@
+{
+  "artifact_key": "hgcc-plugin:63331:5:hcc1%2Finclude%2Ftree-loop-type-promotion.h",
+  "change_context": {
+    "commit": "00db069cf830eaee43cfa8b8a4d044bbbdc8e92b",
+    "comparison_base": null,
+    "parent_commits": [
+      "9aea5fe41962f476e3c69c56f29c57354320805a"
+    ],
+    "patch_set_description": null,
+    "subject": "[plugin][chengdu]: pre-vect loop type promotion"
+  },
+  "change_number": 63331,
+  "diff_context": 50,
+  "endpoint": "/changes/63331/revisions/5/files/hcc1%2Finclude%2Ftree-loop-type-promotion.h/diff?context=50",
+  "file": "hcc1/include/tree-loop-type-promotion.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 5,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "#include \"tree-pass.h\"",
+          "#include \"function.h\"",
+          "#include \"tree-vectorizer.h\"",
+          "",
+          "class pass_tree_loop_type_promotion : public gimple_opt_pass",
+          "{",
+          "public:",
+          "  pass_tree_loop_type_promotion (gcc::context *ctxt);",
+          " ",
+          "  /* opt_pass methods: */",
+          "  //virtual bool gate (function *);",
+          "  //virtual bool clone (function *);",
+          "  virtual unsigned int execute (function *);",
+          "};",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_tree_loop_type_promotion (gcc::context *ctxt);",
+          "",
+          "extern opt_result vect_analyze_loop_form (class loop *, vect_loop_form_info *);"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/include/tree-loop-type-promotion.h b/hcc1/include/tree-loop-type-promotion.h",
+      "new file mode 100644",
+      "index 0000000..c2aef8c",
+      "--- /dev/null",
+      "+++ b/hcc1/include/tree-loop-type-promotion.h"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 19,
+      "name": "hcc1/include/tree-loop-type-promotion.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F31%2F63331%2F5;f=hcc1%2Finclude%2Ftree-loop-type-promotion.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/31/63331/5/hcc1/include/tree-loop-type-promotion.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "9ed53bd45de81816d4bf8e4c21584d2f682a5668462a6ebb490414b46c630ed0",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5c7973c2_8fb87065",
+        "b74b9c40_090c4265",
+        "c1b95c31_901db66a"
+      ],
+      "comments": [
+        {
+          "commit_id": "00db069cf830eaee43cfa8b8a4d044bbbdc8e92b",
+          "file": "hcc1/include/tree-loop-type-promotion.h",
+          "id": "5c7973c2_8fb87065",
+          "line": 1,
+          "message": "少了copyright header",
+          "message_digest": "32e752a0750b62cf0488da9fa89ee1c2ec76bf7e9ef18630eece7c0412b47b5f",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-02-28 08:39:48.000000000"
+        },
+        {
+          "commit_id": "00db069cf830eaee43cfa8b8a4d044bbbdc8e92b",
+          "file": "hcc1/include/tree-loop-type-promotion.h",
+          "id": "b74b9c40_090c4265",
+          "in_reply_to": "5c7973c2_8fb87065",
+          "line": 1,
+          "message": "已填加",
+          "message_digest": "ea5652e1f9f3f092f9978c29359e7da80448d6e5e6fe16667fcf099c0b7ddbab",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-03-03 03:49:25.000000000"
+        },
+        {
+          "commit_id": "00db069cf830eaee43cfa8b8a4d044bbbdc8e92b",
+          "file": "hcc1/include/tree-loop-type-promotion.h",
+          "id": "c1b95c31_901db66a",
+          "in_reply_to": "b74b9c40_090c4265",
+          "line": 1,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2026-03-05 08:12:13.000000000"
+        }
+      ],
+      "commit_id": "00db069cf830eaee43cfa8b8a4d044bbbdc8e92b",
+      "file": "hcc1/include/tree-loop-type-promotion.h",
+      "last_patch_set": 5,
+      "last_updated": "2026-03-05 08:12:13.000000000",
+      "line": 1,
+      "message_digests": {
+        "5c7973c2_8fb87065": "32e752a0750b62cf0488da9fa89ee1c2ec76bf7e9ef18630eece7c0412b47b5f",
+        "b74b9c40_090c4265": "ea5652e1f9f3f092f9978c29359e7da80448d6e5e6fe16667fcf099c0b7ddbab",
+        "c1b95c31_901db66a": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "5c7973c2_8fb87065",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-28 08:39:48.000000000"
+    }
+  ]
+}

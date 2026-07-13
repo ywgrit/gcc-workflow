@@ -1,0 +1,191 @@
+{
+  "artifact_key": "hgcc:59832:25:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Ftensor-hoist.c",
+  "change_context": {
+    "commit": "0e835bf8048555794cb5b8f7d4b078e92ba5c4a0",
+    "comparison_base": null,
+    "parent_commits": [
+      "a2a4c2486879812b9b7c6c56448051459bccce65"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]tensor hoist"
+  },
+  "change_number": 59832,
+  "diff_context": 50,
+  "endpoint": "/changes/59832/revisions/25/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Ftensor-hoist.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/tensor-hoist.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 25,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O3 -ftensor-hoist -fdump-tree-tensor-hoist-details\" } */",
+          "",
+          "float s[5][5];",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  float anisox[3][3][3][3];",
+          "  float w[3][3];",
+          "  float weight;",
+          "  float vo[3][3];",
+          "  int iii, jjj;",
+          "",
+          "  for (int q = 0; q < 1; ++q)",
+          "    {",
+          "      for (int i1 = 0; i1 < 3; ++i1)",
+          "\t{",
+          "\t  for (int j1 = 0; j1 < 3; ++j1)",
+          "\t    {",
+          "\t      vo[i1][j1] = i1 + j1;",
+          "\t    }",
+          "\t}",
+          "      for (int ii = 0; ii < 3; ++ii)",
+          "\t{",
+          "\t  for (int jj = 0; jj < 3; ++jj)",
+          "\t    {",
+          "\t      for (int i1 = 0; i1 < 3; ++i1)",
+          "\t\t{",
+          "\t\t  for (int j1 = 0; j1 < 3; ++j1)",
+          "\t\t    {",
+          "\t\t      w[i1][j1] = i1 + j1;",
+          "\t\t    }",
+          "\t\t}",
+          "\t      for (int i = 0; i < 3; ++i)",
+          "\t\t{",
+          "\t\t  iii = jj + i;",
+          "\t\t  for (int j = 0; j < 3; ++j)",
+          "\t\t    {",
+          "\t\t      jjj = ii + j;",
+          "\t\t      for (int k = 0; k < 3; ++k)",
+          "\t\t\t{",
+          "\t\t\t  for (int l = 0; l < 3; ++l)",
+          "\t\t\t    {",
+          "\t\t\t      s[iii][jjj]",
+          "\t\t\t\t= s[iii][jjj]",
+          "\t\t\t\t  + anisox[i][k][j][l] * w[k][l] * weight;",
+          "\t\t\t      for (int m = 0; m < 3; ++m)",
+          "\t\t\t\t{",
+          "\t\t\t\t  s[iii][jjj] = s[iii][jjj]",
+          "\t\t\t\t\t\t+ anisox[i][k][m][l] * w[k][l]",
+          "\t\t\t\t\t\t    * vo[j][m] * weight",
+          "\t\t\t\t\t\t+ anisox[m][k][j][l] * w[k][l]",
+          "\t\t\t\t\t\t    * vo[i][m] * weight;",
+          "\t\t\t\t  for (int n = 0; n < 3; ++n)",
+          "\t\t\t\t    {",
+          "\t\t\t\t      s[iii][jjj] = s[iii][jjj]",
+          "\t\t\t\t\t\t    + anisox[m][k][n][l]",
+          "\t\t\t\t\t\t\t* w[k][l] * vo[i][m]",
+          "\t\t\t\t\t\t\t* vo[j][n] * weight;",
+          "\t\t\t\t    }",
+          "\t\t\t\t}",
+          "\t\t\t    }",
+          "\t\t\t}",
+          "\t\t    }",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump-times \"tensor hoist success\" 1 \"tensor-hoist\"} } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/tensor-hoist.c b/gcc/testsuite/gcc.dg/tree-ssa/tensor-hoist.c",
+      "new file mode 100644",
+      "index 0000000..68ec928",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/tensor-hoist.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 73,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/tensor-hoist.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F32%2F59832%2F25;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Ftensor-hoist.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/32/59832/25/gcc/testsuite/gcc.dg/tree-ssa/tensor-hoist.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "51872feb032de91ae18ec2ed7433cd9271bfc039053fc733d0215491469d3c7f",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f011747b_8e28f19d",
+        "7d7d858d_82013bfd",
+        "50a01038_f52d06d3"
+      ],
+      "comments": [
+        {
+          "commit_id": "0e835bf8048555794cb5b8f7d4b078e92ba5c4a0",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/tensor-hoist.c",
+          "id": "f011747b_8e28f19d",
+          "line": 2,
+          "message": "-O3不能激活tensor-hoist优化，因为你在这个pass gate()要求flag_unsafe_math_optimizations > 0，要用-Ofast",
+          "message_digest": "fbab543f45e997c89db236ccf4e6b269fbd9067637175ea9de54ef6c4472d024",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-01-17 11:37:07.000000000"
+        },
+        {
+          "commit_id": "0e835bf8048555794cb5b8f7d4b078e92ba5c4a0",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/tensor-hoist.c",
+          "id": "7d7d858d_82013bfd",
+          "in_reply_to": "f011747b_8e28f19d",
+          "line": 2,
+          "message": "增加了-ffast-math",
+          "message_digest": "4944ba1e05149e0fb6d811a2d3b0f752db76992292454dba5b234fb37b57141a",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-02-09 13:05:23.000000000"
+        },
+        {
+          "commit_id": "0e835bf8048555794cb5b8f7d4b078e92ba5c4a0",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/tensor-hoist.c",
+          "id": "50a01038_f52d06d3",
+          "in_reply_to": "7d7d858d_82013bfd",
+          "line": 2,
+          "message": "Acknowledged",
+          "message_digest": "d87cdf8aa30447b1939653bdbb8f15cabe3bd6fd6c56880e7917dffe27b2b44b",
+          "patch_set": 25,
+          "unresolved": false,
+          "updated": "2026-02-25 14:22:14.000000000"
+        }
+      ],
+      "commit_id": "0e835bf8048555794cb5b8f7d4b078e92ba5c4a0",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/tensor-hoist.c",
+      "last_patch_set": 25,
+      "last_updated": "2026-02-25 14:22:14.000000000",
+      "line": 2,
+      "message_digests": {
+        "50a01038_f52d06d3": "d87cdf8aa30447b1939653bdbb8f15cabe3bd6fd6c56880e7917dffe27b2b44b",
+        "7d7d858d_82013bfd": "4944ba1e05149e0fb6d811a2d3b0f752db76992292454dba5b234fb37b57141a",
+        "f011747b_8e28f19d": "fbab543f45e997c89db236ccf4e6b269fbd9067637175ea9de54ef6c4472d024"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 25,
+      "resolved": true,
+      "root_id": "f011747b_8e28f19d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-17 11:37:07.000000000"
+    }
+  ]
+}

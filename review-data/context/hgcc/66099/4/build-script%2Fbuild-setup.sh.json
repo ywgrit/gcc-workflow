@@ -1,0 +1,367 @@
+{
+  "artifact_key": "hgcc:66099:4:build-script%2Fbuild-setup.sh",
+  "change_context": {
+    "commit": "1f92134a34701a38426c9853efbce7a8e1153e1a",
+    "comparison_base": null,
+    "parent_commits": [
+      "5c9d1741f5df4ef1d3be81a4967ab954884895f5"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[feat][chengdu] Add enable-checking=yes for hgcc 12.3.0"
+  },
+  "change_number": 66099,
+  "diff_context": 50,
+  "endpoint": "/changes/66099/revisions/4/files/build-script%2Fbuild-setup.sh/diff?context=50",
+  "file": "build-script/build-setup.sh",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 4,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "#!/bin/bash",
+          "",
+          "#set global variables",
+          "build_type=release",
+          "plugin_target=HYGON"
+        ]
+      },
+      {
+        "b": [
+          "enable_checking=false ",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "(($# >= 1)) && {",
+          "  [[ $1 != pack && $1 != release && $1 != debug ]] && {",
+          "    echo \"\\$1 must be <pack|release|debug>\"",
+          "    exit 1",
+          "  }",
+          "  [[ $1 == debug ]] && {",
+          "    build_type=debug",
+          "  }",
+          "}",
+          "echo -n \"set the build_type to $build_type \"",
+          "[[ $# == 0 ]] && echo \"by default, you can also set it to <release|debug> in \\$1\" || echo"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "",
+          "(($# >= 2)) && {",
+          "  [[ $2 != true && $2 != false ]] && {",
+          "    echo \"\\$2 must be <true|false>\"",
+          "    exit 1",
+          "  }",
+          "  [[ $2 == true ]] && {",
+          "    enable_checking=true",
+          "  }",
+          "}",
+          "echo \"set enable_checking to $enable_checking\"",
+          "",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "numcores=$(cat /proc/cpuinfo | egrep -c \"processor\")",
+          "scr_dir=$(",
+          "  cd $(dirname $0)",
+          "  pwd",
+          ")",
+          "hgcc_src_dir=$scr_dir/../",
+          "hgcc_install_dir=$scr_dir/../../hgcc12.3.0-install-$build_type",
+          "gcc_3rd_party_libs_dir=/tools/lib/runenv_lib/gcc-3rd-party-libs",
+          "hgcc_build_dir=$scr_dir/../build-gcc-$build_type",
+          "compiler_version=$(head -n +1 $scr_dir/VERSION)",
+          "install_version=$(head -n +1 $hgcc_src_dir/gcc/BASE-VER)",
+          "cp $gcc_3rd_party_libs_dir/* $hgcc_src_dir",
+          "cd $hgcc_src_dir",
+          "./contrib/download_prerequisites",
+          "cd -",
+          "",
+          "# build and install gcc",
+          "build_id=260503",
+          "# dharma cpu model",
+          "cpu_model=4",
+          "mkdir -p $hgcc_build_dir",
+          "cd $hgcc_build_dir",
+          "common_configure_options=\"--prefix=$hgcc_install_dir --enable-shared --enable-threads=posix --enable-__cxa_atexit --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-languages=c,c++,fortran,lto --enable-initfini-array --enable-gnu-indirect-function --with-gnu-as --with-gnu-ld --enable-libquadmath\""
+        ]
+      },
+      {
+        "a": [
+          "release_extra_options=\"--enable-werror --enable-checking=release\""
+        ],
+        "b": [
+          "[[ $enable_checking == true ]] && checking_option=\"--enable-checking=yes\" || checking_option=\"\"",
+          "release_extra_options=\"--enable-werror $checking_option\"",
+          "#release_extra_options=\"--enable-werror --enable-checking=yes\""
+        ]
+      },
+      {
+        "ab": [
+          "if [ \"$ARCH\" = \"x86_64\" ];then",
+          "  arch_options=\"--build=x86_64-linux-gnu --host=x86_64-linux-gnu --target=x86_64-linux-gnu\"",
+          "elif [ \"$ARCH\" = \"aarch64\" ];then",
+          "  arch_options=\"--build=aarch64-openEuler-linux --host=aarch64-openEuler-linux --target=aarch64-openEuler-linux\"",
+          "else",
+          "  echo \"configure error: architecture $ARCH is not supported yet\"",
+          "  exit 1",
+          "fi",
+          "",
+          "if [ \"${HGCC_USE_CCACHE:-1}\" = \"0\" ]; then",
+          "  echo \"ccache disabled by HGCC_USE_CCACHE=0\"",
+          "elif command -v ccache >/dev/null 2>&1; then",
+          "  export CCACHE_DIR=\"${CCACHE_DIR:-$HOME/.ccache}\"",
+          "  export CC=\"ccache gcc\"",
+          "  export CXX=\"ccache g++\"",
+          "  echo \"ccache enabled (cache dir: $CCACHE_DIR)\"",
+          "else",
+          "  echo \"WARNING: ccache not found\"",
+          "fi",
+          "",
+          "[[ $build_type == release ]] && {",
+          "  ../configure CC=\"$CC\" CXX=\"$CXX\" $release_extra_options $common_configure_options $arch_options $extra_configure_option --with-pkgversion=\"hgcc $compiler_version-$build_id-$cpu_model\"",
+          "} || {",
+          "  ../configure CC=\"$CC\" CXX=\"$CXX\" CFLAGS='-g3 -gdwarf-2 -O0' CXXFLAGS='-g3 -gdwarf-2 -O0' CFLAGS_FOR_TARGET='-g3  -gdwarf-2 -O0' CXXFLAGS_FOR_TARGET='-g3 -gdwarf-2 -O0' --disable-bootstrap --enable-checking=yes $common_configure_options $arch_options $extra_configure_option --with-pkgversion=\"hgcc $compiler_version-$build_id-$cpu_model\"",
+          "}",
+          "",
+          "[[ $? == 0 ]] &&",
+          "  make -j$numcores &&",
+          "  make -j$numcores install || {",
+          "  echo \"failed to build HygonGCC\"",
+          "  exit 1",
+          "}",
+          "",
+          "#build and install plugin, HYGON",
+          "cd $hgcc_src_dir/hgcc-plugin/build-script && bash build-plugin.sh $build_type $plugin_target || {",
+          "  echo \"failed to build plugin\"",
+          "  exit 1",
+          "}",
+          "cd $scr_dir",
+          "",
+          "#fixup the *.la lib to avoid build errors when use HygonGCC",
+          "sed -i \"s/^dependency_libs=.*/dependency_libs=''/g\" $(find $hgcc_install_dir -name \"*.la\")",
+          "",
+          "if [[ $1 != debug ]]; then",
+          "  #strip lsb executable symbols",
+          "  echo \"Strip symbols for lsb executable file begin.\"",
+          "  find $hgcc_install_dir/bin -type f -executable -exec sh -c 'file \"$1\" | grep -q \"LSB executable\" && echo \"Found:$1\" && strip \"$1\"' sh {} \\;",
+          "  find $hgcc_install_dir/libexec/gcc -type f -executable -exec sh -c 'file \"$1\" | grep -q \"LSB executable\" && echo \"Found:$1\" && strip \"$1\"' sh {} \\;",
+          "  echo \"Strip symbols for lsb executable file end.\"",
+          "fi",
+          "",
+          "if [[ $1 == pack ]]; then",
+          "  echo \"start to package\"",
+          "  if [[ -f /etc/os-release ]]; then",
+          "    . /etc/os-release",
+          "    os=$ID",
+          "  elif [[ $(type lsb_release >/dev/null 2>&1) ]]; then",
+          "    os=$(lsb_release -si)",
+          "  fi",
+          "",
+          "  case $os in",
+          "  debian | ubuntu | Debian | Ubuntu)",
+          "    sh pack-deb.sh $install_version $build_id-$cpu_model $hgcc_install_dir internal",
+          "    ;;",
+          "  centos | rhel | kylin | opensuse | Centos | Rhel | Kylin | Opensuse)",
+          "    sh pack-rpm.sh $install_version $build_id.$cpu_model $hgcc_install_dir internal",
+          "    ;;",
+          "  *)",
+          "    echo \"Unsupported os:${os}\"",
+          "    exit 1",
+          "    ;;",
+          "  esac",
+          "fi",
+          "",
+          "#install third-party libraries",
+          "if [[ $1 != release ]]; then",
+          "  sh install-requirments.sh $hgcc_install_dir",
+          "fi",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/build-setup.sh b/build-script/build-setup.sh",
+      "index d928288..d220cd7 100644",
+      "--- a/build-script/build-setup.sh",
+      "+++ b/build-script/build-setup.sh"
+    ],
+    "meta_a": {
+      "content_type": "text/x-sh",
+      "lines": 119,
+      "name": "build-script/build-setup.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=5c9d1741f5df4ef1d3be81a4967ab954884895f5;f=build-script%2Fbuild-setup.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/5c9d1741f5df4ef1d3be81a4967ab954884895f5/build-script/build-setup.sh"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-sh",
+      "lines": 137,
+      "name": "build-script/build-setup.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F99%2F66099%2F4;f=build-script%2Fbuild-setup.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/99/66099/4/build-script/build-setup.sh"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "c43871804171032ade53005c875a45098f6a05fc54511f1abb740ba567117ded",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2481e2b9_5401f2cd",
+        "ccf0a7a9_e0eae074"
+      ],
+      "comments": [
+        {
+          "commit_id": "1f92134a34701a38426c9853efbce7a8e1153e1a",
+          "file": "build-script/build-setup.sh",
+          "id": "2481e2b9_5401f2cd",
+          "line": 56,
+          "message": "不是true的情况下，请保持和之前一样的行为 即 --enable-checking=release",
+          "message_digest": "1b1d3b381272db40178bb3805397a2b6984be572526626aeecb99720a7ce6995",
+          "patch_set": 4,
+          "range": {
+            "end_character": 95,
+            "end_line": 56,
+            "start_character": 93,
+            "start_line": 56
+          },
+          "unresolved": true,
+          "updated": "2026-06-01 03:21:36.000000000"
+        },
+        {
+          "commit_id": "1f92134a34701a38426c9853efbce7a8e1153e1a",
+          "file": "build-script/build-setup.sh",
+          "id": "ccf0a7a9_e0eae074",
+          "in_reply_to": "2481e2b9_5401f2cd",
+          "line": 56,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 4,
+          "range": {
+            "end_character": 95,
+            "end_line": 56,
+            "start_character": 93,
+            "start_line": 56
+          },
+          "unresolved": false,
+          "updated": "2026-06-01 05:42:02.000000000"
+        }
+      ],
+      "commit_id": "1f92134a34701a38426c9853efbce7a8e1153e1a",
+      "file": "build-script/build-setup.sh",
+      "last_patch_set": 4,
+      "last_updated": "2026-06-01 05:42:02.000000000",
+      "line": 56,
+      "message_digests": {
+        "2481e2b9_5401f2cd": "1b1d3b381272db40178bb3805397a2b6984be572526626aeecb99720a7ce6995",
+        "ccf0a7a9_e0eae074": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 4,
+      "range": {
+        "end_character": 95,
+        "end_line": 56,
+        "start_character": 93,
+        "start_line": 56
+      },
+      "resolved": true,
+      "root_id": "2481e2b9_5401f2cd",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-01 03:21:36.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "ff87784a_c84ed940",
+        "566e282c_e51556a2"
+      ],
+      "comments": [
+        {
+          "commit_id": "1f92134a34701a38426c9853efbce7a8e1153e1a",
+          "file": "build-script/build-setup.sh",
+          "id": "ff87784a_c84ed940",
+          "line": 58,
+          "message": "删除",
+          "message_digest": "2f9daa828907b93ff8a00d41a16828e0c6388bf3a95dadf816c8ee9c3bdac37d",
+          "patch_set": 4,
+          "range": {
+            "end_character": 62,
+            "end_line": 58,
+            "start_character": 0,
+            "start_line": 58
+          },
+          "unresolved": true,
+          "updated": "2026-06-01 03:21:36.000000000"
+        },
+        {
+          "commit_id": "1f92134a34701a38426c9853efbce7a8e1153e1a",
+          "file": "build-script/build-setup.sh",
+          "id": "566e282c_e51556a2",
+          "in_reply_to": "ff87784a_c84ed940",
+          "line": 58,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 4,
+          "range": {
+            "end_character": 62,
+            "end_line": 58,
+            "start_character": 0,
+            "start_line": 58
+          },
+          "unresolved": false,
+          "updated": "2026-06-01 05:42:02.000000000"
+        }
+      ],
+      "commit_id": "1f92134a34701a38426c9853efbce7a8e1153e1a",
+      "file": "build-script/build-setup.sh",
+      "last_patch_set": 4,
+      "last_updated": "2026-06-01 05:42:02.000000000",
+      "line": 58,
+      "message_digests": {
+        "566e282c_e51556a2": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "ff87784a_c84ed940": "2f9daa828907b93ff8a00d41a16828e0c6388bf3a95dadf816c8ee9c3bdac37d"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 4,
+      "range": {
+        "end_character": 62,
+        "end_line": 58,
+        "start_character": 0,
+        "start_line": 58
+      },
+      "resolved": true,
+      "root_id": "ff87784a_c84ed940",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-01 03:21:36.000000000"
+    }
+  ]
+}

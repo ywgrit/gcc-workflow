@@ -1,0 +1,175 @@
+{
+  "artifact_key": "hgcc-plugin:63210:1:testsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fstruct_reorg-3.c",
+  "change_context": {
+    "commit": "bfdeedca6a9030b2eb328bcc8c5034492351310f",
+    "comparison_base": null,
+    "parent_commits": [
+      "731fd962775adbb3cd5ab64e99ff76952bb6ffcb"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix]promotion to support more sceanrios"
+  },
+  "change_number": 63210,
+  "diff_context": 50,
+  "endpoint": "/changes/63210/revisions/1/files/testsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fstruct_reorg-3.c/diff?context=50",
+  "file": "testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 1,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "// { dg-do compile }",
+          "/* { dg-skip-if \"\" { *-*-* } { \"-fplugin-arg-libhcc1plugin-ipa-struct-reorg=3\" } { \"\" } } */",
+          "/* When level 3 is set, all stmts in function are dced, so split does",
+          "   not trigger.  */",
+          "",
+          "#include <stdlib.h>",
+          "typedef struct {",
+          "   long laststart_offset;",
+          "   unsigned regnum;",
+          "} compile_stack_elt_t;",
+          "typedef struct {",
+          "   compile_stack_elt_t *stack;",
+          "   unsigned size;",
+          "} compile_stack_type;",
+          "__attribute__((noinline)) void f (const char *p, const char *pend, int c)",
+          "{",
+          "  compile_stack_type compile_stack;",
+          "  while (p != pend)",
+          "    if (c)",
+          "      compile_stack.stack = realloc (compile_stack.stack,",
+          "\t\t\t\t     (compile_stack.size << 1)",
+          "\t\t\t\t       * sizeof (compile_stack_elt_t));",
+          "}",
+          "",
+          "int main()",
+          "{",
+          "  f (NULL, NULL, 1);",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-final { scan-ipa-dump \"Number of structures to transform in struct split is 1\" \"struct_reorg\" } } */"
+        ],
+        "b": [
+          "/* { dg-final { scan-ipa-dump \"No structures to transform in struct split\" \"struct_reorg\" } } */"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c b/testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c",
+      "index 4e543e1..5e00a43 100644",
+      "--- a/testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c",
+      "+++ b/testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 31,
+      "name": "testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=731fd962775adbb3cd5ab64e99ff76952bb6ffcb;f=testsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fstruct_reorg-3.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/731fd962775adbb3cd5ab64e99ff76952bb6ffcb/testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 31,
+      "name": "testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F10%2F63210%2F1;f=testsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fstruct_reorg-3.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/10/63210/1/testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "7ec23313275bdfb586b00ef88ada46a58d277600bf836219cbd1fd56342af9ef",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5ec147c1_3e8b93fb",
+        "4b748a74_3022f299",
+        "a4daea74_8e60dc6a"
+      ],
+      "comments": [
+        {
+          "commit_id": "bfdeedca6a9030b2eb328bcc8c5034492351310f",
+          "file": "testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c",
+          "id": "5ec147c1_3e8b93fb",
+          "line": 30,
+          "message": "我在想我们是不是需要提供一个参数 用户可以控制恢复到之前的无脑split? 还是说不需要 因为用户可能没这类的需求?",
+          "message_digest": "11ef1b00dbc59c22d4914aecf31863b49e69f493506a8a162cabefd674b97b41",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-02-06 08:35:05.000000000"
+        },
+        {
+          "commit_id": "bfdeedca6a9030b2eb328bcc8c5034492351310f",
+          "file": "testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c",
+          "id": "4b748a74_3022f299",
+          "in_reply_to": "5ec147c1_3e8b93fb",
+          "line": 30,
+          "message": "产品化阶段添加了对优化结构体的过滤，只有在循环内被访问的结构体才会触发优化。 感觉如果是非循环内的结构体优化没有性能意义，没有必要开放给用户。",
+          "message_digest": "60ea96177b3103613d0542cde3117ef09f1c065f69d36945d6d047e204c8dbbe",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-02-10 09:03:27.000000000"
+        },
+        {
+          "commit_id": "bfdeedca6a9030b2eb328bcc8c5034492351310f",
+          "file": "testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c",
+          "id": "a4daea74_8e60dc6a",
+          "in_reply_to": "4b748a74_3022f299",
+          "line": 30,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-03-03 08:24:58.000000000"
+        }
+      ],
+      "commit_id": "bfdeedca6a9030b2eb328bcc8c5034492351310f",
+      "file": "testsuite/gcc.dg/hcc1/struct/struct_reorg-3.c",
+      "last_patch_set": 1,
+      "last_updated": "2026-03-03 08:24:58.000000000",
+      "line": 30,
+      "message_digests": {
+        "4b748a74_3022f299": "60ea96177b3103613d0542cde3117ef09f1c065f69d36945d6d047e204c8dbbe",
+        "5ec147c1_3e8b93fb": "11ef1b00dbc59c22d4914aecf31863b49e69f493506a8a162cabefd674b97b41",
+        "a4daea74_8e60dc6a": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "5ec147c1_3e8b93fb",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-06 08:35:05.000000000"
+    }
+  ]
+}

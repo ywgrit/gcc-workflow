@@ -1,0 +1,162 @@
+{
+  "artifact_key": "hgcc:59395:9:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop_matrix_exp-neg-9.c",
+  "change_context": {
+    "commit": "93e98da84877efddfe8d5dd11423b076140e69e9",
+    "comparison_base": null,
+    "parent_commits": [
+      "52589b1a1ea56e5815d44fac84a8d4af7bd838cd"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]Add testcases for loop-matrix-exp"
+  },
+  "change_number": 59395,
+  "diff_context": 50,
+  "endpoint": "/changes/59395/revisions/9/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop_matrix_exp-neg-9.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-neg-9.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 9,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: Funtion Test",
+          " *- Feature Name: loop matrix exp",
+          " *- Case Name: loop_matrix_exp-neg-9.c",
+          " *- Description:",
+          " *  1. make case:",
+          " *    linear and iterative operation in the innermost loop",
+          " *  2. run case:",
+          " *    use \"dg-do run\" to run case",
+          " *  3. check case:",
+          " *    check \"complete create mat exp for loop\" in \"loop-matrix-exp pass\"",
+          " *    check the correctness of running case",
+          " *- Note:",
+          " *    vectorization scenarios are not supported",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -ffast-math -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-loop-matrix-exp -fno-tree-vectorize -fdump-tree-all \" } */",
+          "",
+          "#include <assert.h>",
+          "#include <math.h>",
+          "#include <stdlib.h>",
+          "",
+          "#define EPS 1e-6",
+          "#define N 5",
+          "#define n 120",
+          "typedef double SPDP;",
+          "",
+          "__attribute__ ((noinline)) void",
+          "test_func (SPDP *restrict A, SPDP *restrict B)",
+          "{",
+          "  SPDP sum = 0;",
+          "  for (int i = 0; i < n; i++)",
+          "    {",
+          "      A[i] += 0.11 * B[0];",
+          "    }",
+          "  for (int i = 0; i < N; i++)",
+          "    {",
+          "      sum += A[i];",
+          "    }",
+          "  assert (fabs (sum - 0.1) <= EPS);",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  SPDP A[200];",
+          "  SPDP B[200];",
+          "  for (int i = 0; i < 200; i++)",
+          "    {",
+          "      A[i] = (double)i / 100;",
+          "      B[i] = (double)i / 200;",
+          "    }",
+          "  test_func (A, B);",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump-not \"complete create mat exp for loop\" \"loop-matrix-exp\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-neg-9.c b/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-neg-9.c",
+      "new file mode 100644",
+      "index 0000000..4f8f12e",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-neg-9.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 58,
+      "name": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-neg-9.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F95%2F59395%2F9;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop_matrix_exp-neg-9.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/95/59395/9/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-neg-9.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "5e777cfd367b455b1b8ce8b1569852414782f6cc23a372fda3e2f3035d6f1ed9",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "7864c59e_54f6c9ee",
+        "a114b02b_9dccd0dc"
+      ],
+      "comments": [
+        {
+          "commit_id": "93e98da84877efddfe8d5dd11423b076140e69e9",
+          "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-neg-9.c",
+          "id": "7864c59e_54f6c9ee",
+          "line": 14,
+          "message": "这里提到vectorization scenario 但下面把vectorization禁用了?",
+          "message_digest": "603cf599abffc6ebbba8cbfb770e6931f22abcee244d902e7101554fdcb2cffb",
+          "patch_set": 9,
+          "unresolved": true,
+          "updated": "2025-12-10 10:47:58.000000000"
+        },
+        {
+          "commit_id": "93e98da84877efddfe8d5dd11423b076140e69e9",
+          "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-neg-9.c",
+          "id": "a114b02b_9dccd0dc",
+          "in_reply_to": "7864c59e_54f6c9ee",
+          "line": 14,
+          "message": "1.选项中去掉-fno-tree-vectorize\n2.测试用例修改为向量化场景，特性不会触发；正向用例场景中有加-fno-tree-vectorize，特性正常触发",
+          "message_digest": "74194bb120ba977b1bda75a46a52d24534e74ba024bc8a6459ecfdfe5b8ce066",
+          "patch_set": 9,
+          "unresolved": false,
+          "updated": "2025-12-12 06:53:46.000000000"
+        }
+      ],
+      "commit_id": "93e98da84877efddfe8d5dd11423b076140e69e9",
+      "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-neg-9.c",
+      "last_patch_set": 9,
+      "last_updated": "2025-12-12 06:53:46.000000000",
+      "line": 14,
+      "message_digests": {
+        "7864c59e_54f6c9ee": "603cf599abffc6ebbba8cbfb770e6931f22abcee244d902e7101554fdcb2cffb",
+        "a114b02b_9dccd0dc": "74194bb120ba977b1bda75a46a52d24534e74ba024bc8a6459ecfdfe5b8ce066"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 9,
+      "resolved": true,
+      "root_id": "7864c59e_54f6c9ee",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-12-10 10:47:58.000000000"
+    }
+  ]
+}

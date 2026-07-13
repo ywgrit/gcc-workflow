@@ -1,0 +1,170 @@
+{
+  "artifact_key": "hgcc:60118:8:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fjira-956-1.c",
+  "change_context": {
+    "commit": "15e9d5c76ae5f97c07664d19c9c0cfeef2c2e5d8",
+    "comparison_base": null,
+    "parent_commits": [
+      "6e97fa7937c79184f0cd54641b33626520793c5b"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[fix]Support rewrite alias function"
+  },
+  "change_number": 60118,
+  "diff_context": 50,
+  "endpoint": "/changes/60118/revisions/8/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fjira-956-1.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-956-1.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 8,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: ipa-struct-reorg",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *  3. The basic test fields are reordered by size.",
+          " */",
+          "",
+          "/* { dg-do compile } */",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "",
+          "struct basic_reorder",
+          "{",
+          "  char small_field;",
+          "  long long large_field;",
+          "  int medium_field;",
+          "  short small_medium;",
+          "};",
+          "",
+          "__attribute__ ((noinline)) static void",
+          "verify_field_access (struct basic_reorder *br)",
+          "{",
+          "  br->large_field = 0x123456789ABCDEF0LL;",
+          "  br->medium_field = 0x12345678;",
+          "  br->small_medium = 0x1234;",
+          "  br->small_field = 0x12;",
+          "",
+          "}",
+          "",
+          "__attribute__ ((noinline)) static void",
+          "verify_field_access2 (struct basic_reorder *br)",
+          "{",
+          "  br->large_field = 0x123456789ABCDEF0LL;",
+          "  br->medium_field = 0x12345678;",
+          "  br->small_medium = 0x1234;",
+          "  br->small_field = 0x12;",
+          "",
+          "}",
+          "void alias_function(struct basic_reorder *br) __attribute__((alias(\"verify_field_access\")));",
+          "",
+          "__attribute__ ((noinline)) static void",
+          "test_basic_reorder (void)",
+          "{",
+          "  struct basic_reorder *br = malloc (sizeof (struct basic_reorder));",
+          "  if (!br)",
+          "    return;",
+          "  br->large_field = 0x123456789ABCDEF0LL;",
+          "  br->medium_field = 0x12345678;",
+          "  br->small_medium = 0x1234;",
+          "  br->small_field = 0x12;",
+          "  verify_field_access (br);",
+          "  alias_function(br);",
+          "  int a = br->medium_field;",
+          "  printf(\"%d\", a);",
+          "",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  test_basic_reorder ();",
+          "  return 0;",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/struct/jira-956-1.c b/plugin/testsuite/gcc.dg/hcc1/struct/jira-956-1.c",
+      "new file mode 100644",
+      "index 0000000..dc82993",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/struct/jira-956-1.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 66,
+      "name": "plugin/testsuite/gcc.dg/hcc1/struct/jira-956-1.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F18%2F60118%2F8;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fjira-956-1.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/18/60118/8/plugin/testsuite/gcc.dg/hcc1/struct/jira-956-1.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "cddcb44f968e0edbb8d2ee4c74690bb8ad8422a426dca061547046b231400bb6",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "59a0e173_a099f725",
+        "d30785ff_4ffbf7b2"
+      ],
+      "comments": [
+        {
+          "commit_id": "15e9d5c76ae5f97c07664d19c9c0cfeef2c2e5d8",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-956-1.c",
+          "id": "59a0e173_a099f725",
+          "line": 7,
+          "message": "这里的描述是否还有效 也许可以写下 测试没有ICE?",
+          "message_digest": "7a2096a16483fd0e9744e91d29f05cecdbe9ed57579692ba1f86a178f204a893",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2025-11-10 06:20:33.000000000"
+        },
+        {
+          "commit_id": "15e9d5c76ae5f97c07664d19c9c0cfeef2c2e5d8",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-956-1.c",
+          "id": "d30785ff_4ffbf7b2",
+          "in_reply_to": "59a0e173_a099f725",
+          "line": 7,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 8,
+          "unresolved": false,
+          "updated": "2025-11-10 13:09:57.000000000"
+        }
+      ],
+      "commit_id": "15e9d5c76ae5f97c07664d19c9c0cfeef2c2e5d8",
+      "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-956-1.c",
+      "last_patch_set": 8,
+      "last_updated": "2025-11-10 13:09:57.000000000",
+      "line": 7,
+      "message_digests": {
+        "59a0e173_a099f725": "7a2096a16483fd0e9744e91d29f05cecdbe9ed57579692ba1f86a178f204a893",
+        "d30785ff_4ffbf7b2": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 8,
+      "resolved": true,
+      "root_id": "59a0e173_a099f725",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-10 06:20:33.000000000"
+    }
+  ]
+}

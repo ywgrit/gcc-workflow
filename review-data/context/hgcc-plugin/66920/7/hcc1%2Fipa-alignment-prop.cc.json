@@ -1,0 +1,2747 @@
+{
+  "artifact_key": "hgcc-plugin:66920:7:hcc1%2Fipa-alignment-prop.cc",
+  "change_context": {
+    "commit": "75a065614e64c2b6331b2a90513bff7427dada5c",
+    "comparison_base": null,
+    "parent_commits": [
+      "4bf8b0c8bd8a2e174785eec5bdafd981259669da"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] Preserve alignment fold for qsort pointer masks"
+  },
+  "change_number": 66920,
+  "diff_context": 50,
+  "endpoint": "/changes/66920/revisions/7/files/hcc1%2Fipa-alignment-prop.cc/diff?context=50",
+  "file": "hcc1/ipa-alignment-prop.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 7,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Void pointer alignment propagation.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "   Contributed by Jiacheng Shi <shijiacheng@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"target.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"gimple-ssa.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"tree-ssa-loop-manip.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"ssa.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"cfganal.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"tree-cfgcleanup.h\"",
+          "#include \"cgraph.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"cfghooks.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include \"tree-ssa-loop-array-widen-compare.h\"",
+          "#include \"ipa-alignment-prop.h\"",
+          "#include \"context.h\"",
+          "#include \"basic-block.h\"",
+          "#include \"tree-scalar-evolution.h\"",
+          "#include \"graph.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include <set>",
+          "#include <map>",
+          "",
+          "/* Calculating alignment of a void* in a recursive function.",
+          "",
+          "Case 1: Read-only void pointer in callee (caller porovides alignment info)",
+          "The caller passes a pointer argument with known alignment (e.g., a",
+          "multi-level pointer or a pointer to a struct).",
+          "The callee treats the void* as read-only and relies on the caller’s",
+          "alignment guarantees. Alignment derivation rules: If the caller’s argument",
+          "is a multi-level pointer (e.g., int**, char***), the effective alignment",
+          "is at least that of a single pointer (typically 8/4 bytes, depending on",
+          "the platform). If the argument is a pointer to a struct, the alignment",
+          "is determined by the struct’s size (divisible by 8, 4, 2, or 1).",
+          "",
+          "Case 2: Void pointer adjusted by integer offsets",
+          "The void* is incremented/decremented by multiple integer values, each",
+          "divisible by 8, 4, 2, or 1. Resulting alignment: The final alignment",
+          "is the greatest common divisor (GCD) of all applied offsets and the",
+          "original pointer’s alignment. Example: If a pointer with 8-byte",
+          "alignment is adjusted by +12 (aligned to 4) and +6 (aligned to 2),",
+          "the resulting alignment is GCD(8, 4, 2) = 2.  */",
+          "",
+          "static gimple *",
+          "get_def_stmt_for (tree t)",
+          "{",
+          "  if (TREE_CODE (t) != SSA_NAME)",
+          "    return nullptr;",
+          "  gimple *def_stmt = SSA_NAME_DEF_STMT (t);",
+          "  return def_stmt;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static bool",
+          "low_bit_pointer_mask_p (HOST_WIDE_INT val)"
+        ],
+        "b": [
+          "enum pointer_source_flag"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  return val > 0 && pow2p_hwi (val + 1) && val < POINTER_SIZE;",
+          "}"
+        ],
+        "b": [
+          "  POINTER_SOURCE_UNKNOWN = 0,",
+          "  POINTER_SOURCE_INTEGRAL = 1 << 0,",
+          "  POINTER_SOURCE_MEMORY_LOAD = 1 << 1",
+          "};"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static bool",
+          "pointer_to_integral_conversion_p (tree t)"
+        ],
+        "b": [
+          "/* Return source flags for a pointer SSA name whose value can be traced through",
+          "   pointer-preserving copies/conversions or pointer arithmetic.",
+          "",
+          "   POINTER_SOURCE_INTEGRAL means the pointer came from an integral source and",
+          "   callers must not use its pointer type as an alignment guarantee.",
+          "   POINTER_SOURCE_MEMORY_LOAD means the pointer came from pointer-typed storage;",
+          "   this does not prove tagging, but marks call edges like MiniZinc Expression*",
+          "   containers where low-bit tag data can be hidden behind pointer-typed",
+          "   storage.  */",
+          "",
+          "static unsigned",
+          "pointer_source_flags (tree t)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  if (TREE_CODE (t) != SSA_NAME || !INTEGRAL_TYPE_P (TREE_TYPE (t)))",
+          "    return false;"
+        ],
+        "b": [
+          "  if (TREE_CODE (t) != SSA_NAME || !POINTER_TYPE_P (TREE_TYPE (t)))",
+          "    return POINTER_SOURCE_UNKNOWN;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  while (TREE_CODE (t) == SSA_NAME)",
+          "    {",
+          "      gimple *stmt = SSA_NAME_DEF_STMT (t);",
+          "      if (!is_gimple_assign (stmt))"
+        ]
+      },
+      {
+        "a": [
+          "\treturn false;"
+        ],
+        "b": [
+          "\treturn POINTER_SOURCE_UNKNOWN;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "b": [
+          "      bool from_memory_load = gimple_assign_load_p (stmt);"
+        ]
+      },
+      {
+        "ab": [
+          "      enum tree_code code = gimple_assign_rhs_code (stmt);"
+        ]
+      },
+      {
+        "a": [
+          "      if (!CONVERT_EXPR_CODE_P (code) && code != SSA_NAME)",
+          "\treturn false;"
+        ],
+        "b": [
+          "      tree rhs = gimple_assign_rhs1 (stmt);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      auto lhs = gimple_assign_lhs (stmt);",
+          "      auto rhs = gimple_assign_rhs1 (stmt);",
+          "      auto hwi_lhs_type_size = int_cst_value (TYPE_SIZE_UNIT (TREE_TYPE (lhs)));",
+          "      auto hwi_rhs_type_size = int_cst_value (TYPE_SIZE_UNIT (TREE_TYPE (rhs)));",
+          "      if (hwi_lhs_type_size > hwi_rhs_type_size)",
+          "\treturn false;",
+          "      if (POINTER_TYPE_P (TREE_TYPE (rhs)))",
+          "\treturn true;",
+          "      if (!INTEGRAL_TYPE_P (TREE_TYPE (rhs)))",
+          "\treturn false;"
+        ],
+        "b": [
+          "      if (CONVERT_EXPR_CODE_P (code) || code == SSA_NAME)",
+          "\t{",
+          "\t  if (INTEGRAL_TYPE_P (TREE_TYPE (rhs)))",
+          "\t    return POINTER_SOURCE_INTEGRAL",
+          "\t\t   | (from_memory_load ? POINTER_SOURCE_MEMORY_LOAD",
+          "\t\t\t\t       : POINTER_SOURCE_UNKNOWN);",
+          "\t  if (!POINTER_TYPE_P (TREE_TYPE (rhs)))",
+          "\t    return from_memory_load ? POINTER_SOURCE_MEMORY_LOAD",
+          "\t\t\t\t    : POINTER_SOURCE_UNKNOWN;",
+          "\t  if (from_memory_load)",
+          "\t    return POINTER_SOURCE_MEMORY_LOAD;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      t = rhs;"
+        ],
+        "b": [
+          "\t  t = rhs;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t  continue;",
+          "\t}",
+          "",
+          "      if (from_memory_load)",
+          "\treturn POINTER_SOURCE_MEMORY_LOAD;",
+          "",
+          "      if (code != POINTER_PLUS_EXPR)",
+          "\treturn POINTER_SOURCE_UNKNOWN;",
+          "",
+          "      if (!POINTER_TYPE_P (TREE_TYPE (rhs)))",
+          "\treturn POINTER_SOURCE_UNKNOWN;",
+          "      t = rhs;"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "  return POINTER_SOURCE_UNKNOWN;",
+          "}",
+          "",
+          "static int",
+          "max_supported_alignment ()",
+          "{",
+          "  int alignment = POINTER_SIZE / BITS_PER_UNIT;",
+          "  return alignment > 0 ? alignment : 1;",
+          "}",
+          "",
+          "static int",
+          "normalize_alignment (HOST_WIDE_INT alignment)",
+          "{",
+          "  if (alignment <= 0)",
+          "    return 1;",
+          "",
+          "  int max_alignment = max_supported_alignment ();",
+          "  for (int candidate = max_alignment; candidate > 1; candidate >>= 1)",
+          "    if (alignment >= candidate && (alignment & (candidate - 1)) == 0)",
+          "      return candidate;",
+          "  return 1;",
+          "}",
+          "",
+          "static int",
+          "integer_cst_alignment (tree arg)",
+          "{",
+          "  HOST_WIDE_INT val = TREE_INT_CST_LOW (arg);",
+          "  if (val < 0)",
+          "    val = -val;",
+          "  if (val == 0)",
+          "    return max_supported_alignment ();",
+          "  return normalize_alignment (val);",
+          "}",
+          "",
+          "static int",
+          "pointer_type_alignment (tree ptr_type, bool void_is_top)",
+          "{",
+          "  if (!POINTER_TYPE_P (ptr_type))",
+          "    return 1;",
+          "",
+          "  tree pointed_type = TREE_TYPE (ptr_type);",
+          "  if (pointed_type == void_type_node)",
+          "    return void_is_top ? max_supported_alignment () : 1;",
+          "  if (TREE_CODE (pointed_type) == FUNCTION_TYPE",
+          "      || TREE_CODE (pointed_type) == METHOD_TYPE)",
+          "    return 1;",
+          "",
+          "  return normalize_alignment (TYPE_ALIGN_UNIT (pointed_type));",
+          "}",
+          "",
+          "static int",
+          "pointer_value_type_alignment (tree arg, bool void_is_top)",
+          "{",
+          "  if (!POINTER_TYPE_P (TREE_TYPE (arg)))",
+          "    return 1;",
+          "",
+          "  int alignment = pointer_type_alignment (TREE_TYPE (arg), void_is_top);",
+          "  hash_set<tree> visited;",
+          "  tree t = arg;",
+          "  while (TREE_CODE (t) == SSA_NAME)",
+          "    {",
+          "      if (visited.contains (t))",
+          "\tbreak;",
+          "      visited.add (t);",
+          "",
+          "      gimple *stmt = get_def_stmt_for (t);",
+          "      if (!is_gimple_assign (stmt))",
+          "\tbreak;",
+          "",
+          "      enum tree_code code = gimple_assign_rhs_code (stmt);",
+          "      tree rhs = gimple_assign_rhs1 (stmt);",
+          "      if (!CONVERT_EXPR_CODE_P (code) && code != SSA_NAME)",
+          "\tbreak;",
+          "      if (!POINTER_TYPE_P (TREE_TYPE (rhs)))",
+          "\tbreak;",
+          "",
+          "      if (TREE_TYPE (TREE_TYPE (t)) == void_type_node)",
+          "\talignment",
+          "\t  = MAX (alignment, pointer_type_alignment (TREE_TYPE (rhs), false));",
+          "      t = rhs;",
+          "    }",
+          "",
+          "  return alignment;",
+          "}",
+          "",
+          "static bool",
+          "void_pointer_param_p (tree parm)",
+          "{",
+          "  tree type = TREE_TYPE (parm);",
+          "  return POINTER_TYPE_P (type) && TREE_TYPE (type) == void_type_node;",
+          "}",
+          "",
+          "static bool",
+          "meet_alignment (hash_map<tree, int> &alignment_map, tree parm, int alignment)",
+          "{",
+          "  alignment = normalize_alignment (alignment);",
+          "",
+          "  bool existed = false;",
+          "  int &slot = alignment_map.get_or_insert (parm, &existed);",
+          "  if (!existed)",
+          "    {",
+          "      slot = alignment;",
+          "      return true;",
+          "    }",
+          "  if (alignment < slot)",
+          "    {",
+          "      slot = alignment;",
+          "      return true;",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "alignment_walker (tree arg, bool self_recur, HOST_WIDE_INT input_alignment,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  hash_set<tree> &visited)"
+        ],
+        "b": [
+          "\t\t  hash_set<tree> &visited,",
+          "\t\t  hash_map<tree, int> *param_alignment = nullptr)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  bool ret = true;",
+          "  if (input_alignment == 1)",
+          "    return true;",
+          "  if (TREE_CODE (arg) == INTEGER_CST)"
+        ]
+      },
+      {
+        "a": [
+          "    {",
+          "      HOST_WIDE_INT val = TREE_INT_CST_LOW (arg);",
+          "      if (val < 0)",
+          "\tval = -val;",
+          "      return (val & (input_alignment - 1)) == 0;",
+          "    }"
+        ],
+        "b": [
+          "    return (integer_cst_alignment (arg) >= input_alignment);",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  gimple *stmt = get_def_stmt_for (arg);"
+        ]
+      },
+      {
+        "b": [
+          "  if (TREE_CODE (arg) == SSA_NAME && param_alignment)",
+          "    {",
+          "      tree decl = SSA_NAME_VAR (arg);",
+          "      if (decl && DECL_P (decl) && TREE_CODE (decl) == PARM_DECL",
+          "\t  && (!stmt || gimple_code (stmt) == GIMPLE_NOP))",
+          "\t{",
+          "\t  int *alignment = param_alignment->get (decl);",
+          "\t  return alignment && *alignment >= input_alignment;",
+          "\t}",
+          "      if (decl && DECL_P (decl) && TREE_CODE (decl) == PARM_DECL && self_recur",
+          "\t  && stmt && gimple_code (stmt) == GIMPLE_PHI",
+          "\t  && void_pointer_param_p (decl))",
+          "\t{",
+          "\t  int *alignment = param_alignment->get (decl);",
+          "\t  return alignment && *alignment >= input_alignment;",
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  if (!stmt)",
+          "    return false;",
+          "",
+          "  /* If the visited arg shows false,",
+          "     it must be propagated through the bitand chain */",
+          "  if (visited.contains (arg))",
+          "    return true;",
+          "  visited.add (arg);",
+          "  if (is_gimple_call (stmt) && gimple_call_fndecl (stmt)",
+          "      && DECL_IS_MALLOC (gimple_call_fndecl (stmt)))",
+          "    {",
+          "      return true;",
+          "    }",
+          "  if (is_gimple_assign (stmt))",
+          "    {",
+          "      enum tree_code code = gimple_assign_rhs_code (stmt);",
+          "      if (code == MULT_EXPR)",
+          "\t{",
+          "\t  tree rhs1 = gimple_assign_rhs1 (stmt);",
+          "\t  tree rhs2 = gimple_assign_rhs2 (stmt);"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (alignment_walker (rhs2, self_recur, input_alignment, visited))"
+        ],
+        "b": [
+          "\t  if (alignment_walker (rhs2, self_recur, input_alignment, visited,",
+          "\t\t\t\tparam_alignment))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    return true;"
+        ]
+      },
+      {
+        "a": [
+          "\t  bool ret",
+          "\t    = alignment_walker (rhs1, self_recur, input_alignment, visited);"
+        ],
+        "b": [
+          "\t  bool ret = alignment_walker (rhs1, self_recur, input_alignment,",
+          "\t\t\t\t       visited, param_alignment);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  return ret;",
+          "\t}",
+          "      else if (code == TRUNC_DIV_EXPR)",
+          "\t{",
+          "\t  tree rhs1 = gimple_assign_rhs1 (stmt);",
+          "\t  tree rhs2 = gimple_assign_rhs2 (stmt);",
+          "\t  if (TREE_CODE (rhs2) != INTEGER_CST)",
+          "\t    return false;",
+          "\t  HOST_WIDE_INT val = TREE_INT_CST_LOW (rhs2);",
+          "\t  if ((val & (val - 1)) != 0)",
+          "\t    return false;",
+          "\t  if (!alignment_walker (rhs1, self_recur, input_alignment * val,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t visited))"
+        ],
+        "b": [
+          "\t\t\t\t visited, param_alignment))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    return false;",
+          "\t}",
+          "      else if (code != NEGATE_EXPR && code != NOP_EXPR",
+          "\t       && code != POINTER_PLUS_EXPR && code != POINTER_DIFF_EXPR",
+          "\t       && code != MIN_EXPR && code != MAX_EXPR && code != SSA_NAME)",
+          "\treturn false;",
+          "      for (unsigned i = 1; i < gimple_num_ops (stmt); i++)",
+          "\t{",
+          "\t  tree rhs = gimple_op (stmt, i);"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (!alignment_walker (rhs, self_recur, input_alignment, visited))"
+        ],
+        "b": [
+          "\t  if (!alignment_walker (rhs, self_recur, input_alignment, visited,",
+          "\t\t\t\t param_alignment))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  else if (gimple_code (stmt) == GIMPLE_PHI)",
+          "    {",
+          "      int nargs = gimple_phi_num_args (stmt);",
+          "      for (int i = 0; i < nargs; i++)",
+          "\t{",
+          "\t  tree phi_arg = gimple_phi_arg_def (stmt, i);"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (TREE_CODE (phi_arg) != SSA_NAME)",
+          "\t    return false;",
+          "\t  tree decl = SSA_NAME_VAR (phi_arg);",
+          "\t  if (POINTER_TYPE_P (TREE_TYPE (phi_arg)) && decl && DECL_P (decl)",
+          "\t      && TREE_CODE (decl) == PARM_DECL)",
+          "\t    {",
+          "\t      if (!self_recur",
+          "\t\t  || TREE_TYPE (TREE_TYPE (phi_arg)) != void_type_node)",
+          "\t\treturn false;",
+          "\t    }",
+          "\t  else if (!alignment_walker (phi_arg, self_recur, input_alignment,",
+          "\t\t\t\t      visited))"
+        ],
+        "b": [
+          "\t  if (!alignment_walker (phi_arg, self_recur, input_alignment, visited,",
+          "\t\t\t\t param_alignment))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  else",
+          "    return false;",
+          "  return ret;",
+          "}"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "static int",
+          "walked_alignment (tree arg, int upper_alignment,",
+          "\t\t  hash_map<tree, int> *param_alignment)",
+          "{",
+          "  for (int candidate = normalize_alignment (upper_alignment); candidate;",
+          "       candidate >>= 1)",
+          "    {",
+          "      hash_set<tree> visited;",
+          "      if (alignment_walker (arg, param_alignment != nullptr, candidate, visited,",
+          "\t\t\t    param_alignment))",
+          "\treturn candidate;",
+          "    }",
+          "  return 1;",
+          "}",
+          "",
+          "static int",
+          "initial_pointer_arg_alignment (tree arg)",
+          "{",
+          "  if (pointer_source_flags (arg) == POINTER_SOURCE_INTEGRAL)",
+          "    return 1;",
+          "  return MAX (pointer_value_type_alignment (arg, false),",
+          "\t      walked_alignment (arg, max_supported_alignment (), nullptr));",
+          "}",
+          "",
+          "static int",
+          "default_param_alignment (tree parm)",
+          "{",
+          "  tree type = TREE_TYPE (parm);",
+          "  if (POINTER_TYPE_P (type))",
+          "    return pointer_type_alignment (type, true);",
+          "  if (INTEGRAL_TYPE_P (type))",
+          "    return max_supported_alignment ();",
+          "  return 1;",
+          "}",
+          "",
+          "static int",
+          "recursive_pointer_arg_alignment (tree arg, int upper_alignment,",
+          "\t\t\t\t hash_map<tree, int> &param_alignment)",
+          "{",
+          "  if (pointer_source_flags (arg) & POINTER_SOURCE_INTEGRAL)",
+          "    return 1;",
+          "  return walked_alignment (arg, upper_alignment, &param_alignment);",
+          "}",
+          "",
+          "static int",
+          "param_value_alignment (tree arg, hash_map<tree, int> *param_alignment)",
+          "{",
+          "  if (TREE_CODE (arg) == INTEGER_CST)",
+          "    return integer_cst_alignment (arg);",
+          "  if (TREE_CODE (arg) == SSA_NAME && param_alignment)",
+          "    {",
+          "      tree decl = SSA_NAME_VAR (arg);",
+          "      if (decl && DECL_P (decl) && TREE_CODE (decl) == PARM_DECL)",
+          "\t{",
+          "\t  int *alignment = param_alignment->get (decl);",
+          "\t  if (alignment)",
+          "\t    return *alignment;",
+          "\t}",
+          "    }",
+          "  if (param_alignment)",
+          "    return walked_alignment (arg, max_supported_alignment (), param_alignment);",
+          "  return 1;",
+          "}"
+        ]
+      },
+      {
+        "ab": [
+          "static void",
+          "execute_function_dump (function *fn, void *data)",
+          "{",
+          "  opt_pass *pass = (opt_pass *) data;",
+          "",
+          "  if (dump_file && fn)",
+          "    {",
+          "      push_cfun (fn);",
+          "",
+          "      if (fn->curr_properties & PROP_gimple)",
+          "\tdump_function_to_file (fn->decl, dump_file, dump_flags);",
+          "",
+          "      fflush (dump_file);",
+          "",
+          "      gcc::dump_manager *dumps = g->get_dumps ();",
+          "      struct dump_file_info *dfi",
+          "\t= dumps->get_dump_file_info (pass->static_pass_number);",
+          "      if (!dfi->graph_dump_initialized)",
+          "\t{",
+          "\t  clean_graph_dump_file (dump_file_name);",
+          "\t  dfi->graph_dump_initialized = true;",
+          "\t}",
+          "      print_graph_cfg (dump_file_name, fn);",
+          "",
+          "      pop_cfun ();",
+          "    }",
+          "}",
+          "",
+          "unsigned",
+          "inner_type_layers (tree type)",
+          "{",
+          "  int layer = 0;",
+          "  while (POINTER_TYPE_P (type) || TREE_CODE (type) == ARRAY_TYPE)",
+          "    {",
+          "      type = TREE_TYPE (type);",
+          "      layer++;",
+          "    }",
+          "  return layer;",
+          "}",
+          "",
+          "bool",
+          "check_arg_alignment (hash_map<tree, int> &arg_alignment, function *fun)",
+          "{",
+          "  bool dce_opportunity = false;",
+          "  for (hash_map<tree, int>::iterator it = arg_alignment.begin ();",
+          "       it != arg_alignment.end (); ++it)",
+          "    {",
+          "      int alignment = (*it).second;",
+          "      if (alignment != 1)",
+          "\t{",
+          "\t  dce_opportunity = true;",
+          "\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t    {",
+          "\t      fprintf (dump_file,",
+          "\t\t       \"\\n in function: %s\"",
+          "\t\t       \"\\n align dce for arg: %d\",",
+          "\t\t       IDENTIFIER_POINTER (DECL_NAME (fun->decl)), alignment);",
+          "\t      print_generic_expr (dump_file, (*it).first);",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  return dce_opportunity;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "/* Fold constant BIT_AND masks whose left operand is derived from a formal",
+          "   parameter with known alignment.",
+          "",
+          "   POSSIBLE_TAGGED_POINTER_ARGS records parameters that have at least one call",
+          "   edge receiving a pointer-typed value loaded from memory.  For those",
+          "   parameters, preserve masks smaller than the natural pointer-alignment mask:",
+          "   they are more likely to be tag tests such as (bits & 3).  Keep folding the",
+          "   natural alignment mask itself, such as qsort-style (ptr & 7) on 64-bit",
+          "   targets, so ordinary pointer alignment checks still optimize away.  */",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "bool",
+          "transform_constant_conditions (hash_map<tree, int> &arg_alignment,"
+        ]
+      },
+      {
+        "b": [
+          "\t\t\t       hash_set<tree> &possible_tagged_pointer_args,"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\t       function *fun)",
+          "{",
+          "  basic_block bb;",
+          "  bool dce_opportunity = false;",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      gimple_stmt_iterator gsi;",
+          "      for (gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  if (is_gimple_assign (stmt)",
+          "\t      && gimple_assign_rhs_code (stmt) == BIT_AND_EXPR)",
+          "\t    {",
+          "\t      tree rhs1 = gimple_assign_rhs1 (stmt);",
+          "\t      tree rhs2 = gimple_assign_rhs2 (stmt);",
+          "\t      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t{",
+          "\t\t  fprintf (dump_file, \"\\n stmt: \\n\");",
+          "\t\t  print_gimple_stmt (dump_file, stmt, 0);",
+          "\t\t}",
+          "\t      if (TREE_CODE (rhs2) != INTEGER_CST)",
+          "\t\tcontinue;",
+          "\t      HOST_WIDE_INT val = TREE_INT_CST_LOW (rhs2);"
+        ]
+      },
+      {
+        "a": [
+          "\t      if (low_bit_pointer_mask_p (val)",
+          "\t\t  && pointer_to_integral_conversion_p (rhs1))",
+          "\t\tcontinue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t      gimple *def_stmt = get_def_stmt_for (rhs1);",
+          "\t      if (def_stmt == nullptr)",
+          "\t\tcontinue;",
+          "\t      tree parm_decl = SSA_NAME_VAR (rhs1);",
+          "\t      if (gimple_num_ops (def_stmt) == 2"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  && gimple_assign_rhs_code (def_stmt) == NOP_EXPR)",
+          "\t\t{"
+        ],
+        "b": [
+          "\t\t  && gimple_assign_rhs_code (def_stmt) == NOP_EXPR",
+          "\t\t  && TREE_CODE (gimple_assign_rhs1 (def_stmt)) == SSA_NAME)"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  parm_decl = SSA_NAME_VAR (gimple_assign_rhs1 (def_stmt));"
+        ],
+        "b": [
+          "\t\tparm_decl = SSA_NAME_VAR (gimple_assign_rhs1 (def_stmt));"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t}"
+        ],
+        "b": [
+          "\t      HOST_WIDE_INT pointer_align_mask",
+          "\t\t= POINTER_SIZE / BITS_PER_UNIT - 1;",
+          "\t      if (parm_decl && possible_tagged_pointer_args.contains (parm_decl)",
+          "\t\t  && val > 0 && pow2p_hwi (val + 1) && val < pointer_align_mask)",
+          "\t\tcontinue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t      if (parm_decl && arg_alignment.get (parm_decl)",
+          "\t\t  && *(arg_alignment.get (parm_decl)) != 1",
+          "\t\t  && *(arg_alignment.get (parm_decl)) > val",
+          "\t\t  && ((val + 1) & val) == 0)",
+          "\t\t{",
+          "\t\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t    {",
+          "\t\t      fprintf (dump_file, \"\\n defstmt code %d parm decl: \\n\",",
+          "\t\t\t       gimple_assign_rhs_code (def_stmt));",
+          "\t\t      print_generic_expr (dump_file, parm_decl);",
+          "\t\t      fprintf (dump_file, \"\\n defstmt and stmt: \\n\");",
+          "\t\t      print_gimple_stmt (dump_file, def_stmt, 0);",
+          "\t\t      print_gimple_stmt (dump_file, stmt, 0);",
+          "\t\t    }",
+          "\t\t  HOST_WIDE_INT result = (*arg_alignment.get (parm_decl)) & val;",
+          "\t\t  tree newval = build_int_cst (TREE_TYPE (rhs2), result);",
+          "\t\t  gimple_assign_set_rhs2 (stmt, newval);",
+          "\t\t  dce_opportunity = true;",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  return dce_opportunity;",
+          "}",
+          "",
+          "static bool",
+          "is_zero (tree t)",
+          "{",
+          "  if (integer_zerop (t))",
+          "    return true;",
+          "",
+          "  gimple *def_stmt = get_def_stmt_for (t);",
+          "  if (!def_stmt || !is_gimple_assign (def_stmt))",
+          "    return false;",
+          "",
+          "  tree_code rhs_code = gimple_assign_rhs_code (def_stmt);",
+          "  tree rhs1 = gimple_assign_rhs1 (def_stmt);",
+          "  tree rhs2 = gimple_assign_rhs2 (def_stmt);",
+          "",
+          "  if ((rhs_code == BIT_AND_EXPR",
+          "       && (integer_zerop (rhs1) || integer_zerop (rhs2)))",
+          "      || (rhs_code == INTEGER_CST && (integer_zerop (rhs1))))",
+          "    return true;",
+          "",
+          "  return false;",
+          "}",
+          "",
+          "static void",
+          "simple_dce (function *fun)",
+          "{",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      gimple_stmt_iterator gsi;",
+          "      for (gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  gimple *def_stmt;",
+          "\t  if (gimple_code (stmt) == GIMPLE_COND",
+          "\t      && gimple_cond_code (stmt) == EQ_EXPR)",
+          "\t    {",
+          "\t      tree rhs_1 = gimple_cond_rhs (stmt);",
+          "\t      tree lhs = gimple_cond_lhs (stmt);",
+          "\t      def_stmt = get_def_stmt_for (lhs);",
+          "\t      if (def_stmt && is_gimple_assign (def_stmt)",
+          "\t\t  && gimple_assign_rhs_code (def_stmt) == BIT_AND_EXPR)",
+          "\t\t{",
+          "\t\t  tree rhs_2 = gimple_assign_rhs2 (def_stmt);",
+          "\t\t  if (integer_zerop (rhs_1) && integer_zerop (rhs_2))",
+          "\t\t    {",
+          "\t\t      edge true_edge, false_edge;",
+          "\t\t      extract_true_false_edges_from_block (bb, &true_edge,",
+          "\t\t\t\t\t\t\t   &false_edge);",
+          "\t\t      redirect_edge_and_branch (false_edge, true_edge->dest);",
+          "\t\t    }",
+          "\t\t}",
+          "\t      else if (def_stmt && is_gimple_assign (def_stmt)",
+          "\t\t       && gimple_assign_rhs_code (def_stmt) == BIT_IOR_EXPR)",
+          "\t\t{",
+          "\t\t  tree lhs_def_stmt_rhs_1 = gimple_assign_rhs1 (def_stmt);",
+          "\t\t  tree lhs_def_stmt_rhs_2 = gimple_assign_rhs2 (def_stmt);",
+          "\t\t  if (is_zero (lhs_def_stmt_rhs_1)",
+          "\t\t      && is_zero (lhs_def_stmt_rhs_2) && is_zero (rhs_1))",
+          "\t\t    {",
+          "\t\t      edge e;",
+          "\t\t      edge_iterator ei;",
+          "\t\t      edge true_edge, false_edge;",
+          "\t\t      FOR_EACH_EDGE (e, ei, bb->succs)",
+          "\t\t\t{",
+          "\t\t\t  if (e->flags & EDGE_TRUE_VALUE)",
+          "\t\t\t    true_edge = e;",
+          "\t\t\t  else if (e->flags & EDGE_FALSE_VALUE)",
+          "\t\t\t    false_edge = e;",
+          "\t\t\t}",
+          "\t\t      redirect_edge_and_branch (false_edge, true_edge->dest);",
+          "\t\t    }",
+          "\t\t}",
+          "\t      else if (is_gimple_assign (def_stmt)",
+          "\t\t       && gimple_assign_rhs_code (def_stmt) == INTEGER_CST)",
+          "\t\t{",
+          "\t\t  tree rhs_2 = gimple_assign_rhs1 (def_stmt);",
+          "\t\t  if (TREE_CODE (rhs_1) == INTEGER_CST",
+          "\t\t      && TREE_CODE (rhs_2) == INTEGER_CST",
+          "\t\t      && operand_equal_p (rhs_1, rhs_2))",
+          "\t\t    {",
+          "\t\t      edge e;",
+          "\t\t      edge_iterator ei;",
+          "\t\t      edge true_edge, false_edge;",
+          "\t\t      FOR_EACH_EDGE (e, ei, bb->succs)",
+          "\t\t\tif (e->flags & EDGE_TRUE_VALUE)",
+          "\t\t\t  true_edge = e;",
+          "\t\t\telse if (e->flags & EDGE_FALSE_VALUE)",
+          "\t\t\t  false_edge = e;",
+          "\t\t      redirect_edge_and_branch (false_edge, true_edge->dest);",
+          "\t\t    }",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      gimple_stmt_iterator gsi;",
+          "      for (gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  if (gimple_code (stmt) == GIMPLE_COND",
+          "\t      && TREE_CODE (gimple_cond_rhs (stmt)) == INTEGER_CST)",
+          "\t    {",
+          "\t      tree lhs = gimple_cond_lhs (stmt), rhs;",
+          "\t      gimple *def_stmt = get_def_stmt_for (lhs);",
+          "\t      while (def_stmt)",
+          "\t\t{",
+          "\t\t  if (gimple_code (def_stmt) == GIMPLE_PHI)",
+          "\t\t    {",
+          "\t\t      int nargs = gimple_phi_num_args (def_stmt);",
+          "\t\t      if (nargs > 1)",
+          "\t\t\tbreak;",
+          "\t\t      tree arg = gimple_phi_arg (def_stmt, 0)->def;",
+          "\t\t      def_stmt = get_def_stmt_for (arg);",
+          "\t\t    }",
+          "\t\t  else if (gimple_code (def_stmt) == GIMPLE_ASSIGN",
+          "\t\t\t   && gimple_assign_rhs_code (def_stmt) == NOP_EXPR)",
+          "\t\t    {",
+          "\t\t      tree rhs1 = gimple_assign_rhs1 (def_stmt);",
+          "\t\t      def_stmt = get_def_stmt_for (rhs1);",
+          "\t\t    }",
+          "\t\t  else if (gimple_code (def_stmt) == GIMPLE_ASSIGN",
+          "\t\t\t   && gimple_assign_rhs_code (def_stmt) == INTEGER_CST)",
+          "\t\t    {",
+          "\t\t      HOST_WIDE_INT val",
+          "\t\t\t= TREE_INT_CST_LOW (gimple_assign_rhs1 (def_stmt));",
+          "\t\t      tree constant = build_int_cst (TREE_TYPE (lhs), val);",
+          "\t\t      gcond *gc = as_a<gcond *> (stmt);",
+          "\t\t      gimple_cond_set_lhs (gc, constant);",
+          "",
+          "\t\t      lhs = gimple_cond_lhs (stmt);",
+          "\t\t      rhs = gimple_cond_rhs (stmt);",
+          "",
+          "\t\t      tree expr = build2 (gimple_cond_code (stmt),",
+          "\t\t\t\t\t  boolean_type_node, lhs, rhs);",
+          "\t\t      tree folded = fold (expr);",
+          "\t\t      edge e, true_edge, false_edge;",
+          "\t\t      edge_iterator ei;",
+          "\t\t      if (TREE_CODE (folded) == INTEGER_CST)",
+          "\t\t\t{",
+          "\t\t\t  HOST_WIDE_INT val = TREE_INT_CST_LOW (folded);",
+          "\t\t\t  FOR_EACH_EDGE (e, ei, bb->succs)",
+          "\t\t\t    if (e->flags & EDGE_TRUE_VALUE)",
+          "\t\t\t      true_edge = e;",
+          "\t\t\t    else if (e->flags & EDGE_FALSE_VALUE)",
+          "\t\t\t      false_edge = e;",
+          "\t\t\t  if (val == 0)",
+          "\t\t\t    redirect_edge_and_branch (true_edge,",
+          "\t\t\t\t\t\t      false_edge->dest);",
+          "\t\t\t  else if (val == 1)",
+          "\t\t\t    redirect_edge_and_branch (false_edge,",
+          "\t\t\t\t\t\t      true_edge->dest);",
+          "\t\t\t}",
+          "\t\t      break;",
+          "\t\t    }",
+          "\t\t  else",
+          "\t\t    break;",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static unsigned int",
+          "ipa_alignment_prop ()",
+          "{",
+          "  unsigned int todo = 0;",
+          "  /* Traverse all loops */",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      execute_function_dump (n->decl->function_decl.f, current_pass);",
+          "    }",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      bool dce_opportunity = false;",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);",
+          "      /* Fix bug for non-exit function in fortran.  */",
+          "      if (!fun)",
+          "\tcontinue;",
+          "      push_cfun (fun);",
+          "      hash_map<tree, int> arg_alignment;"
+        ]
+      },
+      {
+        "b": [
+          "      hash_map<tree, int> param_alignment;",
+          "      hash_set<tree> possible_tagged_pointer_args;"
+        ]
+      },
+      {
+        "ab": [
+          "      bool function_recursive = false;",
+          "      for (cgraph_edge *e = n->callers; e; e = e->next_caller)"
+        ]
+      },
+      {
+        "b": [
+          "\tif (e->recursive_p ())"
+        ]
+      },
+      {
+        "a": [
+          "\t{"
+        ],
+        "b": [
+          "\t  {"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t    function_recursive = true;",
+          "\t    break;",
+          "\t  }",
+          "      if (!function_recursive)",
+          "\t{",
+          "\t  pop_cfun ();",
+          "\t  continue;",
+          "\t}",
+          "",
+          "      for (cgraph_edge *e = n->callers; e; e = e->next_caller)",
+          "\t{",
+          "\t  bool recursive = e->recursive_p ();",
+          "\t  if (recursive)",
+          "\t    continue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  tree caller_decl = e->caller->decl;",
+          "\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t    {",
+          "\t      fprintf (dump_file, \"\\nFunc name %s \\n\",",
+          "\t\t       IDENTIFIER_POINTER (DECL_NAME (fun->decl)));",
+          "\t      fprintf (dump_file, \"\\nCaller Func name %s \\n\",",
+          "\t\t       IDENTIFIER_POINTER (DECL_NAME (caller_decl)));",
+          "\t    }"
+        ]
+      },
+      {
+        "a": [
+          "\t  /* Recursive call (change it) */",
+          "\t  bool recursive = (e->recursive_p ());",
+          "\t  function_recursive |= recursive;",
+          "\t  /* Cope with recursive calls */"
+        ]
+      },
+      {
+        "ab": [
+          "\t  gimple *stmt = e->call_stmt;",
+          "\t  if (!stmt)",
+          "\t    continue;",
+          "\t  unsigned nargs = gimple_call_num_args (stmt);"
+        ]
+      },
+      {
+        "a": [
+          "\t  /* Decl arguments */"
+        ]
+      },
+      {
+        "ab": [
+          "\t  tree fndecl = gimple_call_fndecl (stmt);",
+          "\t  if (!fndecl)",
+          "\t    continue;"
+        ]
+      },
+      {
+        "a": [
+          "\t  tree fnargs = DECL_ARGUMENTS (fndecl);",
+          "\t  tree parm = fnargs;"
+        ],
+        "b": [
+          "\t  tree parm = DECL_ARGUMENTS (fndecl);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  for (unsigned i = 0; i < nargs && parm; ++i, parm = DECL_CHAIN (parm))",
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      /* Real argument */"
+        ]
+      },
+      {
+        "ab": [
+          "\t      tree arg = gimple_call_arg (stmt, i);",
+          "\t      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t{",
+          "\t\t  fprintf (dump_file, \"\\n real argument name:\");",
+          "\t\t  print_generic_expr (dump_file, arg);",
+          "\t\t  fprintf (dump_file, \"\\n decl argument name:\");",
+          "\t\t  print_generic_expr (dump_file, parm);",
+          "\t\t}"
+        ]
+      },
+      {
+        "a": [
+          "\t      tree arg_type = TREE_TYPE (arg);",
+          "\t      if (TREE_CODE (arg_type) != POINTER_TYPE)",
+          "\t\tcontinue;",
+          "\t      if (!arg_alignment.get (parm))",
+          "\t\targ_alignment.put (parm, POINTER_SIZE / BITS_PER_UNIT);",
+          "\t      int alignment_in = *arg_alignment.get (parm);",
+          "\t      if (alignment_in == 1)",
+          "\t\tcontinue;",
+          "\t      if (TREE_TYPE (arg_type) == void_type_node)"
+        ],
+        "b": [
+          "\t      if (POINTER_TYPE_P (TREE_TYPE (arg)))"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  hash_set<tree> visited;",
+          "\t\t  int new_alignment;",
+          "\t\t  for (new_alignment = POINTER_SIZE / BITS_PER_UNIT;",
+          "\t\t       new_alignment; new_alignment >>= 1)",
+          "\t\t    {",
+          "\t\t      if (alignment_walker (arg, recursive, new_alignment,",
+          "\t\t\t\t\t    visited))",
+          "\t\t\tbreak;",
+          "\t\t    }",
+          "\t\t  new_alignment = MIN (alignment_in, new_alignment);",
+          "\t\t  gcc_assert (new_alignment >= 1);",
+          "\t\t  arg_alignment.put (parm, new_alignment);",
+          "\t\t}",
+          "\t      else if (inner_type_layers (TREE_TYPE (arg)) == 1)",
+          "\t\t{",
+          "\t\t  if (!TYPE_SIZE_UNIT (TREE_TYPE (TREE_TYPE (arg))))",
+          "\t\t    {",
+          "\t\t      arg_alignment.put (parm, 1);",
+          "\t\t      continue;",
+          "\t\t    }",
+          "\t\t  unsigned int size = TREE_INT_CST_LOW (",
+          "\t\t    TYPE_SIZE_UNIT (TREE_TYPE (TREE_TYPE (arg))));",
+          "\t\t  int new_alignment;",
+          "\t\t  for (new_alignment = 8; new_alignment; new_alignment >>= 1)",
+          "\t\t    {",
+          "\t\t      if ((size & (new_alignment - 1)) == 0)",
+          "\t\t\tbreak;",
+          "\t\t    }"
+        ],
+        "b": [
+          "\t\t  int new_alignment = initial_pointer_arg_alignment (arg);",
+          "\t\t  if (void_pointer_param_p (parm))",
+          "\t\t    meet_alignment (arg_alignment, parm, new_alignment);",
+          "\t\t  meet_alignment (param_alignment, parm, new_alignment);",
+          "\t\t  if (pointer_source_flags (arg) & POINTER_SOURCE_MEMORY_LOAD)",
+          "\t\t    possible_tagged_pointer_args.add (parm);"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t    fprintf (dump_file, \"new_alignment %d\\n\", new_alignment);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  arg_alignment.put (parm, new_alignment);"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t}"
+        ]
+      },
+      {
+        "a": [
+          "\t      else if (inner_type_layers (TREE_TYPE (arg)) == 0)",
+          "\t\targ_alignment.put (parm, 1);",
+          "\t      else"
+        ],
+        "b": [
+          "\t      else if (INTEGRAL_TYPE_P (TREE_TYPE (arg)))"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t{"
+        ]
+      },
+      {
+        "b": [
+          "\t\t  int new_alignment = param_value_alignment (arg, nullptr);",
+          "\t\t  meet_alignment (param_alignment, parm, new_alignment);",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "",
+          "      for (cgraph_edge *e = n->callers; e; e = e->next_caller)",
+          "\t{",
+          "\t  if (!e->recursive_p ())",
+          "\t    continue;",
+          "\t  gimple *stmt = e->call_stmt;",
+          "\t  if (!stmt)",
+          "\t    continue;",
+          "\t  unsigned nargs = gimple_call_num_args (stmt);",
+          "\t  tree fndecl = gimple_call_fndecl (stmt);",
+          "\t  if (!fndecl)",
+          "\t    continue;",
+          "\t  tree parm = DECL_ARGUMENTS (fndecl);",
+          "\t  for (unsigned i = 0; i < nargs && parm; ++i, parm = DECL_CHAIN (parm))",
+          "\t    {",
+          "\t      if (POINTER_TYPE_P (TREE_TYPE (parm))",
+          "\t\t  || INTEGRAL_TYPE_P (TREE_TYPE (parm)))",
+          "\t\tmeet_alignment (param_alignment, parm,",
+          "\t\t\t\tdefault_param_alignment (parm));",
+          "\t      if (void_pointer_param_p (parm) && arg_alignment.get (parm))",
+          "\t\tmeet_alignment (arg_alignment, parm,",
+          "\t\t\t\tdefault_param_alignment (parm));",
+          "\t    }",
+          "\t}",
+          "",
+          "      bool changed;",
+          "      do",
+          "\t{",
+          "\t  changed = false;",
+          "\t  for (cgraph_edge *e = n->callers; e; e = e->next_caller)",
+          "\t    {",
+          "\t      if (!e->recursive_p ())",
+          "\t\tcontinue;",
+          "\t      tree caller_decl = e->caller->decl;"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  if (dump_file && (dump_flags & TDF_DETAILS))"
+        ],
+        "b": [
+          "\t      if (dump_file && (dump_flags & TDF_DETAILS))"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t    fprintf (dump_file,",
+          "\t\t\t     \"ptr layer > 1, alignment = PTR_SIZE\\n\");"
+        ],
+        "b": [
+          "\t\t{",
+          "\t\t  fprintf (dump_file, \"\\nFunc name %s \\n\",",
+          "\t\t\t   IDENTIFIER_POINTER (DECL_NAME (fun->decl)));",
+          "\t\t  fprintf (dump_file, \"\\nCaller Func name %s \\n\",",
+          "\t\t\t   IDENTIFIER_POINTER (DECL_NAME (caller_decl)));",
+          "\t\t}",
+          "\t      gimple *stmt = e->call_stmt;",
+          "\t      if (!stmt)",
+          "\t\tcontinue;",
+          "\t      unsigned nargs = gimple_call_num_args (stmt);",
+          "\t      tree fndecl = gimple_call_fndecl (stmt);",
+          "\t      if (!fndecl)",
+          "\t\tcontinue;",
+          "\t      tree parm = DECL_ARGUMENTS (fndecl);",
+          "\t      for (unsigned i = 0; i < nargs && parm;",
+          "\t\t   ++i, parm = DECL_CHAIN (parm))",
+          "\t\t{",
+          "\t\t  tree arg = gimple_call_arg (stmt, i);",
+          "\t\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t    {",
+          "\t\t      fprintf (dump_file, \"\\n real argument name:\");",
+          "\t\t      print_generic_expr (dump_file, arg);",
+          "\t\t      fprintf (dump_file, \"\\n decl argument name:\");",
+          "\t\t      print_generic_expr (dump_file, parm);",
+          "\t\t    }",
+          "\t\t  if (POINTER_TYPE_P (TREE_TYPE (arg)))",
+          "\t\t    {",
+          "\t\t      int *alignment_in = arg_alignment.get (parm);",
+          "\t\t      if (!alignment_in)",
+          "\t\t\tcontinue;",
+          "\t\t      int new_alignment",
+          "\t\t\t= recursive_pointer_arg_alignment (arg, *alignment_in,",
+          "\t\t\t\t\t\t\t   param_alignment);",
+          "\t\t      changed",
+          "\t\t\t|= meet_alignment (arg_alignment, parm, new_alignment);",
+          "\t\t      changed |= meet_alignment (param_alignment, parm,",
+          "\t\t\t\t\t\t new_alignment);",
+          "\t\t      if (pointer_source_flags (arg)",
+          "\t\t\t  & POINTER_SOURCE_MEMORY_LOAD)",
+          "\t\t\tpossible_tagged_pointer_args.add (parm);",
+          "\t\t      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t\tfprintf (dump_file, \"new_alignment %d\\n\",",
+          "\t\t\t\t new_alignment);",
+          "\t\t    }",
+          "\t\t  else if (INTEGRAL_TYPE_P (TREE_TYPE (arg)))",
+          "\t\t    {",
+          "\t\t      int new_alignment",
+          "\t\t\t= param_value_alignment (arg, &param_alignment);",
+          "\t\t      changed |= meet_alignment (param_alignment, parm,",
+          "\t\t\t\t\t\t new_alignment);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t}",
+          "\t    }",
+          "\t}"
+        ],
+        "b": [
+          "\t\t    }",
+          "\t\t}",
+          "\t    }"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t}",
+          "      while (changed);"
+        ]
+      },
+      {
+        "ab": [
+          "      dce_opportunity = check_arg_alignment (arg_alignment, fun);"
+        ]
+      },
+      {
+        "a": [
+          "      if (!dce_opportunity || !function_recursive)"
+        ],
+        "b": [
+          "      if (!dce_opportunity)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  pop_cfun ();",
+          "\t  continue;",
+          "\t}",
+          "      if (dump_file)",
+          "\t{",
+          "\t  fprintf (dump_file, \"transform const:\\n\");",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "      dce_opportunity = transform_constant_conditions (arg_alignment, fun);"
+        ],
+        "b": [
+          "      dce_opportunity",
+          "\t= transform_constant_conditions (arg_alignment,",
+          "\t\t\t\t\t possible_tagged_pointer_args, fun);"
+        ]
+      },
+      {
+        "ab": [
+          "      if (!dce_opportunity)",
+          "\t{",
+          "\t  pop_cfun ();",
+          "\t  continue;",
+          "\t}",
+          "      simple_dce (fun);",
+          "      cleanup_tree_cfg ();",
+          "      pop_cfun ();",
+          "    }",
+          "  return todo;",
+          "}",
+          "",
+          "const pass_data pass_data_tree_alignment_prop = {",
+          "  SIMPLE_IPA_PASS,",
+          "  \"alignment_prop\",",
+          "  OPTGROUP_LOOP,",
+          "  TV_NONE,",
+          "  (PROP_cfg | PROP_ssa),",
+          "  0,",
+          "  0,",
+          "  0,",
+          "  0,",
+          "};",
+          "",
+          "pass_alignment_prop::pass_alignment_prop (gcc::context *ctxt)",
+          "  : simple_ipa_opt_pass (pass_data_tree_alignment_prop, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_alignment_prop::gate (function *)",
+          "{",
+          "  return (optimize >= 3);",
+          "}",
+          "",
+          "unsigned int",
+          "pass_alignment_prop::execute (function *)",
+          "{",
+          "  return ipa_alignment_prop ();",
+          "}",
+          "",
+          "simple_ipa_opt_pass *",
+          "make_pass_alignment_prop (gcc::context *ctxt)",
+          "{",
+          "  return new pass_alignment_prop (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/ipa-alignment-prop.cc b/hcc1/ipa-alignment-prop.cc",
+      "index e48abf6..5bec899 100644",
+      "--- a/hcc1/ipa-alignment-prop.cc",
+      "+++ b/hcc1/ipa-alignment-prop.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 669,
+      "name": "hcc1/ipa-alignment-prop.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=4bf8b0c8bd8a2e174785eec5bdafd981259669da;f=hcc1%2Fipa-alignment-prop.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/4bf8b0c8bd8a2e174785eec5bdafd981259669da/hcc1/ipa-alignment-prop.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 952,
+      "name": "hcc1/ipa-alignment-prop.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F20%2F66920%2F7;f=hcc1%2Fipa-alignment-prop.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/20/66920/7/hcc1/ipa-alignment-prop.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "c2844d4018131451e906635e39d3415d22054b748599346f032e7f47df0241a2",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2e8c9958_3c8c0c02",
+        "9a50b123_5c31e902",
+        "7e2c3b98_54e56096"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "2e8c9958_3c8c0c02",
+          "line": 188,
+          "message": "```\nVOID_TYPE_P (pointed_type);\n```",
+          "message_digest": "31497c21bdc48002d97a80b653bd4fb72e82d4ea12a183301842d10e5ce818d3",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "9a50b123_5c31e902",
+          "in_reply_to": "2e8c9958_3c8c0c02",
+          "line": 188,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "7e2c3b98_54e56096",
+          "in_reply_to": "9a50b123_5c31e902",
+          "line": 188,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 188,
+      "message_digests": {
+        "2e8c9958_3c8c0c02": "31497c21bdc48002d97a80b653bd4fb72e82d4ea12a183301842d10e5ce818d3",
+        "7e2c3b98_54e56096": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "9a50b123_5c31e902": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "2e8c9958_3c8c0c02",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "31a5d066_9d6b7184",
+        "28165599_a3d46881",
+        "0057acfd_6b7ec199"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "31a5d066_9d6b7184",
+          "line": 223,
+          "message": "```\nVOID_TYPE_P\n```",
+          "message_digest": "eee1b26e7daa7c79f92b94fd2207ec936e9211964bf9a750192e7e5a86d624e3",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "28165599_a3d46881",
+          "in_reply_to": "31a5d066_9d6b7184",
+          "line": 223,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "0057acfd_6b7ec199",
+          "in_reply_to": "28165599_a3d46881",
+          "line": 223,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 223,
+      "message_digests": {
+        "0057acfd_6b7ec199": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "28165599_a3d46881": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "31a5d066_9d6b7184": "eee1b26e7daa7c79f92b94fd2207ec936e9211964bf9a750192e7e5a86d624e3"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "31a5d066_9d6b7184",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "4f14fcd3_9677d6c0",
+        "a9772d5e_7aae8b57",
+        "966f0d07_ce50f799"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "4f14fcd3_9677d6c0",
+          "line": 284,
+          "message": "这个不是DEFAULT_DEF的SSA，不能因为SSA_NAME_VAR(arg)是形参VAR,就认为其就是和形参同源的。上面因为有一个gimple_code(stmt)== GIMPLE_NOP确保了这点，而这里没有。\n\n```\nvoid foo (int *p)\n{\n\n  // 左值的SSA_NAME_VAR也是PARM_DECL，但是其和初始形参的alignmnet不一样\n  p = (char *)p + 1;  \n\n  ...\n}\n```\n\n这段可以走下面的GIMPLE_PHI的处理",
+          "message_digest": "5a63cd0d178852b75e34fe137994c3ae837e2f64dad78c587dbbf4dc33531695",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "a9772d5e_7aae8b57",
+          "in_reply_to": "4f14fcd3_9677d6c0",
+          "line": 284,
+          "message": "ok,那现在把这个if分支去除，应该就走到下面的分支处理：\nelse if (gimple_code (stmt) == GIMPLE_PHI)",
+          "message_digest": "eaefee6220466cfd13a09f0d8178704ed68475bfe8c015e64a46811a4ec788c4",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "966f0d07_ce50f799",
+          "in_reply_to": "a9772d5e_7aae8b57",
+          "line": 284,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 284,
+      "message_digests": {
+        "4f14fcd3_9677d6c0": "5a63cd0d178852b75e34fe137994c3ae837e2f64dad78c587dbbf4dc33531695",
+        "966f0d07_ce50f799": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a9772d5e_7aae8b57": "eaefee6220466cfd13a09f0d8178704ed68475bfe8c015e64a46811a4ec788c4"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "4f14fcd3_9677d6c0",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5ad6891d_9581a1f3",
+        "dc851bc2_1e2b3503",
+        "f074deef_95772536"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "5ad6891d_9581a1f3",
+          "line": 153,
+          "message": "这个最大对齐数值和指针长度没有关系，在32位系统上就是4byte对齐，应该可以用一个统一的值，比如8",
+          "message_digest": "1e9cfd5badec925b1349e279079123926a1689f4d282cf4fdd76e965c167195c",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "dc851bc2_1e2b3503",
+          "in_reply_to": "5ad6891d_9581a1f3",
+          "line": 153,
+          "message": "直接将函数max_supported_alignment 换为了宏 MAX_SUPPORTED_ALIGNMENT",
+          "message_digest": "a1f46c44e0173e53c48a7e84c22094a006b0894d7085e689621ae7320a919633",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "f074deef_95772536",
+          "in_reply_to": "dc851bc2_1e2b3503",
+          "line": 153,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 153,
+      "message_digests": {
+        "5ad6891d_9581a1f3": "1e9cfd5badec925b1349e279079123926a1689f4d282cf4fdd76e965c167195c",
+        "dc851bc2_1e2b3503": "a1f46c44e0173e53c48a7e84c22094a006b0894d7085e689621ae7320a919633",
+        "f074deef_95772536": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "5ad6891d_9581a1f3",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "6e78f23d_756e13cf",
+        "b22e6869_d97a8b49",
+        "bf2f0a18_bb37cf8b"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "6e78f23d_756e13cf",
+          "line": 151,
+          "message": "这个函数可以不需要，直接定义一个变量",
+          "message_digest": "850fb7e0f6e190de6f56310869f10b83f98697d3178d7975da974317f9997191",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "b22e6869_d97a8b49",
+          "in_reply_to": "6e78f23d_756e13cf",
+          "line": 151,
+          "message": "已换为了一个宏MAX_SUPPORTED_ALIGNMENT",
+          "message_digest": "27838dcc8cc08b0e90a43804d88c1b30311688f8d0bdf4d2ca3c7dfa0724f7de",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "bf2f0a18_bb37cf8b",
+          "in_reply_to": "b22e6869_d97a8b49",
+          "line": 151,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 151,
+      "message_digests": {
+        "6e78f23d_756e13cf": "850fb7e0f6e190de6f56310869f10b83f98697d3178d7975da974317f9997191",
+        "b22e6869_d97a8b49": "27838dcc8cc08b0e90a43804d88c1b30311688f8d0bdf4d2ca3c7dfa0724f7de",
+        "bf2f0a18_bb37cf8b": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "6e78f23d_756e13cf",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "700a6f4f_21af5713",
+        "f649a440_4612046b",
+        "fbc1df1e_0807d784"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "700a6f4f_21af5713",
+          "line": 281,
+          "message": "stmt不会为空",
+          "message_digest": "948025ba18dcc4e9038cd894d732183b41e6b125224c433eaeabd38a5dccb113",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "f649a440_4612046b",
+          "in_reply_to": "700a6f4f_21af5713",
+          "line": 281,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "fbc1df1e_0807d784",
+          "in_reply_to": "f649a440_4612046b",
+          "line": 281,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 281,
+      "message_digests": {
+        "700a6f4f_21af5713": "948025ba18dcc4e9038cd894d732183b41e6b125224c433eaeabd38a5dccb113",
+        "f649a440_4612046b": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+        "fbc1df1e_0807d784": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "700a6f4f_21af5713",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "85084022_f38af951",
+        "a3a77f17_1e1b2c21",
+        "ac0e1e2f_5b859533"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "85084022_f38af951",
+          "line": 739,
+          "message": "arg_alignment和param_alignment是一样，可以只保留后者",
+          "message_digest": "ca79a02f837c27893be1bb3fa0e43ec1222aea5dd9c3c487d09d7293526bd429",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "a3a77f17_1e1b2c21",
+          "in_reply_to": "85084022_f38af951",
+          "line": 739,
+          "message": "原因见194行comment回复",
+          "message_digest": "40f278ab4b6f7adbfbe152743315b4015a5d8b0b7688a691d0dd52d9a12e85f7",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "ac0e1e2f_5b859533",
+          "in_reply_to": "a3a77f17_1e1b2c21",
+          "line": 739,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-17 01:58:39.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-17 01:58:39.000000000",
+      "line": 739,
+      "message_digests": {
+        "85084022_f38af951": "ca79a02f837c27893be1bb3fa0e43ec1222aea5dd9c3c487d09d7293526bd429",
+        "a3a77f17_1e1b2c21": "40f278ab4b6f7adbfbe152743315b4015a5d8b0b7688a691d0dd52d9a12e85f7",
+        "ac0e1e2f_5b859533": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "85084022_f38af951",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "92ff5768_d4887d3a",
+        "248c5f71_9c9dde11",
+        "6f4a6077_babe12e2"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "92ff5768_d4887d3a",
+          "line": 280,
+          "message": "不需要DECL_P(decl)",
+          "message_digest": "2964445e9dcfaa37b9253bf147be42bb0064410683d6cc86a0f1f2b3fabc7423",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "248c5f71_9c9dde11",
+          "in_reply_to": "92ff5768_d4887d3a",
+          "line": 280,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "6f4a6077_babe12e2",
+          "in_reply_to": "248c5f71_9c9dde11",
+          "line": 280,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 280,
+      "message_digests": {
+        "248c5f71_9c9dde11": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+        "6f4a6077_babe12e2": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "92ff5768_d4887d3a": "2964445e9dcfaa37b9253bf147be42bb0064410683d6cc86a0f1f2b3fabc7423"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "92ff5768_d4887d3a",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9ef60830_ac17febe",
+        "cf31b2d3_87443064",
+        "04b2ad5e_767cfb31",
+        "bf11a120_75f53bb3",
+        "3fec1d7a_887b8dee"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "9ef60830_ac17febe",
+          "line": 773,
+          "message": "这里的fndecl就是n->decl,不为空",
+          "message_digest": "ffd41eefc3fc70d967adfae5dc55b36546c70708397e515f863252819eaf5773",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "cf31b2d3_87443064",
+          "in_reply_to": "9ef60830_ac17febe",
+          "line": 773,
+          "message": "已去除。此时的n->decl永远不会为空吗，之前好像有遇到过OBJ_TYPE_REF的gcall的gimple_call_fndecl为空的情况",
+          "message_digest": "2c40b0ba488d2ffd3aa9af33d27a6277ecc2b881ba9f2052b57ffb3ae0f86108",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "04b2ad5e_767cfb31",
+          "in_reply_to": "cf31b2d3_87443064",
+          "line": 773,
+          "message": "这里是已知函数，遍历其caller，那么caller调用这个函数的call_stmt的fndecl就是这个已知的函数。",
+          "message_digest": "528613e3be115c40bac54302b9c9ebfd9450532014db08deed0e92dcfc644d18",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-12 01:38:20.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "bf11a120_75f53bb3",
+          "in_reply_to": "04b2ad5e_767cfb31",
+          "line": 773,
+          "message": "ok",
+          "message_digest": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-12 09:31:51.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "3fec1d7a_887b8dee",
+          "in_reply_to": "bf11a120_75f53bb3",
+          "line": 773,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-15 10:15:48.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-15 10:15:48.000000000",
+      "line": 773,
+      "message_digests": {
+        "04b2ad5e_767cfb31": "528613e3be115c40bac54302b9c9ebfd9450532014db08deed0e92dcfc644d18",
+        "3fec1d7a_887b8dee": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "9ef60830_ac17febe": "ffd41eefc3fc70d967adfae5dc55b36546c70708397e515f863252819eaf5773",
+        "bf11a120_75f53bb3": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df",
+        "cf31b2d3_87443064": "2c40b0ba488d2ffd3aa9af33d27a6277ecc2b881ba9f2052b57ffb3ae0f86108"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "9ef60830_ac17febe",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a2968fbb_b22c92e4",
+        "3d8f4234_26516035",
+        "bca6222a_5bb6710d"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "a2968fbb_b22c92e4",
+          "line": 364,
+          "message": "alignment_walker函数不用定义self_recur参数，可以通过param_alignment参数来判断",
+          "message_digest": "46244b5a2b8291eb43df5f5b7dbf21f719fa4331990f04efaba6fa3598ed426d",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "3d8f4234_26516035",
+          "in_reply_to": "a2968fbb_b22c92e4",
+          "line": 364,
+          "message": "已去除self_recur",
+          "message_digest": "55f827e77aea6320b7744887bae57434062c1114151118da560878432108ed3f",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "bca6222a_5bb6710d",
+          "in_reply_to": "3d8f4234_26516035",
+          "line": 364,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-17 01:58:39.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-17 01:58:39.000000000",
+      "line": 364,
+      "message_digests": {
+        "3d8f4234_26516035": "55f827e77aea6320b7744887bae57434062c1114151118da560878432108ed3f",
+        "a2968fbb_b22c92e4": "46244b5a2b8291eb43df5f5b7dbf21f719fa4331990f04efaba6fa3598ed426d",
+        "bca6222a_5bb6710d": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "a2968fbb_b22c92e4",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a2c71d54_a268df12",
+        "fc704179_c0558ccb",
+        "4137cb73_3ec57b93"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "a2c71d54_a268df12",
+          "line": 275,
+          "message": "stmt不会为空",
+          "message_digest": "948025ba18dcc4e9038cd894d732183b41e6b125224c433eaeabd38a5dccb113",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "fc704179_c0558ccb",
+          "in_reply_to": "a2c71d54_a268df12",
+          "line": 275,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "4137cb73_3ec57b93",
+          "in_reply_to": "fc704179_c0558ccb",
+          "line": 275,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 275,
+      "message_digests": {
+        "4137cb73_3ec57b93": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a2c71d54_a268df12": "948025ba18dcc4e9038cd894d732183b41e6b125224c433eaeabd38a5dccb113",
+        "fc704179_c0558ccb": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "a2c71d54_a268df12",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a5f52fd7_7815e926",
+        "92e84860_bb6f6ec8",
+        "232bca51_4fd63bc5",
+        "6d23c6bc_624ab098",
+        "bc78e7fc_d386454c",
+        "84229091_dc163f18",
+        "5da0c3af_643f0810",
+        "19fc6cf9_9747ea96",
+        "7b719574_8ea24228"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "a5f52fd7_7815e926",
+          "line": 194,
+          "message": "如果只通过pointer来源确定alignment，而不是其类型，是不是就可以fix COMPILER-1482的问题？这样的话，就不用特别处理void *。然后，还有上面的tagged pointer也不是必须的？",
+          "message_digest": "0ea7b0adf66ff529bcad73250fd580c5178bd5efdb0a75ee4bf7ead6895e2f86",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "92e84860_bb6f6ec8",
+          "in_reply_to": "a5f52fd7_7815e926",
+          "line": 194,
+          "message": "只通过pointer来源确定alignment应该可以修复1482的问题，但也需要借助possible_tagged_pointer_args，现在大致的逻辑是：\n\n\n\n针对846的情况大致是：\n_2=MEM[_1];\ne(_2);\nvoid e(struct st \\* s) {\n  if (s & 3)\n     ...\n}\n\n\n\n505情况是：\nspec_qsort(void \\*a) {\n  if (a & 7)\n    ...\n}\n\n\n现在相当于做了两个guard保证846不被优化：\n1.只优化void \\*类型关联的BIT_AND_EXPR，arg_alignment对应这种情况，\n2.s会被保存到possible_tagged_pointer_args，后续会根据BIT_AND_EXPR的op0回溯到的parameter是否在possible_tagged_pointer_args中而不进行折叠优化。\n\n这里如果不处理void \\*将所有类型指针都作为后续DCE的候选是否过于激进，且在上述两个课题看起来好像实际在做alignment判断的程序时回溯到的应该就是一个void * ，现在看起来这样限制得更死一点，可能BUG更少一点？",
+          "message_digest": "bbfed060781d5977f3c2c6e13839d0a13cd39a62184287afaad1a49dd2f223ba",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "232bca51_4fd63bc5",
+          "in_reply_to": "92e84860_bb6f6ec8",
+          "line": 194,
+          "message": "现在看\"s\"的alignment是根据“struct st”定的。如果我们不从类型来推断alignment，对于从内存中的读出来的指针，我们一律假设其alignment不可信，都是1。而只有对能够确定的情况，比如，我记得505的情况，传的参数是一个临时变量数组，其alignment是可以确切推断出来，我们才设置形参地址的alignment。当然，mcf中由两个spec_qsort的调用，我说的是其中一个，另外一个好像不能保证这点，如果另外一个不做这个优化，会影响哪些pass？",
+          "message_digest": "aebf107a07fd0d77da1c69f597901515174108cda876659fed3c0b915b63a969",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-12 01:38:20.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "6d23c6bc_624ab098",
+          "in_reply_to": "232bca51_4fd63bc5",
+          "line": 194,
+          "message": "嗯是的现在从内存里load出来的指针的alignment都是1。\n然后对于505中的两个非递归调用点：\n\n第一处：\n   perm[basket_sizes[thread] + 1]->number = -1;\n\n    if (basket_sizes[thread] == 0) {\n      return NULL;\n    }\n\n#if defined(SPEC)\n    spec_qsort(perm + 1, basket_sizes[thread], sizeof(BASKET*),\n            (int (*)(const void *, const void *))cost_compare);\n#else\n    qsort(perm + 1, basket_sizes[thread], sizeof(BASKET*),\n            (int (*)(const void *, const void *))cost_compare);   \n在IR层面的体现是：\n _217 = &perm + 8;\n  spec_qsort.constprop (_217, _216);\n 由于perm是BASKET *perm[...]，类型为BASKET **，所以&perm应该是8字节对齐，所以_2178字节对齐。\n \n \n \n 第二处：\n #if defined(SPEC)\n        spec_qsort(arcs_pointer_sorted[thread], new_arcs_array[thread], sizeof(arc_p),\n                (int (*)(const void *, const void *))arc_compare);\n#else\n        qsort(arcs_pointer_sorted[thread], new_arcs_array[thread], sizeof(arc_p),\n                (int (*)(const void *, const void *))arc_compare);\n#endif\n但是其由于在前面有对arcs_pointer_sorted[thread]的写：\narcs_pointer_sorted[thread] = (arc_p*) calloc (max_new_par_residual_new_arcs, sizeof(arc_p));\n所以在IR的体现是：\n  _646 = calloc (_645, 8);\n  spec_qsort.constprop (_646, _782);\n所以这里很容易看出_646必然是8字节对齐的。\n\n所以这里应该是两个调用点都做了优化。",
+          "message_digest": "e8f9bcacc77956fe7c4a06493ebe76ec22308b982e88f3e11cb934bde72ea8c7",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-12 09:31:51.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "bc78e7fc_d386454c",
+          "in_reply_to": "6d23c6bc_624ab098",
+          "line": 194,
+          "message": "那这样的话，那tagged_pointer的代码是不是可以不需要了？",
+          "message_digest": "7095a4e8d23b6bc7aa2f4138925f8028c95c27d16d63e362f2d4a58ecf159c22",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-15 05:34:04.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "84229091_dc163f18",
+          "in_reply_to": "bc78e7fc_d386454c",
+          "line": 194,
+          "message": "薛老师的意思是possible_tagged_pointer_args的逻辑都可以去掉了吗，但是比较担心以后会有下面这种形式的代码还是会进行错误优化：\n\n2=MEM[_1];\ne(_2);\nvoid e(void * s) {\nif (s & 3)\n...\n}",
+          "message_digest": "114765313e213d9503ece92b792cae49514a03b39fe6c173ef1f6488f9f97d54",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-15 06:13:02.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "5da0c3af_643f0810",
+          "in_reply_to": "84229091_dc163f18",
+          "line": 194,
+          "message": "对于变量地址和malloc返回的地址，我们可以推断出其alignment是大于1的(不过我看你代码好像没有填加支持?)，而其他的情况都是1，比如这里的\"_2\"，那应该不会被优化才对。我觉得根据possible_tagged_pointer_args来设定某些alignment特例，可能会导致问题。",
+          "message_digest": "fa4646034fc50cf46bfa55c8b6008284c9444f82284fd3de7a03a16304519db8",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-15 10:15:48.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "19fc6cf9_9747ea96",
+          "in_reply_to": "5da0c3af_643f0810",
+          "line": 194,
+          "message": "好的，现已将possible_tagged_pointer_args的逻辑移除，对能分析出alignment的情况做lattice传播，无法分析出来的默认alignment设定为1。目前能够按照预期针对505进行优化及对846不优化",
+          "message_digest": "50e8ba1697e97f066d7adabfe947ce07a731a26180aa057f9e95c4ee0873473c",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-15 12:38:38.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "7b719574_8ea24228",
+          "in_reply_to": "19fc6cf9_9747ea96",
+          "line": 194,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-17 01:58:39.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-17 01:58:39.000000000",
+      "line": 194,
+      "message_digests": {
+        "19fc6cf9_9747ea96": "50e8ba1697e97f066d7adabfe947ce07a731a26180aa057f9e95c4ee0873473c",
+        "232bca51_4fd63bc5": "aebf107a07fd0d77da1c69f597901515174108cda876659fed3c0b915b63a969",
+        "5da0c3af_643f0810": "fa4646034fc50cf46bfa55c8b6008284c9444f82284fd3de7a03a16304519db8",
+        "6d23c6bc_624ab098": "e8f9bcacc77956fe7c4a06493ebe76ec22308b982e88f3e11cb934bde72ea8c7",
+        "7b719574_8ea24228": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "84229091_dc163f18": "114765313e213d9503ece92b792cae49514a03b39fe6c173ef1f6488f9f97d54",
+        "92e84860_bb6f6ec8": "bbfed060781d5977f3c2c6e13839d0a13cd39a62184287afaad1a49dd2f223ba",
+        "a5f52fd7_7815e926": "0ea7b0adf66ff529bcad73250fd580c5178bd5efdb0a75ee4bf7ead6895e2f86",
+        "bc78e7fc_d386454c": "7095a4e8d23b6bc7aa2f4138925f8028c95c27d16d63e362f2d4a58ecf159c22"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "a5f52fd7_7815e926",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b74a05c3_fb3b78cf",
+        "106def7c_bbe09483",
+        "d69f7a91_5e499bdd"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "b74a05c3_fb3b78cf",
+          "line": 760,
+          "message": "后续的walk_alignment检查会在n的非递归调用的caller的上下文，最好切换到这个caller的上下文下，可以用cfun_context ctx (caller_decl)切换",
+          "message_digest": "ec8c987a8f6c11e932e66e8d67b406805c3a5a07be562dc5ef78358472608cf7",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "106def7c_bbe09483",
+          "in_reply_to": "b74a05c3_fb3b78cf",
+          "line": 760,
+          "message": "已添加",
+          "message_digest": "889839915c3f4b8da43889be3c455496945c601ae38e669873f688c736486949",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "d69f7a91_5e499bdd",
+          "in_reply_to": "106def7c_bbe09483",
+          "line": 760,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:39:03.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:39:03.000000000",
+      "line": 760,
+      "message_digests": {
+        "106def7c_bbe09483": "889839915c3f4b8da43889be3c455496945c601ae38e669873f688c736486949",
+        "b74a05c3_fb3b78cf": "ec8c987a8f6c11e932e66e8d67b406805c3a5a07be562dc5ef78358472608cf7",
+        "d69f7a91_5e499bdd": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "b74a05c3_fb3b78cf",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "be240bba_8baafb9f",
+        "5a399bd0_ce7d34cd",
+        "4e35fed8_75e0d192"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "be240bba_8baafb9f",
+          "line": 190,
+          "message": "```\nFUNC_OR_METHOD_TYPE_P (pointed_type)\n```",
+          "message_digest": "b321090ca59c7b7113acec252daee3dccb9017557c9ff2a133ffe9ef923138c8",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "5a399bd0_ce7d34cd",
+          "in_reply_to": "be240bba_8baafb9f",
+          "line": 190,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "4e35fed8_75e0d192",
+          "in_reply_to": "5a399bd0_ce7d34cd",
+          "line": 190,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 190,
+      "message_digests": {
+        "4e35fed8_75e0d192": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "5a399bd0_ce7d34cd": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "be240bba_8baafb9f": "b321090ca59c7b7113acec252daee3dccb9017557c9ff2a133ffe9ef923138c8"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "be240bba_8baafb9f",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "d131515e_9bf0a83b",
+        "65eb98fd_40428f3c",
+        "463c5c06_697c1fa0"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "d131515e_9bf0a83b",
+          "line": 738,
+          "message": "cfun_context ctx (fun),就不用调用pop_cfun()",
+          "message_digest": "56eae94ae4f84ee5d71b59e03d8f9ae36331fcab49b603de3b3aa10e062e059a",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "65eb98fd_40428f3c",
+          "in_reply_to": "d131515e_9bf0a83b",
+          "line": 738,
+          "message": "已将此pass所有地方都换为cfun_context",
+          "message_digest": "2d18a208739fd0fa0201a6b286898435c6a2a0b52e4df9e0bf3a0132726bff91",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "463c5c06_697c1fa0",
+          "in_reply_to": "65eb98fd_40428f3c",
+          "line": 738,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 738,
+      "message_digests": {
+        "463c5c06_697c1fa0": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "65eb98fd_40428f3c": "2d18a208739fd0fa0201a6b286898435c6a2a0b52e4df9e0bf3a0132726bff91",
+        "d131515e_9bf0a83b": "56eae94ae4f84ee5d71b59e03d8f9ae36331fcab49b603de3b3aa10e062e059a"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "d131515e_9bf0a83b",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "db1ebe7c_69914157",
+        "fbbfcf18_54d41597",
+        "2a2399da_3f66bdbc"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "db1ebe7c_69914157",
+          "line": 218,
+          "message": "如果是是一个临时数组+偏移呢？比如：\n\n```\nint arr[];\n\np = arr + 8;\n```\n\n505.mcf好像是这种形式",
+          "message_digest": "8221f98738fa4492213a4f40568892d5df5ddec1cf581c886f2411e1ac5f2fcf",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "fbbfcf18_54d41597",
+          "in_reply_to": "db1ebe7c_69914157",
+          "line": 218,
+          "message": "现在增加了对POINTER_PLUS_EXPR的支持",
+          "message_digest": "3d1fe26698725d950fb83774026e52bf47fe35ffe39c8fd7f0d38c8eb8be7e7a",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "2a2399da_3f66bdbc",
+          "in_reply_to": "fbbfcf18_54d41597",
+          "line": 218,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 218,
+      "message_digests": {
+        "2a2399da_3f66bdbc": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "db1ebe7c_69914157": "8221f98738fa4492213a4f40568892d5df5ddec1cf581c886f2411e1ac5f2fcf",
+        "fbbfcf18_54d41597": "3d1fe26698725d950fb83774026e52bf47fe35ffe39c8fd7f0d38c8eb8be7e7a"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "db1ebe7c_69914157",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "e82977ae_82fdc512",
+        "0c325e7a_8e7bac68",
+        "7748ef6f_1b45011f"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "e82977ae_82fdc512",
+          "line": 204,
+          "message": "下面的\"t\"不会重复，不需要visited",
+          "message_digest": "eae8474dbd18c82020cc74d15b81c3360c3486da884b25c9594fe283b0f95658",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "0c325e7a_8e7bac68",
+          "in_reply_to": "e82977ae_82fdc512",
+          "line": 204,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "7748ef6f_1b45011f",
+          "in_reply_to": "0c325e7a_8e7bac68",
+          "line": 204,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 204,
+      "message_digests": {
+        "0c325e7a_8e7bac68": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+        "7748ef6f_1b45011f": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "e82977ae_82fdc512": "eae8474dbd18c82020cc74d15b81c3360c3486da884b25c9594fe283b0f95658"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "e82977ae_82fdc512",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "ff927530_83ac8421",
+        "f6588290_d4739f07",
+        "08add355_172a85f3"
+      ],
+      "comments": [
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "ff927530_83ac8421",
+          "line": 297,
+          "message": "DECL_IS_MALLOC是用于别名分析的，这里应该检查其是不是BUILT_IN_MALLOC",
+          "message_digest": "9abc2cdb6769b8e12fcde966d4dc7d8dfa4949f8f9fa7c8111f9f3f9b2d786b3",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "f6588290_d4739f07",
+          "in_reply_to": "ff927530_83ac8421",
+          "line": 297,
+          "message": "已修改为fndecl_built_in_p (gimple_call_fndecl (stmt), BUILT_IN_MALLOC)",
+          "message_digest": "0e4cb4719c5d017320caf0d9e56f87d11350c40d78fd60970b37e38384107b09",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "08add355_172a85f3",
+          "in_reply_to": "f6588290_d4739f07",
+          "line": 297,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "75a065614e64c2b6331b2a90513bff7427dada5c",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 297,
+      "message_digests": {
+        "08add355_172a85f3": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "f6588290_d4739f07": "0e4cb4719c5d017320caf0d9e56f87d11350c40d78fd60970b37e38384107b09",
+        "ff927530_83ac8421": "9abc2cdb6769b8e12fcde966d4dc7d8dfa4949f8f9fa7c8111f9f3f9b2d786b3"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "ff927530_83ac8421",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    }
+  ]
+}

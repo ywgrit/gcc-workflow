@@ -1,0 +1,122 @@
+{
+  "artifact_key": "hgcc:59381:27:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "429875fa6909a9993eefaebf2b77cb9c3c4281da",
+    "comparison_base": null,
+    "parent_commits": [
+      "872bc0945a87ec5c26e1e24ecf36f21965d8468f"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat] Add a feature of loop strip mining"
+  },
+  "change_number": 59381,
+  "diff_context": 50,
+  "endpoint": "/changes/59381/revisions/27/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 27,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     872bc094 (Jenkins change version to 251130)",
+          "Author:     Dian He <hedian@hygon.cn>",
+          "AuthorDate: 2025-09-28 16:59:37 +0800",
+          "Commit:     Dian He <hedian@hygon.cn>",
+          "CommitDate: 2025-11-21 19:31:30 +0800",
+          "",
+          "[feat] Add a feature of loop strip mining",
+          "",
+          "1. add a feature to do non-temporal store in the innermost loop to",
+          "  reduce cache pollution, so we can get better performance on 470, 519,",
+          "  619.",
+          "2. add some logic in array-data-relayout to get some remapped data",
+          "   references' infomation to use later in this feature's pass later.",
+          "",
+          "Change-Id: Ic9b380e30dead6fd20f9d7e3d92bd7c6f33a9f0c",
+          "Signed-off-by: Dian He <hedian@hygon.cn>",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 17,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "f0bc46e778de48999740ecf0fba48d842bfb262e296b6bf53dff47a03d741057",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "c3bf7b42_00381f07",
+        "05e2fde9_94177d69",
+        "347c888d_a07fbaa5"
+      ],
+      "comments": [
+        {
+          "commit_id": "429875fa6909a9993eefaebf2b77cb9c3c4281da",
+          "file": "/COMMIT_MSG",
+          "id": "c3bf7b42_00381f07",
+          "line": 7,
+          "message": "[feat] Add loop strip mining with non-temporal store optimization\n\nThis commit introduces a new optimization pass that performs loop strip\nmining combined with non-temporal store operations in the innermost loops.\n\nKey changes:\n1. Implement loop strip mining transformation to enable better cache utilization\n2. Add non-temporal store generation in innermost loops to reduce cache pollution\n3. Enhance array-data-relayout with additional logic to collect remapped data\n   reference information for the optimization pass\n\nPerformance impact:\n- Shows significant performance improvement on SPEC2017/2006 benchmarks\n- Particularly benefits 470.lbm, 519.lbm, and 619.lbm workloads\n- Reduces cache contention and improves memory bandwidth utilization\n\n这样写是不是要更清晰一点，甚至课题加速比也可以加上。",
+          "message_digest": "164eba22dea415963e7a17ed139f2c13e0e9bd29211112fc57023b7ea6c6a4e3",
+          "patch_set": 27,
+          "unresolved": true,
+          "updated": "2025-11-24 09:24:10.000000000"
+        },
+        {
+          "commit_id": "429875fa6909a9993eefaebf2b77cb9c3c4281da",
+          "file": "/COMMIT_MSG",
+          "id": "05e2fde9_94177d69",
+          "in_reply_to": "c3bf7b42_00381f07",
+          "line": 7,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 27,
+          "unresolved": true,
+          "updated": "2025-11-26 07:03:57.000000000"
+        },
+        {
+          "commit_id": "429875fa6909a9993eefaebf2b77cb9c3c4281da",
+          "file": "/COMMIT_MSG",
+          "id": "347c888d_a07fbaa5",
+          "in_reply_to": "05e2fde9_94177d69",
+          "line": 7,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 27,
+          "unresolved": false,
+          "updated": "2025-11-27 00:49:33.000000000"
+        }
+      ],
+      "commit_id": "429875fa6909a9993eefaebf2b77cb9c3c4281da",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 27,
+      "last_updated": "2025-11-27 00:49:33.000000000",
+      "line": 7,
+      "message_digests": {
+        "05e2fde9_94177d69": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "347c888d_a07fbaa5": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "c3bf7b42_00381f07": "164eba22dea415963e7a17ed139f2c13e0e9bd29211112fc57023b7ea6c6a4e3"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 27,
+      "resolved": true,
+      "root_id": "c3bf7b42_00381f07",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2025-11-24 09:24:10.000000000"
+    }
+  ]
+}

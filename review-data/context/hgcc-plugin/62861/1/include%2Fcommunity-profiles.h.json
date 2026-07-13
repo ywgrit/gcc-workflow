@@ -1,0 +1,165 @@
+{
+  "artifact_key": "hgcc-plugin:62861:1:include%2Fcommunity-profiles.h",
+  "change_context": {
+    "commit": "010920331f88e897380d1c6ce6fec6fc325089a1",
+    "comparison_base": null,
+    "parent_commits": [
+      "f31b716a2f102cef18c2435a94c155b68e457909"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix]Add plugin support for Kylin GCC 12.3"
+  },
+  "change_number": 62861,
+  "diff_context": 50,
+  "endpoint": "/changes/62861/revisions/1/files/include%2Fcommunity-profiles.h/diff?context=50",
+  "file": "include/community-profiles.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 1,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "#ifndef COMMUNITY_PROFILES_H",
+          "#define COMMUNITY_PROFILES_H",
+          "#include <stddef.h>",
+          "#if defined(PLUGIN_TARGET_HYGON)",
+          "#define PLUGIN_HYGON 1",
+          "#define PLUGIN_GNU 0",
+          "#define PLUGIN_KYLIN 0",
+          "#define PLUGIN_EULER 0",
+          "#elif defined(PLUGIN_TARGET_GNU)",
+          "#define PLUGIN_HYGON 0",
+          "#define PLUGIN_GNU 1",
+          "#define PLUGIN_KYLIN 0",
+          "#define PLUGIN_EULER 0",
+          "#elif defined(PLUGIN_TARGET_KYLIN)",
+          "#define PLUGIN_HYGON 0",
+          "#define PLUGIN_GNU 0",
+          "#define PLUGIN_KYLIN 1",
+          "#define PLUGIN_EULER 0",
+          "#elif defined(PLUGIN_TARGET_EULER)",
+          "#define PLUGIN_HYGON 0",
+          "#define PLUGIN_GNU 0",
+          "#define PLUGIN_KYLIN 0",
+          "#define PLUGIN_EULER 1",
+          "#else",
+          "#error \"No target platform defined!\"",
+          "#endif",
+          "",
+          "#define _IF_1_1(X) X",
+          "#define _IF_1_0(X)",
+          "#define _CONCAT(a, b) a##b",
+          "#define _EVAL_IF(COND, X) _CONCAT (_IF_1_, COND) (X)",
+          "",
+          "#define _IF_DEF_1_1(X) bool X = true;",
+          "#define _IF_DEF_1_0(X) bool X = false;",
+          "#define _EVAL_IF_DEF(COND, X) _CONCAT (_IF_DEF_1_, COND) (X)",
+          "",
+          "#define REGISTER_PASS(TARGET, PASS_NAME, COND)                                 \\",
+          "  _EVAL_IF_DEF (COND, PLUGIN_##PASS_NAME)",
+          "#define PLUGIN_PASS_DEF(PASS_NAME, H, G, K, E)                                 \\",
+          "  _EVAL_IF (PLUGIN_HYGON, REGISTER_PASS (HYGON, PASS_NAME, H))                 \\",
+          "  _EVAL_IF (PLUGIN_GNU, REGISTER_PASS (GNU, PASS_NAME, G))                     \\",
+          "  _EVAL_IF (PLUGIN_KYLIN, REGISTER_PASS (KYLIN, PASS_NAME, K))                 \\",
+          "  _EVAL_IF (PLUGIN_EULER, REGISTER_PASS (EULER, PASS_NAME, E))",
+          "",
+          "/* global var */",
+          "struct PLUGIN_PASSES_LIST",
+          "{",
+          "#include \"plugin_passes.def\"",
+          "} PLUGIN_PASSES_LIST;",
+          "",
+          "#define _IF_PASS_1()                                                           \\",
+          "  if (1)                                                                       \\",
+          "    {",
+          "#define _EVAL_IF_PASS(COND)                                                    \\",
+          "  if (COND)                                                                    \\",
+          "    {",
+          "#define REGISTER_CHECK(PASS_NAME)                                              \\",
+          "  _EVAL_IF_PASS (PLUGIN_PASSES_LIST.PLUGIN_##PASS_NAME)",
+          "#define ENDCHECK }",
+          "",
+          "#endif // COMMUNITY_PROFILES_H"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/include/community-profiles.h b/include/community-profiles.h",
+      "new file mode 100644",
+      "index 0000000..335ac9e",
+      "--- /dev/null",
+      "+++ b/include/community-profiles.h"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 61,
+      "name": "include/community-profiles.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F61%2F62861%2F1;f=include%2Fcommunity-profiles.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/61/62861/1/include/community-profiles.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "890667c83bff362b11a080f2c44c8a06b135545b293a0ca68633415269638629",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "af727913_a02a8a80",
+        "f3917af3_776b340c"
+      ],
+      "comments": [
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "include/community-profiles.h",
+          "id": "af727913_a02a8a80",
+          "line": 4,
+          "message": "也许可以在最开始的时候写:\n#define PLUGIN_HYGON 0\n#define PLUGIN_GNU 0\n#define PLUGIN_KYLIN 0\n#define PLUGIN_EULER 0\n\n每个if里面只写 #define ... 1\nsuch as:\n#if defined(PLUGIN_TARGET_HYGON)\n  #undef PLUGIN_HYGON\n  #define PLUGIN_HYGON 1\n\n这样以后要再添加一个新的时候 不需要每个if(elif)里都新定义一个0",
+          "message_digest": "d4a10d238b28341465d3c499277d0a379350b73f9579b9eb06ffee72109e325b",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-01-28 09:10:09.000000000"
+        },
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "include/community-profiles.h",
+          "id": "f3917af3_776b340c",
+          "in_reply_to": "af727913_a02a8a80",
+          "line": 4,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-01-29 03:45:10.000000000"
+        }
+      ],
+      "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+      "file": "include/community-profiles.h",
+      "last_patch_set": 1,
+      "last_updated": "2026-01-29 03:45:10.000000000",
+      "line": 4,
+      "message_digests": {
+        "af727913_a02a8a80": "d4a10d238b28341465d3c499277d0a379350b73f9579b9eb06ffee72109e325b",
+        "f3917af3_776b340c": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "af727913_a02a8a80",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-28 09:10:09.000000000"
+    }
+  ]
+}

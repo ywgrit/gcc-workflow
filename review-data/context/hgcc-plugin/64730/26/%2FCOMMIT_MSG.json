@@ -1,0 +1,161 @@
+{
+  "artifact_key": "hgcc-plugin:64730:26:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "9a627562ff270f6ef87f082a1b8e73f0731b00e8",
+    "comparison_base": null,
+    "parent_commits": [
+      "f45d940ecc891adb32fb8aaf225e114896efa6a3"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat] loop-strip-mining productization stage1"
+  },
+  "change_number": 64730,
+  "diff_context": 50,
+  "endpoint": "/changes/64730/revisions/26/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 26,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     f45d940e (Jenkins change version to 260514)",
+          "Author:     Dian He <hedian@hygon.cn>",
+          "AuthorDate: 2026-04-01 10:31:38 +0800",
+          "Commit:     Dian He <hedian@hygon.cn>",
+          "CommitDate: 2026-05-25 10:19:45 +0800",
+          "",
+          "[feat] loop-strip-mining productization stage1",
+          "",
+          "Harden loop strip mining alias and legality checks.",
+          "Make the LSM transform safer for production use by only applying it when",
+          "optimized data references can be proven independent statically or guarded by",
+          "runtime alias checks.  Also tighten the pass structure so legality filtering,",
+          "profitability decisions, and transformation are handled in separate stages.",
+          "",
+          "Major changes:",
+          "",
+          "- Add loop versioning with LSM runtime alias checks, controlled by",
+          "  tree-lsm-max-version-for-alias-checks.",
+          "- Support negative-step data refs in buffer addressing, loop blocking, and",
+          "  memcpy source/destination calculation.",
+          "- Split data-ref pruning into staged filters and add overlap/read pruning for",
+          "  optimized data refs.",
+          "- Replace DFS path enumeration in must-execute analysis with a lighter BFS",
+          "  reachability check.",
+          "- Add static data-ref overlap analysis and guard same-reference checks against",
+          "  null refs.",
+          "- Refactor helper APIs used by LSM and update LSM/OpenMP tests for the stricter",
+          "  legality model.",
+          "",
+          "Change-Id: Ia89ce83292286e6f72c5a83202d73283c01c8abe",
+          "Signed-off-by: Dian He <hedian@hygon.cn>",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 32,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "baef9992aceb5ec06586ace01b5638c110d70b548d3177fe0b58f9701034baaf",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a72fd746_2ba4d03d",
+        "b8178abe_a1e2d8ac",
+        "4d3153af_e8e47c7a"
+      ],
+      "comments": [
+        {
+          "commit_id": "9a627562ff270f6ef87f082a1b8e73f0731b00e8",
+          "file": "/COMMIT_MSG",
+          "id": "a72fd746_2ba4d03d",
+          "line": 28,
+          "message": "代码宽度是不是超字符了？",
+          "message_digest": "4819777747db1881ab9aee2097555205b59ba0272f7b244078bdc609ecf3a045",
+          "patch_set": 26,
+          "range": {
+            "end_character": 17,
+            "end_line": 28,
+            "start_character": 0,
+            "start_line": 27
+          },
+          "unresolved": true,
+          "updated": "2026-06-02 06:16:45.000000000"
+        },
+        {
+          "commit_id": "9a627562ff270f6ef87f082a1b8e73f0731b00e8",
+          "file": "/COMMIT_MSG",
+          "id": "b8178abe_a1e2d8ac",
+          "in_reply_to": "a72fd746_2ba4d03d",
+          "line": 28,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 26,
+          "range": {
+            "end_character": 17,
+            "end_line": 28,
+            "start_character": 0,
+            "start_line": 27
+          },
+          "unresolved": true,
+          "updated": "2026-06-02 11:15:37.000000000"
+        },
+        {
+          "commit_id": "9a627562ff270f6ef87f082a1b8e73f0731b00e8",
+          "file": "/COMMIT_MSG",
+          "id": "4d3153af_e8e47c7a",
+          "in_reply_to": "b8178abe_a1e2d8ac",
+          "line": 28,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 26,
+          "range": {
+            "end_character": 17,
+            "end_line": 28,
+            "start_character": 0,
+            "start_line": 27
+          },
+          "unresolved": false,
+          "updated": "2026-06-02 11:28:48.000000000"
+        }
+      ],
+      "commit_id": "9a627562ff270f6ef87f082a1b8e73f0731b00e8",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 26,
+      "last_updated": "2026-06-02 11:28:48.000000000",
+      "line": 28,
+      "message_digests": {
+        "4d3153af_e8e47c7a": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a72fd746_2ba4d03d": "4819777747db1881ab9aee2097555205b59ba0272f7b244078bdc609ecf3a045",
+        "b8178abe_a1e2d8ac": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 26,
+      "range": {
+        "end_character": 17,
+        "end_line": 28,
+        "start_character": 0,
+        "start_line": 27
+      },
+      "resolved": true,
+      "root_id": "a72fd746_2ba4d03d",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-06-02 06:16:45.000000000"
+    }
+  ]
+}

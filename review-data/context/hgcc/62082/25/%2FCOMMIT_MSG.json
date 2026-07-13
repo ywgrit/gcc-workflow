@@ -1,0 +1,116 @@
+{
+  "artifact_key": "hgcc:62082:25:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "f34ba772725a77d04f7f1c1c01c1ab06ff0f893c",
+    "comparison_base": null,
+    "parent_commits": [
+      "71989ad7b968ecbbe0a042b4f12f00bad524dbd4"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]Change alignment target from loops to labels"
+  },
+  "change_number": 62082,
+  "diff_context": 50,
+  "endpoint": "/changes/62082/revisions/25/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 25,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     71989ad7 (Jenkins change version to 260213)",
+          "Author:     shitianle <shitianle@hygon.cn>",
+          "AuthorDate: 2025-12-12 15:32:13 +0000",
+          "Commit:     shitianle <shitianle@hygon.cn>",
+          "CommitDate: 2026-03-02 11:13:49 +0000",
+          "",
+          "[feat]Change alignment target from loops to labels",
+          "",
+          "Original alignment on inner small loops caused front-end bandwidth",
+          "degradation in some cases. This commit changes the alignment strategy.",
+          "",
+          "1. Align BB's containing a label in their RTL instructions.",
+          "2. Alignment range: from label to the next likely-taken jump.",
+          "3. Added support for inline assembly.",
+          "",
+          "Refine the profitability decision with two lightweight cost models:",
+          "",
+          "1. A cache-line entry packing model that estimates whether alignment",
+          "reduces OC entry pressure.",
+          "2. A port-based lower-bound model that approximates inverse throughput",
+          "from execution weights and port availability.",
+          "",
+          "Change-Id: I98916236f87e861c03621bde9e2063cbde6ff2d3",
+          "Signed-off-by: shitianle <shitianle@hygon.cn>",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 25,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "0545c357f25d481bb40fc1c87c3e0e6d79be29b6da603a9987bcd2e2acaaf01e",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "77ccbde7_35e62379",
+        "4ec46413_57f697ac"
+      ],
+      "comments": [
+        {
+          "commit_id": "f34ba772725a77d04f7f1c1c01c1ab06ff0f893c",
+          "file": "/COMMIT_MSG",
+          "id": "77ccbde7_35e62379",
+          "line": 20,
+          "message": "后端的依赖计算不准确，已删除。后端依赖计算对 loop align 的筛选能力可由前端的对齐收益替代，500 课题的触发次数再替换后，可由 6977 降低到 5676",
+          "message_digest": "9139a046293c9e4a20274836ab1861ed49b193b1de5401014a4f2ee91ec7fb62",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-03-03 01:34:49.000000000"
+        },
+        {
+          "commit_id": "f34ba772725a77d04f7f1c1c01c1ab06ff0f893c",
+          "file": "/COMMIT_MSG",
+          "id": "4ec46413_57f697ac",
+          "in_reply_to": "77ccbde7_35e62379",
+          "line": 20,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 25,
+          "unresolved": false,
+          "updated": "2026-03-31 13:26:55.000000000"
+        }
+      ],
+      "commit_id": "f34ba772725a77d04f7f1c1c01c1ab06ff0f893c",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 25,
+      "last_updated": "2026-03-31 13:26:55.000000000",
+      "line": 20,
+      "message_digests": {
+        "4ec46413_57f697ac": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "77ccbde7_35e62379": "9139a046293c9e4a20274836ab1861ed49b193b1de5401014a4f2ee91ec7fb62"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 25,
+      "resolved": true,
+      "root_id": "77ccbde7_35e62379",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-03-03 01:34:49.000000000"
+    }
+  ]
+}

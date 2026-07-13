@@ -1,0 +1,198 @@
+{
+  "artifact_key": "hgcc:64256:15:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-10.c",
+  "change_context": {
+    "commit": "ffe365b7d17ee64f08e8a366525dc371a46d3ae4",
+    "comparison_base": null,
+    "parent_commits": [
+      "2fe788e462b9f30278449bedba319cd4ca234fca"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix]Fix issues in loop tiling (Jira 783)"
+  },
+  "change_number": 64256,
+  "diff_context": 50,
+  "endpoint": "/changes/64256/revisions/15/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-10.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 15,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop tiling",
+          " *- Case Name: ltile-10.C",
+          " *- JIRA ID: COMPILER-838",
+          " *- Description:",
+          " *  1. 该用例的测试因子在于测试浮点数据类型double对loop tiling优化的影响",
+          " *  2. 采用dg-do run和dg-options来检测用例运行和指定用例的编译选项",
+          " *  3. 采用dg-final来检测用例IR中是否有符合预期指令打印输出，以此检测loop tiling优化是否成功",
+          " */",
+          "",
+          "/* { dg-do run } */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-options \"-O3 -flto -floop-tile -fdump-tree-ltile-details -fno-tree-loop-ivcanon -fno-loop-interchange\" } */",
+          "/* { dg-final { scan-ltrans-tree-dump-times \"successfully tile\" 1 \"ltile\" { xfail *-*-* } } } */"
+        ],
+        "b": [
+          "/* { dg-options \"-O3 -flto -floop-tile -fdump-tree-ltile-details -fno-tree-loop-ivcanon -fno-loop-interchange -fassociative-math -ffast-math\" } */",
+          "/* { dg-final { scan-ltrans-tree-dump-times \"successfully tile\" 1 \"ltile\"} } */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "#define M 111",
+          "#define N 1111",
+          "",
+          "double a[N];",
+          "",
+          "__attribute__ ((noinline)) double",
+          "foo (void)",
+          "{",
+          "  double sum = 0.0;",
+          "  for (int i = 0; i < M; i++)",
+          "    for (int j = 0; j < N; j++)",
+          "      sum += a[j] * 1.5;",
+          "",
+          "  return sum;",
+          "}",
+          "",
+          "__attribute__ ((noinline)) void",
+          "init (void)",
+          "{",
+          "  for (int i = 0; i < N; i++)",
+          "    a[i] = i * 2.0;",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  init ();",
+          "",
+          "  if (foo () != 205329465.0)",
+          "    __builtin_abort ();",
+          "",
+          "  return 0;",
+          "}"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c b/gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c",
+      "index b450a90..b7e650c 100644",
+      "--- a/gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 48,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=2fe788e462b9f30278449bedba319cd4ca234fca;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-10.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/2fe788e462b9f30278449bedba319cd4ca234fca/gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 49,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F56%2F64256%2F15;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-10.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/56/64256/15/gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "694ca7d148c2afd64ad4aa3b91df9a9c4f6fe543f0bd1267fbf584d356fa5fdf",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "bf3f4380_de796243",
+        "6e38aa5f_8803dc09",
+        "518882b4_8ea086b7"
+      ],
+      "comments": [
+        {
+          "commit_id": "ffe365b7d17ee64f08e8a366525dc371a46d3ae4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c",
+          "id": "bf3f4380_de796243",
+          "line": 13,
+          "message": "Nit: -ffast-math 已经包括了 -fassociative-math 了吧? 也适用于其他用例",
+          "message_digest": "accc1c9552b2ec2c2f878b040233c5562ed6039497bc7780a49312fe5f5f4c8d",
+          "patch_set": 15,
+          "unresolved": true,
+          "updated": "2026-05-12 02:08:08.000000000"
+        },
+        {
+          "commit_id": "ffe365b7d17ee64f08e8a366525dc371a46d3ae4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c",
+          "id": "6e38aa5f_8803dc09",
+          "in_reply_to": "bf3f4380_de796243",
+          "line": 13,
+          "message": "是的，ffast-math包含-funsafe-math-optimizations（-fno-signed-zeros, -fno-trapping-math, -fassociative-math and -freciprocal-math.）\n\n已删除-fassociative-math",
+          "message_digest": "deda2dfff5455e0e4c2d861540c0ad0a291866962444d31dc1fe59e0825b173d",
+          "patch_set": 15,
+          "unresolved": true,
+          "updated": "2026-05-12 06:14:32.000000000"
+        },
+        {
+          "commit_id": "ffe365b7d17ee64f08e8a366525dc371a46d3ae4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c",
+          "id": "518882b4_8ea086b7",
+          "in_reply_to": "6e38aa5f_8803dc09",
+          "line": 13,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 15,
+          "unresolved": false,
+          "updated": "2026-05-13 05:52:25.000000000"
+        }
+      ],
+      "commit_id": "ffe365b7d17ee64f08e8a366525dc371a46d3ae4",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-10.c",
+      "last_patch_set": 15,
+      "last_updated": "2026-05-13 05:52:25.000000000",
+      "line": 13,
+      "message_digests": {
+        "518882b4_8ea086b7": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "6e38aa5f_8803dc09": "deda2dfff5455e0e4c2d861540c0ad0a291866962444d31dc1fe59e0825b173d",
+        "bf3f4380_de796243": "accc1c9552b2ec2c2f878b040233c5562ed6039497bc7780a49312fe5f5f4c8d"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 15,
+      "resolved": true,
+      "root_id": "bf3f4380_de796243",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-12 02:08:08.000000000"
+    }
+  ]
+}

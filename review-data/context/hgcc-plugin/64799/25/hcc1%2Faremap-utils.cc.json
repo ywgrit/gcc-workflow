@@ -1,0 +1,2362 @@
+{
+  "artifact_key": "hgcc-plugin:64799:25:hcc1%2Faremap-utils.cc",
+  "change_context": {
+    "commit": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+    "comparison_base": null,
+    "parent_commits": [
+      "53bd5f6df6011f07867c67c8383a0c1c0935aec4"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite] support array-remap's new testsuites"
+  },
+  "change_number": 64799,
+  "diff_context": 50,
+  "endpoint": "/changes/64799/revisions/25/files/hcc1%2Faremap-utils.cc/diff?context=50",
+  "file": "hcc1/aremap-utils.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 25,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Utilies code file of 'aremap' pass.",
+          "   Copyright (C) 2023-2025 Free Software Foundation, Inc.",
+          "   Contributed by Dian He <hedian@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"target.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"gimple-ssa.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"tree-ssa-loop-manip.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"ssa.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"cfganal.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"cgraph.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"cfghooks.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include \"context.h\"",
+          "#include \"tree-cfgcleanup.h\"",
+          "#include \"tree-chrec.h\"",
+          "#include \"gimplify-me.h\"",
+          "#include \"tree-scalar-evolution.h\"",
+          "#include \"tree-ssa-loop-ivopts.h\"",
+          "#include \"awc-utils.h\"",
+          "#include \"aremap-utils.h\"",
+          "#include \"tblock-utils.h\"",
+          "#include \"tree-ssa-poev.h\"",
+          "#include <type_traits>"
+        ]
+      },
+      {
+        "b": [
+          "#include \"lblock-utils.h\""
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "hash_set<cgraph_edge *> *omp_para_node_caller_edges = NULL;",
+          "",
+          "tree",
+          "get_innermost_type (tree type)",
+          "{",
+          "  for (auto inner_type = TREE_TYPE (type); inner_type;",
+          "       type = inner_type, inner_type = TREE_TYPE (inner_type))",
+          "    ;",
+          "  return type;",
+          "}",
+          "",
+          "edge",
+          "get_loop_entry_edge (loop_p loop)",
+          "{",
+          "  if (!loop)",
+          "    return NULL;",
+          "  edge e;",
+          "  edge_iterator ei;",
+          "  FOR_EACH_EDGE (e, ei, loop->header->preds)",
+          "    {",
+          "      if (e->src->loop_father != loop)",
+          "\treturn e;",
+          "    }",
+          "  return NULL;",
+          "}",
+          "",
+          "edge",
+          "get_loop_back_edge (loop_p loop)",
+          "{",
+          "  if (!loop)",
+          "    return NULL;",
+          "  edge e;",
+          "  edge_iterator ei;",
+          "  FOR_EACH_EDGE (e, ei, loop->header->preds)",
+          "    {",
+          "      if (e->src->loop_father == loop)",
+          "\treturn e;",
+          "    }",
+          "  return NULL;",
+          "}",
+          "",
+          "loop_p",
+          "get_innermost_loop (loop_p loop)",
+          "{",
+          "  if (!loop)",
+          "    return NULL;",
+          "  auto ret = loop;",
+          "  for (; ret && ret->inner; ret = ret->inner)",
+          "    ;",
+          "  return ret;",
+          "}",
+          "",
+          "loop_p",
+          "get_outermost_nonroot_loop (loop_p loop)",
+          "{",
+          "  if (!loop || loop->num == 0)",
+          "    return NULL;",
+          "  auto ret = loop;",
+          "  while (ret)",
+          "    {",
+          "      auto outer = loop_outer (ret);",
+          "      if (outer && outer->num == 0)",
+          "\tbreak;",
+          "      ret = outer;",
+          "    }",
+          "  return ret;",
+          "}",
+          "",
+          "void",
+          "compute_dataref_access_stride (loop_p loop_nest, loop_p loop,",
+          "\t\t\t       data_reference_p dr)",
+          "{",
+          "  vec<tree> *strides = new vec<tree> ();",
+          "  dr->aux = strides;",
+          "",
+          "  basic_block bb = gimple_bb (DR_STMT (dr));",
+          "  if (!flow_bb_inside_loop_p (loop_nest, bb))",
+          "    return;",
+          "  while (!flow_bb_inside_loop_p (loop, bb))",
+          "    {",
+          "      strides->safe_push (build_int_cst (sizetype, 0));",
+          "      loop = loop_outer (loop);",
+          "    }",
+          "  gcc_assert (loop == bb->loop_father);",
+          "",
+          "  tree ref = DR_REF (dr);",
+          "  if (TREE_CODE (ref) == COMPONENT_REF",
+          "      && DECL_BIT_FIELD (TREE_OPERAND (ref, 1)))",
+          "    {",
+          "      /* We can't take address of bitfields.  If the bitfield is at constant",
+          "\t offset from the start of the struct, just use address of the",
+          "\t struct, for analysis of the strides that shouldn't matter.  */",
+          "      if (!TREE_OPERAND (ref, 2)",
+          "\t  || TREE_CODE (TREE_OPERAND (ref, 2)) == INTEGER_CST)",
+          "\tref = TREE_OPERAND (ref, 0);",
+          "      /* Otherwise, if we have a bit field representative, use that.  */",
+          "      else if (DECL_BIT_FIELD_REPRESENTATIVE (TREE_OPERAND (ref, 1))",
+          "\t       != NULL_TREE)",
+          "\t{",
+          "\t  tree repr = DECL_BIT_FIELD_REPRESENTATIVE (TREE_OPERAND (ref, 1));",
+          "\t  ref = build3 (COMPONENT_REF, TREE_TYPE (repr), TREE_OPERAND (ref, 0),",
+          "\t\t\trepr, TREE_OPERAND (ref, 2));",
+          "\t}",
+          "      /* Otherwise punt.  */",
+          "      else",
+          "\treturn;",
+          "    }",
+          "  tree scev_base = build_fold_addr_expr (ref);",
+          "  tree scev = analyze_scalar_evolution (loop, scev_base);",
+          "  if (chrec_contains_undetermined (scev))",
+          "    return;",
+          "",
+          "  tree orig_scev = scev;",
+          "  do",
+          "    {",
+          "      scev",
+          "\t= instantiate_scev (loop_preheader_edge (loop_nest), loop, orig_scev);",
+          "      if (!chrec_contains_undetermined (scev))",
+          "\tbreak;",
+          "",
+          "      /* If we couldn't instantiate for the desired nest, shrink it.  */",
+          "      if (loop_nest == loop)",
+          "\treturn;",
+          "      loop_nest = loop_nest->inner;",
+          "    }",
+          "  while (1);",
+          "",
+          "  tree sl = scev;",
+          "  loop_p expected = loop;",
+          "  while (TREE_CODE (sl) == POLYNOMIAL_CHREC)",
+          "    {",
+          "      loop_p sl_loop = get_chrec_loop (sl);",
+          "      while (sl_loop != expected)",
+          "\t{",
+          "\t  strides->safe_push (size_int (0));",
+          "\t  expected = loop_outer (expected);",
+          "\t}",
+          "      strides->safe_push (CHREC_RIGHT (sl));",
+          "      sl = CHREC_LEFT (sl);",
+          "      expected = loop_outer (expected);",
+          "    }",
+          "  if (!tree_contains_chrecs (sl, NULL))",
+          "    while (expected != loop_outer (loop_nest))",
+          "      {",
+          "\tstrides->safe_push (size_int (0));",
+          "\texpected = loop_outer (expected);",
+          "      }",
+          "}",
+          "",
+          "loop_p",
+          "compute_datarefs_access_stride (loop_p loop_nest, loop_p loop,",
+          "\t\t\t\tvec<data_reference_p> &datarefs)",
+          "{",
+          "  unsigned i, j, num_loops = (unsigned) -1;",
+          "  data_reference_p dr;",
+          "  vec<tree> *stride;",
+          "",
+          "  loop_p interesting_loop_nest = loop_nest;",
+          "  for (i = 0; datarefs.iterate (i, &dr); ++i)",
+          "    {",
+          "      compute_dataref_access_stride (interesting_loop_nest, loop, dr);",
+          "      stride = DR_ACCESS_STRIDE (dr);",
+          "      if (stride->length () < num_loops)",
+          "\t{",
+          "\t  num_loops = stride->length ();",
+          "\t  if (num_loops < 2)",
+          "\t    return NULL;",
+          "\t}",
+          "    }",
+          "",
+          "  for (i = 0; datarefs.iterate (i, &dr); ++i)",
+          "    {",
+          "      stride = DR_ACCESS_STRIDE (dr);",
+          "      if (stride->length () > num_loops)",
+          "\tstride->truncate (num_loops);",
+          "",
+          "      for (j = 0; j < (num_loops >> 1); ++j)",
+          "\tstd::swap ((*stride)[j], (*stride)[num_loops - j - 1]);",
+          "    }",
+          "",
+          "  loop = superloop_at_depth (loop, loop_depth (loop) + 1 - num_loops);",
+          "  gcc_assert (loop_nest == loop || flow_loop_nested_p (loop_nest, loop));",
+          "  return loop;",
+          "}",
+          "",
+          "/* Prune access strides for data references in DATAREFS by removing strides",
+          "   of loops that isn't in current LOOP_NEST.  */",
+          "",
+          "void",
+          "prune_access_strides_not_in_loop (loop_p loop_nest, loop_p innermost,",
+          "\t\t\t\t  vec<data_reference_p> &datarefs)",
+          "{",
+          "  data_reference_p dr;",
+          "  unsigned num_loops = loop_depth (innermost) - loop_depth (loop_nest) + 1;",
+          "  gcc_assert (num_loops > 1);",
+          "",
+          "  /* Block remove strides of loops that is not in current loop nest.  */",
+          "  for (auto i = 0; datarefs.iterate (i, &dr); ++i)",
+          "    {",
+          "      vec<tree> *stride = DR_ACCESS_STRIDE (dr);",
+          "      if (stride->length () > num_loops)",
+          "\tstride->block_remove (0, stride->length () - num_loops);",
+          "    }",
+          "}",
+          "",
+          "bool",
+          "stmt_inside_loop_p (gimple *g, loop_p loop)",
+          "{",
+          "  if (!g || !loop)",
+          "    return false;",
+          "  auto bb = gimple_bb (g);",
+          "  if (!bb)",
+          "    return false;",
+          "  return flow_bb_inside_loop_p (loop, bb);",
+          "}",
+          "",
+          "/* This function will return the oldest VAR_DECL or PARM_DECL to tree T,",
+          " * otherwise return field off in the omp_data_s struct. */",
+          "tree"
+        ]
+      },
+      {
+        "a": [
+          "find_oldest_vardecl_or_parmdecl_in_cfun (tree t, bool *have_off_p)"
+        ],
+        "b": [
+          "find_oldest_vardecl_or_parmdecl_in_cfun (tree t, bool *nonconst_off_p)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!t)",
+          "    return NULL_TREE;",
+          "  auto vardecl = get_expected_expr (t, VAR_DECL);",
+          "  if (vardecl)",
+          "    return vardecl;",
+          "  auto ssa = get_expected_expr (t, SSA_NAME);",
+          "  if (!ssa)",
+          "    return NULL_TREE;",
+          "  auto oldest_ssa = get_oldest_intcst_off_ssa (ssa);",
+          "  if (!oldest_ssa)",
+          "    return NULL_TREE;",
+          "  auto g = SSA_NAME_DEF_STMT (oldest_ssa);"
+        ]
+      },
+      {
+        "a": [
+          "  /* The OLDEST_BASE's SCEV may a POLYNOMIAL_CHREC, we should get the its base,",
+          "   * and the gimple_assign_load cannot get the SCEV correctly. */"
+        ],
+        "b": [
+          "  /* The OLDEST_BASE's SCEV may be a POLYNOMIAL_CHREC, we should get the its",
+          "   * base, and the gimple_assign_load cannot get the SCEV correctly. */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto oldest_base = oldest_ssa;",
+          "  if (!gimple_assign_load_p (g))",
+          "    {",
+          "      oldest_base = compute_scev_and_get_oldest_base (oldest_ssa);",
+          "      if (!oldest_base || TREE_CODE (oldest_base) != SSA_NAME)",
+          "\treturn NULL_TREE;"
+        ]
+      },
+      {
+        "a": [
+          "      if (oldest_base != oldest_ssa && have_off_p)",
+          "\t*have_off_p = true;"
+        ],
+        "b": [
+          "      if (oldest_base != oldest_ssa && nonconst_off_p)",
+          "\t*nonconst_off_p = true;"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "",
+          "  /* We should process differently whether in omp outlined function, if the",
+          "   * OLDEST_BASE is a field of omp_data_s, return its field offset. We should",
+          "   * not use SSA_NAME_VAR in the omp outlined function because of the",
+          "   * OLDEST_BASE's SSA_NAME_VAR maybe a local VAR_DECL and a related global",
+          "   * VAR_DECL transmit by omp_data_s. */",
+          "  auto n = cgraph_node::get (current_function_decl);",
+          "  if (n->parallelized_function)",
+          "    {",
+          "      auto g = SSA_NAME_DEF_STMT (oldest_base);",
+          "      if (!gimple_assign_load_p (g))",
+          "\treturn NULL_TREE;",
+          "      auto rhs = gimple_assign_rhs1 (g);",
+          "      auto omp_data = get_expected_expr (rhs, SSA_NAME);",
+          "      if (!omp_data)",
+          "\treturn NULL_TREE;",
+          "      auto field_off = get_field_off_from_struct (rhs);",
+          "      return field_off;",
+          "    }",
+          "",
+          "  /* Not in the omp outlined function. */",
+          "  auto var = SSA_NAME_VAR (oldest_base);",
+          "  if (var)",
+          "    return var;",
+          "  g = SSA_NAME_DEF_STMT (oldest_base);"
+        ]
+      },
+      {
+        "a": [
+          "  if (!gimple_assign_load_p (g))",
+          "    return NULL_TREE;"
+        ],
+        "b": [
+          "  /* Oldest_base SSA_NAME == VAR_DECL. FIXME: strictly speaking we should ensure",
+          "   * the remappable array's global VAR_DECL have been assigned not more than",
+          "   * twice. */",
+          "  auto lhs = gimple_get_lhs (g);",
+          "  if (gimple_assign_load_p (g))",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "  auto rhs = gimple_assign_rhs1 (g);"
+        ],
+        "b": [
+          "      auto rhs = gimple_assign_rhs1 (g);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "  return TREE_CODE (rhs) == VAR_DECL ? rhs : NULL_TREE;"
+        ],
+        "b": [
+          "      if (TREE_CODE (rhs) == VAR_DECL)",
+          "\treturn rhs;",
+          "    }",
+          "  gimple *gu;",
+          "  imm_use_iterator iu_iter;",
+          "  FOR_EACH_IMM_USE_STMT (gu, iu_iter, oldest_base)",
+          "    {",
+          "      auto lhs = gimple_get_lhs (gu);",
+          "      if (lhs && TREE_CODE (lhs) == VAR_DECL)",
+          "\treturn lhs;",
+          "    }",
+          "  return NULL_TREE;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "hash_map<tree, tree> *"
+        ]
+      },
+      {
+        "a": [
+          "get_oldest_vardecls (tree t, bool *have_off_p, bool ipa_transform_p,"
+        ],
+        "b": [
+          "get_oldest_vardecls (tree t, bool *nonconst_off_p, bool ipa_transform_p,"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t     uint64_t depth)",
+          "{",
+          "  auto ret = new hash_map<tree, tree> ();"
+        ]
+      },
+      {
+        "a": [
+          "  /* Find the oldest VAR_DECL in the current function. */",
+          "  auto decl = find_oldest_vardecl_or_parmdecl_in_cfun (t, have_off_p);"
+        ],
+        "b": [
+          "  auto decl = find_oldest_vardecl_or_parmdecl_in_cfun (t, nonconst_off_p);"
+        ]
+      },
+      {
+        "ab": [
+          "  if (!decl)",
+          "    return ret;",
+          "  if (TREE_CODE (decl) == VAR_DECL)",
+          "    {",
+          "      ret->put (decl, current_function_decl);",
+          "      return ret;",
+          "    }",
+          "",
+          "  /* Start to find the oldest VAR_DECL in the callers. */",
+          "  if (TREE_CODE (decl) != PARM_DECL && TREE_CODE (decl) != INTEGER_CST)",
+          "    return ret;",
+          "  hash_map<cgraph_node *, uint64_t> cn2arg_idx;",
+          "  auto n = cgraph_node::get (current_function_decl);",
+          "  auto arg_idx = TREE_CODE (decl) == PARM_DECL",
+          "\t\t   ? get_fun_arg_idx (current_function_decl, decl)",
+          "\t\t   : 0;",
+          "  cn2arg_idx.put (n, arg_idx);",
+          "  auto_vec<cgraph_edge *> worklist;",
+          "  if (n->parallelized_function && omp_para_node_caller_edges_initialized_p ())",
+          "    {",
+          "      for (auto ele : *omp_para_node_caller_edges)",
+          "\t{",
+          "\t  if (ele->callee == n)",
+          "\t    worklist.safe_push (ele);",
+          "\t}",
+          "    }",
+          "  for (auto ce = n->callers; ce; ce = ce->next_caller)",
+          "    worklist.safe_push (ce);",
+          "  for (; !worklist.is_empty () && depth > 0; depth--)",
+          "    {",
+          "      auto ce = worklist.pop ();",
+          "      auto caller = ce->caller;",
+          "      auto callee = ce->callee;",
+          "      auto gc = ce->call_stmt;",
+          "      auto fndecl = caller->decl;",
+          "      auto fun = DECL_STRUCT_FUNCTION (fndecl);",
+          "      /* In some case, the call_stmt may be NULL, we dont process isra",
+          "       * cgraph_node because its DECL_ARGUMENTS list do not match the call stmt",
+          "       * args. */",
+          "      if (!fun || !gc || isra_cgraph_node_p (callee))",
+          "\tcontinue;",
+          "",
+          "      push_cfun (fun);",
+          "      auto lf = LOOPS_HAVE_RECORDED_EXITS | LOOPS_NORMAL;",
+          "      if (!loops_state_satisfies_p (lf))",
+          "\tloop_optimizer_init (lf);",
+          "      scev_reset ();",
+          "",
+          "      auto bb = gimple_bb (gc);",
+          "      auto arg_idx = *cn2arg_idx.get (callee);",
+          "      auto arg = gimple_call_arg (gc, arg_idx);",
+          "      /* If the vardecl is a field off of omp_data_s. */",
+          "      if (TREE_CODE (decl) == INTEGER_CST)",
+          "\t{",
+          "\t  for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t    {",
+          "\t      auto g = gsi_stmt (gsi);",
+          "\t      if (!gimple_store_p (g))",
+          "\t\tcontinue;",
+          "\t      auto lhs = gimple_get_lhs (g);",
+          "\t      auto omp_data = get_expected_expr (lhs, VAR_DECL);",
+          "\t      if (!is_omp_data (omp_data))",
+          "\t\tcontinue;",
+          "\t      auto field_off = get_field_off_from_struct (lhs);",
+          "\t      /* The lhs may be a just a VAR_DECL of omp data and its type is",
+          "\t       * .omp_data_s.151, so the field_off is NULL_TREE. */",
+          "\t      if (!field_off)",
+          "\t\tcontinue;",
+          "\t      auto num_field_off = TREE_INT_CST_LOW (field_off);",
+          "\t      auto num_outlined_fun_field_off = TREE_INT_CST_LOW (decl);",
+          "\t      if (num_field_off == num_outlined_fun_field_off)",
+          "\t\t{",
+          "\t\t  arg = gimple_assign_rhs1 (g);",
+          "\t\t  break;",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "",
+          "      /* Not a omp_data_s field off */"
+        ]
+      },
+      {
+        "a": [
+          "      auto decl = find_oldest_vardecl_or_parmdecl_in_cfun (arg, have_off_p);"
+        ],
+        "b": [
+          "      auto decl = find_oldest_vardecl_or_parmdecl_in_cfun (arg, nonconst_off_p);"
+        ]
+      },
+      {
+        "ab": [
+          "      auto vardecl = get_expected_expr (decl, VAR_DECL);",
+          "      if (vardecl)",
+          "\tret->put (vardecl, current_function_decl);",
+          "      else if (decl && TREE_CODE (decl) == PARM_DECL)",
+          "\t{",
+          "\t  arg_idx = get_fun_arg_idx (current_function_decl, decl);",
+          "\t  cn2arg_idx.put (caller, arg_idx);",
+          "\t  for (auto ce = caller->callers; ce; ce = ce->next_caller)",
+          "\t    worklist.safe_push (ce);",
+          "\t}",
+          "      scev_reset ();",
+          "      pop_cfun ();",
+          "",
+          "      if (!vardecl)",
+          "\tbreak;",
+          "    }",
+          "  return ret;",
+          "}",
+          "",
+          "hash_set<tree>"
+        ]
+      },
+      {
+        "a": [
+          "get_oldest_global_vardecls (tree t, bool *have_off_p, bool ipa_transform_p,"
+        ],
+        "b": [
+          "get_oldest_global_vardecls (tree t, bool *nonconst_off_p, bool ipa_transform_p,"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\t    uint64_t depth)",
+          "{",
+          "  hash_set<tree> ret;"
+        ]
+      },
+      {
+        "a": [
+          "  auto vardecls = get_oldest_vardecls (t, have_off_p, ipa_transform_p, depth);"
+        ],
+        "b": [
+          "  auto vardecls",
+          "    = get_oldest_vardecls (t, nonconst_off_p, ipa_transform_p, depth);"
+        ]
+      },
+      {
+        "ab": [
+          "  for (auto ele : *vardecls)",
+          "    {",
+          "      auto vardecl = ele.first;",
+          "      if (!vardecl)",
+          "\tcontinue;",
+          "      /* Judge if the vardecl is a global VAR_DECL. */",
+          "      if (TREE_CODE (vardecl) == VAR_DECL && is_global_var (vardecl))",
+          "\tret.add (vardecl);",
+          "    }",
+          "  delete vardecls;",
+          "  return ret;",
+          "}",
+          "",
+          "auto_vec<loop_p>",
+          "get_loop_nest_to_loop (loop_p loop)",
+          "{",
+          "  auto_vec<loop_p> ret;",
+          "  if (!loop)",
+          "    return ret;",
+          "  for (auto lp = loop; lp; lp = loop_outer (lp))",
+          "    ret.safe_insert (0, lp);",
+          "  return ret;",
+          "}",
+          "",
+          "tree",
+          "compute_scev_in_loop_nest (tree t, loop_p loop)",
+          "{",
+          "  if (!t || !loop)",
+          "    return NULL_TREE;",
+          "  if (loop->num == 0)",
+          "    return t;",
+          "  auto s = analyze_scalar_evolution (loop, t);",
+          "  if (chrec_contains_undetermined (s))",
+          "    return NULL_TREE;",
+          "  auto loop_nest = get_loop_nest_to_loop (loop);",
+          "  auto ssa = get_expected_expr (t, SSA_NAME);",
+          "  if (!ssa)",
+          "    return NULL_TREE;",
+          "  auto is = NULL_TREE;",
+          "  for (auto outermost : loop_nest)",
+          "    {",
+          "      is = instantiate_scev (loop_preheader_edge (outermost), loop, s);",
+          "      if (!chrec_contains_undetermined (is) || outermost == loop)",
+          "\tbreak;",
+          "    }",
+          "  return is;",
+          "}",
+          "",
+          "tree",
+          "compute_dataref_addr_scev_with_step (data_reference_p dr, loop_p loop)",
+          "{",
+          "  auto step = DR_STEP (dr);",
+          "  auto ref = DR_REF (dr);",
+          "  gcc_assert (step);",
+          "  auto dr_addr = build_fold_addr_expr (ref);",
+          "  return compute_scev_in_loop_nest (dr_addr, loop);",
+          "}",
+          "",
+          "tree",
+          "get_loop_invariant_from_gassign_rhs (loop_p loop, gimple *g)",
+          "{",
+          "  if (!g || !is_gimple_assign (g))",
+          "    return NULL_TREE;",
+          "  auto rhs1 = gimple_assign_rhs1 (g);",
+          "  auto rhs2 = gimple_assign_rhs2 (g);",
+          "  auto rhs3 = gimple_assign_rhs3 (g);",
+          "  if (rhs3)",
+          "    return NULL_TREE;",
+          "  if (expr_invariant_in_loop_p (loop, rhs1))",
+          "    return rhs1;",
+          "  else if (expr_invariant_in_loop_p (loop, rhs2))",
+          "    return rhs2;",
+          "  return NULL_TREE;",
+          "}",
+          "",
+          "tree",
+          "compute_dataref_addr_scev_without_step (data_reference_p dr, loop_p loop,",
+          "\t\t\t\t\ttree *extra_loop_invariant,",
+          "\t\t\t\t\ttree *extra_coefficients)",
+          "{",
+          "  auto ref = DR_REF (dr);",
+          "  auto step = DR_STEP (dr);",
+          "  gcc_assert (!step);",
+          "  auto dr_addr = build_fold_addr_expr (ref);",
+          "  auto loop_nest = get_outermost_nonroot_loop (loop);",
+          "  if (!loop_nest)",
+          "    return NULL_TREE;",
+          "  if (expr_invariant_in_loop_p (loop_nest, dr_addr))",
+          "    return dr_addr;",
+          "  dr_addr = get_expected_expr (dr_addr, SSA_NAME);",
+          "  if (!dr_addr || TREE_CODE (dr_addr) != SSA_NAME)",
+          "    return NULL_TREE;",
+          "  auto g = SSA_NAME_DEF_STMT (dr_addr);",
+          "  if (!g || !gimple_bb (g) || !is_gimple_assign (g))",
+          "    return dr_addr;",
+          "  auto rhs_code = gimple_assign_rhs_code (g);",
+          "  if (rhs_code == POINTER_PLUS_EXPR || rhs_code == PLUS_EXPR)",
+          "    {",
+          "      *extra_loop_invariant",
+          "\t= get_loop_invariant_from_gassign_rhs (loop_nest, g);",
+          "      if (*extra_loop_invariant)",
+          "\t{",
+          "\t  auto rhs1 = gimple_assign_rhs1 (g);",
+          "\t  auto rhs2 = gimple_assign_rhs2 (g);",
+          "\t  auto expr = *extra_loop_invariant == rhs1 ? rhs2 : rhs1;",
+          "\t  if (TREE_CODE (expr) == SSA_NAME)",
+          "\t    {",
+          "\t      g = SSA_NAME_DEF_STMT (expr);",
+          "\t      if (is_gimple_assign (g)",
+          "\t\t  && gimple_assign_rhs_code (g) == MULT_EXPR)",
+          "\t\t{",
+          "\t\t  *extra_coefficients",
+          "\t\t    = get_loop_invariant_from_gassign_rhs (loop_nest, g);",
+          "\t\t  auto rhs1 = gimple_assign_rhs1 (g);",
+          "\t\t  auto rhs2 = gimple_assign_rhs2 (g);",
+          "\t\t  expr = *extra_coefficients == rhs1 ? rhs2 : rhs1;",
+          "\t\t  return compute_scev_in_loop_nest (expr, loop);",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  return NULL_TREE;",
+          "}",
+          "",
+          "void",
+          "find_all_data_references_in_bb (loop_p loop, basic_block bb,",
+          "\t\t\t\tvec<data_reference_p> *datarefs)",
+          "{",
+          "  for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "    {",
+          "      auto stmt = gsi_stmt (gsi);",
+          "      if (!find_data_references_in_stmt (loop, stmt, datarefs))",
+          "\t{",
+          "\t  auto res = XCNEW (struct data_reference);",
+          "\t  datarefs->safe_push (res);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "void",
+          "find_all_data_references_in_loop (loop_p loop, vec<data_reference_p> *datarefs)",
+          "{",
+          "  if (!loop || !datarefs)",
+          "    return;",
+          "",
+          "  if (!dom_info_available_p (cfun, CDI_DOMINATORS))",
+          "    calculate_dominance_info (CDI_DOMINATORS);",
+          "  auto bbs = get_loop_body_in_dom_order (loop);",
+          "  for (unsigned i = 0; i < loop->num_nodes; i++)",
+          "    {",
+          "      auto bb = bbs[i];",
+          "      find_all_data_references_in_bb (loop, bb, datarefs);",
+          "    }",
+          "  free (bbs);",
+          "}",
+          "",
+          "tree",
+          "get_intcst_from_gassign_with_ssa_and_intcst (gimple *g)",
+          "{",
+          "  if (!g || !is_gimple_assign (g))",
+          "    return NULL_TREE;",
+          "  auto rhs1 = gimple_assign_rhs1 (g);",
+          "  auto rhs2 = gimple_assign_rhs2 (g);",
+          "  auto rhs3 = gimple_assign_rhs3 (g);",
+          "",
+          "  /* This gassign must have one SSA_NAME rhs and a INTEGER_CST rhs */",
+          "  if (rhs3 || !rhs1 || !rhs2",
+          "      || !(",
+          "\t(TREE_CODE (rhs1) == SSA_NAME && TREE_CODE (rhs2) == INTEGER_CST)",
+          "\t|| (TREE_CODE (rhs2) == SSA_NAME && TREE_CODE (rhs1) == INTEGER_CST)))",
+          "    return NULL_TREE;",
+          "  auto intcst = TREE_CODE (rhs1) == INTEGER_CST ? rhs1 : rhs2;",
+          "  return intcst;",
+          "}",
+          "",
+          "/* Replace the old INTEGER_CST with NEW_INTCST in gimple G which have just one",
+          " * SSA_NAME and INTEGER_CST op */",
+          "bool",
+          "replace_gassign_intcst (gimple *g, tree new_intcst)",
+          "{",
+          "  auto intcst = get_intcst_from_gassign_with_ssa_and_intcst (g);",
+          "  if (!intcst || !new_intcst || TREE_CODE (new_intcst) != INTEGER_CST)",
+          "    return false;",
+          "",
+          "  auto rhs1 = gimple_assign_rhs1 (g);",
+          "  if (intcst == rhs1)",
+          "    gimple_assign_set_rhs1 (g, new_intcst);",
+          "  else",
+          "    gimple_assign_set_rhs2 (g, new_intcst);",
+          "  update_stmt (g);",
+          "  return true;",
+          "}",
+          "",
+          "tree",
+          "scale_tree (tree t, int scale_factor, bool scale_up)",
+          "{",
+          "  if (!t || (scale_factor == 0 && !scale_up))",
+          "    return NULL_TREE;",
+          "  auto factor = build_int_cst (TREE_TYPE (t), scale_factor);",
+          "  auto new_t = fold_build2 (scale_up ? MULT_EXPR : TRUNC_DIV_EXPR,",
+          "\t\t\t    TREE_TYPE (t), t, factor);",
+          "  if (TREE_CODE (t) == SSA_NAME)",
+          "    {",
+          "      auto g = SSA_NAME_DEF_STMT (t);",
+          "      auto gsi = gimple_nop_p (g) ? gsi_start_bb (ENTRY_BLOCK_PTR_FOR_FN (cfun))",
+          "\t\t\t\t  : gsi_for_stmt (g);",
+          "      new_t = force_gimple_operand_gsi (&gsi, new_t, true, NULL_TREE, false,",
+          "\t\t\t\t\tGSI_NEW_STMT);",
+          "    }",
+          "  return new_t;",
+          "}",
+          "",
+          "void",
+          "initialize_omp_para_node_caller_edges ()",
+          "{",
+          "  if (!omp_para_node_caller_edges)",
+          "    omp_para_node_caller_edges = new hash_set<cgraph_edge *> ();",
+          "}",
+          "",
+          "void",
+          "finalize_omp_para_node_caller_edges ()",
+          "{",
+          "  if (!omp_para_node_caller_edges)",
+          "    return;",
+          "  for (auto ele : *omp_para_node_caller_edges)",
+          "    delete ele;",
+          "  delete omp_para_node_caller_edges;",
+          "}",
+          "",
+          "bool",
+          "omp_para_node_caller_edges_initialized_p ()",
+          "{",
+          "  return omp_para_node_caller_edges;",
+          "}",
+          "",
+          "/* Use this interface to find all openmp parallel function's caller cgraph_edge",
+          " * because the omp_parallel_node->callers is NULL */",
+          "void",
+          "find_all_omp_para_node_caller_edges (bool ipa_transform_p)",
+          "{",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      if (!n->real_symbol_p ())",
+          "\tcontinue;",
+          "      if (ipa_transform_p)",
+          "\tn->get_body ();",
+          "      else",
+          "\tn->get_untransformed_body ();",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);",
+          "      if (!fun)",
+          "\tcontinue;",
+          "",
+          "      push_cfun (fun);",
+          "      basic_block bb;",
+          "      FOR_EACH_BB_FN (bb, cfun)",
+          "\t{",
+          "\t  for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t    {",
+          "\t      auto g = gsi_stmt (gsi);",
+          "\t      if (!is_omp_parallel_call (g))",
+          "\t\tcontinue;",
+          "\t      auto arg0 = gimple_call_arg (g, 0);",
+          "\t      auto omp_fndecl = get_expected_expr (arg0, FUNCTION_DECL);",
+          "\t      auto omp_cn = cgraph_node::get (omp_fndecl);",
+          "\t      auto ce = new cgraph_edge ();",
+          "\t      ce->caller = n;",
+          "\t      ce->callee = omp_cn;",
+          "\t      ce->call_stmt = dyn_cast<gcall *> (g);",
+          "\t      omp_para_node_caller_edges->add (ce);",
+          "\t    }",
+          "\t}",
+          "      pop_cfun ();",
+          "    }",
+          "}",
+          "",
+          "tree",
+          "get_expected_type (tree type, tree_code tc)",
+          "{",
+          "  for (auto ty = type; ty; ty = TREE_TYPE (ty))",
+          "    {",
+          "      if (TREE_CODE (ty) == tc)",
+          "\treturn ty;",
+          "    }",
+          "  return NULL_TREE;",
+          "}",
+          "",
+          "bool"
+        ]
+      },
+      {
+        "b": [
+          "ipcp_cgraph_node_p (cgraph_node *n)",
+          "{",
+          "  if (!n)",
+          "    return false;",
+          "  auto name = IDENTIFIER_POINTER (DECL_ASSEMBLER_NAME (n->decl));",
+          "  if (!name)",
+          "    return false;",
+          "  auto sep = symbol_table::symbol_suffix_separator ();",
+          "  char pat[32];",
+          "  pat[0] = sep;",
+          "  strcpy (pat + 1, \"constprop\");",
+          "",
+          "  return strstr (name, pat) != NULL;",
+          "}",
+          "",
+          "bool"
+        ]
+      },
+      {
+        "ab": [
+          "isra_cgraph_node_p (cgraph_node *n)",
+          "{",
+          "  if (!n)",
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "  auto name = n->name ();"
+        ],
+        "b": [
+          "  auto name = IDENTIFIER_POINTER (DECL_ASSEMBLER_NAME (n->decl));"
+        ]
+      },
+      {
+        "ab": [
+          "  if (!name)",
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "  auto name_len = strlen (name);",
+          "  if (name_len < 6)"
+        ],
+        "b": [
+          "  auto sep = symbol_table::symbol_suffix_separator ();",
+          "  char pat[32];",
+          "  pat[0] = sep;",
+          "  strcpy (pat + 1, \"isra\");",
+          "",
+          "  return strstr (name, pat) != NULL;",
+          "}",
+          "",
+          "bool",
+          "branch_hoist_cgraph_node_p (cgraph_node *n)",
+          "{",
+          "  if (!n)"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "  return !strncmp (name + name_len - 5, \".isra\", 5);"
+        ],
+        "b": [
+          "  auto name = IDENTIFIER_POINTER (DECL_ASSEMBLER_NAME (n->decl));",
+          "  if (!name)",
+          "    return false;",
+          "  auto sep = symbol_table::symbol_suffix_separator ();",
+          "  char pat[32];",
+          "  pat[0] = sep;",
+          "  strcpy (pat + 1, \"branch_hoist\");",
+          "",
+          "  return strstr (name, pat) != NULL;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "tree",
+          "get_oldest_base_from_chrec (tree chrec)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  chrec = get_chrec (chrec);",
+          "  if (!chrec || TREE_CODE (chrec) != POLYNOMIAL_CHREC)",
+          "    return NULL_TREE;"
+        ],
+        "b": [
+          "  auto real_chrec = get_chrec (chrec);",
+          "  if (!real_chrec || TREE_CODE (real_chrec) != POLYNOMIAL_CHREC)",
+          "    return chrec;"
+        ]
+      },
+      {
+        "ab": [
+          "  auto oldest_base = NULL_TREE;"
+        ]
+      },
+      {
+        "a": [
+          "  for (oldest_base = chrec;"
+        ],
+        "b": [
+          "  for (oldest_base = real_chrec;"
+        ]
+      },
+      {
+        "ab": [
+          "       oldest_base && TREE_CODE (oldest_base) == POLYNOMIAL_CHREC;",
+          "       oldest_base = CHREC_LEFT (oldest_base))",
+          "    ;",
+          "  return oldest_base;",
+          "}",
+          "",
+          "tree",
+          "compute_scev_and_get_oldest_base (tree t)",
+          "{",
+          "  auto def = get_oldest_ssa_with_type_conv (t);",
+          "  if (!def || TREE_CODE (def) != SSA_NAME)",
+          "    return NULL_TREE;",
+          "  auto def_stmt = SSA_NAME_DEF_STMT (def);",
+          "  auto def_bb = gimple_bb (def_stmt);",
+          "  if (!def_bb)",
+          "    return def;",
+          "  auto loop = def_bb->loop_father;",
+          "  auto is = compute_scev_in_loop_nest (def, loop);",
+          "  return get_oldest_base_from_chrec (is);",
+          "}",
+          "",
+          "/* Get the data reference DR's address' oldest base and step,  return oldest",
+          " * base and store step in the DR_STEP, we will compute the base and step in a",
+          " * specific way if the DR_STEP(DR) is NULL. */",
+          "tree",
+          "get_dr_oldest_base (data_reference_p dr, tree *dr_step)",
+          "{",
+          "  auto base_addr = DR_BASE_ADDRESS (dr);",
+          "  auto step = DR_STEP (dr);",
+          "  if (dr_step)",
+          "    *dr_step = step;",
+          "  auto ref = DR_REF (dr);",
+          "  auto stmt = DR_STMT (dr);",
+          "  if (!ref || !stmt)",
+          "    return NULL_TREE;",
+          "  auto bb = gimple_bb (stmt);",
+          "  auto loop = bb->loop_father;",
+          "  auto is = NULL_TREE;"
+        ]
+      },
+      {
+        "a": [
+          "  uint64_t hwi_step = 0;"
+        ],
+        "b": [
+          "  HOST_WIDE_INT hwi_step = 0;"
+        ]
+      },
+      {
+        "ab": [
+          "  auto extra_base = NULL_TREE;",
+          "  auto extra_coefficients = NULL_TREE;",
+          "",
+          "  if (step)",
+          "    {",
+          "      if (dr_step)",
+          "\t*dr_step = step;",
+          "      if (TREE_CODE (step) == INTEGER_CST)",
+          "\t{",
+          "\t  hwi_step = int_cst_value (step);",
+          "\t  if (hwi_step == 0)",
+          "\t    return base_addr;",
+          "\t}",
+          "      is = compute_dataref_addr_scev_with_step (dr, loop);",
+          "    }",
+          "  else",
+          "    {",
+          "      is = compute_dataref_addr_scev_without_step (dr, loop, &extra_base,",
+          "\t\t\t\t\t\t   &extra_coefficients);",
+          "      is = get_chrec (is);",
+          "      if (is && TREE_CODE (is) == POLYNOMIAL_CHREC)",
+          "\t{",
+          "\t  step = CHREC_RIGHT (is);",
+          "\t  if (extra_coefficients",
+          "\t      && TREE_CODE (extra_coefficients) == INTEGER_CST)",
+          "\t    {",
+          "\t      extra_coefficients",
+          "\t\t= chrec_convert (TREE_TYPE (step), extra_coefficients, NULL);",
+          "\t      step = fold_build2 (MULT_EXPR, TREE_TYPE (step), step,",
+          "\t\t\t\t  extra_coefficients);",
+          "\t      if (dr_step)",
+          "\t\t*dr_step = step;",
+          "\t      hwi_step = TREE_INT_CST_LOW (step);",
+          "\t    }",
+          "\t}",
+          "    }",
+          "",
+          "  if (hwi_step == 0)",
+          "    return base_addr;",
+          "  if (!is || is == chrec_dont_know)",
+          "    return NULL_TREE;",
+          "  auto oldest_base = extra_base ? extra_base : get_oldest_base_from_chrec (is);",
+          "  return get_expected_expr (oldest_base, SSA_NAME);",
+          "}",
+          "",
+          "/* Strip the outermost NOP_EXPR of the tree T. For example: T is 'int(_1+_2)',",
+          " * return _1+_2. */",
+          "tree",
+          "tree_strip_wrapper_nop_expr (tree t)",
+          "{",
+          "  if (!t)",
+          "    return NULL_TREE;",
+          "  for (; t && TREE_CODE (t) == NOP_EXPR; t = TREE_OPERAND (t, 0))",
+          "    ;",
+          "  return t;",
+          "}",
+          "",
+          "/* Strip all NOP_EXPR in the tree T. E.g. T is 'int(_1+(long unsigned)_2)',",
+          " * return _1+_2. */",
+          "tree",
+          "tree_strip_all_nop_expr (tree t)",
+          "{",
+          "  auto ret = tree_strip_wrapper_nop_expr (t);",
+          "  if (!ret)",
+          "    return NULL_TREE;",
+          "  auto_vec<tree> sta;",
+          "  sta.safe_push (ret);",
+          "  while (!sta.is_empty ())",
+          "    {",
+          "      auto expr = sta[0];",
+          "      sta.ordered_remove (0);",
+          "      auto strip_expr = tree_strip_wrapper_nop_expr (expr);",
+          "      for (auto i = 0; i < TREE_OPERAND_LENGTH (strip_expr); ++i)",
+          "\t{",
+          "\t  auto op = TREE_OPERAND (strip_expr, i);",
+          "\t  auto strip_op = tree_strip_wrapper_nop_expr (op);",
+          "\t  if (!strip_op)",
+          "\t    continue;",
+          "\t  TREE_OPERAND (strip_expr, i) = strip_op;",
+          "\t  sta.safe_push (strip_op);",
+          "\t}",
+          "    }",
+          "  return ret;",
+          "}",
+          "",
+          "/* Expand tree SSA which TREE_CODE is SSA_NAME to the gassign rhs expression.",
+          " * but we dont support load/strore gassign. */",
+          "static tree",
+          "expand_ssa_to_gassign_rhs_expr (tree ssa)",
+          "{",
+          "  if (!ssa || TREE_CODE (ssa) != SSA_NAME)",
+          "    return ssa;",
+          "  auto g = SSA_NAME_DEF_STMT (ssa);",
+          "  if (gimple_assign_load_p (g) || gimple_store_p (g))",
+          "    return ssa;",
+          "  auto bb = gimple_bb (g);",
+          "  if (!bb || !is_gimple_assign (g))",
+          "    return ssa;",
+          "  auto nops = gimple_num_ops (g);",
+          "  auto rhs_code = gimple_assign_rhs_code (g);",
+          "  auto lhs = gimple_assign_lhs (g);",
+          "  auto rhs1 = gimple_assign_rhs1 (g);",
+          "  auto rhs2 = gimple_assign_rhs2 (g);",
+          "  auto rhs3 = gimple_assign_rhs3 (g);",
+          "  auto ret = NULL_TREE;",
+          "  switch (nops)",
+          "    {",
+          "    case 2:",
+          "      ret = fold_build1 (rhs_code, TREE_TYPE (lhs), rhs1);",
+          "      break;",
+          "    case 3:",
+          "      ret = fold_build2 (rhs_code, TREE_TYPE (lhs), rhs1, rhs2);",
+          "      break;",
+          "    case 4:",
+          "      ret = fold_build3 (rhs_code, TREE_TYPE (lhs), rhs1, rhs2, rhs3);",
+          "      break;",
+          "    default:",
+          "      break;",
+          "    }",
+          "  return ret;",
+          "}",
+          "",
+          "/* Get the target operand TGT_OP's equivalent operand's index in the tree",
+          " * expression EXPR. */",
+          "int",
+          "get_expr_op_idx (tree expr, tree tgt_op)",
+          "{",
+          "  for (auto i = 0; i < TREE_OPERAND_LENGTH (expr); ++i)",
+          "    {",
+          "      auto op = TREE_OPERAND (expr, i);",
+          "      if (operand_equal_p (op, tgt_op))",
+          "\treturn i;",
+          "    }",
+          "  return -1;",
+          "}",
+          "",
+          "/* Expand the innermost loop(not loop0)'s tree whose TREE_CODE is SSA_NAME to",
+          " * the expression recursively until we meet IV or loop invariant or not gassign.",
+          " */",
+          "tree",
+          "expand_ssa_to_expr (tree ssa)",
+          "{",
+          "  if (!ssa || TREE_CODE (ssa) != SSA_NAME)",
+          "    return ssa;",
+          "  auto g = SSA_NAME_DEF_STMT (ssa);",
+          "  if (!g)",
+          "    return ssa;",
+          "  auto bb = gimple_bb (g);",
+          "  if (!bb)",
+          "    return ssa;",
+          "  auto loop = bb->loop_father;",
+          "  if (loop->num == 0)",
+          "    return ssa;",
+          "",
+          "  auto_vec<tree> worklist;",
+          "  worklist.safe_push (ssa);",
+          "  auto ret = NULL_TREE;",
+          "  /* Key is the SSA_NAME operand and value is the tree expression which this",
+          "   * operand belongs to. */",
+          "  hash_map<tree, tree> op2expr;",
+          "  while (!worklist.is_empty ())",
+          "    {",
+          "      auto op = worklist[0];",
+          "      worklist.ordered_remove (0);",
+          "      auto expr = expand_ssa_to_gassign_rhs_expr (op);",
+          "      if (expr == op)",
+          "\tcontinue;",
+          "      if (!ret)",
+          "\tret = expr;",
+          "      if (op2expr.get (op))",
+          "\t{",
+          "\t  auto op_expr = *op2expr.get (op);",
+          "\t  auto idx = get_expr_op_idx (op_expr, op);",
+          "\t  TREE_OPERAND (op_expr, idx) = expr;",
+          "\t}",
+          "      for (auto i = 0; i < TREE_OPERAND_LENGTH (expr); ++i)",
+          "\t{",
+          "\t  auto op = TREE_OPERAND (expr, i);",
+          "\t  op2expr.put (op, expr);",
+          "\t  worklist.safe_push (op);",
+          "\t}",
+          "    }",
+          "  return ret;",
+          "}",
+          "",
+          "tree",
+          "get_loop_phi_base (gimple *g)",
+          "{",
+          "  auto gp = safe_dyn_cast<gphi *> (g);",
+          "  if (!gp)",
+          "    return NULL_TREE;",
+          "  auto bb = gimple_bb (g);",
+          "  auto loop = bb->loop_father;",
+          "  auto header = loop->header;",
+          "  edge e;",
+          "  edge_iterator ei;",
+          "  FOR_EACH_EDGE (e, ei, header->preds)",
+          "    {",
+          "      auto src = e->src;",
+          "      auto src_loop = src->loop_father;",
+          "      if (src_loop != loop)",
+          "\treturn PHI_ARG_DEF_FROM_EDGE (gp, e);",
+          "    }",
+          "  return NULL_TREE;",
+          "}",
+          "",
+          "static tree",
+          "replace_expr_phi_res_to_base_walk_callbak (tree *tp, int *walk_subtrees,",
+          "\t\t\t\t\t   void *data)",
+          "{",
+          "  *walk_subtrees = 1;",
+          "  auto loop = (loop_p) data;",
+          "  auto t = *tp;",
+          "  if (!t || TREE_CODE (t) != SSA_NAME)",
+          "    return NULL_TREE;",
+          "  auto gp = safe_dyn_cast<gphi *> (SSA_NAME_DEF_STMT (t));",
+          "  if (!gp)",
+          "    return NULL_TREE;",
+          "  auto bb = gimple_bb (gp);",
+          "  if (bb->loop_father != loop)",
+          "    return NULL_TREE;",
+          "  auto base = get_loop_phi_base (gp);",
+          "  *tp = base;",
+          "  return NULL_TREE;",
+          "}",
+          "/* Get the base value of a expression which relates with IV. */",
+          "",
+          "tree",
+          "replace_expr_phi_res_to_base (tree expr, loop_p loop)",
+          "{",
+          "  walk_tree (&expr, replace_expr_phi_res_to_base_walk_callbak, (void *) loop,",
+          "\t     NULL);",
+          "  return expr;",
+          "}",
+          "",
+          "/* Get a SSA_NAME's base value in a loop which is nonroot and have a single IV.",
+          " */",
+          "",
+          "tree",
+          "get_ssa_base (tree ssa)",
+          "{",
+          "  if (!ssa || TREE_CODE (ssa) != SSA_NAME)",
+          "    return NULL_TREE;",
+          "  auto g = SSA_NAME_DEF_STMT (ssa);",
+          "  auto bb = gimple_bb (g);",
+          "  if (!bb)",
+          "    return ssa;",
+          "  auto loop = bb->loop_father;",
+          "  if (loop->num == 0)",
+          "    return ssa;",
+          "  auto ssa_pe = generate_poev (ssa);",
+          "  return replace_expr_phi_res_to_base (ssa_pe, loop);",
+          "}",
+          "",
+          "tree",
+          "add_a_consecutive_iv_starting_from_zero (loop_p loop)",
+          "{",
+          "  auto header = loop->header;",
+          "  auto helper_iv_stmt",
+          "    = create_phi_node (make_ssa_name (size_type_node), header);",
+          "  auto helper_iv = gimple_get_lhs (helper_iv_stmt);",
+          "  auto helper_iv_type = TREE_TYPE (helper_iv);",
+          "  auto helper_iv_step = build_int_cst (helper_iv_type, 1);",
+          "  auto helper_iv_update",
+          "    = fold_build2 (PLUS_EXPR, helper_iv_type, helper_iv, helper_iv_step);",
+          "  auto latch = loop->latch;",
+          "  auto gsi = gsi_last_bb (latch);",
+          "  helper_iv_update = force_gimple_operand_gsi (&gsi, helper_iv_update, true,",
+          "\t\t\t\t\t       NULL, false, GSI_LAST_NEW_STMT);",
+          "  auto latch_edge = loop_latch_edge (loop);",
+          "  auto entry_edge = loop_preheader_edge (loop);",
+          "  auto helper_iv_base = build_int_cst (helper_iv_type, 0);",
+          "  add_phi_arg (helper_iv_stmt, helper_iv_base, entry_edge, UNKNOWN_LOCATION);",
+          "  add_phi_arg (helper_iv_stmt, helper_iv_update, latch_edge, UNKNOWN_LOCATION);",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file, \"add a helper consecutive IV start from zero: \");",
+          "      print_gimple_stmt (dump_file, helper_iv_stmt, dump_flags);",
+          "    }",
+          "",
+          "  return helper_iv;",
+          "}",
+          "",
+          "/* Remap the old data-ref's address to a new address. ADDR is the old address of",
+          " * data-ref, ARR_BASE is the data-ref's related array's base address,",
+          " * INT_NUM_LOGIC_FIELDS is the integer number of logic fields in a logic structs",
+          " * when we use AOSOA to reorder this array, and INT_NUM_LOGIC_STRUCTS is integer",
+          " * number of logic structs. Return the new remapped address. */",
+          "tree"
+        ]
+      },
+      {
+        "a": [
+          "remap_addr (tree addr, tree arr_base, int int_num_logic_fields,",
+          "\t    int int_num_logic_structs)"
+        ],
+        "b": [
+          "remap_addr (tree addr, tree arr_base, tree arr_ele_type,",
+          "\t    int int_num_logic_fields, int int_num_logic_structs)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  /* We do the transform like this in following codes:",
+          "     &a[i] -> &a[i%num_logic_fields*num_logic_structs+i/num_logic_fields].",
+          "     In details:",
+          "       1. Arr_base=arr_ptr-arr_base_off;"
+        ]
+      },
+      {
+        "a": [
+          "       2. Index=(dataref_addr-arr_base)/addr_ele_type_size;"
+        ],
+        "b": [
+          "       2. Index=(dataref_addr-arr_base)/arr_ele_type_size;"
+        ]
+      },
+      {
+        "ab": [
+          "       3. Field_no=index%num_logic_fields;",
+          "       4. Struct_no=index/num_logic_fields;",
+          "       5. New_index=field_no*num_logic_structs+struct_no;",
+          "       6. New_ref_addr=arr_base+new_index*array_ele_type_size;",
+          "    */",
+          "  auto off = fold_build2 (POINTER_DIFF_EXPR, ptrdiff_type_node, addr, arr_base);"
+        ]
+      },
+      {
+        "a": [
+          "  /* CAUTION: we should use the type of array base address to get",
+          "   * the innermost element type instead of use the type of data",
+          "   * reference addr, otherwise it may fault. */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto type = TREE_TYPE (arr_base);",
+          "  type = get_innermost_type (type);"
+        ]
+      },
+      {
+        "a": [
+          "  auto addr_ele_type_size = TYPE_SIZE_UNIT (type);"
+        ],
+        "b": [
+          "  auto arr_ele_type_size = TYPE_SIZE_UNIT (arr_ele_type);"
+        ]
+      },
+      {
+        "ab": [
+          "  auto index = fold_build2 (EXACT_DIV_EXPR, TREE_TYPE (off), off,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t    fold_convert (TREE_TYPE (off), addr_ele_type_size));"
+        ],
+        "b": [
+          "\t\t\t    fold_convert (TREE_TYPE (off), arr_ele_type_size));"
+        ]
+      },
+      {
+        "ab": [
+          "  type = TREE_TYPE (index);",
+          "  auto num_logic_fields = build_int_cst (type, int_num_logic_fields);",
+          "  auto field_no = fold_build2 (TRUNC_MOD_EXPR, type, index, num_logic_fields);",
+          "  auto struct_no = fold_build2 (TRUNC_DIV_EXPR, type, index, num_logic_fields);",
+          "  auto num_logic_structs",
+          "    = build_int_cst (TREE_TYPE (field_no), int_num_logic_structs);",
+          "  auto new_index = fold_build2 (MULT_EXPR, TREE_TYPE (field_no), field_no,",
+          "\t\t\t\tnum_logic_structs);",
+          "  new_index",
+          "    = fold_build2 (PLUS_EXPR, TREE_TYPE (new_index), new_index, struct_no);",
+          "  auto new_addr_off",
+          "    = fold_build2 (MULT_EXPR, TREE_TYPE (new_index), new_index,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t   fold_convert (TREE_TYPE (new_index), addr_ele_type_size));"
+        ],
+        "b": [
+          "\t\t   fold_convert (TREE_TYPE (new_index), arr_ele_type_size));"
+        ]
+      },
+      {
+        "ab": [
+          "  auto new_addr",
+          "    = fold_build2 (POINTER_PLUS_EXPR, TREE_TYPE (arr_base), arr_base,",
+          "\t\t   fold_convert (size_type_node, new_addr_off));",
+          "  return new_addr;",
+          "}",
+          "",
+          "/* Get the data-ref DR's innermost loop, return it if we can find, return NULL",
+          " * otherwise. */",
+          "",
+          "loop_p",
+          "get_dr_loop (data_reference_p dr)",
+          "{",
+          "  gcc_assert (dr);",
+          "  auto stmt = DR_STMT (dr);",
+          "  if (!stmt)",
+          "    return NULL;",
+          "  auto bb = gimple_bb (stmt);",
+          "  if (!bb)",
+          "    return NULL;",
+          "  return bb->loop_father;",
+          "}",
+          "",
+          "/* Judge whether this data-ref DR's stmt is in a innermost loop. */",
+          "",
+          "bool",
+          "innermost_loop_dr_p (data_reference_p dr)",
+          "{",
+          "  auto loop = get_dr_loop (dr);",
+          "  if (!loop)",
+          "    return false;",
+          "  return (!loop->inner && loop->num != 0);",
+          "}",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "/*  If we cannot find the data-ref DR's exact related arrays, so we exculude its",
+          " */",
+          "hash_set<tree>",
+          "find_dr_possible_arrs (data_reference_p dr)",
+          "{",
+          "  hash_set<tree> unremappable_arrs;",
+          "  auto ref = DR_REF (dr);",
+          "  auto addr = build_fold_addr_expr (ref);",
+          "  STRIP_NOPS (addr);",
+          "  auto pe = generate_poev (addr);",
+          "  auto_vec<tree> sta;",
+          "  sta.safe_push (pe);",
+          "  while (!sta.is_empty ())",
+          "    {",
+          "      auto expr = sta.pop ();",
+          "      if (!expr)",
+          "\tcontinue;",
+          "      if (TREE_CODE (expr) == VAR_DECL && is_global_var (expr))",
+          "\tunremappable_arrs.add (expr);",
+          "      auto i = TREE_OPERAND_LENGTH (expr);",
+          "      for (i = 0; i < TREE_OPERAND_LENGTH (expr); ++i)",
+          "\t{",
+          "\t  auto op = TREE_OPERAND (expr, i);",
+          "\t  sta.safe_push (op);",
+          "\t}",
+          "    }",
+          "  return unremappable_arrs;",
+          "}",
+          "",
+          "/* Get the greatest common divisor. */",
+          "",
+          "HOST_WIDE_INT",
+          "get_gcd (HOST_WIDE_INT a, HOST_WIDE_INT b)",
+          "{",
+          "  while (b != 0)",
+          "    {",
+          "      HOST_WIDE_INT temp = b;",
+          "      b = a % b;",
+          "      a = temp;",
+          "    }",
+          "  return a;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "/* Get the lowest common multiple. */",
+          "",
+          "HOST_WIDE_INT",
+          "get_lcm (HOST_WIDE_INT a, HOST_WIDE_INT b)",
+          "{",
+          "  if (a == 0 || b == 0)",
+          "    return 0;",
+          "  return (a / gcd (a, b)) * b;",
+          "}",
+          "",
+          "/* Judge whether data-ref DR and DR1 have same ref. */",
+          "bool",
+          "drs_both_have_same_ref_p (data_reference_p dr, data_reference_p dr1)",
+          "{",
+          "  auto ref = DR_REF (dr);",
+          "  auto ref1 = DR_REF (dr1);",
+          "  if (operand_equal_p (ref, ref1, 0))",
+          "    return true;",
+          "  auto addr = build_fold_addr_expr (ref);",
+          "  auto addr1 = build_fold_addr_expr (ref1);",
+          "  auto addr_pe = generate_poev (addr);",
+          "  auto addr_pe1 = generate_poev (addr1);",
+          "  STRIP_NOPS (addr_pe);",
+          "  STRIP_NOPS (addr_pe1);",
+          "  if (operand_equal_p (addr_pe, addr_pe1, 0))",
+          "    return true;",
+          "  return false;",
+          "}",
+          "",
+          "/* Update the load/store STMT's ref to NEW_REF, if STMT is load&store, dont",
+          " * update it. */",
+          "",
+          "void",
+          "update_stmt_ref (gimple *stmt, tree new_ref)",
+          "{",
+          "  if (gimple_assign_load_p (stmt) && gimple_store_p (stmt))",
+          "    return;",
+          "  if (gimple_assign_load_p (stmt))",
+          "    gimple_assign_set_rhs1 (stmt, new_ref);",
+          "  else if (gimple_store_p (stmt))",
+          "    gimple_assign_set_lhs (stmt, new_ref);",
+          "  update_stmt (stmt);",
+          "}",
+          "",
+          "/* Print the gimple stmt but no new line. */",
+          "",
+          "void",
+          "print_gimple_stmt_no_newline (FILE *file, gimple *g, dump_flags_t flags)",
+          "{",
+          "  pretty_printer buffer;",
+          "  pp_needs_newline (&buffer) = false;",
+          "  buffer.buffer->stream = file;",
+          "  pp_gimple_stmt_1 (&buffer, g, 0, flags);",
+          "  pp_flush (&buffer);",
+          "}",
+          "",
+          "/* Judge if the loop exit is normal. E,g, for (i=0; i>N; ++i) is abnormal. */",
+          "bool"
+        ]
+      },
+      {
+        "a": [
+          "loop_exit_normal_p (loop_p loop)"
+        ],
+        "b": [
+          "canonicalize_and_determine_loop_exit_normal_p (loop_p loop)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  auto iv = get_single_iv (loop);",
+          "  auto iv_step = get_iv_step (iv);",
+          "  auto exit_edge = single_exit (loop);"
+        ]
+      },
+      {
+        "a": [
+          "  if (!exit_edge)"
+        ],
+        "b": [
+          "  if (!canonicalize_loop_single_exit_gcond (loop))"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;",
+          "  auto exiting_bb = exit_edge->src;",
+          "  auto cond_stmt = last_stmt (exiting_bb);",
+          "  auto iv_update = get_iv_update (iv);",
+          "  auto cond_lhs = gimple_cond_lhs (cond_stmt);",
+          "  auto cond_rhs = gimple_cond_rhs (cond_stmt);"
+        ]
+      },
+      {
+        "a": [
+          "  auto cond_code = gimple_cond_code (cond_stmt);",
+          "",
+          "  /* We must ensure the exit gcond contains IV or IV update. */",
+          "  if (iv != cond_lhs && iv != cond_rhs && iv_update != cond_lhs",
+          "      && iv_update != cond_rhs)",
+          "    return false;"
+        ]
+      },
+      {
+        "ab": [
+          "  auto iv_ub = get_iv_ub_from_stmt (iv, cond_stmt);",
+          "  auto iv_base = get_iv_base (iv);",
+          "  if (!iv || !iv_step || !iv_ub || !iv_base",
+          "      || TREE_CODE (iv_step) != INTEGER_CST)",
+          "    return false;",
+          "  auto hwi_iv_step = int_cst_value (iv_step);",
+          "  if (hwi_iv_step == 0)",
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "  if (cond_rhs == iv || cond_rhs == iv_update)",
+          "    swap_cond_stmt (cond_stmt);",
+          "  auto exit_normal_p = true;",
+          "  if (hwi_iv_step < 0)",
+          "    exit_normal_p = !exit_normal_p;",
+          "  auto exit_false_p = exit_edge->flags & EDGE_FALSE_VALUE;",
+          "  if (!exit_false_p)",
+          "    exit_normal_p = !exit_normal_p;",
+          "  if (cond_code == GT_EXPR || cond_code == GE_EXPR || cond_code == NE_EXPR)",
+          "    exit_normal_p = !exit_normal_p;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  return exit_normal_p;"
+        ],
+        "b": [
+          "  auto cond_code = gimple_cond_code (cond_stmt);",
+          "  if (cond_code == EQ_EXPR)",
+          "    return false;",
+          "  if ((hwi_iv_step > 0 && (cond_code == GT_EXPR || cond_code == GE_EXPR))",
+          "      || (hwi_iv_step < 0 && (cond_code == LT_EXPR || cond_code == LE_EXPR)))",
+          "    return false;",
+          "  return true;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Get the loop's number of iterations and return it, return NULL if we cannot",
+          " * compute it. */",
+          "",
+          "tree",
+          "get_number_of_latch_executions (loop_p loop)",
+          "{",
+          "  auto ret = number_of_latch_executions (loop);",
+          "  if (ret != chrec_dont_know)",
+          "    return ret;",
+          "",
+          "  /* Compute it mannually. */",
+          "  auto exit_edge = single_exit (loop);",
+          "  if (!exit_edge)",
+          "    return NULL_TREE;",
+          "  auto iv = get_single_iv (loop);",
+          "  auto iv_step = get_iv_step (iv);",
+          "  auto exiting_bb = exit_edge->src;",
+          "  auto cond_stmt = last_stmt (exiting_bb);",
+          "  auto iv_update = get_iv_update (iv);",
+          "  auto cond_lhs = gimple_cond_lhs (cond_stmt);",
+          "  auto cond_rhs = gimple_cond_rhs (cond_stmt);"
+        ]
+      },
+      {
+        "a": [
+          "  auto cond_code = gimple_cond_code (cond_stmt);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  if (!loop_exit_normal_p (loop))"
+        ],
+        "b": [
+          "  if (!canonicalize_and_determine_loop_exit_normal_p (loop))"
+        ]
+      },
+      {
+        "ab": [
+          "    return NULL_TREE;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* We must ensure the exit gcond contains IV or IV update. */"
+        ],
+        "b": [
+          "  /* We must ensure the exit gcond contains IV or IV update and these type",
+          "   * conversion, and after canonicalize_and_determine_loop_exit_normal_p the exit",
+          "   * gcond was canonicalized, the SSA_NAME with IV or IV update is always in the",
+          "   * left and exit edge flag always have EDGE_FALSE_VALUE. */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto iv_ub = get_iv_ub_from_stmt (iv, cond_stmt);",
+          "  auto iv_base = get_iv_base (iv);",
+          "  auto hwi_iv_step = int_cst_value (iv_step);",
+          "  auto large = hwi_iv_step > 0 ? iv_ub : iv_base;",
+          "  auto small = hwi_iv_step > 0 ? iv_base : iv_ub;",
+          "  auto type = TREE_TYPE (large);",
+          "  small = fold_convert (type, small);",
+          "  auto diff = fold_build2 (MINUS_EXPR, type, large, small);",
+          "  type = TREE_TYPE (diff);",
+          "  iv_step = build_int_cst (type, abs (hwi_iv_step));",
+          "  auto one = build_int_cst (type, 1);"
+        ]
+      },
+      {
+        "a": [
+          "  if ((hwi_iv_step > 0 && (cond_code == LE_EXPR || cond_code == GT_EXPR))",
+          "      || (hwi_iv_step < 0 && (cond_code == GE_EXPR || cond_code == LT_EXPR)))",
+          "    diff = fold_build2 (PLUS_EXPR, type, diff, one);",
+          "  ret = fold_build2 (TRUNC_DIV_EXPR, type, diff, iv_step);",
+          "  if (iv_update == cond_lhs || iv_update == cond_rhs)",
+          "    ret = fold_build2 (MINUS_EXPR, type, ret, one);"
+        ],
+        "b": [
+          "  auto cond_code = gimple_cond_code (cond_stmt);",
+          "  // if ((hwi_iv_step > 0 && cond_code == LT_EXPR)",
+          "  //     || (hwi_iv_step < 0 && cond_code == GT_EXPR))",
+          "  //   //diff = fold_build2 (MINUS_EXPR, type, diff, one);",
+          "  if ((hwi_iv_step > 0 && cond_code == LT_EXPR)",
+          "      || (hwi_iv_step < 0 && cond_code == GT_EXPR))",
+          "    diff = fold_build2 (MINUS_EXPR, type, diff, one);",
+          "  auto abs_iv_step = build_int_cst (type, abs (hwi_iv_step));",
+          "  ret = fold_build2 (TRUNC_DIV_EXPR, type, diff, abs_iv_step);",
+          "  auto oldest_cond_lhs = get_oldest_ssa_with_type_conv (cond_lhs);",
+          "  auto oldest_cond_rhs = get_oldest_ssa_with_type_conv (cond_rhs);",
+          "  if (iv == oldest_cond_lhs)",
+          "    ret = fold_build2 (PLUS_EXPR, type, ret, one);"
+        ]
+      },
+      {
+        "ab": [
+          "  ret = fold_convert (TREE_TYPE (iv_ub), ret);",
+          "  return ret;",
+          "}"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "bool",
+          "cgraph_has_branch_hoist_node_p ()",
+          "{",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION (n)",
+          "    {",
+          "      if (branch_hoist_cgraph_node_p (n))",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/aremap-utils.cc b/hcc1/aremap-utils.cc",
+      "index bd1c4e4..4b33890 100644",
+      "--- a/hcc1/aremap-utils.cc",
+      "+++ b/hcc1/aremap-utils.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 1296,
+      "name": "hcc1/aremap-utils.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=53bd5f6df6011f07867c67c8383a0c1c0935aec4;f=hcc1%2Faremap-utils.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/53bd5f6df6011f07867c67c8383a0c1c0935aec4/hcc1/aremap-utils.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 1397,
+      "name": "hcc1/aremap-utils.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F99%2F64799%2F25;f=hcc1%2Faremap-utils.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/99/64799/25/hcc1/aremap-utils.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "94a0860c08cbcbdab7b2eb177d40e222ba2c3674bea8c44179c6238bb6905b0b",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2f144e2a_2c0ff8dc",
+        "b7c6546e_c8c7a645",
+        "0f50834b_3530bc3d"
+      ],
+      "comments": [
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "2f144e2a_2c0ff8dc",
+          "line": 343,
+          "message": "有可能是函数调用\n```\nVAR_lhs = call (oldest_base, ...)\n```\n虽然除此以外，满足条件应该都是gassign, 不过最好是直接检查语句是gimple_assign_single_p",
+          "message_digest": "80f62d95f26b3bcc368aaa6dacc1f199d90cd8eefb12d08348921dc59ca49c2d",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 08:54:51.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "b7c6546e_c8c7a645",
+          "in_reply_to": "2f144e2a_2c0ff8dc",
+          "line": 343,
+          "message": "已添加gimple_assign_single_p的限制",
+          "message_digest": "2841e4525aafce118f970195b9c1e4d6a9c42806402c30d5372de0b8e0ac3efe",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 10:41:31.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "0f50834b_3530bc3d",
+          "in_reply_to": "b7c6546e_c8c7a645",
+          "line": 343,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 25,
+          "unresolved": false,
+          "updated": "2026-04-23 13:04:47.000000000"
+        }
+      ],
+      "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+      "file": "hcc1/aremap-utils.cc",
+      "last_patch_set": 25,
+      "last_updated": "2026-04-23 13:04:47.000000000",
+      "line": 343,
+      "message_digests": {
+        "0f50834b_3530bc3d": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "2f144e2a_2c0ff8dc": "80f62d95f26b3bcc368aaa6dacc1f199d90cd8eefb12d08348921dc59ca49c2d",
+        "b7c6546e_c8c7a645": "2841e4525aafce118f970195b9c1e4d6a9c42806402c30d5372de0b8e0ac3efe"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 25,
+      "resolved": true,
+      "root_id": "2f144e2a_2c0ff8dc",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-23 08:54:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2f342743_ebf0661a",
+        "5791cdf2_92b0efc9",
+        "c775ec89_7112b672"
+      ],
+      "comments": [
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "2f342743_ebf0661a",
+          "line": 1198,
+          "message": "exculude -> exclude\n\nthis ...?",
+          "message_digest": "7785b0d80f053e447b9a693b11cec71804c8b8ee2f057b843100fdba5d34bdcc",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 08:54:51.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "5791cdf2_92b0efc9",
+          "in_reply_to": "2f342743_ebf0661a",
+          "line": 1198,
+          "message": "注释少写了，已完善",
+          "message_digest": "41bebbe9ceea067b1cbcece5d932ffadbf0012f522db8aba340b438ca814b15c",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 10:41:31.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "c775ec89_7112b672",
+          "in_reply_to": "5791cdf2_92b0efc9",
+          "line": 1198,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 25,
+          "unresolved": false,
+          "updated": "2026-04-23 13:04:47.000000000"
+        }
+      ],
+      "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+      "file": "hcc1/aremap-utils.cc",
+      "last_patch_set": 25,
+      "last_updated": "2026-04-23 13:04:47.000000000",
+      "line": 1198,
+      "message_digests": {
+        "2f342743_ebf0661a": "7785b0d80f053e447b9a693b11cec71804c8b8ee2f057b843100fdba5d34bdcc",
+        "5791cdf2_92b0efc9": "41bebbe9ceea067b1cbcece5d932ffadbf0012f522db8aba340b438ca814b15c",
+        "c775ec89_7112b672": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 25,
+      "resolved": true,
+      "root_id": "2f342743_ebf0661a",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-23 08:54:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "47cd3b1d_3f8c5d91",
+        "61563c6a_e0e69e0b",
+        "19a377e2_505aaa74"
+      ],
+      "comments": [
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "47cd3b1d_3f8c5d91",
+          "line": 325,
+          "message": "对于非PARM_DECL, SSA_NAME_VAR(ssa)和ssa不一定有语义上的关联性",
+          "message_digest": "dfc7eb976b89c2b2ca5026d5175e49b0a741c90303101f56bb047819b76faf60",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 08:54:51.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "61563c6a_e0e69e0b",
+          "in_reply_to": "47cd3b1d_3f8c5d91",
+          "line": 325,
+          "message": "添加限制只在PARM_DECL进行返回",
+          "message_digest": "dfb5cb97344cf31f1e713cac614bcc8f5192102f3fafec17368d120d45a3d402",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 10:41:31.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "19a377e2_505aaa74",
+          "in_reply_to": "61563c6a_e0e69e0b",
+          "line": 325,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 25,
+          "unresolved": false,
+          "updated": "2026-04-23 13:04:47.000000000"
+        }
+      ],
+      "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+      "file": "hcc1/aremap-utils.cc",
+      "last_patch_set": 25,
+      "last_updated": "2026-04-23 13:04:47.000000000",
+      "line": 325,
+      "message_digests": {
+        "19a377e2_505aaa74": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "47cd3b1d_3f8c5d91": "dfc7eb976b89c2b2ca5026d5175e49b0a741c90303101f56bb047819b76faf60",
+        "61563c6a_e0e69e0b": "dfb5cb97344cf31f1e713cac614bcc8f5192102f3fafec17368d120d45a3d402"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 25,
+      "resolved": true,
+      "root_id": "47cd3b1d_3f8c5d91",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-23 08:54:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "4954e9e9_5f24ead2",
+        "b7e86052_cf8f7c67",
+        "12c3d59e_dfa5206e"
+      ],
+      "comments": [
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "4954e9e9_5f24ead2",
+          "line": 1218,
+          "message": "unsigned i = 0",
+          "message_digest": "04af45b02f98163271affdb418d5040eb130c434f47403efa6b70c65686d35b5",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 08:54:51.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "b7e86052_cf8f7c67",
+          "in_reply_to": "4954e9e9_5f24ead2",
+          "line": 1218,
+          "message": "已修改，并修改了其他auto i=0的地方",
+          "message_digest": "c3b08516ca39caf5c55cfb7e82da209cd50007331222b264bdaaec4654ccd909",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 10:41:31.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "12c3d59e_dfa5206e",
+          "in_reply_to": "b7e86052_cf8f7c67",
+          "line": 1218,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 25,
+          "unresolved": false,
+          "updated": "2026-04-23 13:04:47.000000000"
+        }
+      ],
+      "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+      "file": "hcc1/aremap-utils.cc",
+      "last_patch_set": 25,
+      "last_updated": "2026-04-23 13:04:47.000000000",
+      "line": 1218,
+      "message_digests": {
+        "12c3d59e_dfa5206e": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "4954e9e9_5f24ead2": "04af45b02f98163271affdb418d5040eb130c434f47403efa6b70c65686d35b5",
+        "b7e86052_cf8f7c67": "c3b08516ca39caf5c55cfb7e82da209cd50007331222b264bdaaec4654ccd909"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 25,
+      "resolved": true,
+      "root_id": "4954e9e9_5f24ead2",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-23 08:54:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "506dc396_35cc29f9",
+        "96a0a9fc_af23343b",
+        "c73ae620_8d59935f"
+      ],
+      "comments": [
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "506dc396_35cc29f9",
+          "line": 332,
+          "message": "lhs就是oldest_base，而且lhs也没有实际被用",
+          "message_digest": "5bda210c7afcddb05f8445bbd7cb45689c42c9e76aff824abd1da872698cf505",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 08:54:51.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "96a0a9fc_af23343b",
+          "in_reply_to": "506dc396_35cc29f9",
+          "line": 332,
+          "message": "已删除332行",
+          "message_digest": "9fb17ea5595e4d2b4524c545f7fd28f2260a50ea01e016c9be6006a93c39ebfb",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 10:41:31.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "c73ae620_8d59935f",
+          "in_reply_to": "96a0a9fc_af23343b",
+          "line": 332,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 25,
+          "unresolved": false,
+          "updated": "2026-04-23 13:04:47.000000000"
+        }
+      ],
+      "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+      "file": "hcc1/aremap-utils.cc",
+      "last_patch_set": 25,
+      "last_updated": "2026-04-23 13:04:47.000000000",
+      "line": 332,
+      "message_digests": {
+        "506dc396_35cc29f9": "5bda210c7afcddb05f8445bbd7cb45689c42c9e76aff824abd1da872698cf505",
+        "96a0a9fc_af23343b": "9fb17ea5595e4d2b4524c545f7fd28f2260a50ea01e016c9be6006a93c39ebfb",
+        "c73ae620_8d59935f": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 25,
+      "resolved": true,
+      "root_id": "506dc396_35cc29f9",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-23 08:54:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5c5fcd0d_1832f1ff",
+        "38c9fa1d_f0ae35f4",
+        "06ddccc2_7e2aca72"
+      ],
+      "comments": [
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "5c5fcd0d_1832f1ff",
+          "line": 1370,
+          "message": "不需要的代码可以删除",
+          "message_digest": "7cc21b6740f8b4f920ea00ad33fc4c6cbfbd81712c61544b0899955e102f49a8",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 08:54:51.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "38c9fa1d_f0ae35f4",
+          "in_reply_to": "5c5fcd0d_1832f1ff",
+          "line": 1370,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 10:41:31.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "06ddccc2_7e2aca72",
+          "in_reply_to": "38c9fa1d_f0ae35f4",
+          "line": 1370,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 25,
+          "unresolved": false,
+          "updated": "2026-04-23 13:04:47.000000000"
+        }
+      ],
+      "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+      "file": "hcc1/aremap-utils.cc",
+      "last_patch_set": 25,
+      "last_updated": "2026-04-23 13:04:47.000000000",
+      "line": 1370,
+      "message_digests": {
+        "06ddccc2_7e2aca72": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "38c9fa1d_f0ae35f4": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+        "5c5fcd0d_1832f1ff": "7cc21b6740f8b4f920ea00ad33fc4c6cbfbd81712c61544b0899955e102f49a8"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 25,
+      "resolved": true,
+      "root_id": "5c5fcd0d_1832f1ff",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-23 08:54:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a9490621_d34162d1",
+        "a4a720c5_a34a4e7e",
+        "814067df_0bc2a642"
+      ],
+      "comments": [
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "a9490621_d34162d1",
+          "line": 1201,
+          "message": "不建议直接返回hash_set，通过参数传递。\n\n我记得这段代码，上此的patch就有，建议使用walk_tree来实现的？",
+          "message_digest": "f791aac2cd2ad8381fe9456e09087f596968a63d9b4ddd40997fb91cbf089d8e",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 08:54:51.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "a4a720c5_a34a4e7e",
+          "in_reply_to": "a9490621_d34162d1",
+          "line": 1201,
+          "message": "估计是之前多个PR之间的rebase没处理好，已删除",
+          "message_digest": "36f5abf46e7a9f7aa365967586e306fd9d6ed62a91ab1c99551f3a0e8229a38c",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 10:41:31.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "814067df_0bc2a642",
+          "in_reply_to": "a4a720c5_a34a4e7e",
+          "line": 1201,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 25,
+          "unresolved": false,
+          "updated": "2026-04-24 06:36:38.000000000"
+        }
+      ],
+      "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+      "file": "hcc1/aremap-utils.cc",
+      "last_patch_set": 25,
+      "last_updated": "2026-04-24 06:36:38.000000000",
+      "line": 1201,
+      "message_digests": {
+        "814067df_0bc2a642": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a4a720c5_a34a4e7e": "36f5abf46e7a9f7aa365967586e306fd9d6ed62a91ab1c99551f3a0e8229a38c",
+        "a9490621_d34162d1": "f791aac2cd2ad8381fe9456e09087f596968a63d9b4ddd40997fb91cbf089d8e"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 25,
+      "resolved": true,
+      "root_id": "a9490621_d34162d1",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-23 08:54:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "d39b1e80_a6acc97a",
+        "8f134bf1_89c6714c",
+        "60701a50_c70d9c08"
+      ],
+      "comments": [
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "d39b1e80_a6acc97a",
+          "line": 1230,
+          "message": "hwint.h实现了gcd\n\n用了以前的代码？",
+          "message_digest": "fe4f7f87153ef379ee71c0f786112f4b8134ae1d295b6e541d4a3b03a877b256",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 08:54:51.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "8f134bf1_89c6714c",
+          "in_reply_to": "d39b1e80_a6acc97a",
+          "line": 1230,
+          "message": "这里确实有点奇怪，我觉得可能是之前多个PR在一起开发时之间的rebase关系没处理好导致的，已删除",
+          "message_digest": "3a9eff9709c91acf1a01566f854a93c503ed17811328ab2d61b999df336c5907",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-23 10:41:31.000000000"
+        },
+        {
+          "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+          "file": "hcc1/aremap-utils.cc",
+          "id": "60701a50_c70d9c08",
+          "in_reply_to": "8f134bf1_89c6714c",
+          "line": 1230,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 25,
+          "unresolved": false,
+          "updated": "2026-04-23 13:04:47.000000000"
+        }
+      ],
+      "commit_id": "82c09d80b0b305c8913a6c7ddf27ac188547c663",
+      "file": "hcc1/aremap-utils.cc",
+      "last_patch_set": 25,
+      "last_updated": "2026-04-23 13:04:47.000000000",
+      "line": 1230,
+      "message_digests": {
+        "60701a50_c70d9c08": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "8f134bf1_89c6714c": "3a9eff9709c91acf1a01566f854a93c503ed17811328ab2d61b999df336c5907",
+        "d39b1e80_a6acc97a": "fe4f7f87153ef379ee71c0f786112f4b8134ae1d295b6e541d4a3b03a877b256"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 25,
+      "resolved": true,
+      "root_id": "d39b1e80_a6acc97a",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-23 08:54:51.000000000"
+    }
+  ]
+}

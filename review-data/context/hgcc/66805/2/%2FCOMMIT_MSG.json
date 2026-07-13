@@ -1,0 +1,117 @@
+{
+  "artifact_key": "hgcc:66805:2:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "5c00a5b9db68fa85b8dc050d8f937958058edecf",
+    "comparison_base": null,
+    "parent_commits": [
+      "3eec1b34a04ace1d0a1e62823f274c3bd920f5c2"
+    ],
+    "patch_set_description": null,
+    "subject": "[backport][chengdu] Split c86-4g divider scheduling resources"
+  },
+  "change_number": 66805,
+  "diff_context": 50,
+  "endpoint": "/changes/66805/revisions/2/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     3eec1b34 ([feat][chengdu] Add c86-4g-m7 processor support)",
+          "Author:     liulxx <liulxx@hygon.cn>",
+          "AuthorDate: 2026-05-28 14:53:05 +0800",
+          "Commit:     liulxx <liulxx@hygon.cn>",
+          "CommitDate: 2026-05-28 15:02:48 +0800",
+          "",
+          "[backport][chengdu] Split c86-4g divider scheduling resources",
+          "",
+          "Following the scheduling model changes from",
+          "https://www.mail-archive.com/gcc-patches%40gcc.gnu.org/msg405417.html,",
+          "model integer and floating-point dividers separately for c86-4g and",
+          "c86-4g-m7/m8.",
+          "",
+          "Split the FP execution resources into fp024/fp1 and fpu02/fpu13",
+          "automatons, and add dedicated idiv/fdiv CPU units and reservations.",
+          "Update the unit reservations for idiv, fdiv, ssediv and sqrt instruction",
+          "templates so divider operations consume both the FP pipe and the",
+          "dedicated fdiv/idiv resources instead of representing divider latency",
+          "only with FP/IEU pipe occupancy.",
+          "",
+          "Fix missing load/store units in both c86-4g and c86-4g-m7/m8 md files",
+          "for templates whose memory attribute is not none, so the corresponding",
+          "memory resources are reserved explicitly.",
+          "",
+          "Change-Id: Id93cbc4c0632530506d1ee72b2bd9ba98ebb6b3d",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 26,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "93ccaa019efdd242234112a6945e7ff4a17f697703f4df00bbedd89d6e65d48c",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f33dd873_d8e6c443",
+        "5a7c65da_a9d38045"
+      ],
+      "comments": [
+        {
+          "commit_id": "5c00a5b9db68fa85b8dc050d8f937958058edecf",
+          "file": "/COMMIT_MSG",
+          "id": "f33dd873_d8e6c443",
+          "line": 25,
+          "message": "Missing AI trailer",
+          "message_digest": "d4de3cb77ea8205032201753ae915abb3c7810d8714beebc3ecf781125ec8415",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-05-28 07:17:15.000000000"
+        },
+        {
+          "commit_id": "5c00a5b9db68fa85b8dc050d8f937958058edecf",
+          "file": "/COMMIT_MSG",
+          "id": "5a7c65da_a9d38045",
+          "in_reply_to": "f33dd873_d8e6c443",
+          "line": 25,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-06-01 06:07:54.000000000"
+        }
+      ],
+      "commit_id": "5c00a5b9db68fa85b8dc050d8f937958058edecf",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 2,
+      "last_updated": "2026-06-01 06:07:54.000000000",
+      "line": 25,
+      "message_digests": {
+        "5a7c65da_a9d38045": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "f33dd873_d8e6c443": "d4de3cb77ea8205032201753ae915abb3c7810d8714beebc3ecf781125ec8415"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "f33dd873_d8e6c443",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-05-28 07:17:15.000000000"
+    }
+  ]
+}

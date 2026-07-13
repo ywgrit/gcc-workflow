@@ -1,0 +1,321 @@
+{
+  "artifact_key": "hgcc:67788:8:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fvolatile_optimization_54.c",
+  "change_context": {
+    "commit": "8e89aceb7d72b8acd89dae83b9c09b0963b75063",
+    "comparison_base": null,
+    "parent_commits": [
+      "4027bbe35c7ce7ef1e8ced2eddcf8277c91e7595"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite][gcc][plugin]: Fix thread-safety issue"
+  },
+  "change_number": 67788,
+  "diff_context": 50,
+  "endpoint": "/changes/67788/revisions/8/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fvolatile_optimization_54.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 8,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-rtl-expand-details -pthread\" } */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-final { scan-rtl-dump-times \"replace with\" 7 \"expand\" } } */"
+        ],
+        "b": [
+          "/* { dg-final { scan-rtl-dump-times \"replace with\" 9 \"expand\" } } */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "/* Test: multi-thread, two-stage volatile flag communication */",
+          "",
+          "#include <pthread.h>",
+          "",
+          "volatile int stage1 = 0;",
+          "volatile int stage2 = 0;",
+          "volatile unsigned char gbuf[4];",
+          "",
+          "void *worker(void *arg) {",
+          "    gbuf[0] = 10; gbuf[1] = 20;",
+          "    stage1 = 1;",
+          "",
+          "    int timeout = 1000000;",
+          "    while (stage2 == 0 && --timeout > 0)",
+          "        ;",
+          "",
+          "    gbuf[2] = 30; gbuf[3] = 40;",
+          "    stage2 = 2;",
+          "    return NULL;",
+          "}",
+          "",
+          "__attribute__((noinline))",
+          "void test() {",
+          "    gbuf[0] = 0; gbuf[1] = 0; gbuf[2] = 0; gbuf[3] = 0;",
+          "    stage1 = 0; stage2 = 0;",
+          "",
+          "    pthread_t tid;",
+          "    pthread_create(&tid, NULL, worker, NULL);",
+          "",
+          "    int timeout = 1000000;",
+          "    while (stage1 == 0 && --timeout > 0)",
+          "        ;"
+        ]
+      },
+      {
+        "b": [
+          "    pthread_join(tid, NULL);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "    if (timeout == 0)"
+        ],
+        "b": [
+          "    if (stage1 == 0 && timeout == 0)"
+        ]
+      },
+      {
+        "a": [
+          "        __builtin_abort();"
+        ],
+        "b": [
+          "\t__builtin_abort();"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "",
+          "    unsigned char a = gbuf[0];",
+          "    unsigned char b = gbuf[1];",
+          "    if (a != 10 || b != 20)",
+          "        __builtin_abort();",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "    stage2 = 1;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "    timeout = 1000000;",
+          "    while (stage2 != 2 && --timeout > 0)",
+          "        ;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "    if (timeout == 0)"
+        ],
+        "b": [
+          "    if(timeout == 0)",
+          "\t pthread_join(tid, NULL);",
+          "",
+          "    if (stage2 !=2 &&  timeout == 0)"
+        ]
+      },
+      {
+        "a": [
+          "        __builtin_abort();"
+        ],
+        "b": [
+          "\t__builtin_abort();"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "b": [
+          "    if(timeout)"
+        ]
+      },
+      {
+        "a": [
+          "    pthread_join(tid, NULL);"
+        ],
+        "b": [
+          "      pthread_join(tid, NULL);"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "",
+          "    unsigned char c = gbuf[2];",
+          "    unsigned char d = gbuf[3];",
+          "    unsigned char sum = a + b + c + d;",
+          "",
+          "    if (c != 30 || d != 40)",
+          "        __builtin_abort();",
+          "    if (sum != 100)",
+          "        __builtin_abort();",
+          "}",
+          "",
+          "int main() { test(); return 0; }",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c b/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c",
+      "index 7fa3b93..0557362 100644",
+      "--- a/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 68,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=4027bbe35c7ce7ef1e8ced2eddcf8277c91e7595;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fvolatile_optimization_54.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/4027bbe35c7ce7ef1e8ced2eddcf8277c91e7595/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 72,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F88%2F67788%2F8;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fvolatile_optimization_54.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/88/67788/8/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "e21c43f82becf4c1404bedd2bddb4f4e733250869de4ae767845dde807595a5b",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "dddaea7e_fc86aab0",
+        "42950422_2ad6f528"
+      ],
+      "comments": [
+        {
+          "commit_id": "8e89aceb7d72b8acd89dae83b9c09b0963b75063",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c",
+          "id": "dddaea7e_fc86aab0",
+          "line": 59,
+          "message": "同上，前面已经join了",
+          "message_digest": "432745a663fd8ccd490f2371009d4b92cdb5a1d8c672fbf4b8aeb726e4c21403",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2026-06-22 08:37:52.000000000"
+        },
+        {
+          "commit_id": "8e89aceb7d72b8acd89dae83b9c09b0963b75063",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c",
+          "id": "42950422_2ad6f528",
+          "in_reply_to": "dddaea7e_fc86aab0",
+          "line": 59,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 8,
+          "unresolved": false,
+          "updated": "2026-06-22 11:11:13.000000000"
+        }
+      ],
+      "commit_id": "8e89aceb7d72b8acd89dae83b9c09b0963b75063",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c",
+      "last_patch_set": 8,
+      "last_updated": "2026-06-22 11:11:13.000000000",
+      "line": 59,
+      "message_digests": {
+        "42950422_2ad6f528": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "dddaea7e_fc86aab0": "432745a663fd8ccd490f2371009d4b92cdb5a1d8c672fbf4b8aeb726e4c21403"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 8,
+      "resolved": true,
+      "root_id": "dddaea7e_fc86aab0",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-22 08:37:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "efd90460_09afe5a3",
+        "5c742007_54bd5a03"
+      ],
+      "comments": [
+        {
+          "commit_id": "8e89aceb7d72b8acd89dae83b9c09b0963b75063",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c",
+          "id": "efd90460_09afe5a3",
+          "line": 53,
+          "message": "不需要了，前面已经join了",
+          "message_digest": "547dda199e146e202137469a93c5f5d8aaca3b2cefd12d3b6074848a3873041d",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2026-06-22 08:37:52.000000000"
+        },
+        {
+          "commit_id": "8e89aceb7d72b8acd89dae83b9c09b0963b75063",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c",
+          "id": "5c742007_54bd5a03",
+          "in_reply_to": "efd90460_09afe5a3",
+          "line": 53,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 8,
+          "unresolved": false,
+          "updated": "2026-06-22 11:11:13.000000000"
+        }
+      ],
+      "commit_id": "8e89aceb7d72b8acd89dae83b9c09b0963b75063",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_54.c",
+      "last_patch_set": 8,
+      "last_updated": "2026-06-22 11:11:13.000000000",
+      "line": 53,
+      "message_digests": {
+        "5c742007_54bd5a03": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "efd90460_09afe5a3": "547dda199e146e202137469a93c5f5d8aaca3b2cefd12d3b6074848a3873041d"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 8,
+      "resolved": true,
+      "root_id": "efd90460_09afe5a3",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-22 08:37:52.000000000"
+    }
+  ]
+}

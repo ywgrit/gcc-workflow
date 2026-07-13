@@ -1,0 +1,287 @@
+{
+  "artifact_key": "hgcc:57561:24:build-script%2Fbuild-setup.sh",
+  "change_context": {
+    "commit": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+    "comparison_base": null,
+    "parent_commits": [
+      "8f77ef87d447e218bc5305803b1e6e569267709f"
+    ],
+    "patch_set_description": null,
+    "subject": "[script] optimize the hgcc repository."
+  },
+  "change_number": 57561,
+  "diff_context": 50,
+  "endpoint": "/changes/57561/revisions/24/files/build-script%2Fbuild-setup.sh/diff?context=50",
+  "file": "build-script/build-setup.sh",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 24,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "#!/bin/bash",
+          "",
+          "#set global variables",
+          "build_type=release",
+          "(($# >= 1)) && {",
+          "  [[ $1 != pack && $1 != release && $1 != debug ]] && {",
+          "    echo \"\\$1 must be <pack|release|debug>\"",
+          "    exit 1",
+          "  }",
+          "  [[ $1 == debug ]] && {",
+          "    build_type=debug",
+          "  }",
+          "}",
+          "echo -n \"set the build_type to $build_type \"",
+          "[[ $# == 0 ]] && echo \"by default, you can also set it to <release|debug> in \\$1\" || echo",
+          "numcores=$(cat /proc/cpuinfo | egrep -c \"cores\")",
+          "scr_dir=$(",
+          "  cd $(dirname $0)",
+          "  pwd",
+          ")",
+          "hgcc_src_dir=$scr_dir/../",
+          "hgcc_install_dir=$scr_dir/../../hgcc12.3.0-install-$build_type",
+          "gcc_3rd_party_libs_dir=/tools/lib/runenv_lib/gcc-3rd-party-libs",
+          "hgcc_build_dir=$scr_dir/../build-gcc-$build_type",
+          "compiler_version=$(head -n +1 $scr_dir/VERSION)",
+          "",
+          "cp $gcc_3rd_party_libs_dir/* $hgcc_src_dir",
+          "cd $hgcc_src_dir",
+          "./contrib/download_prerequisites",
+          "cd -",
+          "",
+          "# build and install gcc",
+          "build_id=250900",
+          "# dharma cpu model",
+          "cpu_model=4",
+          "mkdir -p $hgcc_build_dir",
+          "cd $hgcc_build_dir",
+          "[[ $build_type == release ]] && {",
+          "  ../configure --prefix=$hgcc_install_dir --enable-shared --enable-threads=posix --enable-checking=release --enable-__cxa_atexit --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-languages=c,c++,fortran,lto --enable-initfini-array --enable-gnu-indirect-function --with-gnu-as --with-gnu-ld --enable-libquadmath --with-pkgversion=\"hgcc $compiler_version-$build_id-$cpu_model\" --disable-bootstrap --build=x86_64-linux-gnu --host=x86_64-linux-gnu --target=x86_64-linux-gnu $extra_configure_option",
+          "} || {",
+          "  ../configure CFLAGS='-g3 -gdwarf-2 -O0' CXXFLAGS='-g3 -gdwarf-2 -O0' CFLAGS_FOR_TARGET='-g3  -gdwarf-2 -O0' CXXFLAGS_FOR_TARGET='-g3 -gdwarf-2 -O0' --prefix=$hgcc_install_dir --enable-shared --enable-threads=posix --enable-__cxa_atexit --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-languages=c,c++,fortran,lto --enable-initfini-array --enable-gnu-indirect-function --with-gnu-as --with-gnu-ld --enable-libquadmath --with-pkgversion=\"hgcc $compiler_version-$build_id-$cpu_model\" --disable-bootstrap --build=x86_64-linux-gnu --host=x86_64-linux-gnu --target=x86_64-linux-gnu $extra_configure_option",
+          "}",
+          "[[ $? == 0 ]] &&",
+          "  make -j$numcores &&",
+          "  make -j$numcores install || {",
+          "  echo \"failed to build HygonGCC\"",
+          "  exit 1",
+          "}",
+          "",
+          "#build and install plugin",
+          "cd $scr_dir && bash build-plugin.sh $build_type || {",
+          "  echo \"failed to build plugin\"",
+          "  exit 1",
+          "}",
+          "",
+          "#fixup the *.la lib to avoid build errors when use HygonGCC",
+          "sed -i \"s/^dependency_libs=.*/dependency_libs=''/g\" $(find $hgcc_install_dir -name \"*.la\")",
+          "",
+          "#start to package",
+          "if [[ $1 == pack ]]; then",
+          "  #strip lsb executable symbols",
+          "  echo \"Strip symbols for lsb executable file begin.\"",
+          "  find $hgcc_install_dir/bin -type f -executable -exec sh -c 'file \"$1\" | grep -q \"LSB executable\" && echo \"Found:$1\" && strip \"$1\"' sh {} \\;",
+          "  find $hgcc_install_dir/libexec/gcc -type f -executable -exec sh -c 'file \"$1\" | grep -q \"LSB executable\" && echo \"Found:$1\" && strip \"$1\"' sh {} \\;",
+          "  echo \"Strip symbols for lsb executable file end.\"",
+          "",
+          "  echo \"start to package\"",
+          "  if [[ -f /etc/os-release ]]; then",
+          "    . /etc/os-release",
+          "    os=$ID",
+          "  elif [[ $(type lsb_release >/dev/null 2>&1) ]]; then",
+          "    os=$(lsb_release -si)",
+          "  fi",
+          "",
+          "  case $os in",
+          "  debian | ubuntu | Debian | Ubuntu)",
+          "    sh pack-deb.sh $compiler_version $build_id-$cpu_model $hgcc_install_dir internal",
+          "    ;;",
+          "  centos | rhel | kylin | opensuse | Centos | Rhel | Kylin | Opensuse)",
+          "    sh pack-rpm.sh $compiler_version $build_id.$cpu_model $hgcc_install_dir internal",
+          "    ;;",
+          "  *)",
+          "    echo \"Unsupported os:${os}\"",
+          "    exit 1",
+          "    ;;",
+          "  esac",
+          "fi",
+          "",
+          "#install third-party libraries",
+          "if [[ $1 != pack ]]; then",
+          "  sh install-requirments.sh $hgcc_install_dir",
+          "fi",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/build-setup.sh b/build-script/build-setup.sh",
+      "new file mode 100644",
+      "index 0000000..f944059",
+      "--- /dev/null",
+      "+++ b/build-script/build-setup.sh"
+    ],
+    "meta_b": {
+      "content_type": "text/x-sh",
+      "lines": 93,
+      "name": "build-script/build-setup.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F61%2F57561%2F24;f=build-script%2Fbuild-setup.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/61/57561/24/build-script/build-setup.sh"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "3d087097aa6b735bd70320deeb33abaf0a475b72c2b6bd04ed081e9f7fadb094",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "102c15a5_8d6a8fe4",
+        "a14fd537_7b2ff719",
+        "f066f38e_76ed682d",
+        "c2fd5704_efaf171b",
+        "01c52969_1fe6e082"
+      ],
+      "comments": [
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-setup.sh",
+          "id": "102c15a5_8d6a8fe4",
+          "line": 24,
+          "message": "这里修改为build-hgcc-$build_type,后面把应该还有一个build-gcc-$build_type,用于公版gcc build log.",
+          "message_digest": "5ca3b40321dcd7e65e90b013a06563b41fe79de4a03a57b5fc744faf37a6499d",
+          "patch_set": 24,
+          "unresolved": true,
+          "updated": "2025-09-25 09:23:28.000000000"
+        },
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-setup.sh",
+          "id": "a14fd537_7b2ff719",
+          "in_reply_to": "102c15a5_8d6a8fe4",
+          "line": 24,
+          "message": "同上",
+          "message_digest": "15552b136dfb0c6a9b3f1eeaef6f39a2ef98df1d59d24198baacc6dc75169b44",
+          "patch_set": 24,
+          "unresolved": true,
+          "updated": "2025-09-26 03:01:31.000000000"
+        },
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-setup.sh",
+          "id": "f066f38e_76ed682d",
+          "in_reply_to": "a14fd537_7b2ff719",
+          "line": 24,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 24,
+          "unresolved": false,
+          "updated": "2025-09-26 08:40:14.000000000"
+        },
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-setup.sh",
+          "id": "c2fd5704_efaf171b",
+          "in_reply_to": "a14fd537_7b2ff719",
+          "line": 24,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 24,
+          "unresolved": true,
+          "updated": "2025-09-28 07:15:35.000000000"
+        },
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-setup.sh",
+          "id": "01c52969_1fe6e082",
+          "in_reply_to": "c2fd5704_efaf171b",
+          "line": 24,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 24,
+          "unresolved": false,
+          "updated": "2025-09-28 07:27:00.000000000"
+        }
+      ],
+      "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+      "file": "build-script/build-setup.sh",
+      "last_patch_set": 24,
+      "last_updated": "2025-09-28 07:27:00.000000000",
+      "line": 24,
+      "message_digests": {
+        "01c52969_1fe6e082": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "102c15a5_8d6a8fe4": "5ca3b40321dcd7e65e90b013a06563b41fe79de4a03a57b5fc744faf37a6499d",
+        "a14fd537_7b2ff719": "15552b136dfb0c6a9b3f1eeaef6f39a2ef98df1d59d24198baacc6dc75169b44",
+        "c2fd5704_efaf171b": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "f066f38e_76ed682d": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 24,
+      "resolved": true,
+      "root_id": "102c15a5_8d6a8fe4",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-09-25 09:23:28.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "67bf9923_b327dad3",
+        "9c0b7f2f_0e09a28b"
+      ],
+      "comments": [
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-setup.sh",
+          "id": "67bf9923_b327dad3",
+          "line": 39,
+          "message": "目前打包出的安装包安装后，gcc -v会显示出仓库名和具体路径（/home/higon/jenkins/.../Hygon-GCC12/），应该把这些信息隐藏，如下\nxiaokuan$ ./gcc -v     \nUsing built-in specs.\nCOLLECT_GCC=./gcc\nCOLLECT_LTO_WRAPPER=/opt/hygon/HygonGCC-1.3.5/bin/../libexec/gcc/x86_64-linux-gnu/12.3.0/lto-wrapper\nTarget: x86_64-linux-gnu\nConfigured with: /home/higon/jenkins/workspace/SYSOPT_PreCheckin_4/gcc.benchmarks_train/output/Compiler/Hygon-GCC12/build-script/../../Hygon-GCC12/gcc-12.2.0/configure --prefix=/home/higon/jenkins/workspace/SYSOPT_PreCheckin_4/gcc.benchmarks_train/output/Compiler/Hygon-GCC12/build-script/../../Hygon-GCC12-install-release --enable-shared --disable-multilib --enable-threads=posix --enable-checking=release --enable-__cxa_atexit --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-languages=c,c++,fortran,lto --enable-initfini-array --enable-gnu-indirect-function --with-gnu-as --with-gnu-ld --enable-libquadmath --with-pkgversion='Hygon gcc:1.3.5' --disable-bootstrap --build=x86_64-linux-gnu --host=x86_64-linux-gnu --target=x86_64-linux-gnu\nThread model: posix\n\n请考虑两种模式\n1、开发模式，可以显示具体信息\n2、发布模式，写定一个统一的路径，不包含敏感信息，如/tmp/...",
+          "message_digest": "3313229da3d39188583a53f1167eb24347354a64b4da94dbd5ed0fdce4e59878",
+          "patch_set": 24,
+          "unresolved": true,
+          "updated": "2025-09-25 09:43:31.000000000"
+        },
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-setup.sh",
+          "id": "9c0b7f2f_0e09a28b",
+          "in_reply_to": "67bf9923_b327dad3",
+          "line": 39,
+          "message": "这里已经改过了。\n    1. configure信息由之前的绝对路径替换为相对路径 ../configure\n    2. jenkins 发布执行打包会替换hgcc_install_dir 为打包安装目录/opt/hygon/hgcc",
+          "message_digest": "af697fb3fbaec52cc0c212005bc65cdc60d8d09da14e49563b048a019f055cab",
+          "patch_set": 24,
+          "unresolved": false,
+          "updated": "2025-09-26 03:01:31.000000000"
+        }
+      ],
+      "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+      "file": "build-script/build-setup.sh",
+      "last_patch_set": 24,
+      "last_updated": "2025-09-26 03:01:31.000000000",
+      "line": 39,
+      "message_digests": {
+        "67bf9923_b327dad3": "3313229da3d39188583a53f1167eb24347354a64b4da94dbd5ed0fdce4e59878",
+        "9c0b7f2f_0e09a28b": "af697fb3fbaec52cc0c212005bc65cdc60d8d09da14e49563b048a019f055cab"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 24,
+      "resolved": true,
+      "root_id": "67bf9923_b327dad3",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-09-25 09:43:31.000000000"
+    }
+  ]
+}

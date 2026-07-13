@@ -1,0 +1,117 @@
+{
+  "artifact_key": "hgcc:64081:5:%2FPATCHSET_LEVEL",
+  "change_context": {
+    "commit": "03837427b06e7f635e1253b7b4b396c1f64c7297",
+    "comparison_base": null,
+    "parent_commits": [
+      "1a1ab511eb1246d8d000bf084e23afe7ab340cd0"
+    ],
+    "patch_set_description": null,
+    "subject": "[backport]Improve memory cost estimation strategy for IRA"
+  },
+  "change_number": 64081,
+  "endpoint": "/changes/64081/revisions/5/files",
+  "file": "/PATCHSET_LEVEL",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "patchset",
+  "patch_set": 5,
+  "payload": {
+    "/COMMIT_MSG": {
+      "lines_inserted": 25,
+      "size": 943,
+      "size_delta": 943,
+      "status": "A"
+    },
+    "gcc/ira-costs.cc": {
+      "lines_inserted": 7,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 80578,
+      "size_delta": 361
+    },
+    "gcc/testsuite/gcc.target/i386/avx2-dest-false-dep-for-glc.c": {
+      "lines_deleted": 9,
+      "lines_inserted": 22,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 840,
+      "size_delta": 155
+    },
+    "gcc/testsuite/gcc.target/i386/avx512dq-dest-false-dep-for-glc.c": {
+      "lines_deleted": 42,
+      "lines_inserted": 205,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 4374,
+      "size_delta": 1808
+    },
+    "gcc/testsuite/gcc.target/i386/avx512f-dest-false-dep-for-glc.c": {
+      "lines_deleted": 77,
+      "lines_inserted": 279,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 6066,
+      "size_delta": 2061
+    },
+    "gcc/testsuite/gcc.target/i386/avx512fp16-dest-false-dep-for-glc.c": {
+      "lines_deleted": 22,
+      "lines_inserted": 88,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 1955,
+      "size_delta": 604
+    },
+    "gcc/testsuite/gcc.target/i386/avx512vl-dest-false-dep-for-glc.c": {
+      "lines_deleted": 51,
+      "lines_inserted": 194,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 4131,
+      "size_delta": 1448
+    },
+    "gcc/testsuite/gcc.target/i386/ira-costs-fma.c": {
+      "lines_inserted": 19,
+      "new_mode": 33188,
+      "size": 660,
+      "size_delta": 660,
+      "status": "A"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "2165479efd8caace079e5490036c4883cfe75aac952fbc4163bd9c0b345830ea",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "56832f9b_a215a5fe"
+      ],
+      "comments": [
+        {
+          "commit_id": "03837427b06e7f635e1253b7b4b396c1f64c7297",
+          "file": "/PATCHSET_LEVEL",
+          "id": "56832f9b_a215a5fe",
+          "message": "修改了ira-costs.cc之后，会引起这五个testsuite的failed，原因都是修改之后会让寄存器压力提升的情况下，更容易复用register，导致当vperm指令在dst==src的情况下，不会添加vxorps指令。这五个testsuite也是来自上游的回合，他们把原来的大函数拆分为独立的小函数，就不会出现dst==src，从而会插入vxorps指令，就能通过testsuite/",
+          "message_digest": "afdbb0520b51aa0befd85668c1e7c33cc4af060576108809570e9beddd7bc140",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2026-03-19 12:51:21.000000000"
+        }
+      ],
+      "commit_id": "03837427b06e7f635e1253b7b4b396c1f64c7297",
+      "file": "/PATCHSET_LEVEL",
+      "last_patch_set": 5,
+      "last_updated": "2026-03-19 12:51:21.000000000",
+      "message_digests": {
+        "56832f9b_a215a5fe": "afdbb0520b51aa0befd85668c1e7c33cc4af060576108809570e9beddd7bc140"
+      },
+      "outcome": "resolved_without_reply",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "56832f9b_a215a5fe",
+      "source_kind": "patch_set_root",
+      "unresolved": false,
+      "updated": "2026-03-19 12:51:21.000000000"
+    }
+  ]
+}

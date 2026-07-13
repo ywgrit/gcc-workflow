@@ -1,0 +1,191 @@
+{
+  "artifact_key": "hgcc:61650:5:gcc%2Ftestsuite%2Fgcc.dg%2Fipa%2Fipa-branch-hoist-28.c",
+  "change_context": {
+    "commit": "82f4599d05a7963934de39b6f7d1928ff3d363a6",
+    "comparison_base": null,
+    "parent_commits": [
+      "6df007f4eec6628d1d1d76b2afcaee9d31dceb1d"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]:add testcases of ipa-branch-hoist"
+  },
+  "change_number": 61650,
+  "diff_context": 50,
+  "endpoint": "/changes/61650/revisions/5/files/gcc%2Ftestsuite%2Fgcc.dg%2Fipa%2Fipa-branch-hoist-28.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-28.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 5,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: ipa-branch-outline",
+          " *- Case Name: ipa-branch-outline-28.c",
+          " *- Test factor that changed compared with case-1:",
+          " *  1. function pruning: basic test",
+          " *  2. function itarget: basic test",
+          " *  3. others: add modifications to the global variable flag in both the main function and the target function",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: PASS.",
+          " */",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -flto -fdump-ipa-all-details -fipa-branch-hoist --param=lgroup-tile-cost-threshold=1 -fno-inline\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <math.h>",
+          "#include <assert.h>",
+          "#include <stdlib.h>",
+          "",
+          "int flag = 0;",
+          "",
+          "typedef struct DataSet{",
+          "    int size;",
+          "    int sum;",
+          "}dataset;",
+          "",
+          "void",
+          "test_pruning(int a1, dataset *reg)",
+          "{",
+          "    if(flag)",
+          "        reg->sum -= 1;",
+          "    else",
+          "    {",
+          "        for(int i=0; i<reg->size; i++){",
+          "            reg->sum += a1;",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "void",
+          "test_itarget (int sign, dataset *reg)",
+          "{",
+          "    if (sign)",
+          "    {",
+          "        test_pruning(50, reg);",
+          "        test_pruning(50, reg);",
+          "    }",
+          "    flag -= 1;",
+          "    test_pruning(50, reg);",
+          "}",
+          "",
+          "int main()",
+          "{",
+          "    dataset reg;",
+          "    reg.size = 50;",
+          "    reg.sum = 0;",
+          "    flag += 1;",
+          "    test_itarget(100, &reg);",
+          "    test_itarget(100, &reg);",
+          "    printf(\"%d\\n\", reg.sum);",
+          "    assert(reg.sum == 7497);",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-ltrans-ipa-dump \"Specialize node:test_pruning.branch_hoist success\" \"branch-hoist\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-28.c b/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-28.c",
+      "new file mode 100644",
+      "index 0000000..2449c08",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-28.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 69,
+      "name": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-28.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F50%2F61650%2F5;f=gcc%2Ftestsuite%2Fgcc.dg%2Fipa%2Fipa-branch-hoist-28.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/50/61650/5/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-28.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "5121a27a5a11fd9c3c820b0873f75102916f9f1253cf13f549e02366d942673f",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "dc777ac7_77a95176",
+        "8e380f52_648840f4"
+      ],
+      "comments": [
+        {
+          "commit_id": "82f4599d05a7963934de39b6f7d1928ff3d363a6",
+          "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-28.c",
+          "id": "dc777ac7_77a95176",
+          "line": 68,
+          "message": "该测试用例是不是跟27.c一样？可以删除",
+          "message_digest": "65764fb9d6d57073401e817f2a6f099df2a5e2ad165fd95ad2f638d202abbda3",
+          "patch_set": 5,
+          "range": {
+            "end_character": 57,
+            "end_line": 68,
+            "start_character": 26,
+            "start_line": 68
+          },
+          "unresolved": true,
+          "updated": "2026-01-06 02:40:00.000000000"
+        },
+        {
+          "commit_id": "82f4599d05a7963934de39b6f7d1928ff3d363a6",
+          "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-28.c",
+          "id": "8e380f52_648840f4",
+          "in_reply_to": "dc777ac7_77a95176",
+          "line": 68,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "range": {
+            "end_character": 57,
+            "end_line": 68,
+            "start_character": 26,
+            "start_line": 68
+          },
+          "unresolved": false,
+          "updated": "2026-01-06 03:28:36.000000000"
+        }
+      ],
+      "commit_id": "82f4599d05a7963934de39b6f7d1928ff3d363a6",
+      "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-28.c",
+      "last_patch_set": 5,
+      "last_updated": "2026-01-06 03:28:36.000000000",
+      "line": 68,
+      "message_digests": {
+        "8e380f52_648840f4": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "dc777ac7_77a95176": "65764fb9d6d57073401e817f2a6f099df2a5e2ad165fd95ad2f638d202abbda3"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "range": {
+        "end_character": 57,
+        "end_line": 68,
+        "start_character": 26,
+        "start_line": 68
+      },
+      "resolved": true,
+      "root_id": "dc777ac7_77a95176",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-06 02:40:00.000000000"
+    }
+  ]
+}

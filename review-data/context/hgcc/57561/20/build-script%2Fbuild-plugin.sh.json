@@ -1,0 +1,157 @@
+{
+  "artifact_key": "hgcc:57561:20:build-script%2Fbuild-plugin.sh",
+  "change_context": {
+    "commit": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+    "comparison_base": null,
+    "parent_commits": [
+      "8f77ef87d447e218bc5305803b1e6e569267709f"
+    ],
+    "patch_set_description": null,
+    "subject": "Optimize the hgcc repository."
+  },
+  "change_number": 57561,
+  "diff_context": 50,
+  "endpoint": "/changes/57561/revisions/20/files/build-script%2Fbuild-plugin.sh/diff?context=50",
+  "file": "build-script/build-plugin.sh",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 20,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "#!/bin/bash",
+          "",
+          "numcores=$(cat /proc/cpuinfo | egrep -c cores)",
+          "scr_dir=$(",
+          "  cd $(dirname $0)",
+          "  pwd",
+          ")",
+          "build_type=release",
+          "if (($# > 0)); then",
+          "  build_type=$1",
+          "  if [[ $build_type != release && $build_type != debug ]]; then",
+          "    echo \"\\$1 must be the build_type of plugin: <release|debug>\"",
+          "    exit 1",
+          "  fi",
+          "fi",
+          "gcc_build_dir=$scr_dir/../build-gcc-$build_type",
+          "if (($# > 1)); then",
+          "  gcc_build_dir=$(",
+          "    cd $2",
+          "    pwd",
+          "  )",
+          "fi",
+          "echo \"set the build_type to '$build_type' and gcc build dir to '$gcc_build_dir', you can also set your customized build_type in \\$1 or gcc build dir in \\$2\"",
+          "gcc_makefile=$gcc_build_dir/Makefile",
+          "gcc_install_dir=$(awk '/^prefix/{print $NF}' $gcc_makefile)",
+          "gcc_bin_path=$gcc_install_dir/bin",
+          "export LIBRARY_PATH=$gcc_install_dir/lib:$gcc_install_dir/lib64:$LIBRARY_PATH",
+          "export MALLOC_CONF=oversize_threshold:0",
+          "gcc_exe=$gcc_bin_path/gcc",
+          "gxx_exe=$gcc_bin_path/g++",
+          "gcc_plugin_install_dir=$($gcc_exe -print-file-name=plugin)",
+          "hfortran_install_dir1=$(dirname $($gcc_exe -print-file-name=libgfortran.a))",
+          "gcc_src_dir=$scr_dir/..",
+          "plugin_top_dir=$gcc_src_dir/plugin",
+          "",
+          "#copy the plugin testsuite to gcc testsuite",
+          "gcc_testsuite_dir=$gcc_src_dir/gcc/testsuite",
+          "for testsuite_dir in $(find $plugin_top_dir -name testsuite); do",
+          "  cp -rf $testsuite_dir/* $gcc_testsuite_dir",
+          "done",
+          "",
+          "#build and install",
+          "[[ $build_type == debug ]] && cmake_debug_option=-DBUILD_DEBUG=ON",
+          "plugin_build_dir=$gcc_build_dir/gcc/plugin",
+          "gcc_version=$($gcc_exe -v 2>&1 | awk '/gcc version/{print $3}')",
+          "mkdir -p $plugin_build_dir",
+          "mkdir -p $gcc_install_dir/lib64",
+          "hfortran_install_dir2=$gcc_install_dir/lib64",
+          "cd $plugin_build_dir &&",
+          "  cmake $plugin_top_dir -DCMAKE_C_COMPILER=$gcc_exe -DCMAKE_CXX_COMPILER=$gxx_exe -DCMAKE_INSTALL_PREFIX=$gcc_plugin_install_dir $cmake_debug_option -DCMAKE_VERBOSE_MAKEFILE=ON -DGCC_VERSION=$gcc_version -DHFORTRAN1_INSTALL_PREFIX=$hfortran_install_dir1 -DHFORTRAN2_INSTALL_PREFIX=$hfortran_install_dir2 &&",
+          "  make -j$numcors &&",
+          "  make -j$numcors install",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/build-plugin.sh b/build-script/build-plugin.sh",
+      "new file mode 100755",
+      "index 0000000..9cc980e",
+      "--- /dev/null",
+      "+++ b/build-script/build-plugin.sh"
+    ],
+    "meta_b": {
+      "content_type": "text/x-sh",
+      "lines": 53,
+      "name": "build-script/build-plugin.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F61%2F57561%2F20;f=build-script%2Fbuild-plugin.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/61/57561/20/build-script/build-plugin.sh"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "ac2fd10da7f29942c3aacdb53b23cb5d467917a340320fa478d60b612514b290",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "c2514022_fafebdd2",
+        "e46ed2d3_7874186f"
+      ],
+      "comments": [
+        {
+          "commit_id": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+          "file": "build-script/build-plugin.sh",
+          "id": "c2514022_fafebdd2",
+          "line": 39,
+          "message": "这里拷贝testsuit后，git会有跟踪，在.gitignore文件中添加\ngcc/testsuite/x/hcc1",
+          "message_digest": "3a7934559e042d76940f39127adbe7c28bb0c58d5dcbce06be71c7fef4544a72",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2025-09-23 03:08:16.000000000"
+        },
+        {
+          "commit_id": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+          "file": "build-script/build-plugin.sh",
+          "id": "e46ed2d3_7874186f",
+          "in_reply_to": "c2514022_fafebdd2",
+          "line": 39,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 20,
+          "unresolved": false,
+          "updated": "2025-09-23 06:45:26.000000000"
+        }
+      ],
+      "commit_id": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+      "file": "build-script/build-plugin.sh",
+      "last_patch_set": 20,
+      "last_updated": "2025-09-23 06:45:26.000000000",
+      "line": 39,
+      "message_digests": {
+        "c2514022_fafebdd2": "3a7934559e042d76940f39127adbe7c28bb0c58d5dcbce06be71c7fef4544a72",
+        "e46ed2d3_7874186f": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 20,
+      "resolved": true,
+      "root_id": "c2514022_fafebdd2",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-09-23 03:08:16.000000000"
+    }
+  ]
+}

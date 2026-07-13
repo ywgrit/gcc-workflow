@@ -1,0 +1,119 @@
+{
+  "artifact_key": "hgcc:57907:3:build-script%2Finstall-requirments.sh",
+  "change_context": {
+    "commit": "4e32a5285cb0f82201ab91fab2e9cd428f806787",
+    "comparison_base": null,
+    "parent_commits": [
+      "966fad52a53f3fc462b7a760320e8b0c5fe64426"
+    ],
+    "patch_set_description": null,
+    "subject": "Optimize the hgcc repository."
+  },
+  "change_number": 57907,
+  "diff_context": 50,
+  "endpoint": "/changes/57907/revisions/3/files/build-script%2Finstall-requirments.sh/diff?context=50",
+  "file": "build-script/install-requirments.sh",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "#!/bin/bash",
+          "",
+          "# Use hip to install the third-party libraries defined in requirements to the directory of the compiler. ",
+          "# hip usage: You can check the parameters of hip by using hip -help. ",
+          "current_path=$(dirname  $(readlink -f \"$0\"))",
+          "hcc_install_dir=$1",
+          "# mkdir -p $hgcc_install_dir/extra_libs_64",
+          "# mkdir -p $hgcc_install_dir/extra_includes",
+          "",
+          "hip install -r requirements.txt -d ${current_path}/..",
+          "find \"${current_path}/../opt/hygon\" \\( -type d -name 'lib' -o -type l -name 'lib' \\) -exec sh -c 'cp -r \"$1\"/* \"$2\"' _ {} \"${hcc_install_dir}/lib64\" \\;",
+          "find \"${current_path}/../opt/hygon\" \\( -type d -name 'lib64' -o -type l -name 'lib64' \\)  -exec sh -c 'cp -r \"$1\"/* \"$2\"' _ {} \"${hcc_install_dir}/lib64\" \\;",
+          "find \"${current_path}/../opt/hygon\" \\( -type d -name 'include' -o -type l -name 'include' \\)  -exec sh -c 'cp -r \"$1\"/* \"$2\"' _ {} \"${hcc_install_dir}/include\" \\;",
+          "rm -rf ${current_path}/../opt",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/install-requirments.sh b/build-script/install-requirments.sh",
+      "new file mode 100755",
+      "index 0000000..c362149",
+      "--- /dev/null",
+      "+++ b/build-script/install-requirments.sh"
+    ],
+    "meta_b": {
+      "content_type": "text/x-sh",
+      "lines": 15,
+      "name": "build-script/install-requirments.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F07%2F57907%2F3;f=build-script%2Finstall-requirments.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/07/57907/3/build-script/install-requirments.sh"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "7efead82a52f482c9c0d3d27c689da1a24e8e5357699c9fbb5bf1e3c7bbb717d",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "3c96a5ce_074916b3",
+        "770a78a7_a9c1d225"
+      ],
+      "comments": [
+        {
+          "commit_id": "4e32a5285cb0f82201ab91fab2e9cd428f806787",
+          "file": "build-script/install-requirments.sh",
+          "id": "3c96a5ce_074916b3",
+          "line": 3,
+          "message": "删除空格，其他位置及文件中同理，可以使用脚本刷一下格式去除行尾空格或tab",
+          "message_digest": "88b06995feef9f3bb6a19c6ccbcc4df8602f95c14e351ebf3beaae192ce493cf",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-09-22 06:57:35.000000000"
+        },
+        {
+          "commit_id": "4e32a5285cb0f82201ab91fab2e9cd428f806787",
+          "file": "build-script/install-requirments.sh",
+          "id": "770a78a7_a9c1d225",
+          "in_reply_to": "3c96a5ce_074916b3",
+          "line": 3,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-09-23 08:41:24.000000000"
+        }
+      ],
+      "commit_id": "4e32a5285cb0f82201ab91fab2e9cd428f806787",
+      "file": "build-script/install-requirments.sh",
+      "last_patch_set": 3,
+      "last_updated": "2025-09-23 08:41:24.000000000",
+      "line": 3,
+      "message_digests": {
+        "3c96a5ce_074916b3": "88b06995feef9f3bb6a19c6ccbcc4df8602f95c14e351ebf3beaae192ce493cf",
+        "770a78a7_a9c1d225": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "3c96a5ce_074916b3",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-09-22 06:57:35.000000000"
+    }
+  ]
+}

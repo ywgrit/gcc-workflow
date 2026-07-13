@@ -1,0 +1,138 @@
+{
+  "artifact_key": "hgcc:68424:3:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "cb65168b07297a7c49cb1b8932d4c4cd07741459",
+    "comparison_base": null,
+    "parent_commits": [
+      "7a27fa41249104d2c23a7f0ff0daa9bd8839ea3c"
+    ],
+    "patch_set_description": null,
+    "subject": "[backport] libstdc++: Add Hygon x86 RNG instructions support std:a:random_device"
+  },
+  "change_number": 68424,
+  "diff_context": 50,
+  "endpoint": "/changes/68424/revisions/3/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     7a27fa41 (Jenkins update submodule to latest)",
+          "Author:     Yi Chen <chencyy@hygon.cn>",
+          "AuthorDate: 2026-06-30 07:33:23 +0000",
+          "Commit:     Yi Chen <chencyy@hygon.cn>",
+          "CommitDate: 2026-07-07 03:01:45 +0000",
+          "",
+          "[backport] libstdc++: Add Hygon x86 RNG instructions support std:a:random_device",
+          "",
+          "This backports commit https://gcc.gnu.org/cgit/gcc/commit/?h=trunk&id=770147194498eb1d3cec75397ab43e3a298f2774.",
+          "",
+          "Adapt std::random_device to use the Hygon x86 hardware RNG instructions",
+          "RDRAND and RDSEED, bringing Hygon C86 platforms to parity with Intel and AMD.",
+          "Prior to this change Hygon was absent from the CPUID vendor allowlists that",
+          "gate RDRAND/RDSEED in random_device::_M_init, so std::random_device fell",
+          "through to a software RNG.",
+          "",
+          "Hygon C86 CPUs report the HygonGenuine vendor signature (CPUID leaf 0",
+          "ebx 0x6f677948) and support both RDRAND and RDSEED.  Add signature_HYGON_ebx",
+          "to the RDSEED and RDRAND vendor allowlists in random_device::_M_init, matching",
+          "the existing ebx-only Intel/AMD pattern.  With this, the explicit \"rdseed\" and",
+          "\"rdrand\" token paths select sources on Hygon in exactly the same order as on",
+          "Intel/AMD.",
+          "",
+          "For the default device (the \"default\" token, which == any) Hygon prefers RDRAND,",
+          "the higher-throughput instruction, suited to bulk generation; RDSEED provides",
+          "higher-entropy seed material at lower throughput and remains fully accessible",
+          "via the explicit \"rdseed\" token and the \"hw\"/\"hardware\" tokens.  Choosing RDRAND",
+          "for the Hygon default therefore favors throughput for the common case while",
+          "preserving RDSEED access for security-sensitive callers, and the entropy()",
+          "guarantee is unchanged (32 bits per call for both paths).  The default policy is",
+          "handled by a dedicated check at the top of _M_init, kept separate from the",
+          "explicit-token paths so their selection order stays identical to Intel/AMD.",
+          "The existing RDSEED-first default policy is retained for Intel and AMD; their",
+          "behavior is entirely unchanged.",
+          "",
+          "Tested on Hygon C86 7185: random_device(\"default\"), (\"rdrand\") and (\"rdseed\")",
+          "all succeed; entropy() returns 32 for each; the existing 94087.cc test, which",
+          "exercises the default-token path, passes on Hygon.",
+          "",
+          "\t* src/c++11/random.cc (random_device::_M_init): Add signature_HYGON_ebx to",
+          "\tthe RDSEED and RDRAND CPUID vendor allowlists.  For the default device on",
+          "\tHygon, prefer RDRAND via a dedicated check at the top of the function.",
+          "",
+          "Change-Id: I5958d9ab4eb60c8ff92ab8286ba6fd5b722fba67",
+          "Signed-off-by: Yi Chen <chencyy@hygon.cn>",
+          "Assisted-by: none",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 47,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "b9212abc5f5e6f3ccaabe40728ab1729504f8f44dd700c8f4b47415c72df7a1b",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f741803d_471c000e",
+        "b628e720_fece1649"
+      ],
+      "comments": [
+        {
+          "commit_id": "cb65168b07297a7c49cb1b8932d4c4cd07741459",
+          "file": "/COMMIT_MSG",
+          "id": "f741803d_471c000e",
+          "line": 9,
+          "message": "Nit: 可以用短一些的链接: https://gcc.gnu.org/g:770147194498eb1d3cec75397ab43e3a298f2774",
+          "message_digest": "cb1091b2b057f8659b3706222bce6ebf509680a31e3c40a2fbc31f584d2efcf7",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-07 05:40:12.000000000"
+        },
+        {
+          "commit_id": "cb65168b07297a7c49cb1b8932d4c4cd07741459",
+          "file": "/COMMIT_MSG",
+          "id": "b628e720_fece1649",
+          "in_reply_to": "f741803d_471c000e",
+          "line": 9,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2026-07-07 06:17:15.000000000"
+        }
+      ],
+      "commit_id": "cb65168b07297a7c49cb1b8932d4c4cd07741459",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 3,
+      "last_updated": "2026-07-07 06:17:15.000000000",
+      "line": 9,
+      "message_digests": {
+        "b628e720_fece1649": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "f741803d_471c000e": "cb1091b2b057f8659b3706222bce6ebf509680a31e3c40a2fbc31f584d2efcf7"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "f741803d_471c000e",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-07-07 05:40:12.000000000"
+    }
+  ]
+}

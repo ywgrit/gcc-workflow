@@ -1,0 +1,184 @@
+{
+  "artifact_key": "hgcc:59339:2:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-37.c",
+  "change_context": {
+    "commit": "b829816415fb0a2b753584b2a65fb54950f7943c",
+    "comparison_base": null,
+    "parent_commits": [
+      "519c37688801c24fa65f80d27e4ba71d9c8cfea1"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix][gcc]: fixup the bug of loop-tiling"
+  },
+  "change_number": 59339,
+  "diff_context": 50,
+  "endpoint": "/changes/59339/revisions/2/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-37.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop tiling",
+          " *- Case Name: ltile-37.C",
+          " *- Description:",
+          " *  1. 该用例的测试因子在于loop tiling对loop_nest做butterfly",
+          " *  2. 采用dg-do compile和dg-options来检测用例运行和指定用例的编译选项",
+          " *  3. 采用dg-final来检测用例IR中是否有符合预期指令打印输出，以此检测loop tiling优化是否成功",
+          " */",
+          "",
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O3 -floop-tile -fdump-tree-ltile-details -fno-tree-loop-ivcanon -fno-loop-interchange\" } */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-final { scan-tree-dump-times \"create a version 2 copy loop_nest\" 2 \"ltile\"} } */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "int *var;",
+          "",
+          "void",
+          "foo3 (int *array, int **data)",
+          "{",
+          "  for (int i = 0; i < array[0]; i++)",
+          "    for (int j = 0; j < array[1]; j++)",
+          "      for (int k = 0; k < array[2]; k++)",
+          "        var[i + j + k] = data[0][0] * var[i + j + k];",
+          "}",
+          "",
+          "void",
+          "foo2 (void)",
+          "{",
+          "  int array[3];",
+          "  int **data;",
+          "  foo3 (array, data);",
+          "}",
+          "",
+          "void",
+          "foo1 (void)",
+          "{",
+          "  foo2 ();",
+          "}"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c b/gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c",
+      "index 64a3b6b..e108a43 100644",
+      "--- a/gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 38,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=519c37688801c24fa65f80d27e4ba71d9c8cfea1;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-37.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/519c37688801c24fa65f80d27e4ba71d9c8cfea1/gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 38,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F39%2F59339%2F2;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-37.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/39/59339/2/gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "442d1134efd93dad1a797e5eb5e07e9760580a2fdab6a12639783dfbba5550c6",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f49dd336_a51d0f92",
+        "17559460_240d72fa",
+        "d5c7cbb3_b23ae034"
+      ],
+      "comments": [
+        {
+          "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c",
+          "id": "f49dd336_a51d0f92",
+          "line": 8,
+          "message": "ditto.",
+          "message_digest": "7caccacba8452bfb479f5545f492f4f7bce74c18b3512e72d720b071e88afd28",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-10-16 01:49:36.000000000"
+        },
+        {
+          "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c",
+          "id": "17559460_240d72fa",
+          "in_reply_to": "f49dd336_a51d0f92",
+          "line": 8,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-10-16 06:52:01.000000000"
+        },
+        {
+          "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c",
+          "id": "d5c7cbb3_b23ae034",
+          "in_reply_to": "17559460_240d72fa",
+          "line": 8,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2025-10-20 03:58:36.000000000"
+        }
+      ],
+      "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-37.c",
+      "last_patch_set": 2,
+      "last_updated": "2025-10-20 03:58:36.000000000",
+      "line": 8,
+      "message_digests": {
+        "17559460_240d72fa": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "d5c7cbb3_b23ae034": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "f49dd336_a51d0f92": "7caccacba8452bfb479f5545f492f4f7bce74c18b3512e72d720b071e88afd28"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "f49dd336_a51d0f92",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-16 01:49:36.000000000"
+    }
+  ]
+}

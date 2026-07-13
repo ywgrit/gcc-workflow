@@ -1,0 +1,128 @@
+{
+  "artifact_key": "hgcc-plugin:66262:5:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "3bc8a7456b901db699cc330264f9d086da9377ca",
+    "comparison_base": null,
+    "parent_commits": [
+      "00902bb4c01227c3f686e1e6a27c0e9d00ec9e9b"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix][awc] Fix COMPILER-1454 AWC correctness bugs"
+  },
+  "change_number": 66262,
+  "diff_context": 50,
+  "endpoint": "/changes/66262/revisions/5/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 5,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     00902bb4 (Jenkins change version to 260512)",
+          "Author:     Dian He <hedian@hygon.cn>",
+          "AuthorDate: 2026-05-14 13:06:16 +0800",
+          "Commit:     Dian He <hedian@hygon.cn>",
+          "CommitDate: 2026-05-21 11:05:39 +0800",
+          "",
+          "[fix][awc] Fix COMPILER-1454 AWC correctness bugs",
+          "",
+          "Fix several AWC transform correctness issues exposed by SPEC2026.",
+          "",
+          "Tighten candidate recognition by counting loads and stores with gimple_store_p() and gimple_assign_load_p() instead of is_assign_reference(). This rejects memcpy-like loops that contain both the array compare and an in-loop store, covering the SPEC2026 714/729/829 failures.",
+          "",
+          "Rebuild epilogue duplication on top of loop_version() instead of loop_copy(), and remap SSA defs between the original loop, copied epilogue loop, and align-mismatch path. Side-effect-free epilogue-header definitions are copied into the mismatch block, and exit PHI repair now checks the exact old2new_defs entry before falling back to the type-conversion root. The exact lookup is required for SPEC2026 729, where Ivy_NodeCutFindOrAddFilter.isra loop2 otherwise placed an epilogue-only SSA name on the mismatch edge and ICEd in compute_live_loop_exits during LCSSA repair.",
+          "",
+          "Reset flow-sensitive SSA information after creating the align and epilogue loops so later passes do not reuse stale range information, covering the SPEC2026 735/835 miscompiles.",
+          "",
+          "Drive AWC loop processing with an explicit worklist instead of loop->aux sentinels, rename the loop-form enums from *_PLUS_FORM to *_UPDATE_FORM, remove dead code, and move the AWC pass before the first VRP pass.",
+          "",
+          "Add awiden-compare-run-96 for memcpy-loop rejection, add awiden-compare-run-97 for the flow-sensitive reset case, and enable -fchecking across the awiden-compare-run tests.",
+          "",
+          "Change-Id: I13ca36377978c8f5734f81e0c995446a8905a0d9",
+          "Signed-off-by: Dian He <hedian@hygon.cn>",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 23,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "dcf8a8ed14c22550ec1d435f9845431b7068afa98993c0b2e32afb73e0328d85",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "de5b0618_db2a8685",
+        "896fde1c_325e026f",
+        "b6c3e403_c8a66914"
+      ],
+      "comments": [
+        {
+          "commit_id": "3bc8a7456b901db699cc330264f9d086da9377ca",
+          "file": "/COMMIT_MSG",
+          "id": "de5b0618_db2a8685",
+          "line": 22,
+          "message": "少了 Assisted by trailer.",
+          "message_digest": "9a00bd1b6f4f48c156a1372ab0830ac69a30f07600765140b5c500a9aad8b5fb",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-25 03:15:38.000000000"
+        },
+        {
+          "commit_id": "3bc8a7456b901db699cc330264f9d086da9377ca",
+          "file": "/COMMIT_MSG",
+          "id": "896fde1c_325e026f",
+          "in_reply_to": "de5b0618_db2a8685",
+          "line": 22,
+          "message": "已添加",
+          "message_digest": "889839915c3f4b8da43889be3c455496945c601ae38e669873f688c736486949",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-25 06:28:35.000000000"
+        },
+        {
+          "commit_id": "3bc8a7456b901db699cc330264f9d086da9377ca",
+          "file": "/COMMIT_MSG",
+          "id": "b6c3e403_c8a66914",
+          "in_reply_to": "896fde1c_325e026f",
+          "line": 22,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2026-05-27 02:54:14.000000000"
+        }
+      ],
+      "commit_id": "3bc8a7456b901db699cc330264f9d086da9377ca",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 5,
+      "last_updated": "2026-05-27 02:54:14.000000000",
+      "line": 22,
+      "message_digests": {
+        "896fde1c_325e026f": "889839915c3f4b8da43889be3c455496945c601ae38e669873f688c736486949",
+        "b6c3e403_c8a66914": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "de5b0618_db2a8685": "9a00bd1b6f4f48c156a1372ab0830ac69a30f07600765140b5c500a9aad8b5fb"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "de5b0618_db2a8685",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-05-25 03:15:38.000000000"
+    }
+  ]
+}

@@ -36,6 +36,9 @@ review-data/
     threads.jsonl
     analysis.json
     replay.jsonl
+  context/
+    <project>/<change-number>/<patch-set>/<encoded-location>.json
+  context-manifest.json
 ```
 
 ## Raw Bundle Schema
@@ -82,6 +85,37 @@ The manifest must identify every failed or missing change. A partial run is not
 complete merely because some bundles exist. Re-running in resume mode skips a
 bundle only when its stored `updated` value matches the current Gerrit listing.
 
+## Review Context Snapshot
+
+The review-context export is deliberately narrower than the raw corpus. It
+selects only substantive human inline threads from changes whose Gerrit status
+is `MERGED` and whose thread state is resolved. Procedural vote messages,
+automated feedback, unresolved threads, open or abandoned changes, and
+`/CHANGE_MESSAGE` pseudo-locations are excluded.
+
+Each context artifact is self-contained: `sources` stores the full root and
+reply messages plus their exact Gerrit locations, while `payload` stores the
+corresponding review-time material. File and `/COMMIT_MSG` comments use Gerrit's
+revision diff endpoint with at most 50 context lines. If a valid comment points
+to an unchanged line that DiffInfo represents only as a skip, the exporter uses
+the read-only file-content endpoint and stores only the bounded source window
+plus a full-content digest. `/PATCHSET_LEVEL` comments use the revision files
+endpoint because no line-specific code location exists. Every artifact also
+uses the revision commit endpoint to verify commit identity and record shared
+commit metadata.
+
+`context-manifest.json` records every expected logical request, its source
+digest, artifact digest, and status. Validation recomputes eligibility from the
+versioned raw corpus and fails on missing sources, malformed payloads, changed
+comment text, identity mismatches, unexplained failures, or authentication
+material. A `404` or `410` is complete only when deterministic permanent-failure
+evidence is stored; authentication and transient failures remain incomplete.
+
+Context artifacts contain private review text and source-code excerpts. They
+have the same disclosure boundary as the raw corpus: commit locally, but never
+push, upload, mirror, or attach them without explicit authorization for that
+specific disclosure.
+
 ## Sanitized Guidance
 
 Narrative analysis and agent review findings contain aggregate counts,
@@ -94,7 +128,8 @@ verifies it against the current checkout.
 
 - Commit `export-manifest.json`, all `raw/<project>/<change>.json` bundles, and
   regenerated `derived/analysis.json`, `comments.jsonl`, `threads.jsonl`, and
-  `replay.jsonl` together.
+  `replay.jsonl` together. Commit `context-manifest.json` and all generated
+  `context/**` artifacts as one separate, validated snapshot.
 - Do not commit ad hoc query results, reconstructed patches, browser state, or
   credentials.
 - Run export validation and analyzer/replay regeneration before staging data.
@@ -113,6 +148,14 @@ python3 scripts/analyze_gerrit_reviews.py --corpus review-data
 python3 scripts/build_review_replay.py --corpus review-data
 ```
 
+Export and validate the merged, resolved review-context snapshot:
+
+```bash
+./scripts/export-gerrit-review-context.sh --resume
+python3 scripts/gerrit_review_context.py \
+  --corpus review-data --project hgcc --project hgcc-plugin --validate-only
+```
+
 Query by exact API name and IR concept. Optional project, file-prefix, and
 category filters narrow the result:
 
@@ -126,3 +169,8 @@ python3 scripts/query_gerrit_reviews.py \
 The verified 2026-07-10 snapshot contains 679 complete change bundles, 8,236
 published inline comments, 30,356 change-level messages, and zero export
 failures. See `docs/gerrit-review-analysis.md` for sanitized conclusions.
+
+The verified 2026-07-13 eligible context snapshot contains 859 artifacts for
+2,621 merged, resolved threads and their 7,009 root/reply comments: 684 file
+diffs, 98 commit-message diffs, and 77 patch-set contexts. It has zero failed or
+permanently unavailable requests and zero `/CHANGE_MESSAGE` artifacts.

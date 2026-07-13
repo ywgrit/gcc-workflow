@@ -1,0 +1,180 @@
+{
+  "artifact_key": "hgcc:59996:5:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fpr59996.c",
+  "change_context": {
+    "commit": "31da11b7f98c26c389b490d866127fd9de5d2b9a",
+    "comparison_base": null,
+    "parent_commits": [
+      "c330c28d7ad0a97e06addcfae023c905f1d20d96"
+    ],
+    "patch_set_description": null,
+    "subject": "[plugin][bugfix]: Fix up bug of struct dead field elimination optimization"
+  },
+  "change_number": 59996,
+  "diff_context": 50,
+  "endpoint": "/changes/59996/revisions/5/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fpr59996.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/struct/pr59996.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 5,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "",
+          "typedef struct node node_t;",
+          "typedef struct node *node_p;",
+          "typedef struct arc arc_t;",
+          "typedef struct arc *arc_p;",
+          "",
+          "typedef struct network",
+          "{",
+          "  arc_p arcs, sorted_arcs;",
+          "  int x;",
+          "  node_p nodes, stop_nodes;",
+          "} network_t;",
+          "",
+          "struct node",
+          "{",
+          "  int64_t potential;",
+          "  int orientation;",
+          "  node_p child;",
+          "  node_p pred;",
+          "  node_p sibling;",
+          "  node_p sibling_prev;",
+          "  arc_p basic_arc;",
+          "  arc_p firstout;",
+          "  arc_p firstin;",
+          "  arc_p arc_tmp;",
+          "  int64_t flow;",
+          "  int64_t depth;",
+          "  int number;",
+          "  int time;",
+          "};",
+          "",
+          "struct arc",
+          "{",
+          "  int id;",
+          "  int64_t cost;",
+          "  node_p tail;",
+          "  node_p head;",
+          "  short ident;",
+          "  arc_p nextout;",
+          "  arc_p nextin;",
+          "  int64_t flow;",
+          "  int64_t org_cost;",
+          "};",
+          "",
+          "const int MAX = 5;",
+          "network_t* net = NULL;",
+          "int cnt = 0;",
+          "",
+          "__attribute__((noinline)) int",
+          "primal_feasible (network_t *net)",
+          "{",
+          "  void* stop;",
+          "  node_t *node;  node = net->nodes;",
+          "  stop = (void *)net->stop_nodes;",
+          "  for( node++; node < (node_t *)stop; node++ )",
+          "    {",
+          "      net->x = 1;",
+          " //     printf( \"PRIMAL NETWORK SIMPLEX: \");",
+          "    }",
+          "  return 0;",
+          "}",
+          "",
+          "void",
+          "main ()",
+          "{",
+          "  net = (network_t*) calloc (1, sizeof(network_t));",
+          "  net->nodes = calloc (MAX, sizeof (node_t));",
+          "  net->stop_nodes = net->nodes + MAX - 1;",
+          "  cnt = primal_feasible( net );",
+          "  if (net->x != 1)",
+          "    __builtin_abort ();  net = (network_t*) calloc (1, 20);",
+          "}"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/struct/pr59996.c b/plugin/testsuite/gcc.dg/hcc1/struct/pr59996.c",
+      "new file mode 100644",
+      "index 0000000..e247e49",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/struct/pr59996.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 76,
+      "name": "plugin/testsuite/gcc.dg/hcc1/struct/pr59996.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F96%2F59996%2F5;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fpr59996.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/96/59996/5/plugin/testsuite/gcc.dg/hcc1/struct/pr59996.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "f99d46d63a474f420b4c52fe3b8e1076a6826e222d5c5a2b92f5e56cc350811e",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "4f364e21_b9917eb5",
+        "58cd9c7f_8e616ab2"
+      ],
+      "comments": [
+        {
+          "commit_id": "31da11b7f98c26c389b490d866127fd9de5d2b9a",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/pr59996.c",
+          "id": "4f364e21_b9917eb5",
+          "line": 62,
+          "message": "这个注释可以删除",
+          "message_digest": "e5d38227fe17f614b505afb2ffe578ef72411a63a6774b044bbae15d6a5ffb14",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-10-23 12:10:55.000000000"
+        },
+        {
+          "commit_id": "31da11b7f98c26c389b490d866127fd9de5d2b9a",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/pr59996.c",
+          "id": "58cd9c7f_8e616ab2",
+          "in_reply_to": "4f364e21_b9917eb5",
+          "line": 62,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2025-10-24 01:59:53.000000000"
+        }
+      ],
+      "commit_id": "31da11b7f98c26c389b490d866127fd9de5d2b9a",
+      "file": "plugin/testsuite/gcc.dg/hcc1/struct/pr59996.c",
+      "last_patch_set": 5,
+      "last_updated": "2025-10-24 01:59:53.000000000",
+      "line": 62,
+      "message_digests": {
+        "4f364e21_b9917eb5": "e5d38227fe17f614b505afb2ffe578ef72411a63a6774b044bbae15d6a5ffb14",
+        "58cd9c7f_8e616ab2": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "4f364e21_b9917eb5",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-23 12:10:55.000000000"
+    }
+  ]
+}

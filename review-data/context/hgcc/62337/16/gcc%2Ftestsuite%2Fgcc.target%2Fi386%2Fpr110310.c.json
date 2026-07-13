@@ -1,0 +1,118 @@
+{
+  "artifact_key": "hgcc:62337:16:gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fpr110310.c",
+  "change_context": {
+    "commit": "55f2749b79595229cf5f8b2805f8c896227ce2d6",
+    "comparison_base": null,
+    "parent_commits": [
+      "bcd49684ab924b423263770afd6b5c56f8f1e015"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[feat][chengdu] Add multi-level epilogue vectorization"
+  },
+  "change_number": 62337,
+  "diff_context": 50,
+  "endpoint": "/changes/62337/revisions/16/files/gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fpr110310.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.target/i386/pr110310.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 16,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O3 -march=znver4 -fdump-tree-vect-optimized\" } */",
+          "",
+          "void foo (int * __restrict a, int *b)",
+          "{",
+          "  for (int i = 0; i < 20; ++i)",
+          "    a[i] = b[i] + 42;",
+          "}",
+          "",
+          "/* We should vectorize the main loop with AVX512 and the epilog with SSE.  */",
+          "",
+          "/* { dg-final { scan-tree-dump \"optimized: loop vectorized using 64 byte vectors\" \"vect\" } } */",
+          "/* { dg-final { scan-tree-dump \"optimized: loop vectorized using 16 byte vectors\" \"vect\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.target/i386/pr110310.c b/gcc/testsuite/gcc.target/i386/pr110310.c",
+      "new file mode 100644",
+      "index 0000000..dce388a",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.target/i386/pr110310.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 14,
+      "name": "gcc/testsuite/gcc.target/i386/pr110310.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F37%2F62337%2F16;f=gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fpr110310.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/37/62337/16/gcc/testsuite/gcc.target/i386/pr110310.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "620e8722a9cc271177d19a78e8bb8c5c6caa05303b3087675607ff985e4e1278",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "ef72cca4_8208b7fa",
+        "51b4cb15_a00771d1"
+      ],
+      "comments": [
+        {
+          "commit_id": "55f2749b79595229cf5f8b2805f8c896227ce2d6",
+          "file": "gcc/testsuite/gcc.target/i386/pr110310.c",
+          "id": "ef72cca4_8208b7fa",
+          "line": 4,
+          "message": "修改建议和chengdu测试用例一样",
+          "message_digest": "5edef6665a5e4e5afd3b99175b2f3390e1d2b755cc6d16e192a67cf361131597",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-01-22 05:38:34.000000000"
+        },
+        {
+          "commit_id": "55f2749b79595229cf5f8b2805f8c896227ce2d6",
+          "file": "gcc/testsuite/gcc.target/i386/pr110310.c",
+          "id": "51b4cb15_a00771d1",
+          "in_reply_to": "ef72cca4_8208b7fa",
+          "line": 4,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2026-01-27 08:35:53.000000000"
+        }
+      ],
+      "commit_id": "55f2749b79595229cf5f8b2805f8c896227ce2d6",
+      "file": "gcc/testsuite/gcc.target/i386/pr110310.c",
+      "last_patch_set": 16,
+      "last_updated": "2026-01-27 08:35:53.000000000",
+      "line": 4,
+      "message_digests": {
+        "51b4cb15_a00771d1": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "ef72cca4_8208b7fa": "5edef6665a5e4e5afd3b99175b2f3390e1d2b755cc6d16e192a67cf361131597"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "ef72cca4_8208b7fa",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-22 05:38:34.000000000"
+    }
+  ]
+}

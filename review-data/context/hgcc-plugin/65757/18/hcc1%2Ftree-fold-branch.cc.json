@@ -1,0 +1,3256 @@
+{
+  "artifact_key": "hgcc-plugin:65757:18:hcc1%2Ftree-fold-branch.cc",
+  "change_context": {
+    "commit": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+    "comparison_base": null,
+    "parent_commits": [
+      "681c1d23117c2978257172abc44fb70f74de6ad1"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat][chengdu]improve fold-branch for deflate"
+  },
+  "change_number": 65757,
+  "diff_context": 50,
+  "endpoint": "/changes/65757/revisions/18/files/hcc1%2Ftree-fold-branch.cc/diff?context=50",
+  "file": "hcc1/tree-fold-branch.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 18,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "",
+          "/* Implements the folding of simple conditional branches.",
+          "   Copyright (C) 2024-2025 Free Software Foundation, Inc.",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "#include \"gcc-plugin.h\"",
+          "#include \"plugin-utils.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"rtl.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"cfghooks.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"ssa.h\"",
+          "#include \"expmed.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"alias.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"stor-layout.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"gimplify-me.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"tree-ssa.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"tree-data-ref.h\"",
+          "#include \"tree-scalar-evolution.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"tree-ssa-loop-niter.h\"",
+          "#include \"tree-ssa-loop-ivopts.h\"",
+          "#include \"tree-ssa-address.h\"",
+          "#include \"dbgcnt.h\"",
+          "#include \"tree-hash-traits.h\"",
+          "#include \"varasm.h\"",
+          "#include \"cfganal.h\"",
+          "#include \"internal-fn.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"tree-ssa-sccvn.h\"",
+          "#include \"tree-cfgcleanup.h\"",
+          "#include \"tree-ssa-dse.h\"",
+          "#include \"tree-vectorizer.h\"",
+          "#include \"tree-eh.h\"",
+          "#include \"tree-inline.h\""
+        ]
+      },
+      {
+        "b": [
+          "#include \"tree-pretty-print.h\""
+        ]
+      },
+      {
+        "ab": [
+          "#include \"tree-fold-branch.h\"",
+          "#include \"context.h\""
+        ]
+      },
+      {
+        "a": [
+          "#include <vector>"
+        ]
+      },
+      {
+        "ab": [
+          "#include <set>",
+          "#include <map>"
+        ]
+      },
+      {
+        "b": [
+          "#include <cstring>"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "#define PASSNAME \"fold-branch\"",
+          "#include \"hygon-logger-gcc.h\"",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* This file implements the folding of simple conditional branches. When it is",
+          " * detected that a branch statement can be converted to a select statement,",
+          " * perform branch folding."
+        ],
+        "b": [
+          "/* This file implements the folding of simple conditional branches into select",
+          " * statements, including scalar PHI folding and a restricted form of",
+          " * same-location conditional memory-store folding."
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "The transformation implemented by this pass is as follows.",
+          "Pattern 1: Triangular assignment",
+          "Input：",
+          "  <bb 2> :",
+          "  a_4 = b_2(D) - c_3(D);",
+          "  if (a_4 < 0)",
+          "    goto <bb 3>; [INV]",
+          "  else",
+          "    goto <bb 4>; [INV]",
+          "",
+          "  <bb 3> :",
+          "  a_6 = a_4 + d_5(D);",
+          "",
+          "  <bb 4> :",
+          "  # a_1 = PHI <a_4(2), a_6(3)>",
+          "",
+          "Output：",
+          "  _Bool _9;",
+          "",
+          "  <bb 2> :",
+          "  a_4 = b_2(D) - c_3(D);",
+          "  _9 = a_4 < 0;",
+          "  a_6 = a_4 + d_5(D);",
+          "  _10 = _9 ? a_6 : a_4;",
+          "  a_1 = _10;",
+          "",
+          "Pattern 2: Diamond assignment",
+          "Input：",
+          "  <bb 2> :",
+          "  a_4 = b_2(D) - c_3(D);",
+          "  if (a_4 < 0)",
+          "    goto <bb 3>; [INV]",
+          "  else",
+          "    goto <bb 4>; [INV]",
+          "",
+          "  <bb 3> :",
+          "  a_7 = a_4 + d_5(D);",
+          "  goto <bb 5>; [INV]",
+          "",
+          "  <bb 4> :",
+          "  a_6 = a_4 - d_5(D);",
+          "",
+          "  <bb 5> :",
+          "  # a_1 = PHI <a_7(3), a_6(4)>",
+          "Output：",
+          "  _Bool _10;",
+          "",
+          "  <bb 2> :",
+          "  a_4 = b_2(D) - c_3(D);",
+          "  _10 = a_4 < 0;",
+          "  a_7 = a_4 + d_5(D);",
+          "  a_6 = a_4 - d_5(D);",
+          "  _11 = _10 ? a_7 : a_6;",
+          "  a_1 = _11;"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "Conditional memory-store example",
+          "Input：",
+          "  <bb 2> :",
+          "  if (cond)",
+          "    goto <bb 3>; [INV]",
+          "  else",
+          "    goto <bb 4>; [INV]",
+          "",
+          "  <bb 3> :",
+          "  *p_5 = x_6;",
+          "",
+          "  <bb 4> :",
+          "  # .MEM_7 = PHI <.MEM_2(2), .MEM_6(3)>",
+          "",
+          "Output：",
+          "  _Bool _8;",
+          "  T _9;",
+          "",
+          "  <bb 2> :",
+          "  _8 = cond;",
+          "  _9 = *p_5;",
+          "  _10 = _8 ? x_6 : _9;",
+          "  *p_5 = _10;"
+        ]
+      },
+      {
+        "ab": [
+          "  */",
+          "",
+          "// Branch jump instruction cost threshold - when statement early execution cost",
+          "// exceeds this value, branch folding is considered unnecessary",
+          "static unsigned int fold_branch_cost;",
+          "// Limit on the number of phi nodes",
+          "static unsigned int phi_nums_limit;",
+          "// Weight for complex instructions. Currently considers instructions with",
+          "// division operations and builtin functions as complex instructions.",
+          "static unsigned int complex_weight;",
+          "// Whether to fold branches containing range information - range info will be",
+          "// deleted after folding",
+          "static bool ignore_range_info;"
+        ]
+      },
+      {
+        "b": [
+          "// Maximum aliased-vdef walk distance when proving current-memory fallback.",
+          "static unsigned int dominating_store_walk_limit;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "// Virtual statement map. Used to handle the situation where phi nodes contain",
+          "// constants",
+          "static std::map<tree, tree> real_lhs;",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "// Memory merge candidate for conditional stores",
+          "struct memory_candidate",
+          "{",
+          "  gimple *true_store;",
+          "  gimple *false_store;",
+          "};",
+          "",
+          "struct block_analysis",
+          "{",
+          "  unsigned int cost;",
+          "  gimple *store_stmt;",
+          "",
+          "  block_analysis ()",
+          "    : cost (0), store_stmt (NULL)",
+          "  {}",
+          "};",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "// Build new assign",
+          "static gimple *",
+          "create_phi_arg_assign (tree arg, gphi *phi, unsigned int index)",
+          "{",
+          "  basic_block bb = gimple_phi_arg_edge (phi, index)->src;",
+          "  tree lhs = make_ssa_name (TREE_TYPE (arg));",
+          "  // To facilitate subsequent analysis, construct a fake statement",
+          "  gimple *stmt = gimple_build_assign (lhs, arg);",
+          "  gimple_set_bb (stmt, bb);",
+          "  real_lhs[lhs] = arg;",
+          "  return stmt;",
+          "}",
+          "",
+          "// Get the defining statement of phi operands. if it's not a SSA, create a",
+          "// virtual assignment statement for initialization",
+          "static gimple *",
+          "get_phi_arg_def (tree arg, gphi *phi, unsigned int index)",
+          "{",
+          "  if (TREE_CODE (arg) != SSA_NAME)",
+          "    return create_phi_arg_assign (arg, phi, index);",
+          "  gimple *stmt = SSA_NAME_DEF_STMT (arg);",
+          "  if (!stmt || gimple_has_side_effects (stmt))",
+          "    return NULL;",
+          "  switch (gimple_code (stmt))",
+          "    {",
+          "    case GIMPLE_ASSIGN:",
+          "    case GIMPLE_CALL:"
+        ]
+      },
+      {
+        "b": [
+          "    case GIMPLE_PHI:"
+        ]
+      },
+      {
+        "ab": [
+          "      break;",
+          "    case GIMPLE_NOP:",
+          "      stmt = create_phi_arg_assign (arg, phi, index);",
+          "      break;",
+          "    default:",
+          "      return NULL;",
+          "    }",
+          "  if (!stmt->bb)",
+          "    return NULL;",
+          "  return stmt;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// Verify phi node operand validity: must be an SSA name, integer constant, or",
+          "// floating-point constant. Allowed data types: REAL_TYPE, INTEGER_TYPE, or",
+          "// POINTER_TYPE."
+        ],
+        "b": [
+          "// Reject compiler-generated synthetic/profile trees from scalar fold-branch.",
+          "// Prefer decl-based checks for artificial/internal objects and keep a narrow",
+          "// profile-runtime name fallback for trees that are only visible textually.",
+          "static bool",
+          "excluded_synthetic_tree_p (tree t)",
+          "{",
+          "  if (!t)",
+          "    return false;",
+          "",
+          "  tree original = t;",
+          "",
+          "  if (TREE_CODE (t) == SSA_NAME)",
+          "    t = SSA_NAME_VAR (t);",
+          "",
+          "  if (t && DECL_P (t))",
+          "    {",
+          "      location_t loc = DECL_SOURCE_LOCATION (t);",
+          "      bool has_user_source_loc",
+          "\t= loc != UNKNOWN_LOCATION && loc > BUILTINS_LOCATION;",
+          "      const char *name",
+          "\t= DECL_NAME (t) ? IDENTIFIER_POINTER (DECL_NAME (t)) : NULL;",
+          "",
+          "      if (((DECL_ARTIFICIAL (t) || DECL_IGNORED_P (t) || DECL_NAMELESS (t))",
+          "\t   && !has_user_source_loc)",
+          "\t  || (name",
+          "\t      && (!strncmp (name, \"__gcov\", 6)",
+          "\t\t  || !strncmp (name, \"__profc\", 7)",
+          "\t\t  || strstr (name, \"time_profiler\"))))",
+          "\treturn true;",
+          "    }",
+          "",
+          "  char *text = print_generic_expr_to_str (original);",
+          "  bool res = text && (!strncmp (text, \"__gcov\", 6)",
+          "\t\t      || !strncmp (text, \"__profc\", 7)",
+          "\t\t      || strstr (text, \"__gcov\")",
+          "\t\t      || strstr (text, \"__profc\")",
+          "\t\t      || strstr (text, \"time_profiler\"));",
+          "  free (text);",
+          "  return res;",
+          "}",
+          "",
+          "// Verify whether a phi argument/target is safe for scalar fold-branch use.",
+          "// Only scalar SSA names or scalar constants are accepted, and compiler-",
+          "// generated synthetic trees such as profiling counters or artificial internal",
+          "// temporaries are rejected."
+        ]
+      },
+      {
+        "ab": [
+          "static bool",
+          "check_arg_type (tree arg)",
+          "{",
+          "  if (!arg || !is_gimple_val (arg))",
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  if (excluded_synthetic_tree_p (arg))",
+          "    return false;"
+        ]
+      },
+      {
+        "ab": [
+          "  switch (TREE_CODE (arg))",
+          "    {",
+          "    case SSA_NAME:",
+          "    case INTEGER_CST:",
+          "    case REAL_CST:",
+          "      break;",
+          "    default:",
+          "      {",
+          "\tprint_info (",
+          "\t  \"The type of the phi argument does not meet the requirements.\");",
+          "\tHCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\t  arg, \"The type of the phi argument does not meet the requirements.\");",
+          "\treturn false;",
+          "      }",
+          "    }",
+          "  if (!(SCALAR_FLOAT_TYPE_P (TREE_TYPE (arg))",
+          "\t|| TREE_CODE (TREE_TYPE (arg)) == INTEGER_TYPE",
+          "\t|| TREE_CODE (TREE_TYPE (arg)) == POINTER_TYPE)",
+          "      || virtual_operand_p (arg))",
+          "    {",
+          "      print_info (\"Memory access related statements.\");",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (arg, \"Memory access related statements.\");",
+          "      return false;",
+          "    }",
+          "  return true;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// Validate legality of phi nodes"
+        ],
+        "b": [
+          "// Validate legality of phi nodes. MEM PHIs are skipped here and handled",
+          "// separately through memory_candidate."
+        ]
+      },
+      {
+        "ab": [
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "check_phi_valid (basic_block bb, std::vector<tree> &phi_targets,",
+          "\t\t std::vector<gimple *> &phi_arg0_defs,",
+          "\t\t std::vector<gimple *> &phi_arg1_defs)"
+        ],
+        "b": [
+          "check_phi_valid (basic_block bb, auto_vec<tree> &phi_targets,",
+          "\t\t auto_vec<gimple *> &phi_arg0_defs,",
+          "\t\t auto_vec<gimple *> &phi_arg1_defs, bool &has_virtual_phi)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "b": [
+          "  has_virtual_phi = false;"
+        ]
+      },
+      {
+        "ab": [
+          "  for (gphi_iterator gsi = gsi_start_phis (bb); !gsi_end_p (gsi);",
+          "       gsi_next (&gsi))",
+          "    {",
+          "      gphi *phi = gsi.phi ();",
+          "      if (gimple_phi_num_args (phi) != 2)",
+          "\treturn false;",
+          "      tree phi_target = PHI_RESULT (phi);"
+        ]
+      },
+      {
+        "b": [
+          "      if (virtual_operand_p (phi_target))",
+          "\t{",
+          "\t  has_virtual_phi = true;",
+          "\t  continue;",
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      tree phi_arg0 = PHI_ARG_DEF (phi, 0);",
+          "      tree phi_arg1 = PHI_ARG_DEF (phi, 1);",
+          "      // Only fold SSA forms",
+          "      if (!check_arg_type (phi_arg0) || !check_arg_type (phi_arg1)",
+          "\t  || !check_arg_type (phi_target))",
+          "\treturn false;",
+          "      gimple *phi_arg0_def = get_phi_arg_def (phi_arg0, phi, 0);",
+          "      gimple *phi_arg1_def = get_phi_arg_def (phi_arg1, phi, 1);",
+          "      if (!phi_arg0_def || !phi_arg1_def || phi_arg0_def->bb == bb",
+          "\t  || phi_arg1_def->bb == bb)",
+          "\treturn false;"
+        ]
+      },
+      {
+        "a": [
+          "      phi_targets.push_back (phi_target);",
+          "      phi_arg0_defs.push_back (phi_arg0_def);",
+          "      phi_arg1_defs.push_back (phi_arg1_def);"
+        ],
+        "b": [
+          "      phi_targets.safe_push (phi_target);",
+          "      phi_arg0_defs.safe_push (phi_arg0_def);",
+          "      phi_arg1_defs.safe_push (phi_arg1_def);"
+        ]
+      },
+      {
+        "ab": [
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  unsigned int phi_arg0_defs_size = phi_arg0_defs.size ();",
+          "  if (phi_arg0_defs_size == 0)",
+          "    return false;"
+        ],
+        "b": [
+          "  unsigned int phi_arg0_defs_size = phi_arg0_defs.length ();"
+        ]
+      },
+      {
+        "ab": [
+          "  // Abort transformation when phi nodes > phi_nums_limit",
+          "  if (phi_arg0_defs_size > phi_nums_limit)",
+          "    {",
+          "      if (dump_file)",
+          "\t{",
+          "\t  fprintf (dump_file,",
+          "\t\t   \"Phi node count exceeds limit: %u > %u (limit). Need to set \"",
+          "\t\t   \"-fplugin-arg-libhcc1plugin-fold-branch-phi-limit=%u\\n\",",
+          "\t\t   phi_arg0_defs_size, phi_nums_limit, phi_arg0_defs_size);",
+          "\t}",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\tbb,",
+          "\t\"Phi node count exceeds limit: %u > %u (limit). Need to set \"",
+          "\t\"-fplugin-arg-libhcc1plugin-fold-branch-phi-limit=%u\\n\",",
+          "\tphi_arg0_defs_size, phi_nums_limit, phi_arg0_defs_size);",
+          "      return false;",
+          "    }",
+          "  return true;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// Verify the validity of statements within a basic block: must not contain",
+          "// vdef, vuse, or side effects. Valid statements should record their associated",
+          "// cost for subsequent cost model calculations."
+        ],
+        "b": [
+          "// Restrict the address shapes that may reload the current memory value. Only a",
+          "// few ordinary memory references are accepted to avoid treating complex",
+          "// address expressions or register results as safe reload targets."
+        ]
+      },
+      {
+        "ab": [
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "check_bb_valid_and_record_cost (basic_block bb, unsigned int &cost)"
+        ],
+        "b": [
+          "memory_ref_shape_supported_p (tree lhs)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  // Non-phi basic blocks cannot contain phi nodes"
+        ],
+        "b": [
+          "  switch (TREE_CODE (lhs))",
+          "    {",
+          "    case MEM_REF:",
+          "    case TARGET_MEM_REF:",
+          "    case ARRAY_REF:",
+          "    case COMPONENT_REF:",
+          "      return true;",
+          "    default:",
+          "      return false;",
+          "    }",
+          "}",
+          "",
+          "// Validate whether a store inside a candidate block can participate in memory",
+          "// folding. Only accept a single non-volatile store with a pure-value rhs.",
+          "static bool",
+          "check_store_stmt_valid (gimple *stmt, block_analysis &analysis)",
+          "{",
+          "  // The first stage only supports a single conditional overwrite to one",
+          "  // location. Once multiple stores appear in one candidate block, safe memory",
+          "  // folding becomes much harder to reason about.",
+          "  if (!is_gimple_assign (stmt) || analysis.store_stmt)",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\tstmt, \"Memory statements exceed the supported single-store pattern.\");",
+          "      return false;",
+          "    }",
+          "  tree lhs = gimple_assign_lhs (stmt);",
+          "  tree rhs = gimple_assign_rhs1 (stmt);",
+          "  if (!gimple_assign_single_p (stmt) || gimple_assign_load_p (stmt))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (stmt,",
+          "\t\t\t\t   \"Memory store pattern is not supported.\");",
+          "      return false;",
+          "    }",
+          "  if (!is_gimple_reg_type (TREE_TYPE (rhs)))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\tstmt, \"Only scalar-like memory stores are supported.\");",
+          "      return false;",
+          "    }",
+          "  if (gimple_has_volatile_ops (stmt))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (stmt, \"Volatile memory access.\");",
+          "      return false;",
+          "    }",
+          "  if (!memory_ref_shape_supported_p (lhs))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\tstmt, \"Memory store address shape is not supported.\");",
+          "      return false;",
+          "    }",
+          "  if (!gimple_vdef (stmt))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\tstmt, \"Memory store must carry a VDEF for memory folding.\");",
+          "      return false;",
+          "    }",
+          "  analysis.cost += estimate_num_insns (stmt, &eni_size_weights);",
+          "  analysis.store_stmt = stmt;",
+          "  return true;",
+          "}",
+          "",
+          "static bool",
+          "ssa_name_available_before_stmt_p (tree name, gimple *before_stmt)",
+          "{",
+          "  if (!name || TREE_CODE (name) != SSA_NAME)",
+          "    return true;",
+          "",
+          "  gimple *def_stmt = SSA_NAME_DEF_STMT (name);",
+          "  if (!def_stmt || gimple_code (def_stmt) == GIMPLE_NOP)",
+          "    return true;",
+          "  if (!def_stmt->bb || !before_stmt || !before_stmt->bb)",
+          "    return false;",
+          "  if (def_stmt->bb != before_stmt->bb)",
+          "    return dominated_by_p (CDI_DOMINATORS, before_stmt->bb, def_stmt->bb);",
+          "",
+          "  if (gimple_code (def_stmt) == GIMPLE_PHI)",
+          "    return true;",
+          "",
+          "  for (gimple_stmt_iterator gsi = gsi_start_bb (def_stmt->bb); !gsi_end_p (gsi);",
+          "       gsi_next (&gsi))",
+          "    {",
+          "      gimple *stmt = gsi_stmt (gsi);",
+          "      if (stmt == def_stmt)",
+          "\treturn true;",
+          "      if (stmt == before_stmt)",
+          "\treturn false;",
+          "    }",
+          "",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "tree_expr_available_before_stmt_p (tree expr, gimple *before_stmt)",
+          "{",
+          "  if (!expr)",
+          "    return true;",
+          "  if (TREE_CODE (expr) == SSA_NAME)",
+          "    return ssa_name_available_before_stmt_p (expr, before_stmt);",
+          "  if (TREE_OPERAND_LENGTH (expr) <= 0)",
+          "    return true;",
+          "",
+          "  for (int i = 0; i < TREE_OPERAND_LENGTH (expr); ++i)",
+          "    if (!tree_expr_available_before_stmt_p (TREE_OPERAND (expr, i), before_stmt))",
+          "      return false;",
+          "  return true;",
+          "}",
+          "",
+          "// Find a dominating store to the same location to prove reloading the current",
+          "// memory value is safe.",
+          "static bool",
+          "find_dominating_store (basic_block cond_bb, gimple *store_stmt)",
+          "{",
+          "  tree lhs = gimple_assign_lhs (store_stmt);",
+          "  tree vuse = gimple_vuse (store_stmt);",
+          "  if (!vuse || TREE_CODE (vuse) != SSA_NAME)",
+          "    return false;",
+          "",
+          "  ao_ref ref;",
+          "  ao_ref_init (&ref, lhs);",
+          "",
+          "  bool found = false;",
+          "  void *info[] = { cond_bb, lhs, &found };",
+          "",
+          "  auto dom_store_finder = [] (ao_ref *, tree vdef, void *data) -> bool {",
+          "    void **info = static_cast<void **> (data);",
+          "    basic_block start_bb = reinterpret_cast<basic_block> (info[0]);",
+          "    tree lhs = reinterpret_cast<tree> (info[1]);",
+          "    bool *found = static_cast<bool *> (info[2]);",
+          "    if (!vdef || TREE_CODE (vdef) != SSA_NAME)",
+          "      return false;",
+          "",
+          "    gimple *stmt = SSA_NAME_DEF_STMT (vdef);",
+          "    if (!stmt || !stmt->bb || !is_gimple_assign (stmt) || !gimple_store_p (stmt))",
+          "      return false;",
+          "",
+          "    *found = (dominated_by_p (CDI_DOMINATORS, start_bb, stmt->bb)",
+          "\t      && operand_equal_p (gimple_assign_lhs (stmt), lhs, 0)",
+          "\t      && is_gimple_val (gimple_assign_rhs1 (stmt)));",
+          "    return *found;",
+          "  };",
+          "",
+          "  walk_aliased_vdefs (&ref, vuse, dom_store_finder, info, NULL, NULL,",
+          "\t\t      dominating_store_walk_limit);",
+          "  if (found)",
+          "    return true;",
+          "",
+          "  unsigned int walked = 0;",
+          "  basic_block bb = cond_bb;",
+          "  bool first_bb = true;",
+          "  while (bb && walked < dominating_store_walk_limit)",
+          "    {",
+          "      gimple_stmt_iterator gsi = gsi_last_bb (bb);",
+          "      if (first_bb && !gsi_end_p (gsi)",
+          "\t  && gimple_code (gsi_stmt (gsi)) == GIMPLE_COND)",
+          "\tgsi_prev (&gsi);",
+          "      while (!gsi_end_p (gsi) && walked < dominating_store_walk_limit)",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  walked++;",
+          "\t  if (gimple_store_p (stmt))",
+          "\t    {",
+          "\t      if (is_gimple_assign (stmt)",
+          "\t\t  && operand_equal_p (gimple_assign_lhs (stmt), lhs, 0)",
+          "\t\t  && is_gimple_val (gimple_assign_rhs1 (stmt)))",
+          "\t\treturn true;",
+          "\t      return false;",
+          "\t    }",
+          "\t  if (gimple_vdef (stmt) || gimple_has_side_effects (stmt))",
+          "\t    return false;",
+          "\t  gsi_prev (&gsi);",
+          "\t}",
+          "      bb = get_immediate_dominator (CDI_DOMINATORS, bb);",
+          "      first_bb = false;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "// Build a memory_candidate from stores inside a conditional branch.",
+          "// This is still part of legality analysis: if the merged store would need an",
+          "// address or value at an insertion point where it is not yet available, reject",
+          "// the candidate and keep the original branch.",
+          "static bool",
+          "build_memory_candidate (basic_block cond_bb, gimple *true_store,",
+          "\t\t\tgimple *false_store, basic_block phi_bb,",
+          "\t\t\tauto_vec<memory_candidate> &mem_candidates)",
+          "{",
+          "  if (true_store && false_store)",
+          "    {",
+          "      if (!operand_equal_p (gimple_assign_lhs (true_store),",
+          "\t\t\t    gimple_assign_lhs (false_store), 0))",
+          "\t{",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\t    true_store, \"Different memory locations are not supported.\");",
+          "\t  return false;",
+          "\t}",
+          "    }",
+          "  else",
+          "    {",
+          "      gimple *fallback_store = true_store ? true_store : false_store;",
+          "      tree fallback_lhs = gimple_assign_lhs (fallback_store);",
+          "      if (!memory_ref_shape_supported_p (fallback_lhs))",
+          "\t{",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\t    fallback_lhs,",
+          "\t    \"Current-memory fallback requires a supported memory reference.\");",
+          "\t  return false;",
+          "\t}",
+          "      if (!find_dominating_store (cond_bb, fallback_store))",
+          "\t{",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\t    cond_bb,",
+          "\t    \"Current-memory fallback requires a dominating store to prove \"",
+          "\t    \"the read is safe.\");",
+          "\t  return false;",
+          "\t}",
+          "    }",
+          "",
+          "  gimple *store = true_store ? true_store : false_store;",
+          "  tree lhs = gimple_assign_lhs (store);",
+          "  tree true_rhs = true_store ? gimple_assign_rhs1 (true_store) : NULL_TREE;",
+          "  tree false_rhs = false_store ? gimple_assign_rhs1 (false_store) : NULL_TREE;",
+          "  gimple *cond_stmt = NULL;",
+          "  if (cond_bb)",
+          "    {",
+          "      gimple_stmt_iterator gsi = gsi_last_bb (cond_bb);",
+          "      if (!gsi_end_p (gsi))",
+          "\tcond_stmt = gsi_stmt (gsi);",
+          "    }",
+          "",
+          "  // Treat insertion-point availability as a legality condition. If the merged",
+          "  // load/store would consume a branch-local SSA or address before it is",
+          "  // defined at the original store site, do not fold this branch.",
+          "  if (true_store && !tree_expr_available_before_stmt_p (lhs, true_store))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\ttrue_store,",
+          "\t\"Merged memory-store address is not available before the true-side store.\");",
+          "      return false;",
+          "    }",
+          "  if (false_store && !tree_expr_available_before_stmt_p (lhs, false_store))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\tfalse_store,",
+          "\t\"Merged memory-store address is not available before the false-side store.\");",
+          "      return false;",
+          "    }",
+          "  if (true_rhs && !tree_expr_available_before_stmt_p (true_rhs, true_store))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\ttrue_store,",
+          "\t\"Merged true-side memory-store value is not available at the original store site.\");",
+          "      return false;",
+          "    }",
+          "  if (false_rhs && !tree_expr_available_before_stmt_p (false_rhs, false_store))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\tfalse_store,",
+          "\t\"Merged false-side memory-store value is not available at the original store site.\");",
+          "      return false;",
+          "    }",
+          "  if ((!true_store || !false_store) && cond_stmt",
+          "      && !tree_expr_available_before_stmt_p (lhs, cond_stmt))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\tstore, \"Current-memory fallback address is not available before the condition.\");",
+          "      return false;",
+          "    }",
+          "",
+          "  memory_candidate candidate = { true_store, false_store };",
+          "  mem_candidates.safe_push (candidate);",
+          "  return true;",
+          "}",
+          "",
+          "// Verify the validity of statements within a basic block and record their",
+          "// associated cost. Also collect at most one memory candidate for memory",
+          "// folding.",
+          "static bool",
+          "check_bb_valid_and_record_cost (basic_block bb, block_analysis &analysis)",
+          "{"
+        ]
+      },
+      {
+        "ab": [
+          "  if (phi_nodes (bb))",
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  for (gimple_stmt_iterator gsi = gsi_start_bb (bb); !gsi_end_p (gsi);",
+          "       gsi_next (&gsi))",
+          "    {",
+          "      gimple *stmt = gsi_stmt (gsi);"
+        ]
+      },
+      {
+        "b": [
+          "      if (gimple_store_p (stmt))",
+          "\t{",
+          "\t  if (!check_store_stmt_valid (stmt, analysis))",
+          "\t    return false;",
+          "\t  continue;",
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      if (gimple_has_side_effects (stmt) || gimple_vdef (stmt)",
+          "\t  || gimple_vuse (stmt))",
+          "\t{",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\t    stmt, \"Statement has side effects or is a vdef/vuse.\");",
+          "\t  return false;",
+          "\t}",
+          "      auto stmt_code = gimple_code (stmt);",
+          "      // Eliminate non-compliant code",
+          "      switch (stmt_code)",
+          "\t{",
+          "\tcase GIMPLE_ASSIGN:",
+          "\tcase GIMPLE_CALL:",
+          "\tcase GIMPLE_PREDICT:",
+          "\tcase GIMPLE_DEBUG:",
+          "\tcase GIMPLE_NOP:",
+          "\t  break;",
+          "\tdefault:",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (stmt, \"Statement type not supported.\");",
+          "\t  return false;",
+          "\t}",
+          "      unsigned int tmp_cost = estimate_num_insns (stmt, &eni_size_weights);",
+          "      if (stmt_code == GIMPLE_ASSIGN)",
+          "\t{",
+          "\t  for (unsigned int i = 0; i < gimple_num_args (stmt); i++)",
+          "\t    {",
+          "\t      if (!is_gimple_val (gimple_arg (stmt, i)))",
+          "\t\treturn false;",
+          "\t    }",
+          "\t  tree lhs = gimple_assign_lhs (stmt);",
+          "\t  // Check if range information exists",
+          "\t  if (!ignore_range_info && TREE_CODE (lhs) == SSA_NAME",
+          "\t      && (SSA_NAME_RANGE_INFO (lhs)",
+          "\t\t  || (POINTER_TYPE_P (TREE_TYPE (lhs))",
+          "\t\t      && SSA_NAME_PTR_INFO (lhs))))",
+          "\t    {",
+          "\t      print_info (\"Range info exists.\");",
+          "\t      HCLOG_MISS_LOC_NEAR_AUTO (",
+          "\t\tstmt,",
+          "\t\t\"Range info exists. need to set \"",
+          "\t\t\"-fplugin-arg-libhcc1plugin-fold-branch-ignore-range flag.\");",
+          "\t      HCLOG_LOC_AUTO (",
+          "\t\tstmt, LOG_LEVEL_SUGGEST,",
+          "\t\t\"Range info exists. need to set \"",
+          "\t\t\"-fplugin-arg-libhcc1plugin-fold-branch-ignore-range flag\");",
+          "\t      return false;",
+          "\t    }",
+          "\t  tree rhs2 = gimple_assign_rhs2 (stmt);",
+          "\t  // Integer types do not allow division-related operations",
+          "\t  tree_code code = gimple_assign_rhs_code (stmt);",
+          "\t  switch (code)",
+          "\t    {",
+          "\t    case CEIL_DIV_EXPR:",
+          "\t    case FLOOR_DIV_EXPR:",
+          "\t    case ROUND_DIV_EXPR:",
+          "\t    case TRUNC_DIV_EXPR:",
+          "\t    case TRUNC_MOD_EXPR:",
+          "\t    case CEIL_MOD_EXPR:",
+          "\t    case FLOOR_MOD_EXPR:",
+          "\t    case ROUND_MOD_EXPR:",
+          "\t    case RDIV_EXPR:",
+          "\t    case EXACT_DIV_EXPR:",
+          "\t      tmp_cost *= complex_weight;",
+          "\t      if (TREE_CODE (TREE_TYPE (lhs)) == INTEGER_TYPE)",
+          "\t\t{",
+          "\t\t  if (TREE_CODE (rhs2) == INTEGER_CST",
+          "\t\t      && int_cst_value (rhs2) != 0)",
+          "\t\t    break;",
+          "\t\t  else",
+          "\t\t    {",
+          "\t\t      HCLOG_MISS_LOC_DISTANT_AUTO (stmt,",
+          "\t\t\t\t\t\t   \"Division by zero risk.\");",
+          "\t\t      return false;",
+          "\t\t    }",
+          "\t\t}",
+          "\t      break;",
+          "\t    case MULT_EXPR:",
+          "\t    case WIDEN_MULT_PLUS_EXPR:",
+          "\t    case WIDEN_MULT_MINUS_EXPR:",
+          "\t      tmp_cost *= 2;",
+          "\t      break;",
+          "\t    default:",
+          "\t      break;",
+          "\t    }",
+          "\t}",
+          "      else if (stmt_code == GIMPLE_CALL)",
+          "\t{",
+          "\t  // builtin statements",
+          "\t  if (!gimple_call_builtin_p (stmt, BUILT_IN_NORMAL))",
+          "\t    {",
+          "\t      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\t\tstmt, \"Non-builtin function calls are not supported.\");",
+          "\t      return false;",
+          "\t    }",
+          "\t  tmp_cost *= complex_weight;",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "      cost += tmp_cost;"
+        ],
+        "b": [
+          "      analysis.cost += tmp_cost;"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "// Check whether the conditional basic block is hot enough for branch folding.",
+          "// Skip optimization when its execution count is below 10% of the hottest entry",
+          "// block.",
+          "static bool",
+          "check_cond_bb_hotness (basic_block bb, gimple *stmt)",
+          "{",
+          "  if (!bb->count.initialized_p ())",
+          "    return true;",
+          "  profile_count max_entry_count = profile_count::zero ();",
+          "  edge e;",
+          "  edge_iterator ei;",
+          "  FOR_EACH_EDGE (e, ei, ENTRY_BLOCK_PTR_FOR_FN (cfun)->succs)",
+          "    if (e->dest->count > max_entry_count)",
+          "      max_entry_count = e->dest->count;",
+          "  if (!max_entry_count.initialized_p ()",
+          "      || max_entry_count == profile_count::zero ())",
+          "    return true;",
+          "  profile_count count_threshold = max_entry_count.apply_scale (100, 1000);",
+          "  if (bb->count < count_threshold)",
+          "    {",
+          "      print_info (\"Cond BB not profit, low execution count.\");",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (stmt,",
+          "\t\t\t\t   \"Cond BB not profit, low execution count.\");",
+          "      return false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "static bool",
+          "check_cond_valid (basic_block bb, basic_block phi_bb)",
+          "{",
+          "  gimple_stmt_iterator gsi = gsi_last_bb (bb);",
+          "  gimple *stmt = gsi_stmt (gsi);",
+          "  if (!stmt || gimple_code (stmt) != GIMPLE_COND)",
+          "    return false;",
+          "  edge true_edge, false_edge;",
+          "  extract_true_false_edges_from_block (bb, &true_edge, &false_edge);",
+          "  profile_probability true_prob = true_edge->probability;",
+          "  profile_probability false_prob = false_edge->probability;",
+          "  if ((true_edge->dest != phi_bb",
+          "       && true_prob <= profile_probability::unlikely ())",
+          "      || (false_edge->dest != phi_bb",
+          "\t  && false_prob <= profile_probability::unlikely ()))",
+          "    {",
+          "      print_info (\"Not profit, unlikely branch path.\");",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (stmt, \"Not profit, unlikely branch path.\");",
+          "      return false;",
+          "    }",
+          "  return check_cond_bb_hotness (bb, stmt);",
+          "}",
+          "",
+          "// Cost model",
+          "static bool",
+          "is_profitable (unsigned int cost, gimple *stmt)",
+          "{",
+          "  if (dump_file)",
+          "    {",
+          "      if (cost > fold_branch_cost)",
+          "\t{",
+          "\t  fprintf (dump_file, \"BB cost : %d\\n\", cost);",
+          "\t  fprintf (dump_file, \"Branch cost : %d\\n\", fold_branch_cost);",
+          "\t  fprintf (",
+          "\t    dump_file,",
+          "\t    \"Cost model check failed. BB cost : %u, Branch cost : %u. need to \"",
+          "\t    \"set -fplugin-arg-libhcc1plugin-fold-branch-branch-cost=%u\\n\",",
+          "\t    cost, fold_branch_cost, cost);",
+          "\t}",
+          "      else",
+          "\t{",
+          "\t  fprintf (dump_file, \"Profitable transformation detected - proceeding \"",
+          "\t\t\t      \"with optimization\\n\");",
+          "\t}",
+          "    }",
+          "  if (cost > fold_branch_cost)",
+          "    {",
+          "      HCLOG_MISS_LOC_NEAR_AUTO (",
+          "\tstmt,",
+          "\t\"Cost model check failed: %u > %u. Need to set \"",
+          "\t\"-fplugin-arg-libhcc1plugin-fold-branch-branch-cost=%u\",",
+          "\tcost, fold_branch_cost, cost);",
+          "      HCLOG_LOC_AUTO (",
+          "\tstmt, LOG_LEVEL_SUGGEST,",
+          "\t\"Need to set -fplugin-arg-libhcc1plugin-fold-branch-branch-cost=%u\",",
+          "\tcost);",
+          "    }",
+          "  return cost <= fold_branch_cost;",
+          "}",
+          "",
+          "// Pattern 1: Triangular assignment",
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "fold_branch_1 (basic_block phi_bb, std::vector<gimple *> &phi_arg0_defs,",
+          "\t       std::vector<gimple *> &phi_arg1_defs, basic_block &cond_bb,",
+          "\t       basic_block &non_cond_bb, std::vector<tree> &true_args,",
+          "\t       std::vector<tree> &false_args)"
+        ],
+        "b": [
+          "fold_branch_1 (basic_block phi_bb, auto_vec<gimple *> &phi_arg0_defs,",
+          "\t       auto_vec<gimple *> &phi_arg1_defs, basic_block &cond_bb,",
+          "\t       basic_block &non_cond_bb, auto_vec<tree> &true_args,",
+          "\t       auto_vec<tree> &false_args, unsigned int &cost,",
+          "\t       auto_vec<memory_candidate> &mem_candidates)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  basic_block bb0 = phi_arg0_defs[0]->bb;",
+          "  basic_block bb1 = phi_arg1_defs[0]->bb;"
+        ],
+        "b": [
+          "  if (EDGE_COUNT (phi_bb->preds) != 2)",
+          "    return false;",
+          "  basic_block bb0 = EDGE_PRED (phi_bb, 0)->src;",
+          "  basic_block bb1 = EDGE_PRED (phi_bb, 1)->src;"
+        ]
+      },
+      {
+        "ab": [
+          "  gimple *bb0_last = gsi_stmt (gsi_last_bb (bb0));",
+          "  gimple *bb1_last = gsi_stmt (gsi_last_bb (bb1));",
+          "  if (!bb0_last && !bb1_last)",
+          "    return false;",
+          "  // Verify triangular pattern conditions",
+          "  if (bb0_last && gimple_code (bb0_last) == GIMPLE_COND && single_succ_p (bb1)"
+        ]
+      },
+      {
+        "a": [
+          "      && single_pred_p (bb1))"
+        ],
+        "b": [
+          "      && single_pred_p (bb1) && EDGE_SUCC (bb1, 0)->dest == phi_bb)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      cond_bb = bb0;",
+          "      non_cond_bb = bb1;",
+          "    }",
+          "  else if (bb1_last && gimple_code (bb1_last) == GIMPLE_COND"
+        ]
+      },
+      {
+        "a": [
+          "\t   && single_succ_p (bb0) && single_pred_p (bb0))"
+        ],
+        "b": [
+          "\t   && single_succ_p (bb0) && single_pred_p (bb0)",
+          "\t   && EDGE_SUCC (bb0, 0)->dest == phi_bb)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      cond_bb = bb1;",
+          "      non_cond_bb = bb0;",
+          "    }",
+          "  else",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (phi_bb, \"Not triangular pattern.\");",
+          "      return false;",
+          "    }",
+          "  // Requires three distinct basic blocks",
+          "  if (phi_bb == cond_bb || phi_bb == non_cond_bb || cond_bb == non_cond_bb)",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\tphi_bb, \"Not triangular pattern - basic blocks not distinct.\");",
+          "      return false;",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  unsigned int cost = 0;",
+          "  if (!check_bb_valid_and_record_cost (non_cond_bb, cost)"
+        ],
+        "b": [
+          "  block_analysis analysis;",
+          "  if (!check_bb_valid_and_record_cost (non_cond_bb, analysis)"
+        ]
+      },
+      {
+        "ab": [
+          "      || !check_cond_valid (cond_bb, phi_bb))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (phi_bb,",
+          "\t\t\t\t   \"Basic block validity check failed.\");",
+          "      return false;",
+          "    }"
+        ]
+      },
+      {
+        "b": [
+          "  cost += analysis.cost;"
+        ]
+      },
+      {
+        "ab": [
+          "  edge true_edge, false_edge;",
+          "  extract_true_false_edges_from_block (cond_bb, &true_edge, &false_edge);",
+          "  basic_block cond_true_bb = true_edge->dest;",
+          "  basic_block cond_false_bb = false_edge->dest;"
+        ]
+      },
+      {
+        "a": [
+          "  gimple *true_stmt, *false_stmt;",
+          "  // Resolve true/false branch values",
+          "  for (unsigned int i = 0; i < phi_arg0_defs.size (); i++)",
+          "    {",
+          "      if (cond_true_bb == phi_bb && cond_false_bb == non_cond_bb)",
+          "\t{",
+          "\t  true_stmt = bb0 == cond_bb ? phi_arg0_defs[i] : phi_arg1_defs[i];",
+          "\t  false_stmt = bb0 == cond_bb ? phi_arg1_defs[i] : phi_arg0_defs[i];",
+          "\t}",
+          "      else if (cond_true_bb == non_cond_bb && cond_false_bb == phi_bb)",
+          "\t{",
+          "\t  true_stmt = bb0 == non_cond_bb ? phi_arg0_defs[i] : phi_arg1_defs[i];",
+          "\t  false_stmt = bb0 == non_cond_bb ? phi_arg1_defs[i] : phi_arg0_defs[i];",
+          "\t}",
+          "      else"
+        ],
+        "b": [
+          "  if (cond_true_bb != phi_bb || cond_false_bb != non_cond_bb)",
+          "    if (cond_true_bb != non_cond_bb || cond_false_bb != phi_bb)"
+        ]
+      },
+      {
+        "a": [
+          "\t{",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\t    cond_bb, \"Not triangular pattern - branch targets mismatch.\");",
+          "\t  return false;",
+          "\t}"
+        ],
+        "b": [
+          "      {",
+          "\tHCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\t  cond_bb, \"Not triangular pattern - branch targets mismatch.\");",
+          "\treturn false;",
+          "      }"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "  if (!phi_arg0_defs.is_empty ())",
+          "    {",
+          "      // Resolve true/false branch values",
+          "      for (unsigned int i = 0; i < phi_arg0_defs.length (); i++)",
+          "\t{",
+          "\t  gimple *true_stmt = phi_arg0_defs[i];",
+          "\t  gimple *false_stmt = phi_arg1_defs[i];",
+          "\t  if (bb0 == cond_false_bb || bb1 == cond_true_bb)",
+          "\t    std::swap (true_stmt, false_stmt);"
+        ]
+      },
+      {
+        "a": [
+          "      // Retrieve corresponding parameters",
+          "      if (tree arg = gimple_get_lhs (true_stmt))"
+        ],
+        "b": [
+          "\t  // Retrieve corresponding parameters",
+          "\t  if (tree arg = gimple_get_lhs (true_stmt))"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\ttrue_args.push_back (arg);"
+        ],
+        "b": [
+          "\t    true_args.safe_push (arg);"
+        ]
+      },
+      {
+        "a": [
+          "      else",
+          "\treturn false;",
+          "      if (tree arg = gimple_get_lhs (false_stmt))"
+        ],
+        "b": [
+          "\t  else",
+          "\t    return false;",
+          "\t  if (tree arg = gimple_get_lhs (false_stmt))"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\tfalse_args.push_back (arg);"
+        ],
+        "b": [
+          "\t    false_args.safe_push (arg);"
+        ]
+      },
+      {
+        "a": [
+          "      else",
+          "\treturn false;",
+          "    }"
+        ],
+        "b": [
+          "\t  else",
+          "\t    return false;",
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "  // In some scenarios, performance degradation occurs when phi node count",
+          "  // exceeds 1. Therefore, include node count in cost evaluation.",
+          "  cost += phi_arg1_defs.size () - 1;",
+          "  if (!is_profitable (cost, true_stmt))"
+        ],
+        "b": [
+          "    }",
+          "  if (analysis.store_stmt)",
+          "    {",
+          "      gimple *true_store = NULL;",
+          "      gimple *false_store = NULL;",
+          "      if (non_cond_bb == cond_true_bb)",
+          "\ttrue_store = analysis.store_stmt;",
+          "      else if (non_cond_bb == cond_false_bb)",
+          "\tfalse_store = analysis.store_stmt;",
+          "      else"
+        ]
+      },
+      {
+        "a": [
+          "    return false;"
+        ],
+        "b": [
+          "\treturn false;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "      if (!build_memory_candidate (cond_bb, true_store, false_store, phi_bb,",
+          "\t\t\t\t   mem_candidates))",
+          "\treturn false;",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  return true;",
+          "}",
+          "",
+          "// Construct select statement and prune unnecessary edges",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "fold_branch_exec (std::vector<tree> &phi_targets, basic_block phi_bb,",
+          "\t\t  basic_block cond_bb, std::vector<tree> &true_args,",
+          "\t\t  std::vector<tree> &false_args)"
+        ],
+        "b": [
+          "fold_branch_exec (auto_vec<tree> &phi_targets, basic_block phi_bb,",
+          "\t\t  basic_block cond_bb, auto_vec<tree> &true_args,",
+          "\t\t  auto_vec<tree> &false_args,",
+          "\t\t  auto_vec<memory_candidate> &mem_candidates)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  gimple_stmt_iterator cond_last_gsi = gsi_last_bb (cond_bb);",
+          "  gimple *cond_stmt = gsi_stmt (cond_last_gsi);",
+          "  gimple_stmt_iterator phi_first_gsi = gsi_start_bb (phi_bb);",
+          "  print_info (\"Fold the following branches:\\n\", NULL, cond_stmt);",
+          "  HCLOG_LOC_AUTO (cond_stmt, LOG_LEVEL_OPT, \"successfully folded branch.\");",
+          "  // Build and insert conditional select statement",
+          "  tree select_cond",
+          "    = fold_build2 (gimple_cond_code (cond_stmt), boolean_type_node,",
+          "\t\t   gimple_cond_lhs (cond_stmt), gimple_cond_rhs (cond_stmt));",
+          "  select_cond = force_gimple_operand_gsi (&cond_last_gsi, select_cond, true,",
+          "\t\t\t\t\t  NULL, true, GSI_SAME_STMT);"
+        ]
+      },
+      {
+        "a": [
+          "  for (unsigned int i = 0; i < true_args.size (); i++)"
+        ],
+        "b": [
+          "  for (unsigned int i = 0; i < true_args.length (); i++)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      tree true_arg = real_lhs.find (true_args[i]) == real_lhs.end ()",
+          "\t\t\t? true_args[i]",
+          "\t\t\t: real_lhs[true_args[i]];",
+          "      tree false_arg = real_lhs.find (false_args[i]) == real_lhs.end ()",
+          "\t\t\t ? false_args[i]",
+          "\t\t\t : real_lhs[false_args[i]];",
+          "      tree select_res = fold_build3 (COND_EXPR, TREE_TYPE (true_args[i]),",
+          "\t\t\t\t     select_cond, true_arg, false_arg);",
+          "      select_res = force_gimple_operand_gsi (&phi_first_gsi, select_res, true,",
+          "\t\t\t\t\t     NULL, true, GSI_SAME_STMT);",
+          "      // Reassign phi values",
+          "      gimple *select_stmt = gimple_build_assign (phi_targets[i], select_res);",
+          "      gsi_insert_before (&phi_first_gsi, select_stmt, GSI_SAME_STMT);",
+          "      if (TREE_CODE (select_res) == SSA_NAME)",
+          "\tprint_info (\"New stmt:\\n\", NULL, SSA_NAME_DEF_STMT (select_res));"
+        ]
+      },
+      {
+        "a": [
+          "      update_stmt (select_stmt);"
+        ],
+        "b": [
+          "    }",
+          "",
+          "  for (auto &candidate : mem_candidates)",
+          "    {",
+          "      gimple *store = candidate.true_store ? candidate.true_store",
+          "\t\t\t\t\t   : candidate.false_store;",
+          "      tree lhs = gimple_assign_lhs (store);",
+          "      tree true_val",
+          "\t= candidate.true_store ? gimple_assign_rhs1 (candidate.true_store)",
+          "\t\t\t       : NULL_TREE;",
+          "      tree false_val",
+          "\t= candidate.false_store ? gimple_assign_rhs1 (candidate.false_store)",
+          "\t\t\t\t: NULL_TREE;",
+          "      if (!candidate.true_store || !candidate.false_store)",
+          "\t{",
+          "\t  // The load must be emitted before deleting edges or original stores,",
+          "\t  // and between the condition and merge, so it observes the current",
+          "\t  // value seen when entering this branch in the current iteration.",
+          "\t  tree load_tmp = make_temp_ssa_name (TREE_TYPE (lhs), NULL, \"org_mem\");",
+          "\t  gimple *load_stmt",
+          "\t    = gimple_build_assign (load_tmp, unshare_expr (lhs));",
+          "\t  gsi_insert_before (&cond_last_gsi, load_stmt, GSI_SAME_STMT);",
+          "\t  if (!candidate.true_store)",
+          "\t    true_val = load_tmp;",
+          "\t  if (!candidate.false_store)",
+          "\t    false_val = load_tmp;",
+          "\t}",
+          "      tree select_type = TREE_TYPE (true_val ? true_val : false_val);",
+          "      tree select_res = fold_build3 (COND_EXPR, select_type, select_cond,",
+          "\t\t\t\t     true_val, false_val);",
+          "      select_res = force_gimple_operand_gsi (&phi_first_gsi, select_res, true,",
+          "\t\t\t\t\t     NULL, true, GSI_SAME_STMT);",
+          "      gimple *merged_store_stmt",
+          "\t= gimple_build_assign (unshare_expr (lhs), select_res);",
+          "      gsi_insert_before (&phi_first_gsi, merged_store_stmt, GSI_SAME_STMT);",
+          "      if (candidate.true_store && candidate.true_store->bb)",
+          "\t{",
+          "\t  gimple_stmt_iterator gsi = gsi_for_stmt (candidate.true_store);",
+          "\t  gsi_remove (&gsi, true);",
+          "\t}",
+          "      if (candidate.false_store && candidate.false_store->bb)",
+          "\t{",
+          "\t  gimple_stmt_iterator gsi = gsi_for_stmt (candidate.false_store);",
+          "\t  gsi_remove (&gsi, true);",
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "  // Remove phi node",
+          "  phi_first_gsi = gsi_start_phis (phi_bb);",
+          "  while (!gsi_end_p (phi_first_gsi))",
+          "    remove_phi_node (&phi_first_gsi, false);",
+          "  // Only remove cond_bb's successor and phi_bb's predecessor edges (other edges",
+          "  // preserved)",
+          "  std::set<edge> edge_need_del;",
+          "  edge_need_del.insert (EDGE_SUCC (cond_bb, 0));",
+          "  edge_need_del.insert (EDGE_SUCC (cond_bb, 1));",
+          "  edge_need_del.insert (EDGE_PRED (phi_bb, 0));",
+          "  edge_need_del.insert (EDGE_PRED (phi_bb, 1));",
+          "  for (auto edge : edge_need_del)",
+          "    if (edge)",
+          "      remove_edge_raw (edge);",
+          "  // Eliminate condition check",
+          "  gsi_remove (&cond_last_gsi, true);",
+          "}",
+          "",
+          "// Clear range information of the result",
+          "static void",
+          "remove_range_info (basic_block bb)",
+          "{",
+          "  for (gimple_stmt_iterator gsi = gsi_start_bb (bb); !gsi_end_p (gsi);",
+          "       gsi_next (&gsi))",
+          "    {",
+          "      gimple *stmt = gsi_stmt (gsi);",
+          "      if (!is_gimple_assign (stmt))",
+          "\tcontinue;",
+          "      tree lhs = gimple_assign_lhs (stmt);",
+          "      if (TREE_CODE (lhs) == SSA_NAME",
+          "\t  && (SSA_NAME_RANGE_INFO (lhs)",
+          "\t      || (POINTER_TYPE_P (TREE_TYPE (lhs)) && SSA_NAME_PTR_INFO (lhs))))",
+          "\t{",
+          "\t  reset_flow_sensitive_info (lhs);",
+          "\t  print_info (\"Clear statement range information:\", NULL, stmt);",
+          "\t  HCLOG_LOC_AUTO (stmt, LOG_LEVEL_WARNING,",
+          "\t\t\t  \"Clear statement range information.\");",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "// Pattern 2: Diamond assignment",
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "fold_branch_2 (basic_block phi_bb, std::vector<gimple *> &phi_arg0_defs,",
+          "\t       std::vector<gimple *> &phi_arg1_defs, basic_block &cond_bb,"
+        ],
+        "b": [
+          "fold_branch_2 (basic_block phi_bb, auto_vec<gimple *> &phi_arg0_defs,",
+          "\t       auto_vec<gimple *> &phi_arg1_defs, basic_block &cond_bb,"
+        ]
+      },
+      {
+        "ab": [
+          "\t       basic_block &cond_true_bb, basic_block &cond_false_bb,"
+        ]
+      },
+      {
+        "a": [
+          "\t       std::vector<tree> &true_args, std::vector<tree> &false_args)"
+        ],
+        "b": [
+          "\t       auto_vec<tree> &true_args, auto_vec<tree> &false_args,",
+          "\t       unsigned int &cost,",
+          "\t       auto_vec<memory_candidate> &mem_candidates)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  basic_block bb0 = phi_arg0_defs[0]->bb;",
+          "  basic_block bb1 = phi_arg1_defs[0]->bb;"
+        ],
+        "b": [
+          "  if (EDGE_COUNT (phi_bb->preds) != 2)",
+          "    return false;",
+          "  basic_block bb0 = EDGE_PRED (phi_bb, 0)->src;",
+          "  basic_block bb1 = EDGE_PRED (phi_bb, 1)->src;"
+        ]
+      },
+      {
+        "ab": [
+          "  if (gsi_end_p (gsi_start_bb (bb0)) || gsi_end_p (gsi_start_bb (bb1)))",
+          "    return false;",
+          "  // Verify diamond pattern structure",
+          "  if (EDGE_COUNT (bb0->succs) != 1 || EDGE_COUNT (bb1->succs) != 1",
+          "      || EDGE_COUNT (bb0->preds) != 1 || EDGE_COUNT (bb1->preds) != 1",
+          "      || EDGE_PRED (bb0, 0)->src != EDGE_PRED (bb1, 0)->src",
+          "      || EDGE_SUCC (bb0, 0)->dest != EDGE_SUCC (bb1, 0)->dest",
+          "      || EDGE_PRED (bb0, 0)->src == EDGE_SUCC (bb0, 0)->dest)",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (phi_bb, \"Not diamond pattern.\");",
+          "      return false;",
+          "    }",
+          "  cond_bb = EDGE_PRED (bb0, 0)->src;"
+        ]
+      },
+      {
+        "a": [
+          "  unsigned int cost = 0;"
+        ],
+        "b": [
+          "  block_analysis true_analysis, false_analysis;"
+        ]
+      },
+      {
+        "ab": [
+          "  // Validate statement legality"
+        ]
+      },
+      {
+        "a": [
+          "  // In diamond pattern, one branch is always executed - halve the cost estimate"
+        ],
+        "b": [
+          "  // In diamond pattern, one branch is always executed - halve the cost estimate  "
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "  if (!check_bb_valid_and_record_cost (bb0, cost)",
+          "      || !check_bb_valid_and_record_cost (bb1, cost)"
+        ],
+        "b": [
+          "  if (!check_bb_valid_and_record_cost (bb0, true_analysis)",
+          "      || !check_bb_valid_and_record_cost (bb1, false_analysis)"
+        ]
+      },
+      {
+        "ab": [
+          "      || !check_cond_valid (cond_bb, phi_bb))",
+          "    {",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (phi_bb,",
+          "\t\t\t\t   \"Basic block validity check failed.\");",
+          "      return false;",
+          "    }"
+        ]
+      },
+      {
+        "b": [
+          "  cost += true_analysis.cost + false_analysis.cost;"
+        ]
+      },
+      {
+        "ab": [
+          "  edge true_edge, false_edge;",
+          "  extract_true_false_edges_from_block (cond_bb, &true_edge, &false_edge);",
+          "  cond_true_bb = true_edge->dest;",
+          "  cond_false_bb = false_edge->dest;"
+        ]
+      },
+      {
+        "a": [
+          "  gimple *true_stmt, *false_stmt;"
+        ],
+        "b": [
+          "  bool bb0_is_true = bb0 == cond_true_bb;",
+          "  if (!bb0_is_true)",
+          "    std::swap (true_analysis, false_analysis);",
+          "",
+          "  if (!phi_arg0_defs.is_empty ())",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "  // Resolve true/false branch values"
+        ],
+        "b": [
+          "      // Resolve true/false branch values"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "  for (unsigned int i = 0; i < phi_arg0_defs.size (); i++)"
+        ],
+        "b": [
+          "      for (unsigned int i = 0; i < phi_arg0_defs.length (); i++)"
+        ]
+      },
+      {
+        "a": [
+          "    {"
+        ],
+        "b": [
+          "\t{"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "      if (cond_true_bb == bb0 && cond_false_bb == bb1)",
+          "\t{",
+          "\t  true_stmt = phi_arg0_defs[i];",
+          "\t  false_stmt = phi_arg1_defs[i];",
+          "\t}",
+          "      else if (cond_true_bb == bb1 && cond_false_bb == bb0)",
+          "\t{",
+          "\t  true_stmt = phi_arg1_defs[i];",
+          "\t  false_stmt = phi_arg0_defs[i];",
+          "\t}",
+          "      else",
+          "\t{",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\t    cond_true_bb, \"Not diamond pattern - branch targets mismatch.\");",
+          "\t  return false;",
+          "\t}",
+          "      // Retrieve corresponding parameters"
+        ],
+        "b": [
+          "\t  gimple *true_stmt = phi_arg0_defs[i];",
+          "\t  gimple *false_stmt = phi_arg1_defs[i];",
+          "\t  if (!bb0_is_true)",
+          "\t    std::swap (true_stmt, false_stmt);"
+        ]
+      },
+      {
+        "a": [
+          "      if (tree arg = gimple_get_lhs (true_stmt))"
+        ],
+        "b": [
+          "\t  if (tree arg = gimple_get_lhs (true_stmt))"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\ttrue_args.push_back (arg);"
+        ],
+        "b": [
+          "\t    true_args.safe_push (arg);"
+        ]
+      },
+      {
+        "a": [
+          "      else",
+          "\treturn false;",
+          "      if (tree arg = gimple_get_lhs (false_stmt))"
+        ],
+        "b": [
+          "\t  else",
+          "\t    return false;",
+          "\t  if (tree arg = gimple_get_lhs (false_stmt))"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\tfalse_args.push_back (arg);"
+        ],
+        "b": [
+          "\t    false_args.safe_push (arg);"
+        ]
+      },
+      {
+        "a": [
+          "      else",
+          "\treturn false;",
+          "    }"
+        ],
+        "b": [
+          "\t  else",
+          "\t    return false;",
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "  cost += phi_arg1_defs.size () - 1;",
+          "  unsigned int real_cost = cost / 2 + 1;",
+          "  if (!is_profitable (real_cost, true_stmt))"
+        ],
+        "b": [
+          "    }",
+          "  if ((true_analysis.store_stmt || false_analysis.store_stmt)",
+          "      && !build_memory_candidate (cond_bb, true_analysis.store_stmt,",
+          "\t\t\t\t  false_analysis.store_stmt, phi_bb,",
+          "\t\t\t\t  mem_candidates))"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;",
+          "  return true;",
+          "}",
+          "",
+          "// Tree fold cond pass management.",
+          "namespace {",
+          "const pass_data pass_data_fold_branch = {",
+          "  GIMPLE_PASS,\t\t /* type */",
+          "  \"fold-branch\",\t /* name */",
+          "  OPTGROUP_NONE,\t /* optinfo_flags */",
+          "  TV_NONE,\t\t /* tv_id */",
+          "  (PROP_cfg | PROP_ssa), /* properties_required */",
+          "  0,\t\t\t /* properties_provided */",
+          "  0,\t\t\t /* properties_destroyed */",
+          "  0,\t\t\t /* todo_flags_start */",
+          "  0,\t\t\t /* todo_flags_finish */",
+          "};",
+          "",
+          "} // namespace",
+          "",
+          "pass_fold_branch::pass_fold_branch (gcc::context *ctxt)",
+          "  : gimple_opt_pass (pass_data_fold_branch, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_fold_branch::gate (function *)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  return optimize >= 3;"
+        ],
+        "b": [
+          "  return true;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "unsigned int",
+          "pass_fold_branch::execute (function *)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  HCLOG_SET_LOCATION (cfun);"
+        ],
+        "b": [
+          "      HCLOG_SET_LOCATION (cfun);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "",
+          "  real_lhs.clear ();"
+        ]
+      },
+      {
+        "ab": [
+          "  bool changed = false;",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, cfun)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      std::vector<gimple *> phi_arg0_defs, phi_arg1_defs;",
+          "      std::vector<tree> phi_targets;",
+          "      // Identify branch folding patterns and perform legality analysis",
+          "      if (!check_phi_valid (bb, phi_targets, phi_arg0_defs, phi_arg1_defs))",
+          "\tcontinue;"
+        ],
+        "b": [
+          "      real_lhs.clear ();",
+          "      auto_vec<gimple *> phi_arg0_defs, phi_arg1_defs;",
+          "      auto_vec<tree> phi_targets;",
+          "      bool has_virtual_phi = false;"
+        ]
+      },
+      {
+        "ab": [
+          "      basic_block cond_bb, non_cond_bb, cond_true_bb, cond_false_bb;"
+        ]
+      },
+      {
+        "a": [
+          "      std::vector<tree> true_args, false_args;"
+        ],
+        "b": [
+          "      auto_vec<tree> true_args, false_args;",
+          "      auto_vec<memory_candidate> mem_candidates;",
+          "      unsigned int cost = 0;",
+          "      if (!check_phi_valid (bb, phi_targets, phi_arg0_defs, phi_arg1_defs,",
+          "\t\t\t    has_virtual_phi))",
+          "\tcontinue;"
+        ]
+      },
+      {
+        "ab": [
+          "      // Pattern 1: Triangular assignment",
+          "      if (fold_branch_1 (bb, phi_arg0_defs, phi_arg1_defs, cond_bb, non_cond_bb,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t true_args, false_args))"
+        ],
+        "b": [
+          "\t\t\t true_args, false_args, cost, mem_candidates))"
+        ]
+      },
+      {
+        "ab": [
+          "\t{"
+        ]
+      },
+      {
+        "b": [
+          "\t  if (phi_targets.is_empty () && mem_candidates.is_empty ())",
+          "\t    continue;",
+          "\t  // The execution stage deletes all PHIs in phi_bb. If this merge block",
+          "\t  // still carries a virtual .MEM PHI but we did not build a matching",
+          "\t  // memory candidate, removing the PHI would corrupt memory SSA.",
+          "\t  if (has_virtual_phi && mem_candidates.is_empty ())",
+          "\t    continue;",
+          "\t  cost += phi_targets.length () > 0 ? phi_targets.length () - 1 : 0;",
+          "\t  gimple *profit_stmt",
+          "\t    = !mem_candidates.is_empty ()",
+          "\t\t? (mem_candidates[0].true_store ? mem_candidates[0].true_store",
+          "\t\t\t\t\t\t: mem_candidates[0].false_store)",
+          "\t\t: gsi_stmt (gsi_last_bb (cond_bb));",
+          "\t  if (!is_profitable (cost, profit_stmt))",
+          "\t    continue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  remove_range_info (non_cond_bb);"
+        ]
+      },
+      {
+        "a": [
+          "\t  fold_branch_exec (phi_targets, bb, cond_bb, true_args, false_args);"
+        ],
+        "b": [
+          "\t  fold_branch_exec (phi_targets, bb, cond_bb, true_args, false_args,",
+          "\t\t\t    mem_candidates);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  // Construct new control flow edges",
+          "\t  make_edge (cond_bb, non_cond_bb, EDGE_FALLTHRU);",
+          "\t  make_edge (non_cond_bb, bb, EDGE_FALLTHRU);",
+          "\t  // Update dominance relationships of basic blocks",
+          "\t  if (dom_info_available_p (CDI_DOMINATORS))",
+          "\t    {",
+          "\t      set_immediate_dominator (CDI_DOMINATORS, non_cond_bb, cond_bb);",
+          "\t      set_immediate_dominator (CDI_DOMINATORS, bb, non_cond_bb);",
+          "\t    }",
+          "\t  changed = true;",
+          "\t  continue;",
+          "\t}",
+          "      cond_bb = NULL;"
+        ]
+      },
+      {
+        "a": [
+          "      true_args.clear ();",
+          "      false_args.clear ();"
+        ],
+        "b": [
+          "      true_args.truncate (0);",
+          "      false_args.truncate (0);",
+          "      mem_candidates.truncate (0);",
+          "      cost = 0;"
+        ]
+      },
+      {
+        "ab": [
+          "      // Pattern 2: Diamond assignment",
+          "      if (fold_branch_2 (bb, phi_arg0_defs, phi_arg1_defs, cond_bb,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t cond_true_bb, cond_false_bb, true_args, false_args))"
+        ],
+        "b": [
+          "\t\t\t cond_true_bb, cond_false_bb, true_args, false_args,",
+          "\t\t\t cost, mem_candidates))"
+        ]
+      },
+      {
+        "ab": [
+          "\t{"
+        ]
+      },
+      {
+        "b": [
+          "\t  if (phi_targets.is_empty () && mem_candidates.is_empty ())",
+          "\t    continue;",
+          "\t  // See the triangular case above: do not delete a virtual .MEM PHI",
+          "\t  // unless this fold also linearizes the corresponding memory merge.",
+          "\t  if (has_virtual_phi && mem_candidates.is_empty ())",
+          "\t    continue;",
+          "\t  cost += phi_targets.length () > 0 ? phi_targets.length () - 1 : 0;",
+          "\t  unsigned int real_cost = cost / 2 + 1;",
+          "\t  gimple *profit_stmt",
+          "\t    = !mem_candidates.is_empty ()",
+          "\t\t? (mem_candidates[0].true_store ? mem_candidates[0].true_store",
+          "\t\t\t\t\t\t: mem_candidates[0].false_store)",
+          "\t\t: gsi_stmt (gsi_last_bb (cond_bb));",
+          "\t  if (!is_profitable (real_cost, profit_stmt))",
+          "\t    continue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  remove_range_info (cond_true_bb);",
+          "\t  remove_range_info (cond_false_bb);"
+        ]
+      },
+      {
+        "a": [
+          "\t  fold_branch_exec (phi_targets, bb, cond_bb, true_args, false_args);"
+        ],
+        "b": [
+          "\t  fold_branch_exec (phi_targets, bb, cond_bb, true_args, false_args,",
+          "\t\t\t    mem_candidates);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  // Construct new control flow edges",
+          "\t  make_edge (cond_bb, cond_true_bb, EDGE_FALLTHRU);",
+          "\t  make_edge (cond_true_bb, cond_false_bb, EDGE_FALLTHRU);",
+          "\t  make_edge (cond_false_bb, bb, EDGE_FALLTHRU);",
+          "\t  // Update dominance relationships of basic blocks",
+          "\t  if (dom_info_available_p (CDI_DOMINATORS))",
+          "\t    {",
+          "\t      set_immediate_dominator (CDI_DOMINATORS, cond_true_bb, cond_bb);",
+          "\t      set_immediate_dominator (CDI_DOMINATORS, cond_false_bb,",
+          "\t\t\t\t       cond_true_bb);",
+          "\t      set_immediate_dominator (CDI_DOMINATORS, bb, cond_false_bb);",
+          "\t    }",
+          "\t  changed = true;",
+          "\t  continue;",
+          "\t}",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (bb, \"No matching pattern found.\");",
+          "    }",
+          "  if (changed)",
+          "    return TODO_update_ssa | TODO_cleanup_cfg;",
+          "  return 0;",
+          "}",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_fold_branch (gcc::context *ctxt, int branch_cost, int phi_nums,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t       int weight_cost, bool ignore_range)"
+        ],
+        "b": [
+          "\t\t       int weight_cost, bool ignore_range,",
+          "\t\t       unsigned int dom_store_limit)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  fold_branch_cost = branch_cost;",
+          "  phi_nums_limit = phi_nums;",
+          "  complex_weight = weight_cost;",
+          "  ignore_range_info = ignore_range;"
+        ]
+      },
+      {
+        "b": [
+          "  dominating_store_walk_limit = dom_store_limit;"
+        ]
+      },
+      {
+        "ab": [
+          "  return new pass_fold_branch (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/tree-fold-branch.cc b/hcc1/tree-fold-branch.cc",
+      "index bd40ea0..8c2a261 100644",
+      "--- a/hcc1/tree-fold-branch.cc",
+      "+++ b/hcc1/tree-fold-branch.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 817,
+      "name": "hcc1/tree-fold-branch.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=681c1d23117c2978257172abc44fb70f74de6ad1;f=hcc1%2Ftree-fold-branch.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/681c1d23117c2978257172abc44fb70f74de6ad1/hcc1/tree-fold-branch.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 1291,
+      "name": "hcc1/tree-fold-branch.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F57%2F65757%2F18;f=hcc1%2Ftree-fold-branch.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/57/65757/18/hcc1/tree-fold-branch.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "e40191ac2841156ccca42c4a8b5d7d1c7b67f93bb0dda6c55132ef935321ae07",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "09124d4c_a966c820",
+        "8713d5c1_bb4c8bfd",
+        "139a84db_c114774f",
+        "e0e80ac5_e6cc7855",
+        "3aa12d52_7343cc72",
+        "c7ccff53_33509cf4"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "09124d4c_a966c820",
+          "line": 401,
+          "message": "!gimple_assign_single_p (stmt)可以不需要",
+          "message_digest": "532d1037d44ab0249460a315975df09f23303d77bc93c631dd5a11a38362ba06",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "8713d5c1_bb4c8bfd",
+          "in_reply_to": "09124d4c_a966c820",
+          "line": 401,
+          "message": "后续 memory-fold 只提取并重建 rhs1，有2个rhs的情况会报错。",
+          "message_digest": "63f600d6c8b64413e224ce022c15d0926fa35e592e9dedabbd96941ad26804f2",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "139a84db_c114774f",
+          "in_reply_to": "8713d5c1_bb4c8bfd",
+          "line": 401,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "e0e80ac5_e6cc7855",
+          "in_reply_to": "139a84db_c114774f",
+          "line": 401,
+          "message": "store的话，只有有一个rhs1，不会有两个，这里最好确认一下",
+          "message_digest": "b30944fdc80c832f4b1b4e12580776002203cd3f3b16bae985d172b65731eef4",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-08 03:07:21.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "3aa12d52_7343cc72",
+          "in_reply_to": "e0e80ac5_e6cc7855",
+          "line": 401,
+          "message": "到这个阶段，大概率以下这种多rhs的情况已经被拆成两句了：\n MEM[...] = a + b\n -> tmp = a + b; MEM[...] = tmp\n 先删除了这个判断，看后续会不会引发相关bug",
+          "message_digest": "a252fc152931fa7e0941c3dcbbd258dab06047349a10e7c336d725babd54a7eb",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-08 06:51:22.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "c7ccff53_33509cf4",
+          "in_reply_to": "3aa12d52_7343cc72",
+          "line": 401,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-08 09:53:29.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-08 09:53:29.000000000",
+      "line": 401,
+      "message_digests": {
+        "09124d4c_a966c820": "532d1037d44ab0249460a315975df09f23303d77bc93c631dd5a11a38362ba06",
+        "139a84db_c114774f": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "3aa12d52_7343cc72": "a252fc152931fa7e0941c3dcbbd258dab06047349a10e7c336d725babd54a7eb",
+        "8713d5c1_bb4c8bfd": "63f600d6c8b64413e224ce022c15d0926fa35e592e9dedabbd96941ad26804f2",
+        "c7ccff53_33509cf4": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "e0e80ac5_e6cc7855": "b30944fdc80c832f4b1b4e12580776002203cd3f3b16bae985d172b65731eef4"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "09124d4c_a966c820",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "0acc420a_c0b5fb46",
+        "dc6c4ad1_21f6f2c8",
+        "c3ad774e_dd55c39f"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "0acc420a_c0b5fb46",
+          "line": 1203,
+          "message": "如果没有store的candidate，那么条件判断的两个分支，一定会有其它的修改内存的语句，然后生成一个vdef，就像下面的代码，但是这种情况普通的if-folding应该也不会做。有小的例子吗？\n\n```\n# .MEM_1 = ...\n\nif ()\n {\n   # .MEM_2 = .MEM_1;\n   stmt;\n }\nelse\n {\n   ...\n }\n\n//\n:BB\n\n# . MEM_3 = PHI (.MEM_1, .MEM_2);\n```",
+          "message_digest": "2cbfcddc1c0a42544ab3ab078020c29b7161e06172e43873e67c93961cc0a566",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "dc6c4ad1_21f6f2c8",
+          "in_reply_to": "0acc420a_c0b5fb46",
+          "line": 1203,
+          "message": "已填加2个的新用例，见fold-branch-64.c（正例），fold-branch-65.c（该情况的反例）",
+          "message_digest": "52a5b0c0f15f7394734a130116991e58e5c53ec46107f721af7d66339482cd68",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "c3ad774e_dd55c39f",
+          "in_reply_to": "dc6c4ad1_21f6f2c8",
+          "line": 1203,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-08 09:53:29.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-08 09:53:29.000000000",
+      "line": 1203,
+      "message_digests": {
+        "0acc420a_c0b5fb46": "2cbfcddc1c0a42544ab3ab078020c29b7161e06172e43873e67c93961cc0a566",
+        "c3ad774e_dd55c39f": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "dc6c4ad1_21f6f2c8": "52a5b0c0f15f7394734a130116991e58e5c53ec46107f721af7d66339482cd68"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "0acc420a_c0b5fb46",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "160c8357_9e05704c",
+        "45646951_7d629e2c",
+        "e3d0ea77_9efc0b6e"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "160c8357_9e05704c",
+          "line": 244,
+          "message": "SSA_NAME_VAR不可靠，不要基于这个做正确性检查",
+          "message_digest": "53422db3b2c2b05a2e4df0fd56e29f0b22083a201937c46845f3a20d1cae2107",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "45646951_7d629e2c",
+          "in_reply_to": "160c8357_9e05704c",
+          "line": 244,
+          "message": "已删除。不再把 SSA_NAME 映射到底层 VAR/DECL 后再做排除。现在 DECL_ARTIFICIAL、DECL_IGNORED_P 等检查只对输入本身就是 DECL 的情况生效。如果输入不是 DECL，就由后面的名字/文本兜底匹配",
+          "message_digest": "430b81154a7af7099cd25a8be79397214388fef50a6d83cd794e2b6f20b31f93",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "e3d0ea77_9efc0b6e",
+          "in_reply_to": "45646951_7d629e2c",
+          "line": 244,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 244,
+      "message_digests": {
+        "160c8357_9e05704c": "53422db3b2c2b05a2e4df0fd56e29f0b22083a201937c46845f3a20d1cae2107",
+        "45646951_7d629e2c": "430b81154a7af7099cd25a8be79397214388fef50a6d83cd794e2b6f20b31f93",
+        "e3d0ea77_9efc0b6e": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "160c8357_9e05704c",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "20ae43f4_e919fb45",
+        "27e699ea_38cccbf9",
+        "1419f951_b3d9c9c6"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "20ae43f4_e919fb45",
+          "line": 424,
+          "message": "不需要",
+          "message_digest": "c6ca814dc1e4dafb3c1d0bab6684f029f6859b41bf8af5b073b7783e53010201",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "27e699ea_38cccbf9",
+          "in_reply_to": "20ae43f4_e919fb45",
+          "line": 424,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "1419f951_b3d9c9c6",
+          "in_reply_to": "27e699ea_38cccbf9",
+          "line": 424,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 424,
+      "message_digests": {
+        "1419f951_b3d9c9c6": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "20ae43f4_e919fb45": "c6ca814dc1e4dafb3c1d0bab6684f029f6859b41bf8af5b073b7783e53010201",
+        "27e699ea_38cccbf9": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "20ae43f4_e919fb45",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "389c3800_ac3762d4",
+        "65e0d9f2_59591b77",
+        "ccd091d7_bd1fe15c"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "389c3800_ac3762d4",
+          "line": 511,
+          "message": "不必要求rhs1是val，只要左值是相同的内存访问就可以了",
+          "message_digest": "cb9a751b6d43be1c81d1b8e39cc2071aef77865c2a458b663d1d45873bd6b36c",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "65e0d9f2_59591b77",
+          "in_reply_to": "389c3800_ac3762d4",
+          "line": 511,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "ccd091d7_bd1fe15c",
+          "in_reply_to": "65e0d9f2_59591b77",
+          "line": 511,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 511,
+      "message_digests": {
+        "389c3800_ac3762d4": "cb9a751b6d43be1c81d1b8e39cc2071aef77865c2a458b663d1d45873bd6b36c",
+        "65e0d9f2_59591b77": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "ccd091d7_bd1fe15c": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "389c3800_ac3762d4",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "590b4179_e9ac65cf",
+        "f44f21fb_9c2273f0",
+        "af36594c_d0b5ff62"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "590b4179_e9ac65cf",
+          "line": 596,
+          "message": "cond_bb不为空",
+          "message_digest": "9a2d9b5f298768b1c84f60ab5aea32147cff62acdba32cbec82288341e4c1300",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "f44f21fb_9c2273f0",
+          "in_reply_to": "590b4179_e9ac65cf",
+          "line": 596,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "af36594c_d0b5ff62",
+          "in_reply_to": "f44f21fb_9c2273f0",
+          "line": 596,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 596,
+      "message_digests": {
+        "590b4179_e9ac65cf": "9a2d9b5f298768b1c84f60ab5aea32147cff62acdba32cbec82288341e4c1300",
+        "af36594c_d0b5ff62": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "f44f21fb_9c2273f0": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "590b4179_e9ac65cf",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5b0c24c0_cf2c7c8e",
+        "ab1447b5_f054c42b",
+        "fe0d3839_2928ec86"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "5b0c24c0_cf2c7c8e",
+          "line": 501,
+          "message": "不需要专门定义个found，这个回调函数返回true, walk_aliased_vdefs就会结束的，同时返回一个>=0的值，所以检查walk_aliased_vdefs就可以了。\n\nlhs可以从ao_ref中拿到，就像之前给你的模板代码那样",
+          "message_digest": "159f795a3034061eccef6b7e68a321230be58d4c29c3b855121428a5474c4645",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "ab1447b5_f054c42b",
+          "in_reply_to": "5b0c24c0_cf2c7c8e",
+          "line": 501,
+          "message": "lhs已修改。\nwalk_aliased_vdefs 有可能出现找完可追的的定义链，但没找到，此时还没有碰到limit，也会返回一个>0的值。",
+          "message_digest": "e11fb1be54456addcd241994e80ecbf4addf0325a9773f5dee5ba73dc77e9eba",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "fe0d3839_2928ec86",
+          "in_reply_to": "ab1447b5_f054c42b",
+          "line": 501,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-08 09:53:29.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-08 09:53:29.000000000",
+      "line": 501,
+      "message_digests": {
+        "5b0c24c0_cf2c7c8e": "159f795a3034061eccef6b7e68a321230be58d4c29c3b855121428a5474c4645",
+        "ab1447b5_f054c42b": "e11fb1be54456addcd241994e80ecbf4addf0325a9773f5dee5ba73dc77e9eba",
+        "fe0d3839_2928ec86": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "5b0c24c0_cf2c7c8e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "65affa57_159a5449",
+        "69420bfb_196e28e6",
+        "9c87ee56_b74bd51f"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "65affa57_159a5449",
+          "line": 879,
+          "message": "同上",
+          "message_digest": "15552b136dfb0c6a9b3f1eeaef6f39a2ef98df1d59d24198baacc6dc75169b44",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "69420bfb_196e28e6",
+          "in_reply_to": "65affa57_159a5449",
+          "line": 879,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "9c87ee56_b74bd51f",
+          "in_reply_to": "69420bfb_196e28e6",
+          "line": 879,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 879,
+      "message_digests": {
+        "65affa57_159a5449": "15552b136dfb0c6a9b3f1eeaef6f39a2ef98df1d59d24198baacc6dc75169b44",
+        "69420bfb_196e28e6": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "9c87ee56_b74bd51f": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "65affa57_159a5449",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "6e042877_97cd2ab5",
+        "c7c9d549_5ad48603",
+        "409983e6_60b925ea"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "6e042877_97cd2ab5",
+          "line": 373,
+          "message": "因为memref是可以递归嵌套的，所以就算最外层是如下的类型，也不一定就是简单，比如:\n\n```\na[i].f1.f2.c.[j][k]\n```\n\n暂时可以先不加这个检查，看看性能如何",
+          "message_digest": "b579fe4eec92c0969dbf1f5dd8927074c12b4b6f195a68131f62d3859a3f82bd",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "c7c9d549_5ad48603",
+          "in_reply_to": "6e042877_97cd2ab5",
+          "line": 373,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "409983e6_60b925ea",
+          "in_reply_to": "c7c9d549_5ad48603",
+          "line": 373,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 373,
+      "message_digests": {
+        "409983e6_60b925ea": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "6e042877_97cd2ab5": "b579fe4eec92c0969dbf1f5dd8927074c12b4b6f195a68131f62d3859a3f82bd",
+        "c7c9d549_5ad48603": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "6e042877_97cd2ab5",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "6f9486da_66877c14",
+        "3c808579_c497a021",
+        "62433671_bf4a67c4"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "6f9486da_66877c14",
+          "line": 873,
+          "message": "bb1的唯一后继肯定就是phi_bb，因为bb1是phi_bb的前驱(866行)，这个检查不需要\n\n可以加一个条件：bb1的前驱是bb0，然后910行的检查就不需要了",
+          "message_digest": "f85f85370f1d2d9a5dce0d8d64f93db15674070c3cd5b2561d6e34982b358cc8",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "3c808579_c497a021",
+          "in_reply_to": "6f9486da_66877c14",
+          "line": 873,
+          "message": "已改成检查“bb1 的唯一前驱是不是条件块 bb0”",
+          "message_digest": "0551d01d2a6c01ef8205a551f0f88d924393ef209a8547aeee2492e0ca3c98a7",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "62433671_bf4a67c4",
+          "in_reply_to": "3c808579_c497a021",
+          "line": 873,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 873,
+      "message_digests": {
+        "3c808579_c497a021": "0551d01d2a6c01ef8205a551f0f88d924393ef209a8547aeee2492e0ca3c98a7",
+        "62433671_bf4a67c4": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "6f9486da_66877c14": "f85f85370f1d2d9a5dce0d8d64f93db15674070c3cd5b2561d6e34982b358cc8"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "6f9486da_66877c14",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "7cdf99ab_9f519d20",
+        "abcd3e8e_147f0edc",
+        "7157f06f_71bdeb52"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "7cdf99ab_9f519d20",
+          "line": 488,
+          "message": "这个检查不需要。当然，为了保险，加一个gcc_assert (gimple_vdef (store_stmt) != NULL);",
+          "message_digest": "da80248c42eedf4f5067152a58cd18ece722ca062fc350aee05708530d890074",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "abcd3e8e_147f0edc",
+          "in_reply_to": "7cdf99ab_9f519d20",
+          "line": 488,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "7157f06f_71bdeb52",
+          "in_reply_to": "abcd3e8e_147f0edc",
+          "line": 488,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 488,
+      "message_digests": {
+        "7157f06f_71bdeb52": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "7cdf99ab_9f519d20": "da80248c42eedf4f5067152a58cd18ece722ca062fc350aee05708530d890074",
+        "abcd3e8e_147f0edc": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "7cdf99ab_9f519d20",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "7e272027_006071f5",
+        "6f16a973_20e01cdd",
+        "f8f4ad95_8c95d993"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "7e272027_006071f5",
+          "line": 523,
+          "message": "这段代码也不需要了，上面的walk_aliased_vdefs就做相同的事情",
+          "message_digest": "95cacf2af021810051cb6b604874df0d6c22c1cac5eb638a146e06059db9d05b",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "6f16a973_20e01cdd",
+          "in_reply_to": "7e272027_006071f5",
+          "line": 523,
+          "message": "这里判断中间路径是不是干净的，这个内存会不会被改过。不过被改过大概率也不影响fold，先删除了。",
+          "message_digest": "5e9ac810d015512cf54cd199adfbcd39cc00515c111f6938e499af5df52dccd1",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "f8f4ad95_8c95d993",
+          "in_reply_to": "6f16a973_20e01cdd",
+          "line": 523,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 523,
+      "message_digests": {
+        "6f16a973_20e01cdd": "5e9ac810d015512cf54cd199adfbcd39cc00515c111f6938e499af5df52dccd1",
+        "7e272027_006071f5": "95cacf2af021810051cb6b604874df0d6c22c1cac5eb638a146e06059db9d05b",
+        "f8f4ad95_8c95d993": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "7e272027_006071f5",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "81a2d602_16b381c3",
+        "94b19dc7_bff5c03b",
+        "6e37eefc_4eeaea9a"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "81a2d602_16b381c3",
+          "line": 943,
+          "message": "这个条件必然满足，前面的triangle pattern检查已经保证了，所以可以直接else",
+          "message_digest": "dc016fa8cd75dd92e7f1e2f864af93e8278257911ee4813a2ad6ba478ee00c38",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "94b19dc7_bff5c03b",
+          "in_reply_to": "81a2d602_16b381c3",
+          "line": 943,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "6e37eefc_4eeaea9a",
+          "in_reply_to": "94b19dc7_bff5c03b",
+          "line": 943,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 943,
+      "message_digests": {
+        "6e37eefc_4eeaea9a": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "81a2d602_16b381c3": "dc016fa8cd75dd92e7f1e2f864af93e8278257911ee4813a2ad6ba478ee00c38",
+        "94b19dc7_bff5c03b": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "81a2d602_16b381c3",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "851199f8_a94d9b6d",
+        "b79ef240_90ef259a",
+        "46e5eff5_89c1d697"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "851199f8_a94d9b6d",
+          "line": 502,
+          "message": "这个检查不需要",
+          "message_digest": "9e5c83d27da9b7ca55311665f0f1bbc4ddc44a0da16a2e0c0756be5f936195cc",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "b79ef240_90ef259a",
+          "in_reply_to": "851199f8_a94d9b6d",
+          "line": 502,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "46e5eff5_89c1d697",
+          "in_reply_to": "b79ef240_90ef259a",
+          "line": 502,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 502,
+      "message_digests": {
+        "46e5eff5_89c1d697": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "851199f8_a94d9b6d": "9e5c83d27da9b7ca55311665f0f1bbc4ddc44a0da16a2e0c0756be5f936195cc",
+        "b79ef240_90ef259a": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "851199f8_a94d9b6d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "c6c8f69a_f5c1753e",
+        "712bb767_6acba6e4",
+        "5060be63_fe62d2be",
+        "93bb3b00_75e4b777"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "c6c8f69a_f5c1753e",
+          "line": 606,
+          "message": "对于单分支的store, cond_bb中的cond stmt就前面有一个dom store，因为是是完全相同的，那么lhs的所有操作数就一定是就绪的。\n\n```\n\nopnd = ...;\n\nmem<opnd> = ...;   // dom store，前面的检查保证了这点\n\n\nif (cond)   // cond_stmt\n  mem<opnd> = ...\n\n```\n\n对于两个分支都有store，两个分支应该都会互相不dominate，而它们的lhs是一样的，那么lhs的所有操作数的定义一定在两个分支的dominator上，也就是说也如果要重写cond_stmt做fold变换的时候，这些操作数必然也就就绪的。\n\n```\n\nopnd = ...;\n\n\nif (cond)    // cond_stmt\n  mem<opnd> = ...\nelse\n  mem<opnd> = ...\n\n```\n\n所以下面的检查应该不需要",
+          "message_digest": "f57a7f2d5a4acfb3967bcd50e57e6a6ff85002316080b2baad0011f2f8f8a3e2",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "712bb767_6acba6e4",
+          "in_reply_to": "c6c8f69a_f5c1753e",
+          "line": 606,
+          "message": "已删除lhs的检查，但保留了rhs的检查，rhs有可能是在分支内部定义的",
+          "message_digest": "10db22888ab016a8143174cb53f3b3133af406aa486f396584c8c7d312e34496",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "5060be63_fe62d2be",
+          "in_reply_to": "712bb767_6acba6e4",
+          "line": 606,
+          "message": "测试的时候发现rhs的检查会阻挡目标分支。其实这里rhs不需要检查，虽然是分支内定义，但合并后定义语句依然在rhs使用之前。因为select语句是插在phi_bb的，定义语句一定在phi_bb之前。相关的helper也不需要了一并删除。",
+          "message_digest": "d05e336159b2aa43cf2d00608db54f24d3db52893716bc3e1e6f9e1f07d023f3",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-08 08:33:02.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "93bb3b00_75e4b777",
+          "in_reply_to": "5060be63_fe62d2be",
+          "line": 606,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-08 09:53:29.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-08 09:53:29.000000000",
+      "line": 606,
+      "message_digests": {
+        "5060be63_fe62d2be": "d05e336159b2aa43cf2d00608db54f24d3db52893716bc3e1e6f9e1f07d023f3",
+        "712bb767_6acba6e4": "10db22888ab016a8143174cb53f3b3133af406aa486f396584c8c7d312e34496",
+        "93bb3b00_75e4b777": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "c6c8f69a_f5c1753e": "f57a7f2d5a4acfb3967bcd50e57e6a6ff85002316080b2baad0011f2f8f8a3e2"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "c6c8f69a_f5c1753e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "cd5167dc_677e0621",
+        "542ab0f1_cf8ea9c9",
+        "44a4294c_e3732207"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "cd5167dc_677e0621",
+          "line": 506,
+          "message": "stmt, stmt->bb都不可为空。这里不一定要是assign，只要能拿到lhs就可以了。",
+          "message_digest": "084efb99b0fbf7381e8e42ef74293db9c6b21619d220153f1655f86de178e11a",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "542ab0f1_cf8ea9c9",
+          "in_reply_to": "cd5167dc_677e0621",
+          "line": 506,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "44a4294c_e3732207",
+          "in_reply_to": "542ab0f1_cf8ea9c9",
+          "line": 506,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-05 10:57:41.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-05 10:57:41.000000000",
+      "line": 506,
+      "message_digests": {
+        "44a4294c_e3732207": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "542ab0f1_cf8ea9c9": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "cd5167dc_677e0621": "084efb99b0fbf7381e8e42ef74293db9c6b21619d220153f1655f86de178e11a"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "cd5167dc_677e0621",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "fac93f19_22e9239f",
+        "f4e55d9a_d17943b4",
+        "27962a5c_8a21404b",
+        "595e6eb3_a9aef2ba",
+        "87d5fb82_64cb0f18"
+      ],
+      "comments": [
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "fac93f19_22e9239f",
+          "line": 236,
+          "message": "加这个检查是因为有什么bug？编译器生成的变量应该没有关系，不会影响正确性的",
+          "message_digest": "659872694323fe399b26bbc72103e78a95c50096d168926a9c943561443af451",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-04 06:59:34.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "f4e55d9a_d17943b4",
+          "in_reply_to": "fac93f19_22e9239f",
+          "line": 236,
+          "message": "在538课题中折叠了疑似pgo插入的控制流分支，产生了后期ice",
+          "message_digest": "8da3e92e229b6b1b888e34f7943f352e666518e09afe7089fb3bbecc9b4364ab",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 06:54:50.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "27962a5c_8a21404b",
+          "in_reply_to": "f4e55d9a_d17943b4",
+          "line": 236,
+          "message": "最好看下ICE的原因，不要名字匹配绕过",
+          "message_digest": "60873346c610ce03ab2397c720bf5e91af272d59098776eb00326b507bc053b9",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 10:57:41.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "595e6eb3_a9aef2ba",
+          "in_reply_to": "27962a5c_8a21404b",
+          "line": 236,
+          "message": "重测这个bug已经不在了，应该是改其他地方的时候修掉了，已删除相关逻辑",
+          "message_digest": "eddb0b764119c571715480f829387cfce095c5297193378920cda872555844d0",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-06-05 13:07:04.000000000"
+        },
+        {
+          "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+          "file": "hcc1/tree-fold-branch.cc",
+          "id": "87d5fb82_64cb0f18",
+          "in_reply_to": "595e6eb3_a9aef2ba",
+          "line": 236,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-06-08 09:53:29.000000000"
+        }
+      ],
+      "commit_id": "4368bb7aea1cf8fefaf66733391835cd88c49e71",
+      "file": "hcc1/tree-fold-branch.cc",
+      "last_patch_set": 18,
+      "last_updated": "2026-06-08 09:53:29.000000000",
+      "line": 236,
+      "message_digests": {
+        "27962a5c_8a21404b": "60873346c610ce03ab2397c720bf5e91af272d59098776eb00326b507bc053b9",
+        "595e6eb3_a9aef2ba": "eddb0b764119c571715480f829387cfce095c5297193378920cda872555844d0",
+        "87d5fb82_64cb0f18": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "f4e55d9a_d17943b4": "8da3e92e229b6b1b888e34f7943f352e666518e09afe7089fb3bbecc9b4364ab",
+        "fac93f19_22e9239f": "659872694323fe399b26bbc72103e78a95c50096d168926a9c943561443af451"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "fac93f19_22e9239f",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:59:34.000000000"
+    }
+  ]
+}

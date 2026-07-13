@@ -1,0 +1,353 @@
+{
+  "artifact_key": "hgcc:60894:3:plugin%2Fhcc1%2Frtl-setmxcsr.cc",
+  "change_context": {
+    "commit": "93c873cc6bf646524187de1253f386c270798775",
+    "comparison_base": null,
+    "parent_commits": [
+      "59684b5d62da00d057cfbd97f6217c3374748d8b"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix]Fix setmxcsr on KP platform"
+  },
+  "change_number": 60894,
+  "diff_context": 50,
+  "endpoint": "/changes/60894/revisions/3/files/plugin%2Fhcc1%2Frtl-setmxcsr.cc/diff?context=50",
+  "file": "plugin/hcc1/rtl-setmxcsr.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* CPU mode switching",
+          "   Copyright (C) 1998-2022 Free Software Foundation, Inc.",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it under",
+          "the terms of the GNU General Public License as published by the Free",
+          "Software Foundation; either version 3, or (at your option) any later",
+          "version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT ANY",
+          "WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"target.h\"",
+          "#include \"rtl.h\"",
+          "#include \"memmodel.h\"",
+          "#include \"regs.h\"",
+          "#include \"emit-rtl.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"insn-attr.h\"",
+          "#include \"tree.h\"",
+          "#include \"rtl-setmxcsr.h\"",
+          "#include \"context.h\"",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "#ifdef HAVE_sse_ldmxcsr",
+          "#define HAVE_sse_ldmxcsr_p 1",
+          "#else",
+          "#define HAVE_sse_ldmxcsr_p 0",
+          "#endif",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "int divsd_num = 48;",
+          "",
+          "enum fp_rounding_mode",
+          "{",
+          "  ROUND_TO_ZERO = 32640,",
+          "  ROUND_TO_NEG_INF = 57280,",
+          "  ROUND_TO_POS_INF = 49088,",
+          "  MXCSR_DEFAULT_MODE = 8096",
+          "};",
+          "",
+          "static bool mode_set = false;",
+          "",
+          "/* Find the next divsd instruction following the current insn.",
+          "   If none is found, return null.  */",
+          "static rtx_insn *",
+          "find_next_double_precision_div (rtx_insn *insn)",
+          "{",
+          "  if (!insn)",
+          "    return NULL;",
+          "  for (insn = NEXT_INSN (insn); insn; insn = NEXT_INSN (insn))",
+          "    {",
+          "      if (GET_CODE (insn) == INSN || GET_CODE (insn) == JUMP_INSN",
+          "          || GET_CODE (insn) == CALL_INSN)",
+          "        {",
+          "          rtx body = PATTERN (insn);",
+          "          if (GET_CODE (body) == SET)",
+          "            {",
+          "              rtx set_src = SET_SRC (body);",
+          "              if (GET_CODE (set_src) == DIV",
+          "                  && GET_MODE (set_src) == DFmode)",
+          "                return insn;",
+          "            }",
+          "        }",
+          "    }",
+          "  return NULL;",
+          "}",
+          "",
+          "/* Emit the corresponding ldmxcsr instruction before the",
+          "   specified insns based on the value of n.  */",
+          "static void",
+          "emit_setmxcsr (rtx_insn *insn, int n)",
+          "{",
+          "  rtx const_val = gen_int_mode (n, SImode);",
+          "  rtx mem_space = assign_stack_temp (SImode, GET_MODE_SIZE (SImode));",
+          "  rtx mem_space_addr = gen_rtx_MEM (SImode, XEXP (mem_space, 0));",
+          "  rtx set_insn = gen_rtx_SET (mem_space_addr, const_val);",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "  if (HAVE_sse_ldmxcsr_p)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "  emit_insn_before (set_insn, insn);",
+          "  emit_insn_before (gen_sse_ldmxcsr (mem_space_addr), insn);"
+        ],
+        "b": [
+          "      emit_insn_before (set_insn, insn);",
+          "      emit_insn_before (gen_sse_ldmxcsr (mem_space_addr), insn);"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "namespace {",
+          "",
+          "const pass_data pass_data_setmxcsr =",
+          "{",
+          "  RTL_PASS, /* type */",
+          "  \"setmxcsr\", /* name */",
+          "  OPTGROUP_NONE, /* optinfo_flags */",
+          "  TV_NONE, /* tv_id */",
+          "  0, /* properties_required */",
+          "  0, /* properties_provided */",
+          "  0, /* properties_destroyed */",
+          "  0, /* todo_flags_start */",
+          "  0, /* todo_flags_finish */",
+          "};",
+          "} // anon namespace",
+          "",
+          "pass_setmxcsr::pass_setmxcsr (gcc::context *ctxt)",
+          "    : rtl_opt_pass (pass_data_setmxcsr, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_setmxcsr::gate (function *)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  return (optimize >= 3);"
+        ],
+        "b": [
+          "  return (HAVE_sse_ldmxcsr_p && optimize >= 3);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "unsigned int",
+          "pass_setmxcsr::execute (function *fun)",
+          "{",
+          "  /* Check if the function's input parameter is of pointer type. */",
+          "  if (fun && fun->decl)",
+          "   {",
+          "     tree fndecl = fun->decl;",
+          "     tree arg_types = TYPE_ARG_TYPES (TREE_TYPE (fndecl));",
+          "     if (arg_types != NULL_TREE)",
+          "       {",
+          "        tree p = arg_types;",
+          "        p = TREE_CHAIN (p);",
+          "        if (!p)",
+          "          return 0;",
+          "        tree param_type = TREE_VALUE (p);",
+          "        if (!POINTER_TYPE_P (param_type))",
+          "          return 0;",
+          "       }",
+          "   }",
+          "",
+          "  rtx_insn *divsd_insn = get_insns ();",
+          "  rtx_insn *third_divsd_insn;",
+          "  int divsd_count = 0;",
+          "",
+          "  /* Traverse all insns, recording the third divsd instruction",
+          "     and the total number of divsd instructions.  */",
+          "  while (divsd_insn)",
+          "    {",
+          "      divsd_insn = find_next_double_precision_div (divsd_insn);",
+          "      divsd_count++;",
+          "      if (divsd_count == 3)",
+          "        third_divsd_insn = divsd_insn;",
+          "        ",
+          "      if (divsd_count < divsd_num || mode_set)",
+          "        continue;",
+          "",
+          "      /* Set the rounding mode based on the value of flag_set_mxcsr. */",
+          "      fp_rounding_mode mxcsr_mode=ROUND_TO_ZERO;",
+          "      mode_set = true;",
+          "      if (!find_next_double_precision_div (divsd_insn))",
+          "        {",
+          "          divsd_insn = third_divsd_insn;",
+          "          rtx_insn *next_insn = NEXT_INSN (divsd_insn);",
+          "          emit_setmxcsr (divsd_insn, mxcsr_mode);",
+          "          emit_setmxcsr (next_insn, MXCSR_DEFAULT_MODE);",
+          "          return 1;",
+          "        }",
+          "    }",
+          "  return 0;",
+          "}",
+          "",
+          "rtl_opt_pass *",
+          "make_pass_setmxcsr (gcc::context *ctxt, int setmxcsr_divsd)",
+          "{",
+          "  divsd_num = setmxcsr_divsd;",
+          "  return new pass_setmxcsr (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/hcc1/rtl-setmxcsr.cc b/plugin/hcc1/rtl-setmxcsr.cc",
+      "index 0658dd1..3de34e3 100644",
+      "--- a/plugin/hcc1/rtl-setmxcsr.cc",
+      "+++ b/plugin/hcc1/rtl-setmxcsr.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 171,
+      "name": "plugin/hcc1/rtl-setmxcsr.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=59684b5d62da00d057cfbd97f6217c3374748d8b;f=plugin%2Fhcc1%2Frtl-setmxcsr.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/59684b5d62da00d057cfbd97f6217c3374748d8b/plugin/hcc1/rtl-setmxcsr.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 180,
+      "name": "plugin/hcc1/rtl-setmxcsr.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F94%2F60894%2F3;f=plugin%2Fhcc1%2Frtl-setmxcsr.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/94/60894/3/plugin/hcc1/rtl-setmxcsr.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "283d3c017b4e63920b682452b9bf80aac8faafae2715ca4632b9fd49958a51bc",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5e9f31e3_913c4399",
+        "1f48b628_7d3e2d2d",
+        "1352ee21_2a67ae9a"
+      ],
+      "comments": [
+        {
+          "commit_id": "93c873cc6bf646524187de1253f386c270798775",
+          "file": "plugin/hcc1/rtl-setmxcsr.cc",
+          "id": "5e9f31e3_913c4399",
+          "line": 37,
+          "message": "这里感觉会有点问题\n因为现在的 #define HAVE_sse_ldmxcsr (TARGET_SSE)\n\n即使这个宏定义了 但它的值不一定为真",
+          "message_digest": "a79b794fc30fdb7bd64eb4caf024f9924a321e725fbbd4d6ce6cc346081b2664",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-25 03:50:54.000000000"
+        },
+        {
+          "commit_id": "93c873cc6bf646524187de1253f386c270798775",
+          "file": "plugin/hcc1/rtl-setmxcsr.cc",
+          "id": "1f48b628_7d3e2d2d",
+          "in_reply_to": "5e9f31e3_913c4399",
+          "line": 37,
+          "message": "科文老师，您这里的意思是“#define HAVE_sse_ldmxcsr (TARGET_SSE)”保证了HAVE_sse_ldmxcsr这个宏被定义但是其值不一定为真，也就是HAVE_sse_ldmxcsr可能为false吗\n这种情况下根据HAVE_sse_ldmxcsr是否被定义，添加一个额外的标志HAVE_sse_ldmxcsr_p，用于代码中的判断，这种做法是有问题的是吧",
+          "message_digest": "a3dcb02de8ecd71ea472e094f6bc2fc069e53aa4e2386826f8ec4e20f9925c91",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-26 06:19:09.000000000"
+        },
+        {
+          "commit_id": "93c873cc6bf646524187de1253f386c270798775",
+          "file": "plugin/hcc1/rtl-setmxcsr.cc",
+          "id": "1352ee21_2a67ae9a",
+          "in_reply_to": "1f48b628_7d3e2d2d",
+          "line": 37,
+          "message": "是的",
+          "message_digest": "aa2a331d2dcf56680e516898a4ae11aa832d2097fa7fd231b7be2c736ff15a99",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-27 07:19:48.000000000"
+        }
+      ],
+      "commit_id": "93c873cc6bf646524187de1253f386c270798775",
+      "file": "plugin/hcc1/rtl-setmxcsr.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-27 07:19:48.000000000",
+      "line": 37,
+      "message_digests": {
+        "1352ee21_2a67ae9a": "aa2a331d2dcf56680e516898a4ae11aa832d2097fa7fd231b7be2c736ff15a99",
+        "1f48b628_7d3e2d2d": "a3dcb02de8ecd71ea472e094f6bc2fc069e53aa4e2386826f8ec4e20f9925c91",
+        "5e9f31e3_913c4399": "a79b794fc30fdb7bd64eb4caf024f9924a321e725fbbd4d6ce6cc346081b2664"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "5e9f31e3_913c4399",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-25 03:50:54.000000000"
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "artifact_key": "hgcc:66540:2:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "45142be4fd392ba357637531caa598a91728587e",
+    "comparison_base": null,
+    "parent_commits": [
+      "33d6326016c46dbcd8b472db3156d20ad82d20ec"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[feat] Add --param=vect-elementwise-fallback for elementwise access guard"
+  },
+  "change_number": 66540,
+  "diff_context": 50,
+  "endpoint": "/changes/66540/revisions/2/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     33d63260 (Jenkins update submodule to latest)",
+          "Author:     xiabangfeng <xiabangfeng@hygon.cn>",
+          "AuthorDate: 2026-05-19 11:29:08 +0800",
+          "Commit:     夏帮锋 <xiabangfeng@hygon.cn>",
+          "CommitDate: 2026-06-10 14:23:59 +0800",
+          "",
+          "[feat] Add --param=vect-elementwise-fallback for elementwise access guard",
+          "",
+          "Replace the temporary 0 && hack in get_load_store_type with compiler",
+          "parameter param_vect_elementwise_fallback.  Default 0 preserves upstream",
+          "FIXME behavior that rejects some elementwise fallbacks; set to 1 to allow",
+          "elementwise vector memory accesses when the cost model guard would block them.",
+          "",
+          "gcc/",
+          "\t* params.opt: Register --param=vect-elementwise-fallback.",
+          "\t* tree-vect-stmts.cc (get_load_store_type): Use the new parameter.",
+          "",
+          "Change-Id: I1e4644c9fa5ea41e1c184463cedef64a667b3af4",
+          "Signed-off-by: xiabangfeng <xiabangfeng@hygon.cn>",
+          "Assisted-by: cursor:gpt-5.5",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 21,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "a77a2d6f32eaf3669fa1ef3e7db5d6da388056bcb2de14558a904dde2c77effe",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9178f1b3_4cb3ce30",
+        "c532a76c_9f54e15b"
+      ],
+      "comments": [
+        {
+          "commit_id": "45142be4fd392ba357637531caa598a91728587e",
+          "file": "/COMMIT_MSG",
+          "id": "9178f1b3_4cb3ce30",
+          "line": 9,
+          "message": "Nit: 这个commit log有点不太对吧? 没有 && 0",
+          "message_digest": "25f1f635a95527d8fa86e4d7a3c369da501ad7a4671c1f239ef9cbe3c0ac0828",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-06-17 06:51:04.000000000"
+        },
+        {
+          "commit_id": "45142be4fd392ba357637531caa598a91728587e",
+          "file": "/COMMIT_MSG",
+          "id": "c532a76c_9f54e15b",
+          "in_reply_to": "9178f1b3_4cb3ce30",
+          "line": 9,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-06-17 08:49:17.000000000"
+        }
+      ],
+      "commit_id": "45142be4fd392ba357637531caa598a91728587e",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 2,
+      "last_updated": "2026-06-17 08:49:17.000000000",
+      "line": 9,
+      "message_digests": {
+        "9178f1b3_4cb3ce30": "25f1f635a95527d8fa86e4d7a3c369da501ad7a4671c1f239ef9cbe3c0ac0828",
+        "c532a76c_9f54e15b": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "9178f1b3_4cb3ce30",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-06-17 06:51:04.000000000"
+    }
+  ]
+}

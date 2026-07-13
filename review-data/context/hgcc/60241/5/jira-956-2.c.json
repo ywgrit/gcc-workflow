@@ -1,0 +1,230 @@
+{
+  "artifact_key": "hgcc:60241:5:jira-956-2.c",
+  "change_context": {
+    "commit": "8355c83da8b21839a980d7e8e62e1f2e522f98cf",
+    "comparison_base": null,
+    "parent_commits": [
+      "4130a10a1358ab55dc12cdd0e4d3ac72de603765"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix]Check gimple call argument type compatibility"
+  },
+  "change_number": 60241,
+  "diff_context": 50,
+  "endpoint": "/changes/60241/revisions/5/files/jira-956-2.c/diff?context=50",
+  "file": "jira-956-2.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 5,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: ipa-struct-reorg",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *  3. Test whether it can be triggered when there is a pointer difference.",
+          " */",
+          "",
+          "/* { dg-do compile } */",
+          "",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "",
+          "typedef struct node node_t;",
+          "typedef struct node *node_p;",
+          "",
+          "typedef struct net net_t;",
+          "typedef struct net *net_p;",
+          "",
+          "struct node",
+          "{",
+          "  unsigned long a;",
+          "  unsigned long b;",
+          "  node_p c;",
+          "  node_p d;",
+          "  long e;",
+          "  long f;",
+          "  long g;",
+          "  long h;",
+          "  long i;",
+          "  long j;",
+          "  long k;",
+          "  long l;",
+          "  int m;",
+          "  int n;",
+          "};",
+          "",
+          "",
+          "struct net",
+          "{",
+          "  unsigned long a;",
+          "  unsigned long b;",
+          "  node_p c;",
+          "  node_p d;",
+          "  long e;",
+          "  long f;",
+          "  long g;",
+          "  long h;",
+          "  long i;",
+          "  long j;",
+          "  long k;",
+          "  long l;",
+          "  int m;",
+          "  int n : 7;",
+          "};",
+          "",
+          "",
+          "const int MAX = 10000;",
+          "struct net* n2;",
+          "",
+          "",
+          " __attribute__((noinline))  int temp2(net_p n)",
+          " {",
+          "   unsigned long temp = n->a;",
+          "   printf (\"Pointer diff: %ld\\n\", temp);",
+          " }",
+          "",
+          "",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  node_p n;",
+          "  n = (node_p)calloc (MAX, sizeof (node_t));",
+          "  node_p p1 = &n[0];",
+          "  n2 = (struct net*)calloc (MAX, sizeof (struct net));",
+          "  int sum = temp2((net_p)p1);",
+          "  return 0;",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/jira-956-2.c b/jira-956-2.c",
+      "new file mode 100644",
+      "index 0000000..dac6c7f",
+      "--- /dev/null",
+      "+++ b/jira-956-2.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 81,
+      "name": "jira-956-2.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F41%2F60241%2F5;f=jira-956-2.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/41/60241/5/jira-956-2.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "e57f7bf4557075dfdd4c4969adb6cd52ea92bd2da1acce7182d86123a996df55",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "016ebb02_7aa2fe53",
+        "0b646fff_06145434"
+      ],
+      "comments": [
+        {
+          "commit_id": "8355c83da8b21839a980d7e8e62e1f2e522f98cf",
+          "file": "jira-956-2.c",
+          "id": "016ebb02_7aa2fe53",
+          "line": 7,
+          "message": "ditto on out of date comment?",
+          "message_digest": "78c7528856a94245025a4b53d42c31d0aa6a1113e9feec01493a20a6e102b545",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-11-10 06:50:13.000000000"
+        },
+        {
+          "commit_id": "8355c83da8b21839a980d7e8e62e1f2e522f98cf",
+          "file": "jira-956-2.c",
+          "id": "0b646fff_06145434",
+          "in_reply_to": "016ebb02_7aa2fe53",
+          "line": 7,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2025-11-11 01:55:58.000000000"
+        }
+      ],
+      "commit_id": "8355c83da8b21839a980d7e8e62e1f2e522f98cf",
+      "file": "jira-956-2.c",
+      "last_patch_set": 5,
+      "last_updated": "2025-11-11 01:55:58.000000000",
+      "line": 7,
+      "message_digests": {
+        "016ebb02_7aa2fe53": "78c7528856a94245025a4b53d42c31d0aa6a1113e9feec01493a20a6e102b545",
+        "0b646fff_06145434": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "016ebb02_7aa2fe53",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-10 06:50:13.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a41e7295_506c2471",
+        "874ddeae_dd09a5c3"
+      ],
+      "comments": [
+        {
+          "commit_id": "8355c83da8b21839a980d7e8e62e1f2e522f98cf",
+          "file": "jira-956-2.c",
+          "id": "a41e7295_506c2471",
+          "message": "wrong file location?",
+          "message_digest": "b1081a5b7650b181ecfed2f25d02fcba9a9360b16812445077964924516e3779",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-11-10 06:50:13.000000000"
+        },
+        {
+          "commit_id": "8355c83da8b21839a980d7e8e62e1f2e522f98cf",
+          "file": "jira-956-2.c",
+          "id": "874ddeae_dd09a5c3",
+          "in_reply_to": "a41e7295_506c2471",
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2025-11-11 01:55:58.000000000"
+        }
+      ],
+      "commit_id": "8355c83da8b21839a980d7e8e62e1f2e522f98cf",
+      "file": "jira-956-2.c",
+      "last_patch_set": 5,
+      "last_updated": "2025-11-11 01:55:58.000000000",
+      "message_digests": {
+        "874ddeae_dd09a5c3": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a41e7295_506c2471": "b1081a5b7650b181ecfed2f25d02fcba9a9360b16812445077964924516e3779"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "a41e7295_506c2471",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-10 06:50:13.000000000"
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "artifact_key": "hgcc:59977:8:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fpr59977.c",
+  "change_context": {
+    "commit": "5c9b23605215030ec822afd56f92e6c17b140bc6",
+    "comparison_base": null,
+    "parent_commits": [
+      "940ce41e41ea591fa1529e8870e4b047c7cc8ef8"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[fix]Optimize struct access(MEM_REF) in stmt rewriting"
+  },
+  "change_number": 59977,
+  "diff_context": 50,
+  "endpoint": "/changes/59977/revisions/8/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fpr59977.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/struct/pr59977.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 8,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do compile } */",
+          "struct a",
+          "{",
+          "  struct a *b;",
+          "} typedef a;",
+          "a *c;",
+          "void e (a *d)",
+          "{",
+          "  for (; d->b;)",
+          "    ;",
+          "}",
+          "void main () { e (c); }",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/struct/pr59977.c b/plugin/testsuite/gcc.dg/hcc1/struct/pr59977.c",
+      "new file mode 100644",
+      "index 0000000..9ad0a57",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/struct/pr59977.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 13,
+      "name": "plugin/testsuite/gcc.dg/hcc1/struct/pr59977.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F77%2F59977%2F8;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fpr59977.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/77/59977/8/plugin/testsuite/gcc.dg/hcc1/struct/pr59977.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "d1c7433d41272b81d32363afa64ee426bdc908bb2f2b6d9847183fdbe9e9c567",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "cc7b7520_c00f0ac7",
+        "17dafb95_daf626d0"
+      ],
+      "comments": [
+        {
+          "commit_id": "5c9b23605215030ec822afd56f92e6c17b140bc6",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/pr59977.c",
+          "id": "cc7b7520_c00f0ac7",
+          "message": "忽然发现这里的59977是指这个change no??? 社区里的pr指的是bug\n留这个change no没啥意义 如果要保持一致 建议用jira id eg: jira-xxx\n如果不引入新的jira前缀 就用现在的case名称 在test case comment里 添加jira id",
+          "message_digest": "2c675a682a08d315e909e637e514eb0713f69b217ec5a1743d420cba74cc1acc",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2025-11-06 01:49:33.000000000"
+        },
+        {
+          "commit_id": "5c9b23605215030ec822afd56f92e6c17b140bc6",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/pr59977.c",
+          "id": "17dafb95_daf626d0",
+          "in_reply_to": "cc7b7520_c00f0ac7",
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 8,
+          "unresolved": false,
+          "updated": "2025-11-06 11:41:30.000000000"
+        }
+      ],
+      "commit_id": "5c9b23605215030ec822afd56f92e6c17b140bc6",
+      "file": "plugin/testsuite/gcc.dg/hcc1/struct/pr59977.c",
+      "last_patch_set": 8,
+      "last_updated": "2025-11-06 11:41:30.000000000",
+      "message_digests": {
+        "17dafb95_daf626d0": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "cc7b7520_c00f0ac7": "2c675a682a08d315e909e637e514eb0713f69b217ec5a1743d420cba74cc1acc"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 8,
+      "resolved": true,
+      "root_id": "cc7b7520_c00f0ac7",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-06 01:49:33.000000000"
+    }
+  ]
+}

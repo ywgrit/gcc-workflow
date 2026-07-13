@@ -1,0 +1,161 @@
+{
+  "artifact_key": "hgcc:64081:1:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "4b10304372ed9b48a7b609e4dd65118874068152",
+    "comparison_base": null,
+    "parent_commits": [
+      "1a1ab511eb1246d8d000bf084e23afe7ab340cd0"
+    ],
+    "patch_set_description": null,
+    "subject": "[opt]Improve memory cost estimation strategy for IRA"
+  },
+  "change_number": 64081,
+  "diff_context": 50,
+  "endpoint": "/changes/64081/revisions/1/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 1,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     1a1ab511 (Jenkins update submodule to latest)",
+          "Author:     guozhongjie <guozhongjie@hygon.cn>",
+          "AuthorDate: 2026-03-18 10:15:02 +0000",
+          "Commit:     guozhongjie <guozhongjie@hygon.cn>",
+          "CommitDate: 2026-03-18 10:41:27 +0000",
+          "",
+          "[opt]Improve memory cost estimation strategy for IRA",
+          "",
+          "This patch refines the IRA (Independent Register Allocation) cost model",
+          "to prevent incorrect memory allocation in hot loops.",
+          "",
+          "When a machine mode cannot fit into GENERAL_REGS, the compiler",
+          "previously miscalculated the move cost. This patch ensures",
+          "NO_REGS is used as the base for memory cost calculation in such cases.",
+          "",
+          "This fixes a performance regression in benchmarks such as 454.calculix",
+          "under -march=chengdu, where variables were incorrectly spilled to",
+          "memory.",
+          "",
+          "Change-Id: I2c2d23147416d0349595360fcb3e93a66d825ed6",
+          "Signed-off-by: guozhongjie <guozhongjie@hygon.cn>",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 22,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "e33a42da98e2a73d240431e364aea02fc27dba2a5f673a95ce60ca257893bd8c",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "8235eea1_82f14701",
+        "094ec488_1e95e572"
+      ],
+      "comments": [
+        {
+          "commit_id": "4b10304372ed9b48a7b609e4dd65118874068152",
+          "file": "/COMMIT_MSG",
+          "id": "8235eea1_82f14701",
+          "line": 19,
+          "message": "它的相关前置patch有一个附带的用例 可以测试下是否适用 gcc/testsuite/gcc.target/i386/pr108707.c 如果是的话 也一并backport下",
+          "message_digest": "e612d871187fb806837c035ca82712e96e695751987b827dddbcdf6a695af70c",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-03-18 12:10:52.000000000"
+        },
+        {
+          "commit_id": "4b10304372ed9b48a7b609e4dd65118874068152",
+          "file": "/COMMIT_MSG",
+          "id": "094ec488_1e95e572",
+          "in_reply_to": "8235eea1_82f14701",
+          "line": 19,
+          "message": "这个testsuite测试之后发现，对这个patch不生效，看起来像是因为，她的src是来源于指针，因此生成的RTL没有REG_EQUIV标志，因此不会进入这个if分支。我修改了这个testsuite，已提交",
+          "message_digest": "c2a6f72da8ef77301224d895794818b47394f3a20a6470cc4f110a1d330b3268",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-03-19 06:31:37.000000000"
+        }
+      ],
+      "commit_id": "4b10304372ed9b48a7b609e4dd65118874068152",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 1,
+      "last_updated": "2026-03-19 06:31:37.000000000",
+      "line": 19,
+      "message_digests": {
+        "094ec488_1e95e572": "c2a6f72da8ef77301224d895794818b47394f3a20a6470cc4f110a1d330b3268",
+        "8235eea1_82f14701": "e612d871187fb806837c035ca82712e96e695751987b827dddbcdf6a695af70c"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "8235eea1_82f14701",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-03-18 12:10:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f6d5487d_273cc977",
+        "5c9f0d16_85d1a993"
+      ],
+      "comments": [
+        {
+          "commit_id": "4b10304372ed9b48a7b609e4dd65118874068152",
+          "file": "/COMMIT_MSG",
+          "id": "f6d5487d_273cc977",
+          "line": 7,
+          "message": "Nit： 因为这是一个回合上游的fix 可以用backport tag\n\n另外可以添加对应上游patch的链接 （参考其他backport patches）",
+          "message_digest": "700598d000bd1b715c7cec3b81879248f740220b7e3c9e25481907a4c6e12c48",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-03-18 12:09:33.000000000"
+        },
+        {
+          "commit_id": "4b10304372ed9b48a7b609e4dd65118874068152",
+          "file": "/COMMIT_MSG",
+          "id": "5c9f0d16_85d1a993",
+          "in_reply_to": "f6d5487d_273cc977",
+          "line": 7,
+          "message": "已参照其他backport patches进行修改",
+          "message_digest": "366fe0613ccf6cf62156f917384577c383921484f2b7ee640b55754225df281d",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-03-19 06:31:37.000000000"
+        }
+      ],
+      "commit_id": "4b10304372ed9b48a7b609e4dd65118874068152",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 1,
+      "last_updated": "2026-03-19 06:31:37.000000000",
+      "line": 7,
+      "message_digests": {
+        "5c9f0d16_85d1a993": "366fe0613ccf6cf62156f917384577c383921484f2b7ee640b55754225df281d",
+        "f6d5487d_273cc977": "700598d000bd1b715c7cec3b81879248f740220b7e3c9e25481907a4c6e12c48"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "f6d5487d_273cc977",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-03-18 12:09:33.000000000"
+    }
+  ]
+}

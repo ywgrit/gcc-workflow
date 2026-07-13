@@ -1,0 +1,158 @@
+{
+  "artifact_key": "hgcc:59395:9:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop_matrix_exp-1.c",
+  "change_context": {
+    "commit": "93e98da84877efddfe8d5dd11423b076140e69e9",
+    "comparison_base": null,
+    "parent_commits": [
+      "52589b1a1ea56e5815d44fac84a8d4af7bd838cd"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]Add testcases for loop-matrix-exp"
+  },
+  "change_number": 59395,
+  "diff_context": 50,
+  "endpoint": "/changes/59395/revisions/9/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop_matrix_exp-1.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-1.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 9,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: Funtion Test",
+          " *- Feature Name: loop matrix exp",
+          " *- Case Name: loop_matrix_exp-1.c",
+          " *- Description:",
+          " *  1. make case:",
+          " *    linear and iterative operation in the innermost loop",
+          " *  2. run case:",
+          " *    use \"dg-do run\" to run case",
+          " *  3. check case:",
+          " *    check \"complete create mat exp for loop\" in \"loop-matrix-exp pass\"",
+          " *    check the correctness of running case",
+          " *- Note:",
+          " *    this is a basic test case",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -ffast-math -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-loop-matrix-exp -fno-tree-vectorize -fdump-tree-all \" } */",
+          "",
+          "#include <assert.h>",
+          "#include <math.h>",
+          "#include <stdlib.h>",
+          "",
+          "#define EPS 1e-6",
+          "#define N 5",
+          "#define n 120",
+          "typedef double SPDP;",
+          "",
+          "__attribute__ ((noinline)) void",
+          "test_func (SPDP *A)",
+          "{",
+          "  SPDP sum = 0;",
+          "  for (int i = 0; i < n; i++)",
+          "    {",
+          "      A[0] = 0.2 * A[0] - 0.11 * A[1] + 0.1 * A[2] + 0.1;",
+          "      A[1] = 0.2 * A[0] + 0.22 * A[1] + 0.2 * A[2] - 0.2;",
+          "      A[2] = 0.3 * A[0] - 0.33 * A[1] + 0.3 * A[2] - 0.3;",
+          "    }",
+          "  for (int i = 0; i < N; i++)",
+          "    {",
+          "      sum += A[i];",
+          "    }",
+          "  assert (fabs (sum - 0.613581) <= EPS);",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  SPDP A[N] = { 0.5, -0.3, -0.4, 0.2, 0.8 };",
+          "  test_func (A);",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump-times \"complete create mat exp for loop\" 1 \"loop-matrix-exp\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-1.c b/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-1.c",
+      "new file mode 100644",
+      "index 0000000..132b1dc",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-1.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 54,
+      "name": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-1.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F95%2F59395%2F9;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop_matrix_exp-1.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/95/59395/9/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-1.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "5dba4ad6bde1a5154d2e4b86a00686e4c7a5f7cdd07c84f7e2f2bc03d6e3ead2",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "3c7fbc1b_f12d17fa",
+        "debd23f4_297b671a"
+      ],
+      "comments": [
+        {
+          "commit_id": "93e98da84877efddfe8d5dd11423b076140e69e9",
+          "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-1.c",
+          "id": "3c7fbc1b_f12d17fa",
+          "line": 18,
+          "message": "Nit: 在commit log里面提一下为何需要显式指定-fno-tree-vectorize",
+          "message_digest": "89d8ca26885304a1c24d3fcef0e15dfc9411c14654b382b57b774f69b953b1c6",
+          "patch_set": 9,
+          "unresolved": true,
+          "updated": "2025-12-10 10:47:58.000000000"
+        },
+        {
+          "commit_id": "93e98da84877efddfe8d5dd11423b076140e69e9",
+          "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-1.c",
+          "id": "debd23f4_297b671a",
+          "in_reply_to": "3c7fbc1b_f12d17fa",
+          "line": 18,
+          "message": "显式指定-fno-tree-vectorize的原因已加入commit log中",
+          "message_digest": "32c8fa33a5c2759ac46cf1e7e68d900e0b83b0c5d0e6f6455dcad337dae74443",
+          "patch_set": 9,
+          "unresolved": false,
+          "updated": "2025-12-12 06:53:46.000000000"
+        }
+      ],
+      "commit_id": "93e98da84877efddfe8d5dd11423b076140e69e9",
+      "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-1.c",
+      "last_patch_set": 9,
+      "last_updated": "2025-12-12 06:53:46.000000000",
+      "line": 18,
+      "message_digests": {
+        "3c7fbc1b_f12d17fa": "89d8ca26885304a1c24d3fcef0e15dfc9411c14654b382b57b774f69b953b1c6",
+        "debd23f4_297b671a": "32c8fa33a5c2759ac46cf1e7e68d900e0b83b0c5d0e6f6455dcad337dae74443"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 9,
+      "resolved": true,
+      "root_id": "3c7fbc1b_f12d17fa",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-12-10 10:47:58.000000000"
+    }
+  ]
+}

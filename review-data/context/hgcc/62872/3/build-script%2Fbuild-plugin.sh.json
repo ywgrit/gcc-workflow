@@ -1,0 +1,264 @@
+{
+  "artifact_key": "hgcc:62872:3:build-script%2Fbuild-plugin.sh",
+  "change_context": {
+    "commit": "9f5e90b827ee4f54c31cbab638af084eb6cfcd45",
+    "comparison_base": null,
+    "parent_commits": [
+      "f7da2be0fb7bf1fc6e81ac21a327b8c141a5a151"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[test] make hgcc-plugin as hgcc 12.3.0 submobule"
+  },
+  "change_number": 62872,
+  "diff_context": 50,
+  "endpoint": "/changes/62872/revisions/3/files/build-script%2Fbuild-plugin.sh/diff?context=50",
+  "file": "build-script/build-plugin.sh",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "#!/bin/bash",
+          "",
+          "numcores=$(cat /proc/cpuinfo | egrep -c cores)"
+        ]
+      },
+      {
+        "a": [
+          "scr_dir=$("
+        ],
+        "b": [
+          "plugin_src_dir=$("
+        ]
+      },
+      {
+        "ab": [
+          "  cd $(dirname $0)",
+          "  pwd"
+        ]
+      },
+      {
+        "a": [
+          ")"
+        ],
+        "b": [
+          ")/.."
+        ]
+      },
+      {
+        "ab": [
+          "build_type=release",
+          "if (($# > 0)); then",
+          "  build_type=$1",
+          "  if [[ $build_type != release && $build_type != debug ]]; then",
+          "    echo \"\\$1 must be the build_type of plugin: <release|debug>\"",
+          "    exit 1",
+          "  fi",
+          "fi"
+        ]
+      },
+      {
+        "a": [
+          "gcc_build_dir=$scr_dir/../build-gcc-$build_type"
+        ],
+        "b": [
+          "gcc_build_dir=$plugin_src_dir/../build-gcc-$build_type"
+        ]
+      },
+      {
+        "ab": [
+          "if (($# > 1)); then",
+          "  gcc_build_dir=$(",
+          "    cd $2",
+          "    pwd",
+          "  )",
+          "fi",
+          "echo \"set the build_type to '$build_type' and gcc build dir to '$gcc_build_dir', you can also set your customized build_type in \\$1 or gcc build dir in \\$2\"",
+          "gcc_makefile=$gcc_build_dir/Makefile",
+          "gcc_install_dir=$(awk '/^prefix/{print $NF}' $gcc_makefile)",
+          "gcc_bin_path=$gcc_install_dir/bin",
+          "export LIBRARY_PATH=$gcc_install_dir/lib:$gcc_install_dir/lib64:$LIBRARY_PATH",
+          "export MALLOC_CONF=oversize_threshold:0",
+          "gcc_exe=$gcc_bin_path/gcc",
+          "gxx_exe=$gcc_bin_path/g++",
+          "gcc_plugin_install_dir=$($gcc_exe -print-file-name=plugin)",
+          "hfortran_install_dir1=$(dirname $($gcc_exe -print-file-name=libgfortran.a))"
+        ]
+      },
+      {
+        "a": [
+          "gcc_src_dir=$scr_dir/..",
+          "plugin_top_dir=$gcc_src_dir/plugin",
+          ""
+        ],
+        "b": [
+          "gcc_src_dir=$plugin_src_dir/..",
+          "plugin_top_dir=$gcc_src_dir/hgcc-plugin",
+          "build_id=260101",
+          "cpu_model=4"
+        ]
+      },
+      {
+        "ab": [
+          "#copy the plugin testsuite to gcc testsuite",
+          "gcc_testsuite_dir=$gcc_src_dir/gcc/testsuite",
+          "for testsuite_dir in $(find $plugin_top_dir -name testsuite); do",
+          "  cp -rf $testsuite_dir/* $gcc_testsuite_dir",
+          "done",
+          "",
+          "#build and install",
+          "[[ $build_type == debug ]] && cmake_debug_option=-DBUILD_DEBUG=ON",
+          "plugin_build_dir=$gcc_build_dir/gcc/plugin",
+          "gcc_version=$($gcc_exe -v 2>&1 | awk '/gcc version/{print $3}')",
+          "mkdir -p $plugin_build_dir",
+          "mkdir -p $gcc_install_dir/lib64",
+          "hfortran_install_dir2=$gcc_install_dir/lib64",
+          "",
+          "#Add -DHIDE_DUMP=ON if you want to hide the dump information",
+          "cd $plugin_build_dir &&"
+        ]
+      },
+      {
+        "a": [
+          "  cmake $plugin_top_dir -DCMAKE_C_COMPILER=$gcc_exe -DCMAKE_CXX_COMPILER=$gxx_exe -DCMAKE_INSTALL_PREFIX=$gcc_plugin_install_dir $cmake_debug_option -DCMAKE_VERBOSE_MAKEFILE=ON -DGCC_VERSION=$gcc_version -DHFORTRAN1_INSTALL_PREFIX=$hfortran_install_dir1 -DHFORTRAN2_INSTALL_PREFIX=$hfortran_install_dir2 -DCMAKE_C_FLAGS=\"-Werror\" -DCMAKE_CXX_FLAGS=\"-Werror\" -DHIDE_DUMP=OFF &&",
+          "  make -j$numcors &&",
+          "  make -j$numcors install",
+          ""
+        ],
+        "b": [
+          "  cmake $plugin_top_dir -DCMAKE_C_COMPILER=$gcc_exe -DCMAKE_CXX_COMPILER=$gxx_exe -DHYGON_BUILD_ID=\"${build_id}-${cpu_model}\" -DCMAKE_INSTALL_PREFIX=$gcc_plugin_install_dir $cmake_debug_option -DCMAKE_VERBOSE_MAKEFILE=ON -DGCC_VERSION=$gcc_version -DHFORTRAN1_INSTALL_PREFIX=$hfortran_install_dir1 -DHFORTRAN2_INSTALL_PREFIX=$hfortran_install_dir2 -DCMAKE_C_FLAGS=\"-Werror\" -DCMAKE_CXX_FLAGS=\"-Werror\" -DHIDE_DUMP=OFF",
+          "  ",
+          "[[ $? == 0 ]] &&",
+          "  make -j$numcores &&",
+          "  make -j$numcores install || {",
+          "  echo \"failed to build hgcc plugin\"",
+          "  exit 1",
+          "}",
+          "",
+          "# Verification build id",
+          "echo",
+          "echo \"==============================\"",
+          "echo \" Binary Verification\"",
+          "echo \"==============================\"",
+          "echo \"Verify compiled binaries with:\"",
+          "echo \"  readelf -p .comment ${gcc_plugin_install_dir}/libhcc1plugin.so\"",
+          "echo \"  readelf -p .hygon.build ${gcc_plugin_install_dir}/libhcc1plugin.so\"",
+          "echo \"\"",
+          "echo \"Build ID ensures consistency with compiler version.\""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/build-plugin.sh b/build-script/build-plugin.sh",
+      "index e395a88c..651e9e3 100755",
+      "--- a/build-script/build-plugin.sh",
+      "+++ b/build-script/build-plugin.sh"
+    ],
+    "meta_a": {
+      "content_type": "text/x-sh",
+      "lines": 55,
+      "name": "build-script/build-plugin.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=f7da2be0fb7bf1fc6e81ac21a327b8c141a5a151;f=build-script%2Fbuild-plugin.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/f7da2be0fb7bf1fc6e81ac21a327b8c141a5a151/build-script/build-plugin.sh"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-sh",
+      "lines": 71,
+      "name": "build-script/build-plugin.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F72%2F62872%2F3;f=build-script%2Fbuild-plugin.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/72/62872/3/build-script/build-plugin.sh"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "b8c9ea8b526df9e6803dda670a81f72a7fbe731809529b2566df080145485e76",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "3787ddcc_4e9292d8",
+        "c551fe64_a53761fd"
+      ],
+      "comments": [
+        {
+          "commit_id": "9f5e90b827ee4f54c31cbab638af084eb6cfcd45",
+          "file": "build-script/build-plugin.sh",
+          "id": "3787ddcc_4e9292d8",
+          "line": 1,
+          "message": "在hgcc目录下删除build-plugin.sh 。改下build-setup.sh,将其从直接调用hgcc/build-script/build-plugin.sh 改为调用hgcc-plugin/build-script/build-plugin.sh",
+          "message_digest": "6d1f025bd39dd37da649633c55ab248c5590523f08ce0da10c2064b95f499942",
+          "patch_set": 3,
+          "range": {
+            "end_character": 11,
+            "end_line": 1,
+            "start_character": 0,
+            "start_line": 1
+          },
+          "unresolved": true,
+          "updated": "2026-01-28 06:41:37.000000000"
+        },
+        {
+          "commit_id": "9f5e90b827ee4f54c31cbab638af084eb6cfcd45",
+          "file": "build-script/build-plugin.sh",
+          "id": "c551fe64_a53761fd",
+          "in_reply_to": "3787ddcc_4e9292d8",
+          "line": 1,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 3,
+          "range": {
+            "end_character": 11,
+            "end_line": 1,
+            "start_character": 0,
+            "start_line": 1
+          },
+          "unresolved": false,
+          "updated": "2026-01-28 07:27:46.000000000"
+        }
+      ],
+      "commit_id": "9f5e90b827ee4f54c31cbab638af084eb6cfcd45",
+      "file": "build-script/build-plugin.sh",
+      "last_patch_set": 3,
+      "last_updated": "2026-01-28 07:27:46.000000000",
+      "line": 1,
+      "message_digests": {
+        "3787ddcc_4e9292d8": "6d1f025bd39dd37da649633c55ab248c5590523f08ce0da10c2064b95f499942",
+        "c551fe64_a53761fd": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "range": {
+        "end_character": 11,
+        "end_line": 1,
+        "start_character": 0,
+        "start_line": 1
+      },
+      "resolved": true,
+      "root_id": "3787ddcc_4e9292d8",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-28 06:41:37.000000000"
+    }
+  ]
+}

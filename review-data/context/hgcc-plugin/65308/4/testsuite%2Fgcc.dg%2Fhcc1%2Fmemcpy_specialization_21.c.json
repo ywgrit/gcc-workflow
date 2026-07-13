@@ -1,0 +1,170 @@
+{
+  "artifact_key": "hgcc-plugin:65308:4:testsuite%2Fgcc.dg%2Fhcc1%2Fmemcpy_specialization_21.c",
+  "change_context": {
+    "commit": "02cb46fac9e9c0a15e3b785b77ae9d3a428886f7",
+    "comparison_base": null,
+    "parent_commits": [
+      "1f247af52a32bcaa761cc004f8c338038536b069"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite][gcc][plugin]: add testcase for memcpy/memset/memcmp specialization feature"
+  },
+  "change_number": 65308,
+  "diff_context": 50,
+  "endpoint": "/changes/65308/revisions/4/files/testsuite%2Fgcc.dg%2Fhcc1%2Fmemcpy_specialization_21.c/diff?context=50",
+  "file": "testsuite/gcc.dg/hcc1/memcpy_specialization_21.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 4,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-tree-all-details -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-specialize-mem\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "#include <string.h>",
+          "",
+          "#define REPEAT_TIMES 10",
+          "#define ALIGN 32",
+          "",
+          "volatile int dummy;",
+          "",
+          "void test_memcpy_func(char *dst, char *mid, const char *src, size_t n)",
+          "{",
+          "    for (int i = 0; i < REPEAT_TIMES; ++i) {",
+          "        memset(dst, 0xAA, n);",
+          "        memset(mid, 0xBB, n);",
+          "        /*",
+          "         * 嵌套 memcpy：",
+          "         * 1. memcpy(mid, src, n) 返回 mid",
+          "         * 2. 其结果作为 memcpy 的 src 参数",
+          "         */",
+          "        memcpy(dst, memcpy(mid, src, n), n);",
+          "    }",
+          "}",
+          "",
+          "int main(void)",
+          "{",
+          "    size_t sizes[] = {1, 2, 4, 5, 7, 10, 12, 16, 29, 30, 32, 64, 80, 96, 128, 150, 200, 256, 280, 1000};",
+          "    size_t num_sizes = sizeof(sizes) / sizeof(sizes[0]);",
+          "",
+          "    for (size_t s = 0; s < num_sizes; ++s) {",
+          "        size_t n = sizes[s];",
+          "",
+          "        char *src = aligned_alloc(ALIGN, n);",
+          "        char *mid = aligned_alloc(ALIGN, n);",
+          "        char *dst = aligned_alloc(ALIGN, n);",
+          "",
+          "        if (!src || !mid || !dst) {",
+          "            fprintf(stderr, \"alloc failed\\n\");",
+          "            return 1;",
+          "        }",
+          "",
+          "        for (size_t i = 0; i < n; ++i) {",
+          "            src[i] = (char)((i + 1) * 2);",
+          "        }",
+          "",
+          "        test_memcpy_func(dst, mid, src, n);",
+          "",
+          "        for (size_t i = 0; i < n; ++i) {",
+          "            if (dst[i] != src[i]) {",
+          "                fprintf(stderr, \"FAIL: n=%zu, i=%zu, dst=0x%02X, src=0x%02X\\n\", n, i, (unsigned char)dst[i], (unsigned char)src[i]);",
+          "                return 1;",
+          "            }",
+          "        }",
+          "",
+          "        free(src);",
+          "        free(mid);",
+          "        free(dst);",
+          "    }",
+          "",
+          "    printf(\"nested test PASSED\\n\");",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump \"specialize-mem\" \"specialize-mem\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/gcc.dg/hcc1/memcpy_specialization_21.c b/testsuite/gcc.dg/hcc1/memcpy_specialization_21.c",
+      "new file mode 100644",
+      "index 0000000..f00cb40",
+      "--- /dev/null",
+      "+++ b/testsuite/gcc.dg/hcc1/memcpy_specialization_21.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 66,
+      "name": "testsuite/gcc.dg/hcc1/memcpy_specialization_21.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F08%2F65308%2F4;f=testsuite%2Fgcc.dg%2Fhcc1%2Fmemcpy_specialization_21.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/08/65308/4/testsuite/gcc.dg/hcc1/memcpy_specialization_21.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "0d9c64c1ad716c3504cb8f0bd3352983c47f1801833979d28c20f24383fe185c",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "59ae27a3_2684ab4b",
+        "216eda83_eca95b37"
+      ],
+      "comments": [
+        {
+          "commit_id": "02cb46fac9e9c0a15e3b785b77ae9d3a428886f7",
+          "file": "testsuite/gcc.dg/hcc1/memcpy_specialization_21.c",
+          "id": "59ae27a3_2684ab4b",
+          "line": 29,
+          "message": "size为0的情况，也需要测一下\n\n不要把一些size跳过，小于256都全部都测试一下",
+          "message_digest": "9023834fb7863f2622971eb730bcd5166c9d75c1769a2d7f63071c4b73c63e6b",
+          "patch_set": 4,
+          "unresolved": true,
+          "updated": "2026-05-27 01:50:22.000000000"
+        },
+        {
+          "commit_id": "02cb46fac9e9c0a15e3b785b77ae9d3a428886f7",
+          "file": "testsuite/gcc.dg/hcc1/memcpy_specialization_21.c",
+          "id": "216eda83_eca95b37",
+          "in_reply_to": "59ae27a3_2684ab4b",
+          "line": 29,
+          "message": "1、size为0的场景在校验作比较时略有差异，分别新增了memcmp_specialization_0.c、memcpy_specialization_0.c、memset_specialization_0.c 用例覆盖size为0的场景\n2、小于256的size均已新增覆盖",
+          "message_digest": "aa657f6224f8346cc8cf999835a5310a65d9f6a8c2d896eee39d9ac214e9362a",
+          "patch_set": 4,
+          "unresolved": false,
+          "updated": "2026-05-27 11:40:28.000000000"
+        }
+      ],
+      "commit_id": "02cb46fac9e9c0a15e3b785b77ae9d3a428886f7",
+      "file": "testsuite/gcc.dg/hcc1/memcpy_specialization_21.c",
+      "last_patch_set": 4,
+      "last_updated": "2026-05-27 11:40:28.000000000",
+      "line": 29,
+      "message_digests": {
+        "216eda83_eca95b37": "aa657f6224f8346cc8cf999835a5310a65d9f6a8c2d896eee39d9ac214e9362a",
+        "59ae27a3_2684ab4b": "9023834fb7863f2622971eb730bcd5166c9d75c1769a2d7f63071c4b73c63e6b"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 4,
+      "resolved": true,
+      "root_id": "59ae27a3_2684ab4b",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-27 01:50:22.000000000"
+    }
+  ]
+}

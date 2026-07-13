@@ -1,0 +1,1681 @@
+{
+  "artifact_key": "hgcc:62443:6:gcc%2Ftree-ssa-poev.cc",
+  "change_context": {
+    "commit": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+    "comparison_base": {
+      "commit": "3d7c024b58c51116023e432a32ad5015401d02cb",
+      "kind": "parent",
+      "parent": 1
+    },
+    "parent_commits": [
+      "3d7c024b58c51116023e432a32ad5015401d02cb"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[plugin][fix]Fix the assertion for MAX_POEV_ELTS"
+  },
+  "change_number": 62443,
+  "diff_context": 50,
+  "endpoint": "/changes/62443/revisions/6/files/gcc%2Ftree-ssa-poev.cc/diff?context=50",
+  "file": "gcc/tree-ssa-poev.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 6,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Operations with polynomial evolution.",
+          "   Copyright (C) 2023-2025 Free Software Foundation, Inc.",
+          "   Contributed by Zhaoling Bao <baozhaoling@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"rtl.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"ssa.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"tree-ssa-poev.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"dumpfile.h\"",
+          "#include \"cfgexpand.h\"",
+          "#include \"value-query.h\"",
+          "",
+          "/* Initializes poev combination COMB so that its value is zero in TYPE.  */"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "void",
+          "poev_zero (poev_tree *comb, tree type)",
+          "{",
+          "  int i;",
+          "  gcc_assert (TYPE_P (type));",
+          "  comb->type = type;",
+          "  comb->offset = build_zero_cst (type);",
+          "  comb->n = 0;",
+          "  for (i = 0; i < MAX_POEV_ELTS; i++)",
+          "    comb->elts[i].coef = NULL;"
+        ]
+      },
+      {
+        "a": [
+          "  comb->high_order = false;"
+        ],
+        "b": [
+          "  comb->rest = NULL_TREE;",
+          "}",
+          "",
+          "/* When TYPE is a pointer type, return a constant one of the size type.",
+          "   Otherwise, return a constant one of the TYPE type.  */",
+          "static tree",
+          "build_coef_one (tree type)",
+          "{",
+          "  if (FLOAT_TYPE_P (type))",
+          "    return build_real (type, dconst1);",
+          "  else if (POINTER_TYPE_P (type))",
+          "    return build_int_cst (sizetype, 1);",
+          "  else",
+          "    return build_int_cst (type, 1);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Sets COMB to CST.  */"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "void",
+          "poev_cst (poev_tree *comb, tree type, tree cst)",
+          "{",
+          "  gcc_assert (TREE_CODE (cst) == INTEGER_CST || TREE_CODE (cst) == REAL_CST);",
+          "  poev_zero (comb, type);",
+          "  comb->offset = cst;",
+          "}",
+          "",
+          "/* Sets COMB to single element ELT.  */",
+          "",
+          "void",
+          "poev_elt (poev_tree *comb, tree type, tree elt)",
+          "{",
+          "  poev_zero (comb, type);",
+          "  comb->n = 1;",
+          "  comb->elts[0].val = elt;"
+        ]
+      },
+      {
+        "a": [
+          "  comb->elts[0].high_order = false;",
+          "  if (FLOAT_TYPE_P (type))",
+          "    comb->elts[0].coef = build_real (type, dconst1);",
+          "  else if (POINTER_TYPE_P (type))",
+          "    comb->elts[0].coef = build_int_cst (sizetype, 1);",
+          "  else",
+          "    comb->elts[0].coef = build_int_cst (type, 1);"
+        ],
+        "b": [
+          "  comb->elts[0].coef = build_coef_one (type);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Scales COMB by SCALE.  */",
+          "",
+          "void",
+          "poev_scale (poev_tree *comb, tree scale)",
+          "{",
+          "  unsigned i, j;",
+          "  gcc_assert (TREE_CODE (scale) == INTEGER_CST",
+          "\t      || TREE_CODE (scale) == REAL_CST);",
+          "",
+          "  if (integer_onep (scale) || real_onep (scale))",
+          "    return;",
+          "",
+          "  if (zerop (scale))",
+          "    {",
+          "      poev_zero (comb, comb->type);",
+          "      return;",
+          "    }",
+          "",
+          "  comb->offset = fold_build2 (MULT_EXPR, comb->type, comb->offset, scale);",
+          "  for (i = 0, j = 0; i < comb->n; i++)",
+          "    {",
+          "      tree new_coef",
+          "\t= fold_build2 (MULT_EXPR, comb->type, comb->elts[i].coef, scale);",
+          "      /* A coefficient may become zero due to overflow.  Remove the zero",
+          "\t elements.  */",
+          "      if (zerop (new_coef))",
+          "\tcontinue;",
+          "      comb->elts[j].coef = new_coef;",
+          "      comb->elts[j].val = comb->elts[i].val;",
+          "      j++;",
+          "    }",
+          "  comb->n = j;"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "  if (comb->rest)",
+          "    {",
+          "      tree type = comb->type;",
+          "      if (POINTER_TYPE_P (type))",
+          "\ttype = sizetype;",
+          "      if (comb->n < MAX_POEV_ELTS)",
+          "\t{",
+          "\t  /* TODO:If REST were a polynomial, perhaps it could be factored",
+          "\t\t  here.  */",
+          "\t  comb->elts[comb->n].coef = scale;",
+          "\t  comb->elts[comb->n].val = comb->rest;",
+          "\t  comb->rest = NULL_TREE;",
+          "\t  comb->n++;",
+          "\t}",
+          "      else",
+          "\tcomb->rest = fold_build2 (MULT_EXPR, type, comb->rest, scale);",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Adds ELT * SCALE to COMB.  */",
+          "",
+          "void",
+          "poev_add_elt (poev_tree *comb, tree elt, tree scale)",
+          "{",
+          "  unsigned i;",
+          "  gcc_assert (TREE_CODE (scale) == INTEGER_CST",
+          "\t      || TREE_CODE (scale) == REAL_CST);",
+          "  gcc_assert (TREE_CODE (elt) != INTEGER_CST && TREE_CODE (elt) != REAL_CST);"
+        ]
+      },
+      {
+        "b": [
+          "  tree type = comb->type;",
+          "  if (POINTER_TYPE_P (type))",
+          "    type = sizetype;",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  if (zerop (scale))",
+          "    return;",
+          "",
+          "  for (i = 0; i < comb->n; i++)",
+          "    if (operand_equal_p (comb->elts[i].val, elt, 0))",
+          "      {",
+          "\ttree new_coef"
+        ]
+      },
+      {
+        "a": [
+          "\t  = fold_build2 (PLUS_EXPR, comb->type, comb->elts[i].coef, scale);"
+        ],
+        "b": [
+          "\t  = fold_build2 (PLUS_EXPR, type, comb->elts[i].coef, scale);"
+        ]
+      },
+      {
+        "ab": [
+          "\tif (!zerop (new_coef))",
+          "\t  {",
+          "\t    comb->elts[i].coef = new_coef;",
+          "\t    return;",
+          "\t  }",
+          "\tcomb->n--;",
+          "\tcomb->elts[i] = comb->elts[comb->n];"
+        ]
+      },
+      {
+        "b": [
+          "\tif (comb->rest)",
+          "\t  {",
+          "\t    /* TODO:If REST were a polynomial, perhaps it could be factored",
+          "\t\t    here.  */",
+          "\t    gcc_assert (comb->n == MAX_POEV_ELTS - 1);",
+          "\t    comb->elts[comb->n].coef = build_coef_one (type);",
+          "\t    comb->elts[comb->n].val = comb->rest;",
+          "\t    comb->rest = NULL_TREE;",
+          "\t    comb->n++;",
+          "\t  }"
+        ]
+      },
+      {
+        "ab": [
+          "\treturn;",
+          "      }"
+        ]
+      },
+      {
+        "a": [
+          "  gcc_assert (comb->n + 1 < MAX_POEV_ELTS);"
+        ],
+        "b": [
+          "  if (comb->n < MAX_POEV_ELTS)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "  comb->elts[comb->n].coef = scale;",
+          "  comb->elts[comb->n].val = elt;"
+        ],
+        "b": [
+          "      comb->elts[comb->n].coef = scale;",
+          "      comb->elts[comb->n].val = elt;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "  comb->elts[comb->n].high_order = false;"
+        ]
+      },
+      {
+        "a": [
+          "  comb->n++;",
+          "  return;"
+        ],
+        "b": [
+          "      comb->n++;",
+          "      return;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "    }",
+          "",
+          "  if (integer_onep (scale) || real_onep (scale))",
+          "    elt = fold_convert (type, elt);",
+          "  else",
+          "    elt = fold_build2 (MULT_EXPR, type, fold_convert (type, elt), scale);",
+          "  if (comb->rest)",
+          "    comb->rest = fold_build2 (PLUS_EXPR, type, comb->rest, elt);",
+          "  else",
+          "    comb->rest = elt;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "void",
+          "poev_add_single_elt (poev_tree *comb, tree elt)",
+          "{",
+          "  tree type = TREE_TYPE (elt);"
+        ]
+      },
+      {
+        "a": [
+          "  tree t;",
+          "  if (FLOAT_TYPE_P (type))",
+          "    t = build_real (type, dconst1);",
+          "  else if (POINTER_TYPE_P (type))",
+          "    t = build_int_cst (sizetype, 1);",
+          "  else",
+          "    t = build_int_cst (type, 1);"
+        ],
+        "b": [
+          "  tree t = build_coef_one (type);"
+        ]
+      },
+      {
+        "ab": [
+          "  poev_add_elt (comb, elt, t);",
+          "  return;",
+          "}",
+          "",
+          "/* Adds CST to C.  */",
+          "",
+          "static void",
+          "poev_add_cst (poev_tree *c, tree cst)",
+          "{",
+          "  gcc_assert (TREE_CODE (cst) == INTEGER_CST || TREE_CODE (cst) == REAL_CST);",
+          "  if (!zerop (cst))",
+          "    c->offset = fold_build2 (PLUS_EXPR, c->type, c->offset, cst);",
+          "}",
+          "",
+          "/* Adds COMB2 to COMB1.  */",
+          "",
+          "void",
+          "poev_add (poev_tree *comb1, poev_tree *comb2)",
+          "{",
+          "  unsigned i;",
+          "",
+          "  poev_add_cst (comb1, comb2->offset);",
+          "  for (i = 0; i < comb2->n; i++)",
+          "    poev_add_elt (comb1, comb2->elts[i].val, comb2->elts[i].coef);"
+        ]
+      },
+      {
+        "a": [
+          "",
+          "  /* FIXME: Elements may be sorted in order later.  */",
+          "  comb1->high_order &= comb2->high_order;"
+        ],
+        "b": [
+          "  if (comb2->rest)",
+          "    poev_add_single_elt (comb1, comb2->rest);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Adds C * COEF * VAL to R.  VAL may be NULL, in that case only",
+          "   C * COEF is added to R.  */",
+          "",
+          "static void",
+          "poev_add_product (poev_tree *c, tree coef, tree val, poev_tree *r)",
+          "{",
+          "  unsigned i;",
+          "  tree aval, acoef, type;",
+          "  for (i = 0; i < c->n; i++)",
+          "    {",
+          "      aval = c->elts[i].val;",
+          "      if (val)",
+          "\t{",
+          "\t  type = TREE_TYPE (aval);",
+          "\t  aval = fold_build2 (MULT_EXPR, type, aval, fold_convert (type, val));",
+          "\t}",
+          "      acoef = c->elts[i].coef;",
+          "      type = TREE_TYPE (acoef);",
+          "      acoef = fold_build2 (MULT_EXPR, type, acoef, fold_convert (type, coef));",
+          "      poev_add_elt (r, aval, acoef);",
+          "    }"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "  if (c->rest)",
+          "    {",
+          "      aval = c->rest;",
+          "      if (val)",
+          "\t{",
+          "\t  type = TREE_TYPE (aval);",
+          "\t  aval = fold_build2 (MULT_EXPR, type, aval, fold_convert (type, val));",
+          "\t}",
+          "      poev_add_elt (r, aval, coef);",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  acoef = c->offset;",
+          "  type = TREE_TYPE (acoef);",
+          "  acoef = fold_build2 (MULT_EXPR, type, acoef, fold_convert (type, coef));",
+          "  if (val)",
+          "    poev_add_elt (r, val, acoef);",
+          "  else",
+          "    poev_add_cst (r, acoef);",
+          "}",
+          "",
+          "/* Multiplies C1 by C2, storing the result to R  */",
+          "void",
+          "poev_mult (poev_tree *c1, poev_tree *c2, poev_tree *r)",
+          "{",
+          "  unsigned i;",
+          "  gcc_assert (TYPE_PRECISION (c1->type) == TYPE_PRECISION (c2->type));",
+          "",
+          "  poev_zero (r, c1->type);",
+          "",
+          "  for (i = 0; i < c2->n; i++)",
+          "    poev_add_product (c1, c2->elts[i].coef, c2->elts[i].val, r);"
+        ]
+      },
+      {
+        "b": [
+          "  if (c2->rest)",
+          "    poev_add_product (c1, build_coef_one (c1->type), c2->rest, r);",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  poev_add_product (c1, c2->offset, NULL, r);",
+          "}",
+          "",
+          "/* Converts poev combination COMB to TYPE.  */",
+          "",
+          "void",
+          "poev_convert (poev_tree *comb, tree type)",
+          "{",
+          "  unsigned i, j;",
+          "  tree comb_type = comb->type;",
+          "",
+          "  if (TYPE_PRECISION (type) > TYPE_PRECISION (comb_type))",
+          "    {",
+          "      tree val = fold_convert (type, poev_to_tree (comb));",
+          "      tree_to_poev (val, type, comb);",
+          "      return;",
+          "    }",
+          "",
+          "  comb->type = type;"
+        ]
+      },
+      {
+        "b": [
+          "  if (comb->rest && !POINTER_TYPE_P (type))",
+          "    comb->rest = fold_convert (type, comb->rest);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  if (TYPE_PRECISION (type) == TYPE_PRECISION (comb_type))",
+          "    return;",
+          "",
+          "  comb->offset = fold_convert (comb->type, comb->offset);",
+          "  for (i = j = 0; i < comb->n; i++)",
+          "    {",
+          "      if (zerop (comb->elts[i].coef))",
+          "\tcontinue;",
+          "      comb->elts[j].coef = comb->elts[i].coef;",
+          "      comb->elts[j].val = fold_convert (type, comb->elts[i].val);",
+          "      j++;",
+          "    }",
+          "",
+          "  comb->n = j;"
+        ]
+      },
+      {
+        "b": [
+          "  if (comb->n < MAX_POEV_ELTS && comb->rest)",
+          "    {",
+          "      comb->elts[comb->n].coef = build_coef_one (comb->type);",
+          "      comb->elts[comb->n].val = comb->rest;",
+          "      comb->rest = NULL_TREE;",
+          "      comb->n++;",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Returns the element of COMB whose value is VAL, or NULL if no such",
+          "   element exists.  If IDX is not NULL, it is set to the index of VAL in",
+          "   COMB.  */",
+          "",
+          "class poev_comb_elt *",
+          "poev_find_elt (poev_tree *comb, tree val, unsigned *idx)",
+          "{",
+          "  unsigned i;",
+          "",
+          "  for (i = 0; i < comb->n; i++)",
+          "    if (operand_equal_p (comb->elts[i].val, val, 0))",
+          "      {",
+          "\tif (idx)",
+          "\t  *idx = i;",
+          "",
+          "\treturn &comb->elts[i];",
+          "      }",
+          "",
+          "  return NULL;",
+          "}",
+          "",
+          "/* Tries to handle OP0 CODE OP1 as poev combination of parts.  Returns",
+          "   true when that was successful and returns the combination in COMB.  */",
+          "",
+          "static bool",
+          "expr_to_poev (poev_tree *comb, tree_code code, tree type, tree op0,",
+          "\t      tree op1 = NULL_TREE)",
+          "{",
+          "  poev_tree tmp, tmp2;",
+          "  tree scale;",
+          "  switch (code)",
+          "    {",
+          "    case POINTER_PLUS_EXPR:",
+          "      tree_to_poev (op0, type, comb);",
+          "      tree_to_poev (op1, sizetype, &tmp);",
+          "      poev_add (comb, &tmp);",
+          "      return true;",
+          "",
+          "    case PLUS_EXPR:",
+          "    case MINUS_EXPR:",
+          "      tree_to_poev (op0, type, comb);",
+          "      tree_to_poev (op1, type, &tmp);",
+          "      if (code == MINUS_EXPR)",
+          "\t{",
+          "\t  if (FLOAT_TYPE_P (type))",
+          "\t    scale = build_real (type, dconstm1);",
+          "\t  else",
+          "\t    scale = build_int_cst (type, -1);",
+          "\t  poev_scale (&tmp, scale);",
+          "\t}",
+          "      poev_add (comb, &tmp);",
+          "      return true;",
+          "",
+          "    case MULT_EXPR:",
+          "      tree_to_poev (op0, type, &tmp);",
+          "      tree_to_poev (op1, type, &tmp2);",
+          "      poev_mult (&tmp, &tmp2, comb);",
+          "      return true;",
+          "",
+          "    case NEGATE_EXPR:",
+          "      tree_to_poev (op0, type, comb);",
+          "      if (FLOAT_TYPE_P (type))",
+          "\tscale = build_real (type, dconstm1);",
+          "      else",
+          "\tscale = build_int_cst (type, -1);",
+          "      poev_scale (comb, scale);",
+          "      return true;",
+          "",
+          "    case BIT_NOT_EXPR:",
+          "      /* ~x = -x - 1 */",
+          "      gcc_assert (INTEGRAL_TYPE_P (type));",
+          "      tree_to_poev (op0, type, comb);",
+          "      scale = build_int_cst (type, -1);",
+          "      poev_scale (comb, scale);",
+          "      poev_add_cst (comb, scale);",
+          "      return true;"
+        ]
+      },
+      {
+        "a": [
+          "      CASE_CONVERT : {"
+        ],
+        "b": [
+          "    CASE_CONVERT:",
+          "      {"
+        ]
+      },
+      {
+        "ab": [
+          "\ttree otype = type;",
+          "\ttree inner = op0;",
+          "\ttree itype = TREE_TYPE (inner);",
+          "\tenum tree_code icode = TREE_CODE (inner);",
+          "",
+          "\t/* STRIP_NOPS  */",
+          "\tif (tree_nop_conversion_p (otype, itype))",
+          "\t  {",
+          "\t    tree_to_poev (op0, type, comb);",
+          "\t    return true;",
+          "\t  }",
+          "",
+          "\t/* In principle this is a valid folding, but it isn't necessarily",
+          "\t   an optimization, so do it here and not in fold_unary.  */",
+          "\tif ((icode == PLUS_EXPR || icode == MINUS_EXPR || icode == MULT_EXPR)",
+          "\t    && TREE_CODE (itype) == INTEGER_TYPE",
+          "\t    && TREE_CODE (otype) == INTEGER_TYPE",
+          "\t    && TYPE_PRECISION (otype) > TYPE_PRECISION (itype))",
+          "\t  {",
+          "\t    tree op0 = TREE_OPERAND (inner, 0), op1 = TREE_OPERAND (inner, 1);",
+          "",
+          "\t    /* If inner type has undefined overflow behavior, fold conversion",
+          "\t       for below two cases:",
+          "\t\t (T1)(X *+- CST) -> (T1)X *+- (T1)CST",
+          "\t\t (T1)(X + X)     -> (T1)X + (T1)X.  */",
+          "\t    if (TYPE_OVERFLOW_UNDEFINED (itype)",
+          "\t\t&& (TREE_CODE (op1) == INTEGER_CST",
+          "\t\t    || (icode == PLUS_EXPR && operand_equal_p (op0, op1, 0))))",
+          "\t      {",
+          "\t\top0 = fold_convert (otype, op0);",
+          "\t\top1 = fold_convert (otype, op1);",
+          "\t\treturn expr_to_poev (comb, icode, otype, op0, op1);",
+          "\t      }",
+          "\t    wide_int minv, maxv;",
+          "\t    /* If inner type has wrapping overflow behavior, fold conversion",
+          "\t       for below case:",
+          "\t\t (T1)(X *+- CST) -> (T1)X *+- (T1)CST",
+          "\t       if X *+- CST doesn't overflow by range information.  */",
+          "\t    value_range vr;",
+          "\t    if (TYPE_UNSIGNED (itype) && TYPE_OVERFLOW_WRAPS (itype)",
+          "\t\t&& TREE_CODE (op1) == INTEGER_CST",
+          "\t\t&& get_range_query (cfun)->range_of_expr (vr, op0)",
+          "\t\t&& vr.kind () == VR_RANGE)",
+          "\t      {",
+          "\t\twide_int minv = vr.lower_bound ();",
+          "\t\twide_int maxv = vr.upper_bound ();",
+          "\t\twi::overflow_type overflow = wi::OVF_NONE;",
+          "\t\tsignop sign = UNSIGNED;",
+          "\t\tif (icode == PLUS_EXPR)",
+          "\t\t  wi::add (maxv, wi::to_wide (op1), sign, &overflow);",
+          "\t\telse if (icode == MULT_EXPR)",
+          "\t\t  wi::mul (maxv, wi::to_wide (op1), sign, &overflow);",
+          "\t\telse",
+          "\t\t  wi::sub (minv, wi::to_wide (op1), sign, &overflow);",
+          "",
+          "\t\tif (overflow == wi::OVF_NONE)",
+          "\t\t  {",
+          "\t\t    op0 = fold_convert (otype, op0);",
+          "\t\t    op1 = fold_convert (otype, op1);",
+          "\t\t    return expr_to_poev (comb, icode, otype, op0, op1);",
+          "\t\t  }",
+          "\t      }",
+          "\t  }",
+          "      }",
+          "      break;",
+          "",
+          "    default:;",
+          "    }",
+          "",
+          "  return false;",
+          "}",
+          "",
+          "/* Splits EXPR into a poev combination of parts. Also return the combination. */",
+          "",
+          "poev_tree *",
+          "tree_to_poev (tree expr, tree type, poev_tree *comb)",
+          "{",
+          "  poev_tree tmp;",
+          "  enum tree_code code;",
+          "  tree core, toffset;",
+          "  poly_int64 bitpos, bitsize, bytepos;",
+          "  machine_mode mode;",
+          "  int unsignedp, reversep, volatilep;",
+          "",
+          "  STRIP_NOPS (expr);",
+          "",
+          "  code = TREE_CODE (expr);",
+          "  switch (code)",
+          "    {",
+          "    case POINTER_PLUS_EXPR:",
+          "    case PLUS_EXPR:",
+          "    case MINUS_EXPR:",
+          "    case MULT_EXPR:",
+          "      if (expr_to_poev (comb, code, type, TREE_OPERAND (expr, 0),",
+          "\t\t\tTREE_OPERAND (expr, 1)))",
+          "\treturn comb;",
+          "      break;",
+          "",
+          "    case NEGATE_EXPR:",
+          "    case BIT_NOT_EXPR:",
+          "      if (expr_to_poev (comb, code, type, TREE_OPERAND (expr, 0)))",
+          "\treturn comb;",
+          "      break;",
+          "",
+          "    CASE_CONVERT:",
+          "      /* ???  TREE_TYPE (expr) should be equal to type here, but IVOPTS",
+          "\t calls this with not showing an outer widening cast.  */",
+          "      if (expr_to_poev (comb, code, TREE_TYPE (expr), TREE_OPERAND (expr, 0)))",
+          "\t{",
+          "\t  poev_convert (comb, type);",
+          "\t  return comb;",
+          "\t}",
+          "      break;",
+          "",
+          "    case ADDR_EXPR:",
+          "      /* Handle &MEM[ptr + CST] which is equivalent to POINTER_PLUS_EXPR.  */",
+          "      if (TREE_CODE (TREE_OPERAND (expr, 0)) == MEM_REF)",
+          "\t{",
+          "\t  expr = TREE_OPERAND (expr, 0);",
+          "\t  tree_to_poev (TREE_OPERAND (expr, 0), type, comb);",
+          "\t  tree_to_poev (TREE_OPERAND (expr, 1), sizetype, &tmp);",
+          "\t  poev_add (comb, &tmp);",
+          "\t  return comb;",
+          "\t}",
+          "      core = get_inner_reference (TREE_OPERAND (expr, 0), &bitsize, &bitpos,",
+          "\t\t\t\t  &toffset, &mode, &unsignedp, &reversep,",
+          "\t\t\t\t  &volatilep);",
+          "      if (!multiple_p (bitpos, BITS_PER_UNIT, &bytepos))",
+          "\tbreak;",
+          "      poev_cst (comb, type, build_int_cst (sizetype, bytepos));",
+          "      if (TREE_CODE (core) == MEM_REF)",
+          "\t{",
+          "\t  tree mem_offset = TREE_OPERAND (core, 1);",
+          "\t  poev_add_cst (comb, mem_offset);",
+          "\t  core = TREE_OPERAND (core, 0);",
+          "\t}",
+          "      else",
+          "\tcore = build_fold_addr_expr (core);",
+          "",
+          "      if (TREE_CODE (core) == ADDR_EXPR)",
+          "\tpoev_add_elt (comb, core, build_int_cst (sizetype, 1));",
+          "      else",
+          "\t{",
+          "\t  tree_to_poev (core, type, &tmp);",
+          "\t  poev_add (comb, &tmp);",
+          "\t}",
+          "      if (toffset)",
+          "\t{",
+          "\t  tree_to_poev (toffset, type, &tmp);",
+          "\t  poev_add (comb, &tmp);",
+          "\t}",
+          "      return comb;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      default: {"
+        ],
+        "b": [
+          "    default:",
+          "      {"
+        ]
+      },
+      {
+        "ab": [
+          "\tif (poly_int_tree_p (expr) || TREE_CODE (expr) == REAL_CST)",
+          "\t  {",
+          "\t    poev_cst (comb, type, expr);",
+          "\t    return comb;",
+          "\t  }",
+          "\tbreak;",
+          "      }",
+          "    }",
+          "",
+          "  poev_elt (comb, type, expr);",
+          "  return comb;",
+          "}",
+          "",
+          "/* Creates EXPR + ELT * SCALE in TYPE.  EXPR is taken from poev",
+          "   combination COMB.  */",
+          "",
+          "static tree",
+          "add_elt_to_tree (tree expr, tree type, tree elt, tree scale)",
+          "{",
+          "  enum tree_code code;",
+          "  gcc_assert (INTEGRAL_TYPE_P (type) || FLOAT_TYPE_P (type));",
+          "",
+          "  /* Add a tree with a zero constant may result in a NON_LVALUE_EXPR while not",
+          "     in_gimple_form.  */",
+          "  if (zerop (scale) || zerop (elt))",
+          "    {",
+          "      if (!expr)",
+          "\treturn build_zero_cst (type);",
+          "      return expr;",
+          "    }",
+          "",
+          "  elt = fold_convert (type, elt);",
+          "  if (integer_onep (scale) || real_onep (scale))",
+          "    {",
+          "      if (!expr)",
+          "\treturn elt;",
+          "",
+          "      return fold_build2 (PLUS_EXPR, type, expr, elt);",
+          "    }",
+          "",
+          "  if (integer_minus_onep (scale) || real_minus_onep (scale))",
+          "    {",
+          "      if (!expr)",
+          "\treturn fold_build1 (NEGATE_EXPR, type, elt);",
+          "",
+          "      return fold_build2 (MINUS_EXPR, type, expr, elt);",
+          "    }",
+          "",
+          "  if (!expr)",
+          "    return fold_build2 (MULT_EXPR, type, elt, scale);",
+          "  if ((INTEGRAL_TYPE_P (type) && wi::neg_p (wi::to_wide (scale)))",
+          "      || (FLOAT_TYPE_P (type) && REAL_VALUE_NEGATIVE (TREE_REAL_CST (scale))))",
+          "    {",
+          "      code = MINUS_EXPR;",
+          "      scale = fold_build1 (NEGATE_EXPR, type, scale);",
+          "    }",
+          "  else",
+          "    code = PLUS_EXPR;",
+          "",
+          "  elt = fold_build2 (MULT_EXPR, type, elt, scale);",
+          "  return fold_build2 (code, type, expr, elt);",
+          "}",
+          "",
+          "/* Makes tree from the poev combination COMB.  */",
+          "",
+          "tree",
+          "poev_to_tree (poev_tree *comb)",
+          "{",
+          "  tree type = comb->type, base = NULL_TREE, expr = NULL_TREE;",
+          "  unsigned i;",
+          "  tree off = NULL_TREE, sgn = NULL_TREE;"
+        ]
+      },
+      {
+        "a": [
+          "  gcc_assert (comb->n < MAX_POEV_ELTS);"
+        ],
+        "b": [
+          "  gcc_assert (comb->n == MAX_POEV_ELTS || comb->rest == NULL_TREE);"
+        ]
+      },
+      {
+        "ab": [
+          "  i = 0;",
+          "  if (POINTER_TYPE_P (type))",
+          "    {",
+          "      type = sizetype;",
+          "      if (comb->n > 0 && POINTER_TYPE_P (TREE_TYPE (comb->elts[0].val)))",
+          "\t{",
+          "\t  gcc_assert (integer_onep (comb->elts[0].coef));",
+          "\t  base = comb->elts[0].val;",
+          "\t  ++i;",
+          "\t}",
+          "    }",
+          "",
+          "  for (; i < comb->n; i++)",
+          "    expr = add_elt_to_tree (expr, type, comb->elts[i].val, comb->elts[i].coef);",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "  if (comb->rest)",
+          "    expr",
+          "      = add_elt_to_tree (expr, type, comb->rest, build_coef_one (comb->type));",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  /* Ensure that we get x - 1, not x + (-1) or x + 0xff..f if x is",
+          "     unsigned.  */",
+          "  if (INTEGRAL_TYPE_P (type))",
+          "    {",
+          "      off = comb->offset;",
+          "      sgn = build_int_cst (type, 1);",
+          "      if (wi::neg_p (wi::to_wide (off)))",
+          "\t{",
+          "\t  off = fold_build1 (NEGATE_EXPR, type, off);",
+          "\t  sgn = build_int_cst (type, -1);",
+          "\t}",
+          "    }",
+          "  if (FLOAT_TYPE_P (type))",
+          "    {",
+          "      off = comb->offset;",
+          "      sgn = build_real (type, dconst1);",
+          "      if (REAL_VALUE_NEGATIVE (TREE_REAL_CST (off)))",
+          "\t{",
+          "\t  off = fold_build1 (NEGATE_EXPR, type, off);",
+          "\t  sgn = build_real (type, dconstm1);",
+          "\t}",
+          "    }",
+          "",
+          "  expr = add_elt_to_tree (expr, type, off, sgn);",
+          "  if (base)",
+          "    return fold_build_pointer_plus (base, expr);",
+          "  else",
+          "    return fold_convert (comb->type, expr);",
+          "}",
+          "",
+          "/* Prints the poev VAL to the FILE. */",
+          "",
+          "static void",
+          "print_poev (FILE *file, poev_tree *val)",
+          "{",
+          "  unsigned i;",
+          "  signop sgn = TYPE_SIGN (val->type);",
+          "  fprintf (file, \"poev_tree: {\\n  type = \");",
+          "  print_generic_expr (file, val->type, TDF_VOPS | TDF_MEMSYMS);",
+          "  fprintf (file, \"\\n sign = %s\", sgn == UNSIGNED ? \"UNSIGNED\" : \"SIGNED\");",
+          "  fprintf (file, \"\\n  offset = \");",
+          "  print_generic_expr (file, val->offset, TDF_VOPS | TDF_MEMSYMS);",
+          "  if (val->n > 0)",
+          "    {",
+          "      fprintf (file, \"\\n  elements = {\\n\");",
+          "      for (i = 0; i < val->n; i++)",
+          "\t{",
+          "\t  fprintf (file, \"    [%d] = \", i);",
+          "\t  print_generic_expr (file, val->elts[i].val, TDF_VOPS | TDF_MEMSYMS);",
+          "",
+          "\t  fprintf (file, \" * \");",
+          "\t  print_generic_expr (file, val->elts[i].coef, TDF_VOPS | TDF_MEMSYMS);",
+          "\t  if (i != val->n - 1)",
+          "\t    fprintf (file, \", \\n\");",
+          "\t}",
+          "      fprintf (file, \"\\n  }\");",
+          "    }"
+        ]
+      },
+      {
+        "b": [
+          "  if (val->rest)",
+          "    {",
+          "      fprintf (file, \"\\n  rest = \");",
+          "      print_generic_expr (file, val->rest, TDF_VOPS | TDF_MEMSYMS);",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  fprintf (file, \"\\n}\");",
+          "}",
+          "",
+          "/* Prints the poev VAL to the standard error, used for debugging.  */",
+          "",
+          "DEBUG_FUNCTION void",
+          "debug_poev (poev_tree *val)",
+          "{",
+          "  print_poev (stderr, val);",
+          "  fprintf (stderr, \"\\n\");",
+          "}",
+          "",
+          "DEBUG_FUNCTION void",
+          "debug (poev_tree *val)",
+          "{",
+          "  debug_poev (val);",
+          "}",
+          "",
+          "DEBUG_FUNCTION void",
+          "debug (poev_tree val)",
+          "{",
+          "  debug_poev (&val);",
+          "}",
+          "",
+          "bool poev_tree::aggressive_convert = false;",
+          "static tree",
+          "aggressive_fold_convert (tree type, tree t)",
+          "{",
+          "  if (!poev_tree::aggressive_convert"
+        ]
+      },
+      {
+        "a": [
+          "      || !(TREE_CODE (type) == INTEGER_TYPE",
+          "\t   || TREE_CODE (type) == REAL_TYPE))"
+        ],
+        "b": [
+          "      || !(TREE_CODE (type) == INTEGER_TYPE || TREE_CODE (type) == REAL_TYPE))"
+        ]
+      },
+      {
+        "ab": [
+          "    return fold_convert (type, t);",
+          "  enum tree_code code;",
+          "  code = TREE_CODE (t);",
+          "  switch (code)",
+          "    {",
+          "    case BIT_AND_EXPR:",
+          "    case BIT_IOR_EXPR:",
+          "    case BIT_XOR_EXPR:",
+          "      if (TREE_CODE (type) != INTEGER_TYPE)",
+          "\tbreak;",
+          "      gcc_fallthrough ();",
+          "    case PLUS_EXPR:",
+          "    case MINUS_EXPR:",
+          "    case MULT_EXPR:",
+          "      return fold_build2 (code, type,",
+          "\t\t\t  aggressive_fold_convert (type, TREE_OPERAND (t, 0)),",
+          "\t\t\t  aggressive_fold_convert (type, TREE_OPERAND (t, 1)));",
+          "    case BIT_NOT_EXPR:",
+          "      if (TREE_CODE (type) != INTEGER_TYPE)",
+          "\tbreak;",
+          "      gcc_fallthrough ();",
+          "    case NEGATE_EXPR:",
+          "      return fold_build1 (code, type,",
+          "\t\t\t  aggressive_fold_convert (type, TREE_OPERAND (t, 0)));",
+          "    CASE_CONVERT:",
+          "      if (TYPE_PRECISION (TREE_TYPE (TREE_OPERAND (t, 0)))",
+          "\t  == TYPE_PRECISION (type))",
+          "\treturn aggressive_fold_convert (type, TREE_OPERAND (t, 0));",
+          "      break;",
+          "    default:",
+          "      break;",
+          "    }",
+          "  return fold_convert (type, t);",
+          "}",
+          "",
+          "/* Retrospect gimple STMT, and replace the subtree TARGET into INSTEAD.  */",
+          "tree",
+          "generate_poev_for_gimple_assign_1 (gimple *stmt,",
+          "\t\t\t\t   std::function<bool (tree *)> func)",
+          "{",
+          "  tree tmp;",
+          "  enum tree_code code;",
+          "  poev_tree p;",
+          "  gcc_assert (is_gimple_assign (stmt));",
+          "  code = gimple_assign_rhs_code (stmt);",
+          "",
+          "  switch (code)",
+          "    {",
+          "    case VAR_DECL:",
+          "    case SSA_NAME:",
+          "    case COMPONENT_REF:",
+          "    case MEM_REF:",
+          "      return generate_poev_1 (gimple_assign_rhs1 (stmt), func);",
+          "",
+          "    case REAL_CST:",
+          "    case INTEGER_CST:",
+          "      return gimple_assign_rhs1 (stmt);",
+          "",
+          "    /* transferable double-operands expr */",
+          "    case POINTER_PLUS_EXPR:",
+          "    case PLUS_EXPR:",
+          "    case MINUS_EXPR:",
+          "    case MULT_EXPR:",
+          "      tmp = fold_build2 (code, TREE_TYPE (gimple_assign_rhs1 (stmt)),",
+          "\t\t\t generate_poev_1 (gimple_assign_rhs1 (stmt), func),",
+          "\t\t\t generate_poev_1 (gimple_assign_rhs2 (stmt), func));",
+          "      return poev_to_tree (tree_to_poev (tmp, TREE_TYPE (tmp), &p));",
+          "",
+          "    /* transferable single-operand expr */",
+          "    case NEGATE_EXPR:",
+          "    case BIT_NOT_EXPR:",
+          "      tmp = fold_build1 (code, TREE_TYPE (gimple_assign_rhs1 (stmt)),",
+          "\t\t\t generate_poev_1 (gimple_assign_rhs1 (stmt), func));",
+          "      return poev_to_tree (tree_to_poev (tmp, TREE_TYPE (tmp), &p));",
+          "",
+          "    /* double operands expr */",
+          "    case TRUNC_DIV_EXPR:",
+          "    case RSHIFT_EXPR:",
+          "    case BIT_AND_EXPR:",
+          "      return fold_build2 (code, TREE_TYPE (gimple_assign_rhs1 (stmt)),",
+          "\t\t\t  generate_poev_1 (gimple_assign_rhs1 (stmt), func),",
+          "\t\t\t  generate_poev_1 (gimple_assign_rhs2 (stmt), func));",
+          "",
+          "    /* single operand expr */",
+          "    case FLOAT_EXPR:",
+          "    CASE_CONVERT:",
+          "      return aggressive_fold_convert (",
+          "\tTREE_TYPE (gimple_assign_lhs (stmt)),",
+          "\tgenerate_poev_1 (gimple_assign_rhs1 (stmt), func));",
+          "",
+          "    default:",
+          "      break;",
+          "    }",
+          "  return gimple_assign_lhs (stmt);",
+          "}",
+          "",
+          "/* Retrospect tree T, and replace the subtree TARGET into INSTEAD.  */",
+          "tree",
+          "generate_poev_1 (tree t, std::function<bool (tree *)> func)",
+          "{",
+          "  tree type = TREE_TYPE (t);",
+          "  enum tree_code code;",
+          "  gimple *stmt;",
+          "  poev_tree p;",
+          "  tree tmp = t;",
+          "",
+          "  if (func (&tmp))",
+          "    return tmp;",
+          "",
+          "  /* TODO: Mult with COMPLEX_TYPE may case an error.  */"
+        ]
+      },
+      {
+        "a": [
+          "  if (TREE_CODE(type) == COMPLEX_TYPE)"
+        ],
+        "b": [
+          "  if (TREE_CODE (type) == COMPLEX_TYPE)"
+        ]
+      },
+      {
+        "ab": [
+          "    return t;",
+          "",
+          "  code = TREE_CODE (t);",
+          "  switch (code)",
+          "    {",
+          "    case VAR_DECL:",
+          "      break;"
+        ]
+      },
+      {
+        "a": [
+          "      case SSA_NAME: {"
+        ],
+        "b": [
+          "    case SSA_NAME:",
+          "      {"
+        ]
+      },
+      {
+        "ab": [
+          "\tstmt = SSA_NAME_DEF_STMT (t);",
+          "\tif (stmt)",
+          "\t  {",
+          "\t    if (gimple_code (stmt) == GIMPLE_ASSIGN)",
+          "\t      return generate_poev_for_gimple_assign_1 (stmt, func);",
+          "\t    if (gimple_code (stmt) == GIMPLE_PHI)",
+          "\t      {",
+          "\t\tbool same_def = true;",
+          "\t\ttree phi0 = gimple_phi_arg_def (stmt, 0);",
+          "",
+          "\t\tfor (unsigned i = 1; i < gimple_phi_num_args (stmt); i++)",
+          "\t\t  if (gimple_phi_arg_def (stmt, i) != phi0)",
+          "\t\t    {",
+          "\t\t      same_def = false;",
+          "\t\t      break;",
+          "\t\t    }",
+          "",
+          "\t\tif (same_def)",
+          "\t\t  return generate_poev_1 (phi0, func);",
+          "\t      }",
+          "\t  }",
+          "\tbreak;",
+          "      }",
+          "",
+          "    case REAL_CST:",
+          "    case INTEGER_CST:",
+          "      return t;",
+          "",
+          "    /* transferable double-operands expr */",
+          "    case POINTER_PLUS_EXPR:",
+          "    case PLUS_EXPR:",
+          "    case MINUS_EXPR:",
+          "    case MULT_EXPR:",
+          "      tmp",
+          "\t= fold_build2 (code, type, generate_poev_1 (TREE_OPERAND (t, 0), func),",
+          "\t\t       generate_poev_1 (TREE_OPERAND (t, 1), func));",
+          "      return poev_to_tree (tree_to_poev (tmp, type, &p));",
+          "",
+          "    /* transferable single-operand expr */",
+          "    case BIT_NOT_EXPR:",
+          "    case NEGATE_EXPR:",
+          "      tmp",
+          "\t= fold_build1 (code, type, generate_poev_1 (TREE_OPERAND (t, 0), func));",
+          "      return poev_to_tree (tree_to_poev (tmp, type, &p));",
+          "",
+          "    /* double-operands expr */",
+          "    case TRUNC_DIV_EXPR:",
+          "    case RSHIFT_EXPR:",
+          "    case BIT_AND_EXPR:",
+          "      return fold_build2 (code, type,",
+          "\t\t\t  generate_poev_1 (TREE_OPERAND (t, 0), func),",
+          "\t\t\t  generate_poev_1 (TREE_OPERAND (t, 1), func));",
+          "",
+          "    /* single-operand expr */",
+          "    case FLOAT_EXPR:",
+          "    case NON_LVALUE_EXPR:",
+          "    CASE_CONVERT:",
+          "      return aggressive_fold_convert (type,",
+          "\t\t\t\t      generate_poev_1 (TREE_OPERAND (t, 0),",
+          "\t\t\t\t\t\t       func));",
+          "",
+          "    default:",
+          "      break;",
+          "    }",
+          "  return t;",
+          "}",
+          "",
+          "tree",
+          "poev_instead (tree t, tree before, tree instead)",
+          "{",
+          "  auto replace = [before, instead] (tree *a) -> bool {",
+          "    if (operand_equal_p (*a, before, 0))",
+          "      {",
+          "\t*a = instead;",
+          "\treturn true;",
+          "      }",
+          "    return false;",
+          "  };",
+          "  return generate_poev_1 (t, replace);",
+          "}",
+          "",
+          "/* Retrospect tree T, and end by hitting subtree TARGET.  */",
+          "tree",
+          "generate_poev (tree t, tree target)",
+          "{",
+          "  auto check = [target] (tree *a) -> bool {",
+          "    if (operand_equal_p (*a, target, 0))",
+          "      return true;",
+          "    return false;",
+          "  };",
+          "  return generate_poev_1 (t, check);",
+          "}",
+          "",
+          "/* Retrospect gimple STMT, and end by hitting subtree TARGET.  */",
+          "tree",
+          "generate_poev_for_gimple_assign (gimple *stmt)",
+          "{",
+          "  auto func = [] (tree *a ATTRIBUTE_UNUSED) -> bool { return false; };",
+          "  return generate_poev_for_gimple_assign_1 (stmt, func);",
+          "}",
+          "",
+          "/* Retrospect tree T.  */",
+          "tree",
+          "generate_poev (tree t)",
+          "{",
+          "  auto func = [] (tree *a ATTRIBUTE_UNUSED) -> bool { return false; };",
+          "  return generate_poev_1 (t, func);",
+          "}",
+          "",
+          "void",
+          "poev_analyse_elts (tree t, poev_tree *elts)",
+          "{",
+          "  enum tree_code code;",
+          "  code = TREE_CODE (t);",
+          "  switch (code)",
+          "    {",
+          "    case INTEGER_CST:",
+          "    case REAL_CST:",
+          "      return;",
+          "",
+          "    case POINTER_PLUS_EXPR:",
+          "    case PLUS_EXPR:",
+          "    case MINUS_EXPR:",
+          "    case MULT_EXPR:",
+          "    case TRUNC_DIV_EXPR:",
+          "    case RSHIFT_EXPR:",
+          "    case BIT_AND_EXPR:",
+          "      poev_analyse_elts (TREE_OPERAND (t, 0), elts);",
+          "      poev_analyse_elts (TREE_OPERAND (t, 1), elts);",
+          "      return;",
+          "",
+          "    case BIT_NOT_EXPR:",
+          "    case NEGATE_EXPR:",
+          "    case FLOAT_EXPR:",
+          "    case NON_LVALUE_EXPR:",
+          "    CASE_CONVERT:",
+          "      poev_analyse_elts (TREE_OPERAND (t, 0), elts);",
+          "      return;",
+          "    default:",
+          "      break;",
+          "    }",
+          "  poev_add_elt (elts, t, build_int_cst (sizetype, 1));",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/tree-ssa-poev.cc b/gcc/tree-ssa-poev.cc",
+      "index a3cd09c..7d991fc 100644",
+      "--- a/gcc/tree-ssa-poev.cc",
+      "+++ b/gcc/tree-ssa-poev.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 932,
+      "name": "gcc/tree-ssa-poev.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=3d7c024b58c51116023e432a32ad5015401d02cb;f=gcc%2Ftree-ssa-poev.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/3d7c024b58c51116023e432a32ad5015401d02cb/gcc/tree-ssa-poev.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 1007,
+      "name": "gcc/tree-ssa-poev.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F43%2F62443%2F6;f=gcc%2Ftree-ssa-poev.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/43/62443/6/gcc/tree-ssa-poev.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "f59936472a2d5699a6ab8cf07060181fd78ec2094d79640ccd85ea9e63130ded",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2d1dbf4c_af84a5aa",
+        "5bc90c9d_8ddfaef6"
+      ],
+      "comments": [
+        {
+          "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "2d1dbf4c_af84a5aa",
+          "line": 632,
+          "message": "当(comb->n > MAX_POEV_ELTS && comb->rest == NULL_TREE) assert不会触发",
+          "message_digest": "8e2675a9f7a3c311a1211a8784b08e2599bd6117fa08b906942c0335bf3738ef",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-01-18 03:16:28.000000000"
+        },
+        {
+          "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "5bc90c9d_8ddfaef6",
+          "in_reply_to": "2d1dbf4c_af84a5aa",
+          "line": 632,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-01-20 03:27:34.000000000"
+        }
+      ],
+      "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+      "file": "gcc/tree-ssa-poev.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-01-20 03:27:34.000000000",
+      "line": 632,
+      "message_digests": {
+        "2d1dbf4c_af84a5aa": "8e2675a9f7a3c311a1211a8784b08e2599bd6117fa08b906942c0335bf3738ef",
+        "5bc90c9d_8ddfaef6": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "2d1dbf4c_af84a5aa",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-18 03:16:28.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "44ed121c_8156abe9",
+        "bdf47590_1509c7b6",
+        "1aa94770_8301137d",
+        "631fc15e_015acb44"
+      ],
+      "comments": [
+        {
+          "commit_id": "3d7c024b58c51116023e432a32ad5015401d02cb",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "44ed121c_8156abe9",
+          "line": 581,
+          "message": "comb->type => type?",
+          "message_digest": "dd34d0b5229355b121239d8b1dceadde82312aa69e6d15792b7403cc23e18c7a",
+          "patch_set": 6,
+          "side": "PARENT",
+          "unresolved": true,
+          "updated": "2026-01-18 03:16:28.000000000"
+        },
+        {
+          "commit_id": "3d7c024b58c51116023e432a32ad5015401d02cb",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "bdf47590_1509c7b6",
+          "in_reply_to": "44ed121c_8156abe9",
+          "line": 581,
+          "message": "add_elt_to_tree里不会转换pointer_type，这里确实应当使用type",
+          "message_digest": "5857bed2794f73968f6b86481e85ab2ebb37165db5657ce1edddba5c0d8e3b78",
+          "patch_set": 6,
+          "side": "PARENT",
+          "unresolved": true,
+          "updated": "2026-01-19 09:19:46.000000000"
+        },
+        {
+          "commit_id": "3d7c024b58c51116023e432a32ad5015401d02cb",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "1aa94770_8301137d",
+          "in_reply_to": "bdf47590_1509c7b6",
+          "line": 581,
+          "message": "准确说应该是，comb->type为pointer_type时，保留基址，只使用add_elt_to_tree处理elt[1]开始类型为sizetype的偏移部分。",
+          "message_digest": "bef99dddd500a89e2ef0939738cf3ae22fa7ff119a86a9ea18eb3bef9d322dde",
+          "patch_set": 6,
+          "side": "PARENT",
+          "unresolved": true,
+          "updated": "2026-01-19 09:31:16.000000000"
+        },
+        {
+          "commit_id": "3d7c024b58c51116023e432a32ad5015401d02cb",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "631fc15e_015acb44",
+          "in_reply_to": "1aa94770_8301137d",
+          "line": 581,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "side": "PARENT",
+          "unresolved": false,
+          "updated": "2026-01-20 03:27:34.000000000"
+        }
+      ],
+      "commit_id": "3d7c024b58c51116023e432a32ad5015401d02cb",
+      "file": "gcc/tree-ssa-poev.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-01-20 03:27:34.000000000",
+      "line": 581,
+      "message_digests": {
+        "1aa94770_8301137d": "bef99dddd500a89e2ef0939738cf3ae22fa7ff119a86a9ea18eb3bef9d322dde",
+        "44ed121c_8156abe9": "dd34d0b5229355b121239d8b1dceadde82312aa69e6d15792b7403cc23e18c7a",
+        "631fc15e_015acb44": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "bdf47590_1509c7b6": "5857bed2794f73968f6b86481e85ab2ebb37165db5657ce1edddba5c0d8e3b78"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "44ed121c_8156abe9",
+      "side": "PARENT",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-18 03:16:28.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "548cccbd_17d61b8c",
+        "f09e5ccd_25705741"
+      ],
+      "comments": [
+        {
+          "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "548cccbd_17d61b8c",
+          "line": 156,
+          "message": "scale需要转换成type吗？",
+          "message_digest": "76ef278e7b5ab1f03c825f6dbde5f76871e1de05b52d43dce6555b80ce771dc6",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-01-18 03:16:28.000000000"
+        },
+        {
+          "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "f09e5ccd_25705741",
+          "in_reply_to": "548cccbd_17d61b8c",
+          "line": 156,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-01-20 03:27:34.000000000"
+        }
+      ],
+      "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+      "file": "gcc/tree-ssa-poev.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-01-20 03:27:34.000000000",
+      "line": 156,
+      "message_digests": {
+        "548cccbd_17d61b8c": "76ef278e7b5ab1f03c825f6dbde5f76871e1de05b52d43dce6555b80ce771dc6",
+        "f09e5ccd_25705741": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "548cccbd_17d61b8c",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-18 03:16:28.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "59cae06f_e18cab58",
+        "126db106_b40d0919"
+      ],
+      "comments": [
+        {
+          "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "59cae06f_e18cab58",
+          "line": 56,
+          "message": "可以简化为build_one_cst (POINTER_TYPE_P (type) ? sizetype : type)",
+          "message_digest": "66a23125ab10d60ecb45af7579909eeb7c145b305155dad82cfd6d8409a3e7bb",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-01-18 03:16:28.000000000"
+        },
+        {
+          "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "126db106_b40d0919",
+          "in_reply_to": "59cae06f_e18cab58",
+          "line": 56,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-01-20 03:27:34.000000000"
+        }
+      ],
+      "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+      "file": "gcc/tree-ssa-poev.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-01-20 03:27:34.000000000",
+      "line": 56,
+      "message_digests": {
+        "126db106_b40d0919": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "59cae06f_e18cab58": "66a23125ab10d60ecb45af7579909eeb7c145b305155dad82cfd6d8409a3e7bb"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "59cae06f_e18cab58",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-18 03:16:28.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "91e9df6c_2673ea9c",
+        "cd053c06_f78521ff"
+      ],
+      "comments": [
+        {
+          "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "91e9df6c_2673ea9c",
+          "line": 132,
+          "message": "102和106行，都直接使用comb->type，这里却特殊考虑了pointer类型，处理不一致了。当然原始的affine comb也是一样的代码。\n\n通常情况下，对pointer做scale操作没有什么意义。\n或者加一个gcc_assert(!POINTER_TYPE_P (comb->type));",
+          "message_digest": "11db82e258f7bebd30015009ec38bd2428eb513240968b78e1454431fd25a7ba",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-01-18 03:16:28.000000000"
+        },
+        {
+          "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "cd053c06_f78521ff",
+          "in_reply_to": "91e9df6c_2673ea9c",
+          "line": 132,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-01-20 03:27:34.000000000"
+        }
+      ],
+      "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+      "file": "gcc/tree-ssa-poev.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-01-20 03:27:34.000000000",
+      "line": 132,
+      "message_digests": {
+        "91e9df6c_2673ea9c": "11db82e258f7bebd30015009ec38bd2428eb513240968b78e1454431fd25a7ba",
+        "cd053c06_f78521ff": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "91e9df6c_2673ea9c",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-18 03:16:28.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b33b2170_7753282e",
+        "9cc01a86_e7c4cd65",
+        "fad6acb5_83279967"
+      ],
+      "comments": [
+        {
+          "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "b33b2170_7753282e",
+          "line": 322,
+          "message": "comb->rest不转换成type?",
+          "message_digest": "87b23c29d6c7f5f2f8d57c963f26c6920ae4dffc03959fab86d1a537211d99b3",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-01-18 03:16:28.000000000"
+        },
+        {
+          "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "9cc01a86_e7c4cd65",
+          "in_reply_to": "b33b2170_7753282e",
+          "line": 322,
+          "message": "246行转过了",
+          "message_digest": "3a56178bed9ce0c4f0b847f56ee03add3b8129226f00f669b23dd531adb647bd",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-01-19 09:19:46.000000000"
+        },
+        {
+          "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+          "file": "gcc/tree-ssa-poev.cc",
+          "id": "fad6acb5_83279967",
+          "in_reply_to": "9cc01a86_e7c4cd65",
+          "line": 322,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-01-20 03:27:34.000000000"
+        }
+      ],
+      "commit_id": "cf62e6d23deffe3d61891a2784b95c98c7a5dc55",
+      "file": "gcc/tree-ssa-poev.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-01-20 03:27:34.000000000",
+      "line": 322,
+      "message_digests": {
+        "9cc01a86_e7c4cd65": "3a56178bed9ce0c4f0b847f56ee03add3b8129226f00f669b23dd531adb647bd",
+        "b33b2170_7753282e": "87b23c29d6c7f5f2f8d57c963f26c6920ae4dffc03959fab86d1a537211d99b3",
+        "fad6acb5_83279967": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "b33b2170_7753282e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-18 03:16:28.000000000"
+    }
+  ]
+}

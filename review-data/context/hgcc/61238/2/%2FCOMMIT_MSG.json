@@ -1,0 +1,130 @@
+{
+  "artifact_key": "hgcc:61238:2:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "ac5949fcf3bd89cfab4f981eb65a8d98d7f682f8",
+    "comparison_base": null,
+    "parent_commits": [
+      "c368129754a1facb80f241e938157fdf920bb6ec"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] Set the dest of edge correctly"
+  },
+  "change_number": 61238,
+  "diff_context": 50,
+  "endpoint": "/changes/61238/revisions/2/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     c3681297 (Jenkins change version to 251137)",
+          "Author:     Xin Wang <wangxinw@hygon.cn>",
+          "AuthorDate: 2025-11-27 11:00:21 +0800",
+          "Commit:     Xin Wang <wangxinw@hygon.cn>",
+          "CommitDate: 2025-11-27 13:58:45 +0800",
+          "",
+          "[fix] Set the dest of edge correctly",
+          "",
+          "When the last statement in a basic block is a branch statement",
+          "and the result is always true, the alignment-prop pass sets both",
+          "successors of this basic block to the dest of true_edge.",
+          "However, the alignment-prop pass previously did not support the",
+          "following pattern. It is now supplemented.",
+          "  _4 = 0;",
+          "  _226 = _3 | _4;",
+          "  _228 = _3 | _4;",
+          "  if (_228 == 0)",
+          "    GOTO <BB 4>;",
+          "  else",
+          "    GOTO <BB 5>;",
+          "_228 always equals 0, so the successors of this basic block are both",
+          "basic block 4.",
+          "",
+          "Change-Id: If56ae739e05963b630c1a9567b38099199be0750",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 25,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "c74466295266b55c96ad4937649d844c14baf9aa43b9d62779c2ff6e8624854f",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a8f94954_6cf2520c",
+        "74a68403_f93b7e48",
+        "e5735253_b10b9188"
+      ],
+      "comments": [
+        {
+          "commit_id": "ac5949fcf3bd89cfab4f981eb65a8d98d7f682f8",
+          "file": "/COMMIT_MSG",
+          "id": "a8f94954_6cf2520c",
+          "line": 14,
+          "message": "Nit: 这里的IR是不是少了 _3 = 0;?",
+          "message_digest": "2893961eff2e9151dec4970c916a313720a6df43a42a012fd769f44bb815f785",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-11-27 07:32:56.000000000"
+        },
+        {
+          "commit_id": "ac5949fcf3bd89cfab4f981eb65a8d98d7f682f8",
+          "file": "/COMMIT_MSG",
+          "id": "74a68403_f93b7e48",
+          "in_reply_to": "a8f94954_6cf2520c",
+          "line": 14,
+          "message": "已补充 _3 = _2 & 0; 能够识别出_3为0",
+          "message_digest": "64b695cdefad67dd22839f42a5dc4fdcf4ba792ed77df182306932ee271b2d93",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-11-27 08:21:21.000000000"
+        },
+        {
+          "commit_id": "ac5949fcf3bd89cfab4f981eb65a8d98d7f682f8",
+          "file": "/COMMIT_MSG",
+          "id": "e5735253_b10b9188",
+          "in_reply_to": "74a68403_f93b7e48",
+          "line": 14,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2025-11-28 08:34:18.000000000"
+        }
+      ],
+      "commit_id": "ac5949fcf3bd89cfab4f981eb65a8d98d7f682f8",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 2,
+      "last_updated": "2025-11-28 08:34:18.000000000",
+      "line": 14,
+      "message_digests": {
+        "74a68403_f93b7e48": "64b695cdefad67dd22839f42a5dc4fdcf4ba792ed77df182306932ee271b2d93",
+        "a8f94954_6cf2520c": "2893961eff2e9151dec4970c916a313720a6df43a42a012fd769f44bb815f785",
+        "e5735253_b10b9188": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "a8f94954_6cf2520c",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2025-11-27 07:32:56.000000000"
+    }
+  ]
+}

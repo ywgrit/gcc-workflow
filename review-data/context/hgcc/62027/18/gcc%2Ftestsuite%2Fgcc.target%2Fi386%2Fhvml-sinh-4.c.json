@@ -1,0 +1,188 @@
+{
+  "artifact_key": "hgcc:62027:18:gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fhvml-sinh-4.c",
+  "change_context": {
+    "commit": "53842bbc7bd4d28b77d7b95f445b312ce05f7ea0",
+    "comparison_base": {
+      "commit": "39c106662fbb530d05d45ba1d1c1031eea7c4cc6",
+      "kind": "parent",
+      "parent": 1
+    },
+    "parent_commits": [
+      "39c106662fbb530d05d45ba1d1c1031eea7c4cc6"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat][chengdu]support hvml-avx512 in HygonGCC"
+  },
+  "change_number": 62027,
+  "diff_context": 50,
+  "endpoint": "/changes/62027/revisions/18/files/gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fhvml-sinh-4.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.target/i386/hvml-sinh-4.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 18,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/*",
+          "*- Test Type: Funtion Test",
+          "*- Feature Name: vectorize math library",
+          "*- Case Name: hvml-sinh-4.c",
+          "*- Description:",
+          "*    Brief: use hygon-vectorize-math-library(hvml) when",
+          "*           auto-vectorized-function is used.",
+          "*    Test factor:",
+          "*        function name:      sinh",
+          "*        precision:          double",
+          "*        vector length:      4",
+          "*        platform:           -mtune=generic",
+          "*        optimize switch:    -O3 -mveclibabi=hygonvml",
+          "*        scene:              loop vectorize",
+          "*        arch:               64bit",
+          "*/",
+          "",
+          "/* { dg-do compile { target { ! ia32 } } } */",
+          "/* { dg-options \"-O3 -mveclibabi=hygonvml -ffast-math -mtune=generic -march=x86-64 -mavx2\" }*/",
+          "",
+          "#include<math.h>",
+          "",
+          "double A[2560];",
+          "double B[2560];",
+          "int start;",
+          "int end;",
+          "",
+          "void",
+          "foo (void)",
+          "{",
+          "  int i;",
+          "  for (i = start; i < end; i++)",
+          "    {",
+          "      B[i] = sinh (A[i]);",
+          "    }",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-final { scan-assembler-not \"hvml_vd4_sinh\" } } */"
+        ],
+        "b": [
+          "/* { dg-final { scan-assembler-times \"hvml_vd4_sinh\" 1 } } */"
+        ]
+      },
+      {
+        "ab": [
+          "/* { dg-final { scan-assembler-times \"hvml_vd2_sinh\" 1 } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.target/i386/hvml-sinh-4.c b/gcc/testsuite/gcc.target/i386/hvml-sinh-4.c",
+      "index 2a2d354..8f8e1e9 100644",
+      "--- a/gcc/testsuite/gcc.target/i386/hvml-sinh-4.c",
+      "+++ b/gcc/testsuite/gcc.target/i386/hvml-sinh-4.c"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 40,
+      "name": "gcc/testsuite/gcc.target/i386/hvml-sinh-4.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=39c106662fbb530d05d45ba1d1c1031eea7c4cc6;f=gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fhvml-sinh-4.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/39c106662fbb530d05d45ba1d1c1031eea7c4cc6/gcc/testsuite/gcc.target/i386/hvml-sinh-4.c"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 40,
+      "name": "gcc/testsuite/gcc.target/i386/hvml-sinh-4.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F27%2F62027%2F18;f=gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fhvml-sinh-4.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/27/62027/18/gcc/testsuite/gcc.target/i386/hvml-sinh-4.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "1b38ba807370ad9f853683673f90c2edc0767bef52f70ef60c20c6bf1f51842b",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "d4c28414_713f705a",
+        "81457a31_9ae0baf0",
+        "799a734f_02993d00"
+      ],
+      "comments": [
+        {
+          "commit_id": "39c106662fbb530d05d45ba1d1c1031eea7c4cc6",
+          "file": "gcc/testsuite/gcc.target/i386/hvml-sinh-4.c",
+          "id": "d4c28414_713f705a",
+          "message": "这些用例让我想到 我们是不是得找测试同事再添加一些512的用例。",
+          "message_digest": "fe9586e4f6ffd50e9516196e40a004a2e257b55a0a6649811f569a15d0fbd4af",
+          "patch_set": 18,
+          "side": "PARENT",
+          "unresolved": true,
+          "updated": "2026-01-13 02:45:38.000000000"
+        },
+        {
+          "commit_id": "39c106662fbb530d05d45ba1d1c1031eea7c4cc6",
+          "file": "gcc/testsuite/gcc.target/i386/hvml-sinh-4.c",
+          "id": "81457a31_9ae0baf0",
+          "in_reply_to": "d4c28414_713f705a",
+          "message": "这个非常认同",
+          "message_digest": "2161b5108b178a0d59f3e10cb5c32582b48e9021abc2e686dc597c4ed6cd983c",
+          "patch_set": 18,
+          "side": "PARENT",
+          "unresolved": true,
+          "updated": "2026-01-13 05:46:20.000000000"
+        },
+        {
+          "commit_id": "39c106662fbb530d05d45ba1d1c1031eea7c4cc6",
+          "file": "gcc/testsuite/gcc.target/i386/hvml-sinh-4.c",
+          "id": "799a734f_02993d00",
+          "in_reply_to": "81457a31_9ae0baf0",
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "side": "PARENT",
+          "unresolved": false,
+          "updated": "2026-01-13 07:32:51.000000000"
+        }
+      ],
+      "commit_id": "39c106662fbb530d05d45ba1d1c1031eea7c4cc6",
+      "file": "gcc/testsuite/gcc.target/i386/hvml-sinh-4.c",
+      "last_patch_set": 18,
+      "last_updated": "2026-01-13 07:32:51.000000000",
+      "message_digests": {
+        "799a734f_02993d00": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "81457a31_9ae0baf0": "2161b5108b178a0d59f3e10cb5c32582b48e9021abc2e686dc597c4ed6cd983c",
+        "d4c28414_713f705a": "fe9586e4f6ffd50e9516196e40a004a2e257b55a0a6649811f569a15d0fbd4af"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "d4c28414_713f705a",
+      "side": "PARENT",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-13 02:45:38.000000000"
+    }
+  ]
+}

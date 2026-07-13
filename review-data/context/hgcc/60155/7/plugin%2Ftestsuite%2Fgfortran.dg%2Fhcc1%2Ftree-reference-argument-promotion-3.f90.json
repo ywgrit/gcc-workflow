@@ -1,0 +1,192 @@
+{
+  "artifact_key": "hgcc:60155:7:plugin%2Ftestsuite%2Fgfortran.dg%2Fhcc1%2Ftree-reference-argument-promotion-3.f90",
+  "change_context": {
+    "commit": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+    "comparison_base": null,
+    "parent_commits": [
+      "80038f9f53b6f0261fb59b530ffed78781098e28"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[testsuite]Add reference-argument-promotion tets case"
+  },
+  "change_number": 60155,
+  "diff_context": 50,
+  "endpoint": "/changes/60155/revisions/7/files/plugin%2Ftestsuite%2Fgfortran.dg%2Fhcc1%2Ftree-reference-argument-promotion-3.f90/diff?context=50",
+  "file": "plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 7,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "! Test Type: feature test",
+          "! Feature Name: reference-argument-promotion",
+          "! Case Name: tree-reference-argument-promotion-3.f90",
+          "! Description: The gimple intermediate representation of this test case indicates that ",
+          "! ssa_name is used instead of var_decl for propagation.",
+          "",
+          "! { dg-do link }",
+          "! { dg-options \"-O3 -flto -fdump-tree-all -fplugin=libhcc1plugin\" }",
+          "! { dg-final { scan-tree-dump-times \"Perform replacement for\" 1 \"rap\" } }",
+          "",
+          "program driver",
+          "   implicit none",
+          "   integer :: val",
+          "",
+          "   read (*, *) val",
+          "   call foo(val)",
+          "",
+          "end program driver",
+          "",
+          "subroutine foo(val)",
+          "   implicit none",
+          "   integer :: val",
+          "   integer, allocatable :: array(:)",
+          "   integer :: i, ret",
+          "   real :: r",
+          "",
+          "   allocate (array(val))",
+          "",
+          "   call random_seed()",
+          "",
+          "   do i = 1, val",
+          "      call random_number(r)",
+          "",
+          "      ret = int(r*100)",
+          "      array(i) = ret*i",
+          "   end do",
+          "",
+          "   deallocate (array)",
+          "end subroutine foo",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90 b/plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90",
+      "new file mode 100644",
+      "index 0000000..720841b",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90"
+    ],
+    "meta_b": {
+      "content_type": "text/x-fortran",
+      "lines": 40,
+      "name": "plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F55%2F60155%2F7;f=plugin%2Ftestsuite%2Fgfortran.dg%2Fhcc1%2Ftree-reference-argument-promotion-3.f90"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/55/60155/7/plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "84c4265660efd3557fe17a00885d749dd2f3ef3f5c555c1d1f46eca5537b709c",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "1de04ad1_9374a397",
+        "380d199d_1701dd63"
+      ],
+      "comments": [
+        {
+          "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+          "file": "plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90",
+          "id": "1de04ad1_9374a397",
+          "line": 27,
+          "message": "看pass代码中有对_gfortran函数检查，这个测试用例有检查到么？如果没有检查到可以添加一个测试用例，请王震帮助。",
+          "message_digest": "d42259c1e2ca001348c7fa7fcc167e6d58464c5011912cce1c487694ce6f8e85",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2025-11-06 02:05:31.000000000"
+        },
+        {
+          "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+          "file": "plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90",
+          "id": "380d199d_1701dd63",
+          "in_reply_to": "1de04ad1_9374a397",
+          "line": 27,
+          "message": "这个用例有检查到，gfortran前端生成了_gfortran_st_read()：\nvoid MAIN__ ()\n{\n  integer(kind=4) val_new_ssa.11;\n  integer(kind=4) val_new_decl.10;\n  integer(kind=4) val_new_ssa.9;\n  struct __st_parameter_dt dt_parm.3;\n  integer(kind=4) val;\n\n  <bb 2> :\n  dt_parm.3.common.filename = &\"test.f90\"[1]{lb: 1 sz: 1};\n  dt_parm.3.common.line = 15;\n  dt_parm.3.common.flags = 128;\n  dt_parm.3.common.unit = 5;\n  _gfortran_st_read (&dt_parm.3);\n  _gfortran_transfer_integer (&dt_parm.3, &val, 4);\n  _gfortran_st_read_done (&dt_parm.3);\n  dt_parm.3 ={v} {CLOBBER(eol)};\n  val_new_ssa.9_15 = val;\n  val_new_decl.10 = val_new_ssa.9_15;\n  foo_ (&val_new_decl.10);\n  val_new_ssa.11_16 = val_new_decl.10;\n  val = val_new_ssa.11_16;\n  val_new_decl.10 ={v} {CLOBBER(eol)};\n  val ={v} {CLOBBER(eol)};\n  return;\n\n}\n\n==================================\nGIMPLE stmt:_gfortran_st_read (&dt_parm.3);\n\n\n_gfortran_st_read: <addr_expr 0x7f4741576460\n    type <pointer_type 0x7f47415702a0\n        type <function_type 0x7f4742356540 type <void_type 0x7f4742181f18 void>",
+          "message_digest": "a9837bd3ead0cac0c9564c2e84c3f06814a93f44ed083085a6acbf81e6749605",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2025-11-06 08:33:45.000000000"
+        }
+      ],
+      "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+      "file": "plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90",
+      "last_patch_set": 7,
+      "last_updated": "2025-11-06 08:33:45.000000000",
+      "line": 27,
+      "message_digests": {
+        "1de04ad1_9374a397": "d42259c1e2ca001348c7fa7fcc167e6d58464c5011912cce1c487694ce6f8e85",
+        "380d199d_1701dd63": "a9837bd3ead0cac0c9564c2e84c3f06814a93f44ed083085a6acbf81e6749605"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "1de04ad1_9374a397",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-06 02:05:31.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f6bf46f8_4bdef127",
+        "bc94e7e7_3a89bd97"
+      ],
+      "comments": [
+        {
+          "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+          "file": "plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90",
+          "id": "f6bf46f8_4bdef127",
+          "line": 8,
+          "message": "这里的link和flto不是必须的吧",
+          "message_digest": "ee2bf99ae06184bd9386cb254505b38e00a2c3a01fc03e12128892510727edd7",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2025-11-07 02:08:13.000000000"
+        },
+        {
+          "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+          "file": "plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90",
+          "id": "bc94e7e7_3a89bd97",
+          "in_reply_to": "f6bf46f8_4bdef127",
+          "line": 8,
+          "message": "不是必须的，这里的link和flto主要是为了后续pass处理时，使用ssa_name替换var_decl变量进行传播，建议保留",
+          "message_digest": "06a6a1aca0e17e1b6ffa7cd73e0e3f8ff32a7f30f61539c19abcb3e7b103d159",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2025-11-07 06:44:53.000000000"
+        }
+      ],
+      "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+      "file": "plugin/testsuite/gfortran.dg/hcc1/tree-reference-argument-promotion-3.f90",
+      "last_patch_set": 7,
+      "last_updated": "2025-11-07 06:44:53.000000000",
+      "line": 8,
+      "message_digests": {
+        "bc94e7e7_3a89bd97": "06a6a1aca0e17e1b6ffa7cd73e0e3f8ff32a7f30f61539c19abcb3e7b103d159",
+        "f6bf46f8_4bdef127": "ee2bf99ae06184bd9386cb254505b38e00a2c3a01fc03e12128892510727edd7"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "f6bf46f8_4bdef127",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-07 02:08:13.000000000"
+    }
+  ]
+}

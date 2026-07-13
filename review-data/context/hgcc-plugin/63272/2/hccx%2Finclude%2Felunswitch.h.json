@@ -1,0 +1,235 @@
+{
+  "artifact_key": "hgcc-plugin:63272:2:hccx%2Finclude%2Felunswitch.h",
+  "change_context": {
+    "commit": "d7df8eb3f2095a54523a584221662102e01ae42e",
+    "comparison_base": null,
+    "parent_commits": [
+      "1ab74e09ea8dc8b9de56db6e3cf244aada48ba60"
+    ],
+    "patch_set_description": null,
+    "subject": "[plugin][fix]Rename and fix errors in elunswitch"
+  },
+  "change_number": 63272,
+  "diff_context": 50,
+  "endpoint": "/changes/63272/revisions/2/files/hccx%2Finclude%2Felunswitch.h/diff?context=50",
+  "file": "hccx/include/elunswitch.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "RENAMED",
+    "content": [
+      {
+        "ab": [
+          "#include \"tree-pass.h\"",
+          "#include \"function.h\"",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "class pass_hack525 : public gimple_opt_pass"
+        ],
+        "b": [
+          "class pass_elunswitch : public gimple_opt_pass"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "public:"
+        ]
+      },
+      {
+        "a": [
+          "  pass_hack525 (gcc::context *ctxt);"
+        ],
+        "b": [
+          "  pass_elunswitch (gcc::context *ctxt);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  /* opt_pass methods: */"
+        ]
+      },
+      {
+        "a": [
+          "   opt_pass * clone ();"
+        ],
+        "b": [
+          "  opt_pass * clone ();"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "  virtual bool gate (function *);",
+          "  virtual unsigned int execute (function *);",
+          "",
+          "}; // class pass_slp_vectorize",
+          "",
+          "gimple_opt_pass *"
+        ]
+      },
+      {
+        "a": [
+          "make_pass_hack525 (gcc::context *ctxt);"
+        ],
+        "b": [
+          "make_pass_elunswitch (gcc::context *ctxt);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "//extern int flag_heck525;",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hccx/include/hack525.h b/hccx/include/elunswitch.h",
+      "similarity index 61%",
+      "rename from hccx/include/hack525.h",
+      "rename to hccx/include/elunswitch.h",
+      "index 8febd2b..2700522 100644",
+      "--- a/hccx/include/hack525.h",
+      "+++ b/hccx/include/elunswitch.h"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 20,
+      "name": "hccx/include/hack525.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=1ab74e09ea8dc8b9de56db6e3cf244aada48ba60;f=hccx%2Finclude%2Fhack525.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/1ab74e09ea8dc8b9de56db6e3cf244aada48ba60/hccx/include/hack525.h"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 20,
+      "name": "hccx/include/elunswitch.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F72%2F63272%2F2;f=hccx%2Finclude%2Felunswitch.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/72/63272/2/hccx/include/elunswitch.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "83d8b8f6ec728ee487ab7cd22b5b96b11c29e5457fff62a8c3e96bf2490d9b32",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "3595b384_fe5f8c18",
+        "3685c2cf_eb7da6c8"
+      ],
+      "comments": [
+        {
+          "commit_id": "d7df8eb3f2095a54523a584221662102e01ae42e",
+          "file": "hccx/include/elunswitch.h",
+          "id": "3595b384_fe5f8c18",
+          "line": 14,
+          "message": "Nit: copy-paste typo",
+          "message_digest": "b8d1b48c2731c9968aa42c83eb4b0cfb5b31e9e7fa757300f517836c4e16c7b9",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-03-06 02:43:51.000000000"
+        },
+        {
+          "commit_id": "d7df8eb3f2095a54523a584221662102e01ae42e",
+          "file": "hccx/include/elunswitch.h",
+          "id": "3685c2cf_eb7da6c8",
+          "in_reply_to": "3595b384_fe5f8c18",
+          "line": 14,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-03-13 06:00:56.000000000"
+        }
+      ],
+      "commit_id": "d7df8eb3f2095a54523a584221662102e01ae42e",
+      "file": "hccx/include/elunswitch.h",
+      "last_patch_set": 2,
+      "last_updated": "2026-03-13 06:00:56.000000000",
+      "line": 14,
+      "message_digests": {
+        "3595b384_fe5f8c18": "b8d1b48c2731c9968aa42c83eb4b0cfb5b31e9e7fa757300f517836c4e16c7b9",
+        "3685c2cf_eb7da6c8": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "3595b384_fe5f8c18",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-06 02:43:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b03fc932_4db58523",
+        "00b55349_72205454"
+      ],
+      "comments": [
+        {
+          "commit_id": "d7df8eb3f2095a54523a584221662102e01ae42e",
+          "file": "hccx/include/elunswitch.h",
+          "id": "b03fc932_4db58523",
+          "line": 19,
+          "message": "无用的注释?",
+          "message_digest": "f0c17734088040666df8f8c03a9bb3de1e427ff3b7afe7d329ea5921dbf0e4ca",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-03-06 02:43:51.000000000"
+        },
+        {
+          "commit_id": "d7df8eb3f2095a54523a584221662102e01ae42e",
+          "file": "hccx/include/elunswitch.h",
+          "id": "00b55349_72205454",
+          "in_reply_to": "b03fc932_4db58523",
+          "line": 19,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-03-13 06:00:56.000000000"
+        }
+      ],
+      "commit_id": "d7df8eb3f2095a54523a584221662102e01ae42e",
+      "file": "hccx/include/elunswitch.h",
+      "last_patch_set": 2,
+      "last_updated": "2026-03-13 06:00:56.000000000",
+      "line": 19,
+      "message_digests": {
+        "00b55349_72205454": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "b03fc932_4db58523": "f0c17734088040666df8f8c03a9bb3de1e427ff3b7afe7d329ea5921dbf0e4ca"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "b03fc932_4db58523",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-06 02:43:51.000000000"
+    }
+  ]
+}

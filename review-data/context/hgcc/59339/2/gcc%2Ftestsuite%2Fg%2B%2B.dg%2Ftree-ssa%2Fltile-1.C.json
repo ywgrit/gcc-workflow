@@ -1,0 +1,199 @@
+{
+  "artifact_key": "hgcc:59339:2:gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-1.C",
+  "change_context": {
+    "commit": "b829816415fb0a2b753584b2a65fb54950f7943c",
+    "comparison_base": null,
+    "parent_commits": [
+      "519c37688801c24fa65f80d27e4ba71d9c8cfea1"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix][gcc]: fixup the bug of loop-tiling"
+  },
+  "change_number": 59339,
+  "diff_context": 50,
+  "endpoint": "/changes/59339/revisions/2/files/gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-1.C/diff?context=50",
+  "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-1.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* This testcase show a bug in jira COMPILER-1031. When loop-tile feature copy",
+          " *the loop and fixup the tree related with IV to long unsigned type, it may call",
+          " *the tree_to_shwi() to a INTEGER_CST to trigger gcc_assert(tree_fits_shwi_p()).",
+          "In gcc-12.3.0, the INTEGER_CST value is store in following struct:",
+          "",
+          "     struct GTY(()) tree_int_cst {",
+          "       struct tree_typed typed;",
+          "       HOST_WIDE_INT val[1];",
+          "     };",
+          "",
+          "   we use TREE_INT_CST_LOW to get tree_int_cst::val[0]. Because of",
+          "   gcc_assert() limit, if the typed is unsigned, so we cannot use",
+          "   tree_fits_shwi_p(), if the typed is signed, we cannot use tree_fits_uhwi_p().",
+          "*/",
+          "",
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop tiling",
+          " *- Case Name: ltile-37.C",
+          " *- Description:",
+          " *  1. 该用例的测试因子在于loop tiling对loop_nest做butterfly",
+          " *  2. 采用dg-do compile和dg-options来检测用例运行和指定用例的编译选项",
+          " *  3. 采用dg-final来检测用例IR中是否有符合预期指令打印输出，以此检测loop",
+          " *tiling优化是否成功",
+          " */",
+          "",
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O3 -floop-tile -fno-delete-null-pointer-checks -fdump-tree-all\" } */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-final { scan-tree-dump \"create a version 2 copy loop_nest\" \"ltile\"} } */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "#include <iostream>",
+          "",
+          "typedef long unsigned size_t;",
+          "struct FuzzyErosion_to",
+          "{",
+          "  int *Row () { return 0; }",
+          "};",
+          "",
+          "FuzzyErosion_to FuzzyErosion_to_ins;",
+          "size_t FuzzyErosion_xsize;",
+          "const int FuzzyErosion_kStep = 3;",
+          "float FuzzyErosion_min0;",
+          "int *FuzzyErosion___trans_tmp_1;",
+          "",
+          "void",
+          "FuzzyErosion ()",
+          "{",
+          "  for (size_t y; y; ++y)",
+          "    {",
+          "      for (size_t x = 0; x < FuzzyErosion_xsize; ++x)",
+          "\t{",
+          "\t  FuzzyErosion_min0",
+          "\t    = FuzzyErosion___trans_tmp_1[x - FuzzyErosion_kStep];",
+          "\t  FuzzyErosion_to_ins.Row ()[x] = FuzzyErosion_min0;",
+          "\t}",
+          "    }",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/g++.dg/tree-ssa/ltile-1.C b/gcc/testsuite/g++.dg/tree-ssa/ltile-1.C",
+      "index c74177c..f74f810 100644",
+      "--- a/gcc/testsuite/g++.dg/tree-ssa/ltile-1.C",
+      "+++ b/gcc/testsuite/g++.dg/tree-ssa/ltile-1.C"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c++src",
+      "lines": 58,
+      "name": "gcc/testsuite/g++.dg/tree-ssa/ltile-1.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=519c37688801c24fa65f80d27e4ba71d9c8cfea1;f=gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-1.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/519c37688801c24fa65f80d27e4ba71d9c8cfea1/gcc/testsuite/g++.dg/tree-ssa/ltile-1.C"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 57,
+      "name": "gcc/testsuite/g++.dg/tree-ssa/ltile-1.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F39%2F59339%2F2;f=gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-1.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/39/59339/2/gcc/testsuite/g++.dg/tree-ssa/ltile-1.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "12dc7048a553e8282be96dbcf71dea0a017b414b0a857d226c8a270c18be8855",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "0c037498_a9272d37",
+        "cfd8353c_ae3dbb81",
+        "3b4e056f_f67e8082"
+      ],
+      "comments": [
+        {
+          "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+          "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-1.C",
+          "id": "0c037498_a9272d37",
+          "line": 24,
+          "message": "Nit: 这个comment 第三点过期了",
+          "message_digest": "032545e484d340f95c2cf935119949b7163d28fd3aebd79128799a86abbb8a28",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-10-16 01:49:36.000000000"
+        },
+        {
+          "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+          "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-1.C",
+          "id": "cfd8353c_ae3dbb81",
+          "in_reply_to": "0c037498_a9272d37",
+          "line": 24,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-10-16 06:52:01.000000000"
+        },
+        {
+          "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+          "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-1.C",
+          "id": "3b4e056f_f67e8082",
+          "in_reply_to": "cfd8353c_ae3dbb81",
+          "line": 24,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2025-10-20 03:58:36.000000000"
+        }
+      ],
+      "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+      "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-1.C",
+      "last_patch_set": 2,
+      "last_updated": "2025-10-20 03:58:36.000000000",
+      "line": 24,
+      "message_digests": {
+        "0c037498_a9272d37": "032545e484d340f95c2cf935119949b7163d28fd3aebd79128799a86abbb8a28",
+        "3b4e056f_f67e8082": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "cfd8353c_ae3dbb81": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "0c037498_a9272d37",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-16 01:49:36.000000000"
+    }
+  ]
+}

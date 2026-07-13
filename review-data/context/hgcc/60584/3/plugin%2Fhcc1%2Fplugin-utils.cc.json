@@ -1,0 +1,382 @@
+{
+  "artifact_key": "hgcc:60584:3:plugin%2Fhcc1%2Fplugin-utils.cc",
+  "change_context": {
+    "commit": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+    "comparison_base": null,
+    "parent_commits": [
+      "59684b5d62da00d057cfbd97f6217c3374748d8b"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] ICE and errors in loop distribute math"
+  },
+  "change_number": 60584,
+  "diff_context": 50,
+  "endpoint": "/changes/60584/revisions/3/files/plugin%2Fhcc1%2Fplugin-utils.cc/diff?context=50",
+  "file": "plugin/hcc1/plugin-utils.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Utilities for hygon gcc plugin",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "",
+          "   This file is part of GCC.",
+          "",
+          "   GCC is free software; you can redistribute it and/or modify it",
+          "   under the terms of the GNU General Public License as published by the",
+          "   Free Software Foundation; either version 3, or (at your option) any",
+          "   later version.",
+          "",
+          "   GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "   ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "   FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "   for more details.",
+          "",
+          "   You should have received a copy of the GNU General Public License",
+          "   along with GCC; see the file COPYING3.  If not see",
+          "   <http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"plugin-utils.h\"",
+          "",
+          "/* plugin-utils.cc",
+          "   Public utilities for IV (induction variable) queries in GCC plugins.  */",
+          "",
+          "/* Return the IV PHI of LOOP if its result appears in the exit",
+          "   condition (>, >=, <, <=, ==, !=).  Otherwise return NULL.  */",
+          "gphi *",
+          "get_iv_phi_node (class loop *loop)",
+          "{",
+          "  basic_block latch = loop->latch;",
+          "  basic_block pre_latch = single_succ (latch);",
+          "  gimple_stmt_iterator gsi0 = gsi_last_bb (pre_latch);",
+          "  gimple *last = gsi_stmt (gsi0);",
+          "  if (!last)",
+          "    return NULL;",
+          "  gcond *cond = dyn_cast<gcond *> (last);",
+          "  if (!cond)",
+          "    return NULL;",
+          "  tree var;"
+        ]
+      },
+      {
+        "b": [
+          "  tree cond_lhs = gimple_cond_lhs (cond);  ",
+          "  tree cond_rhs = gimple_cond_rhs (cond);  "
+        ]
+      },
+      {
+        "ab": [
+          "  for (gphi_iterator gsi = gsi_start_phis (loop->header); !gsi_end_p (gsi);",
+          "       gsi_next (&gsi))",
+          "    {",
+          "      gphi *phi = gsi.phi ();",
+          "      var = gimple_phi_result (phi);"
+        ]
+      },
+      {
+        "a": [
+          "      if (var == gimple_cond_lhs (cond) || var == gimple_cond_rhs (cond))"
+        ],
+        "b": [
+          "      bool matches = (var == cond_lhs || var == cond_rhs);",
+          "      if(!matches){",
+          "\tfor (unsigned i = 0; i < gimple_phi_num_args (phi); i++)  ",
+          "            {  ",
+          "              tree arg = gimple_phi_arg_def (phi, i);  ",
+          "              if (arg == cond_lhs || arg == cond_rhs)  ",
+          "                {  ",
+          "                  matches = true;  ",
+          "                  break;  ",
+          "                }  ",
+          "            }  ",
+          "      }",
+          "",
+          "      if (matches)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  switch (gimple_cond_code (cond))",
+          "\t    {",
+          "\t    /* Since this optimization targets inscribed circular regions within",
+          "\t    rectangular iteration spaces, only PHI nodes with relational",
+          "\t    conditions such as >, >=, <, <=, == or != are considered potential",
+          "\t    candidates for the pattern. */",
+          "\t    case LT_EXPR:",
+          "\t    case LE_EXPR:",
+          "\t    case GT_EXPR:",
+          "\t    case GE_EXPR:",
+          "\t    case EQ_EXPR:",
+          "\t    case NE_EXPR:",
+          "\t      return phi;",
+          "\t    default:",
+          "\t      return NULL;",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  return NULL;",
+          "}",
+          "",
+          "/* Return the IV SSA_NAME from LOOP, skipping non-register PHIs.  */",
+          "tree",
+          "get_iv (loop_p loop)",
+          "{",
+          "  if (!loop)",
+          "    return NULL_TREE;",
+          "  /* Get the PHI node possibly representing the loop induction variable.  */",
+          "  gphi *phi = get_iv_phi_node (loop);",
+          "  if (!phi)",
+          "    return NULL_TREE;",
+          "  /* Extract the LHS of the PHI node as candidate IV.  */",
+          "  tree iv = gimple_get_lhs (phi);",
+          "  /* Skip non-register PHI results.  These include address types,",
+          "     structures, etc., which are not valid GIMPLE operands.  Only",
+          "     scalar SSA_NAMEs can be used as induction variables.",
+          "     iv = PHI <&a, &b>;   LHS is an address type (pointer), not a register",
+          "     iv = PHI <s, t>;     LHS is a structure type, not a register",
+          "     iv = PHI <i_2, i_3>; LHS is an integer SSA_NAME — valid induction variable",
+          "     */",
+          "  gphi_iterator gpi = gsi_for_phi (phi);",
+          "  while (!is_gimple_reg (iv))",
+          "    {",
+          "      gsi_prev (&gpi);",
+          "      phi = gpi.phi ();",
+          "      iv = gimple_get_lhs (phi);",
+          "    }",
+          "  return iv;",
+          "}",
+          "",
+          "/* Return the IV base from the preheader edge.  */",
+          "tree",
+          "get_iv_base (loop_p loop)",
+          "{",
+          "  if (!loop)",
+          "    return NULL_TREE;",
+          "",
+          "  gphi *iv_stmt = get_iv_phi_node (loop);",
+          "  tree iv = gimple_get_lhs (iv_stmt);",
+          "  gphi_iterator gpi = gsi_for_phi (iv_stmt);",
+          "  while (!is_gimple_reg (iv))",
+          "    {",
+          "      gsi_prev (&gpi);",
+          "      iv_stmt = gpi.phi();",
+          "      iv = gimple_get_lhs (iv_stmt);",
+          "    }",
+          "  edge e;",
+          "  edge_iterator ei;",
+          "  FOR_EACH_EDGE (e, ei, loop->header->preds)",
+          "    {",
+          "      if (e->src != loop->latch)",
+          "\treturn PHI_ARG_DEF_FROM_EDGE (iv_stmt, e);",
+          "    }",
+          "  return NULL_TREE;",
+          "}",
+          "/* Return the IV update SSA_NAME from the backedge.  */",
+          "tree",
+          "get_iv_update (loop_p loop)",
+          "{",
+          "  if (!loop)",
+          "    return NULL_TREE;",
+          "  edge e;",
+          "  edge_iterator ei;",
+          "  auto ee = loop_preheader_edge (loop);",
+          "  gphi *iv_stmt = get_iv_phi_node (loop);",
+          "  if (!iv_stmt)",
+          "    return NULL_TREE;",
+          "  tree iv = gimple_get_lhs (iv_stmt);",
+          "  gphi_iterator gpi = gsi_for_phi (iv_stmt);",
+          "  while (!is_gimple_reg (iv))",
+          "    {",
+          "      gsi_prev (&gpi);",
+          "      iv_stmt = gpi.phi();",
+          "      iv = gimple_get_lhs (iv_stmt);",
+          "    }",
+          "  FOR_EACH_EDGE (e, ei, loop->header->preds)",
+          "    {",
+          "      if (e != ee)",
+          "\treturn PHI_ARG_DEF_FROM_EDGE (iv_stmt, e);",
+          "    }",
+          "  return NULL_TREE;",
+          "}",
+          "/* Return the IV step if the update is iv = iv + step.  */",
+          "tree",
+          "get_iv_step (loop_p loop)",
+          "{",
+          "  auto iv_update = get_iv_update (loop);",
+          "  if (!iv_update || TREE_CODE (iv_update) != SSA_NAME)",
+          "    return NULL_TREE;",
+          "  auto iv_update_stmt = SSA_NAME_DEF_STMT (iv_update);",
+          "  auto rhs_code = gimple_assign_rhs_code (iv_update_stmt);",
+          "  if (rhs_code != PLUS_EXPR)",
+          "    return NULL_TREE;",
+          "  return gimple_assign_rhs2 (iv_update_stmt);",
+          "}",
+          "/* Return the loop upper bound from the exit condition, if any.  */",
+          "tree",
+          "get_iv_ub (loop_p loop)",
+          "{",
+          "  auto iv = get_iv (loop);",
+          "  auto iv_update = get_iv_update (loop);",
+          "  auto loop_body = single_succ (loop->latch);",
+          "  if (!loop_body || !iv_update || TREE_CODE (iv_update) != SSA_NAME)",
+          "    return NULL_TREE;",
+          "  auto exiting_bb = loop_body;",
+          "  auto cond_stmt = last_stmt (exiting_bb);",
+          "  auto cond_lhs = gimple_cond_lhs (cond_stmt);",
+          "  auto cond_rhs = gimple_cond_rhs (cond_stmt);",
+          "  if (cond_lhs == iv || cond_lhs == iv_update)",
+          "    return cond_rhs;",
+          "  if (cond_rhs == iv || cond_rhs == iv_update)",
+          "    return cond_lhs;",
+          "  return NULL_TREE;",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/hcc1/plugin-utils.cc b/plugin/hcc1/plugin-utils.cc",
+      "index 41c4291..3f3f29b 100644",
+      "--- a/plugin/hcc1/plugin-utils.cc",
+      "+++ b/plugin/hcc1/plugin-utils.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 181,
+      "name": "plugin/hcc1/plugin-utils.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=59684b5d62da00d057cfbd97f6217c3374748d8b;f=plugin%2Fhcc1%2Fplugin-utils.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/59684b5d62da00d057cfbd97f6217c3374748d8b/plugin/hcc1/plugin-utils.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 196,
+      "name": "plugin/hcc1/plugin-utils.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F84%2F60584%2F3;f=plugin%2Fhcc1%2Fplugin-utils.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/84/60584/3/plugin/hcc1/plugin-utils.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "5e2ce16e1e47a88bf6d275d69421e4b10a097674743013c69149668d5bc09a1c",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "65d29003_49ff177f",
+        "51b4a2fd_8d846b85"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/plugin-utils.cc",
+          "id": "65d29003_49ff177f",
+          "line": 33,
+          "message": "better with last_stmt (pre_latch)?",
+          "message_digest": "c16d753dff2fa1962d00462877b999790ed7086bac5b886b5a09c21f5bef96cc",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/plugin-utils.cc",
+          "id": "51b4a2fd_8d846b85",
+          "in_reply_to": "65d29003_49ff177f",
+          "line": 33,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/plugin-utils.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 33,
+      "message_digests": {
+        "51b4a2fd_8d846b85": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "65d29003_49ff177f": "c16d753dff2fa1962d00462877b999790ed7086bac5b886b5a09c21f5bef96cc"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "65d29003_49ff177f",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "7ad8dfa4_73234442",
+        "a8266d75_ba27588f"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/plugin-utils.cc",
+          "id": "7ad8dfa4_73234442",
+          "line": 48,
+          "message": "formatting nit，上面和这里格式有点问题",
+          "message_digest": "167fabbc285a213e0882a5b77ef5a6126fcd611624f472a08f3654320cb6255d",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/plugin-utils.cc",
+          "id": "a8266d75_ba27588f",
+          "in_reply_to": "7ad8dfa4_73234442",
+          "line": 48,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/plugin-utils.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 48,
+      "message_digests": {
+        "7ad8dfa4_73234442": "167fabbc285a213e0882a5b77ef5a6126fcd611624f472a08f3654320cb6255d",
+        "a8266d75_ba27588f": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "7ad8dfa4_73234442",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    }
+  ]
+}

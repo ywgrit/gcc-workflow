@@ -1,0 +1,361 @@
+{
+  "artifact_key": "hgcc-plugin:63272:2:hccx%2Fplugin-with-passes.cc",
+  "change_context": {
+    "commit": "d7df8eb3f2095a54523a584221662102e01ae42e",
+    "comparison_base": {
+      "commit": "1ab74e09ea8dc8b9de56db6e3cf244aada48ba60",
+      "kind": "parent",
+      "parent": 1
+    },
+    "parent_commits": [
+      "1ab74e09ea8dc8b9de56db6e3cf244aada48ba60"
+    ],
+    "patch_set_description": null,
+    "subject": "[plugin][fix]Rename and fix errors in elunswitch"
+  },
+  "change_number": 63272,
+  "diff_context": 50,
+  "endpoint": "/changes/63272/revisions/2/files/hccx%2Fplugin-with-passes.cc/diff?context=50",
+  "file": "hccx/plugin-with-passes.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "// base include files",
+          "#include \"gcc-plugin.h\"",
+          "#include \"context.h\"",
+          "#include \"errors.h\"",
+          "#include \"plugin-version.h\"",
+          "#include \"tree-pass.h\"",
+          "#include <iostream>",
+          "#include <cstdlib>",
+          "",
+          "/***********************************************",
+          "add our optimization pass include files here, ie:",
+          "#include \"ipa-linked-list-opt.h\"",
+          "*/"
+        ]
+      },
+      {
+        "a": [
+          "#include \"hack525.h\""
+        ],
+        "b": [
+          "#include \"elunswitch.h\""
+        ]
+      },
+      {
+        "ab": [
+          "#include \"shadow-computing.h\"",
+          "#include \"rtl-z2t.h\"",
+          "#include \"ipa-struct-field-merge-hack.h\""
+        ]
+      },
+      {
+        "a": [
+          "#include \"community-profiles.h\""
+        ],
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "// our help files",
+          "#include \"vendor.h\"",
+          "#include \"common.h\"",
+          "",
+          "using namespace std;",
+          "",
+          "int plugin_is_GPL_compatible;",
+          "",
+          "int",
+          "plugin_init (struct plugin_name_args *plugin_info,",
+          "\t     struct plugin_gcc_version *version)",
+          "{",
+          "  if (!gcc_version_satisfied_p (version->basever, gcc_version.basever))",
+          "    {",
+          "      cerr << \"gcc version\" << gcc_version.basever << \"!=\" << version->basever",
+          "\t   << endl;",
+          "      return 1;",
+          "    }",
+          "",
+          "  // do not optimize if not in hygon platform",
+          "  if (!vendor_hygon_p ())",
+          "    {",
+          "      return 0;",
+          "    }",
+          "",
+          "  hash_map<nofree_string_hash, const char *> feature_args;",
+          "",
+          "  /**********************************************************************************************************",
+          "  add the disable feature args and args which have init here the feature is off",
+          "  when disable arg is null, ie: feature_args.put (\"disable-tree-awc\", \"\");",
+          "  */",
+          "  feature_args.put (\"disable-elunswitch\", \"false\");",
+          "  feature_args.put (\"disable-shadow-computing\", \"false\");",
+          "  feature_args.put (\"disable-z2t\", \"false\");",
+          "  feature_args.put (\"shadow-computing-level\", \"3\");",
+          "  feature_args.put (\"smt-level\", \"2\");",
+          "  feature_args.put (\"enable-ipa-sfm-skip-update\", \"false\");",
+          "",
+          "  auto plugin_name = plugin_info->base_name;",
+          "  process_plugin_args (plugin_info->argc, plugin_info->argv, feature_args,",
+          "\t\t       plugin_name);",
+          "",
+          "  register_pass_info pass_info;",
+          "  /**********************************************************************************************************",
+          "  register the passes with feature here, ie:",
+          "",
+          "  if (*feature_args.get (\"disable-tree-awc\"))",
+          "    {",
+          "      pass_info = {",
+          "\tmake_pass_array_widen_compare (g), // make pass",
+          "\t\"phiopt\",\t\t\t   // reference pass name",
+          "\t1,\t\t\t\t   // reference pass number",
+          "\tPASS_POS_INSERT_AFTER,\t\t   // pass insert position",
+          "      };",
+          "      register_callback (plugin_name, PLUGIN_PASS_MANAGER_SETUP, NULL,",
+          "\t\t\t &pass_info);",
+          "    }",
+          "  */"
+        ]
+      },
+      {
+        "a": [
+          "",
+          "  REGISTER_CHECK (DISABLE_ELUNSWITCH)"
+        ]
+      },
+      {
+        "ab": [
+          "  if (*feature_args.get (\"disable-elunswitch\"))",
+          "    {",
+          "      pass_info = {"
+        ]
+      },
+      {
+        "a": [
+          "\tmake_pass_hack525 (g), // make pass"
+        ],
+        "b": [
+          "\tmake_pass_elunswitch (g), // make pass"
+        ]
+      },
+      {
+        "ab": [
+          "\t\"fnsplit\",\t       // reference pass name",
+          "\t1,\t\t       // reference pass number",
+          "\tPASS_POS_INSERT_AFTER, // pass insert position",
+          "      };",
+          "      register_callback (plugin_name, PLUGIN_PASS_MANAGER_SETUP, NULL,",
+          "\t\t\t &pass_info);",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  ENDCHECK"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  REGISTER_CHECK (DISABLE_Z2T)"
+        ]
+      },
+      {
+        "ab": [
+          "  if (*feature_args.get (\"disable-z2t\"))",
+          "    {",
+          "      pass_info = {",
+          "\tmake_pass_z2t (g),     // make pass",
+          "\t\"reload\",\t       // reference pass name",
+          "\t1,\t\t       // reference pass number",
+          "\tPASS_POS_INSERT_AFTER, // pass insert position",
+          "      };",
+          "      register_callback (plugin_name, PLUGIN_PASS_MANAGER_SETUP, NULL,",
+          "\t\t\t &pass_info);",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  ENDCHECK"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  REGISTER_CHECK (DISABLE_SHADOW_COMPUTING)"
+        ]
+      },
+      {
+        "ab": [
+          "  if (*feature_args.get (\"disable-shadow-computing\"))",
+          "    {",
+          "      auto opt_level = atoi (*feature_args.get (\"shadow-computing-level\"));",
+          "      auto smt_level = atoi (*feature_args.get (\"smt-level\"));",
+          "      pass_info = {",
+          "\tmake_pass_shadow_computing (g, opt_level, smt_level),",
+          "\t\"loop\",",
+          "\t1,",
+          "\tPASS_POS_INSERT_BEFORE,",
+          "      };",
+          "      register_callback (plugin_name, PLUGIN_PASS_MANAGER_SETUP, NULL,",
+          "\t\t\t &pass_info);",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  ENDCHECK"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  REGISTER_CHECK (SFM_SKIP_UPDATE)"
+        ]
+      },
+      {
+        "ab": [
+          "  if (!*feature_args.get (\"enable-ipa-sfm-skip-update\"))",
+          "    {",
+          "      pass_info = {",
+          "\tmake_pass_ipa_struct_field_merge_hack (g),",
+          "\t\"simdclone\",",
+          "\t1,",
+          "\tPASS_POS_INSERT_BEFORE,",
+          "      };",
+          "      register_callback (plugin_name, PLUGIN_PASS_MANAGER_SETUP, NULL,",
+          "\t\t\t &pass_info);",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "   ENDCHECK ",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  return 0;",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hccx/plugin-with-passes.cc b/hccx/plugin-with-passes.cc",
+      "index 2daf8f0..fe9341b 100644",
+      "--- a/hccx/plugin-with-passes.cc",
+      "+++ b/hccx/plugin-with-passes.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 138,
+      "name": "hccx/plugin-with-passes.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=1ab74e09ea8dc8b9de56db6e3cf244aada48ba60;f=hccx%2Fplugin-with-passes.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/1ab74e09ea8dc8b9de56db6e3cf244aada48ba60/hccx/plugin-with-passes.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 128,
+      "name": "hccx/plugin-with-passes.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F72%2F63272%2F2;f=hccx%2Fplugin-with-passes.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/72/63272/2/hccx/plugin-with-passes.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "fe161a4dfe78215e547ad26359f843d89effa2e8dd571c212653fe9d19415581",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "7ba06357_a83bcfbb",
+        "3efd7d56_a7ad83ea"
+      ],
+      "comments": [
+        {
+          "commit_id": "1ab74e09ea8dc8b9de56db6e3cf244aada48ba60",
+          "file": "hccx/plugin-with-passes.cc",
+          "id": "7ba06357_a83bcfbb",
+          "line": 78,
+          "message": "如果这里去掉了这个检查 那include/plugin_passes.def也需要同步更新下\n另外一种方式是保留这里的检查 但更新include/plugin_passes.def 只保留HYGON的1",
+          "message_digest": "e3f14d371efd6c92d742370260b208176e7f0e33292e0f290cf75bf12329d74c",
+          "patch_set": 2,
+          "side": "PARENT",
+          "unresolved": true,
+          "updated": "2026-03-06 02:43:51.000000000"
+        },
+        {
+          "commit_id": "1ab74e09ea8dc8b9de56db6e3cf244aada48ba60",
+          "file": "hccx/plugin-with-passes.cc",
+          "id": "3efd7d56_a7ad83ea",
+          "in_reply_to": "7ba06357_a83bcfbb",
+          "line": 78,
+          "message": "确认了一下，公版测分数目前还是打卡。kylin需要关闭",
+          "message_digest": "3caafad6708b414e7f0a972c605a219899ca4843f56412c982b45f7b7b6de29f",
+          "patch_set": 2,
+          "side": "PARENT",
+          "unresolved": false,
+          "updated": "2026-03-13 06:00:56.000000000"
+        }
+      ],
+      "commit_id": "1ab74e09ea8dc8b9de56db6e3cf244aada48ba60",
+      "file": "hccx/plugin-with-passes.cc",
+      "last_patch_set": 2,
+      "last_updated": "2026-03-13 06:00:56.000000000",
+      "line": 78,
+      "message_digests": {
+        "3efd7d56_a7ad83ea": "3caafad6708b414e7f0a972c605a219899ca4843f56412c982b45f7b7b6de29f",
+        "7ba06357_a83bcfbb": "e3f14d371efd6c92d742370260b208176e7f0e33292e0f290cf75bf12329d74c"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "7ba06357_a83bcfbb",
+      "side": "PARENT",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-06 02:43:51.000000000"
+    }
+  ]
+}

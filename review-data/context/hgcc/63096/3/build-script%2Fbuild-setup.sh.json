@@ -1,0 +1,285 @@
+{
+  "artifact_key": "hgcc:63096:3:build-script%2Fbuild-setup.sh",
+  "change_context": {
+    "commit": "691a6f22e5648ca49137aa67baf9f7c7e6d937c0",
+    "comparison_base": null,
+    "parent_commits": [
+      "1cb48dc78818e5f69d19d6980047b16fbeaf3be9"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[feat] support build hgcc-plugin for hgcc 12.3.0"
+  },
+  "change_number": 63096,
+  "diff_context": 50,
+  "endpoint": "/changes/63096/revisions/3/files/build-script%2Fbuild-setup.sh/diff?context=50",
+  "file": "build-script/build-setup.sh",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "#!/bin/bash",
+          "",
+          "#set global variables",
+          "build_type=release"
+        ]
+      },
+      {
+        "b": [
+          "build_branch=HYGON"
+        ]
+      },
+      {
+        "ab": [
+          "(($# >= 1)) && {",
+          "  [[ $1 != pack && $1 != release && $1 != debug ]] && {",
+          "    echo \"\\$1 must be <pack|release|debug>\"",
+          "    exit 1",
+          "  }",
+          "  [[ $1 == debug ]] && {",
+          "    build_type=debug",
+          "  }",
+          "}",
+          "echo -n \"set the build_type to $build_type \"",
+          "[[ $# == 0 ]] && echo \"by default, you can also set it to <release|debug> in \\$1\" || echo",
+          "numcores=$(cat /proc/cpuinfo | egrep -c \"processor\")",
+          "scr_dir=$(",
+          "  cd $(dirname $0)",
+          "  pwd",
+          ")",
+          "hgcc_src_dir=$scr_dir/../",
+          "hgcc_install_dir=$scr_dir/../../hgcc12.3.0-install-$build_type",
+          "gcc_3rd_party_libs_dir=/tools/lib/runenv_lib/gcc-3rd-party-libs",
+          "hgcc_build_dir=$scr_dir/../build-gcc-$build_type",
+          "compiler_version=$(head -n +1 $scr_dir/VERSION)",
+          "install_version=$(head -n +1 $hgcc_src_dir/gcc/BASE-VER)",
+          "cp $gcc_3rd_party_libs_dir/* $hgcc_src_dir",
+          "cd $hgcc_src_dir",
+          "./contrib/download_prerequisites",
+          "cd -",
+          "",
+          "# build and install gcc",
+          "build_id=260204",
+          "# dharma cpu model",
+          "cpu_model=4",
+          "mkdir -p $hgcc_build_dir",
+          "cd $hgcc_build_dir",
+          "common_configure_options=\"--prefix=$hgcc_install_dir --enable-shared --enable-threads=posix --enable-__cxa_atexit --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-languages=c,c++,fortran,lto --enable-initfini-array --enable-gnu-indirect-function --with-gnu-as --with-gnu-ld --enable-libquadmath\"",
+          "release_extra_options=\"--enable-werror --enable-checking=release\"",
+          "if [ \"$ARCH\" = \"x86_64\" ];then",
+          "  arch_options=\"--build=x86_64-linux-gnu --host=x86_64-linux-gnu --target=x86_64-linux-gnu\"",
+          "elif [ \"$ARCH\" = \"aarch64\" ];then",
+          "  arch_options=\"--build=aarch64-openEuler-linux --host=aarch64-openEuler-linux --target=aarch64-openEuler-linux\"",
+          "else",
+          "  echo \"configure error: architecture $ARCH is not supported yet\"",
+          "  exit 1",
+          "fi",
+          "",
+          "[[ $build_type == release ]] && {",
+          "  ../configure $release_extra_options $common_configure_options $arch_options $extra_configure_option --with-pkgversion=\"hgcc $compiler_version-$build_id-$cpu_model\"",
+          "} || {",
+          "  ../configure CFLAGS='-g3 -gdwarf-2 -O0' CXXFLAGS='-g3 -gdwarf-2 -O0' CFLAGS_FOR_TARGET='-g3  -gdwarf-2 -O0' CXXFLAGS_FOR_TARGET='-g3 -gdwarf-2 -O0' --disable-bootstrap $common_configure_options $arch_options $extra_configure_option --with-pkgversion=\"hgcc $compiler_version-$build_id-$cpu_model\"",
+          "}",
+          "",
+          "[[ $? == 0 ]] &&",
+          "  make -j$numcores &&",
+          "  make -j$numcores install || {",
+          "  echo \"failed to build HygonGCC\"",
+          "  exit 1",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "#build and install plugin",
+          "cd $hgcc_src_dir/hgcc-plugin/build-script && bash build-plugin.sh $build_type || {"
+        ],
+        "b": [
+          "#build and install plugin, HYGON",
+          "cd $hgcc_src_dir/hgcc-plugin/build-script && bash build-plugin.sh $build_type $build_branch || {"
+        ]
+      },
+      {
+        "ab": [
+          "  echo \"failed to build plugin\"",
+          "  exit 1",
+          "}",
+          "cd $scr_dir",
+          "",
+          "#fixup the *.la lib to avoid build errors when use HygonGCC",
+          "sed -i \"s/^dependency_libs=.*/dependency_libs=''/g\" $(find $hgcc_install_dir -name \"*.la\")",
+          "",
+          "if [[ $1 != debug ]]; then",
+          "  #strip lsb executable symbols",
+          "  echo \"Strip symbols for lsb executable file begin.\"",
+          "  find $hgcc_install_dir/bin -type f -executable -exec sh -c 'file \"$1\" | grep -q \"LSB executable\" && echo \"Found:$1\" && strip \"$1\"' sh {} \\;",
+          "  find $hgcc_install_dir/libexec/gcc -type f -executable -exec sh -c 'file \"$1\" | grep -q \"LSB executable\" && echo \"Found:$1\" && strip \"$1\"' sh {} \\;",
+          "  echo \"Strip symbols for lsb executable file end.\"",
+          "fi",
+          "",
+          "if [[ $1 == pack ]]; then",
+          "  echo \"start to package\"",
+          "  if [[ -f /etc/os-release ]]; then",
+          "    . /etc/os-release",
+          "    os=$ID",
+          "  elif [[ $(type lsb_release >/dev/null 2>&1) ]]; then",
+          "    os=$(lsb_release -si)",
+          "  fi",
+          "",
+          "  case $os in",
+          "  debian | ubuntu | Debian | Ubuntu)",
+          "    sh pack-deb.sh $install_version $build_id-$cpu_model $hgcc_install_dir internal",
+          "    ;;",
+          "  centos | rhel | kylin | opensuse | Centos | Rhel | Kylin | Opensuse)",
+          "    sh pack-rpm.sh $install_version $build_id.$cpu_model $hgcc_install_dir internal",
+          "    ;;",
+          "  *)",
+          "    echo \"Unsupported os:${os}\"",
+          "    exit 1",
+          "    ;;",
+          "  esac",
+          "fi",
+          "",
+          "#install third-party libraries",
+          "if [[ $1 != release ]]; then",
+          "  sh install-requirments.sh $hgcc_install_dir",
+          "fi",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/build-setup.sh b/build-script/build-setup.sh",
+      "index cdc6136..a16809d 100644",
+      "--- a/build-script/build-setup.sh",
+      "+++ b/build-script/build-setup.sh"
+    ],
+    "meta_a": {
+      "content_type": "text/x-sh",
+      "lines": 107,
+      "name": "build-script/build-setup.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=1cb48dc78818e5f69d19d6980047b16fbeaf3be9;f=build-script%2Fbuild-setup.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/1cb48dc78818e5f69d19d6980047b16fbeaf3be9/build-script/build-setup.sh"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-sh",
+      "lines": 108,
+      "name": "build-script/build-setup.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F96%2F63096%2F3;f=build-script%2Fbuild-setup.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/96/63096/3/build-script/build-setup.sh"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "d477a73c7b9d48d25d8c623e2fda3f84c0adc8486efaf4785a75758915ccff9a",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "3b3611da_175df270",
+        "9a5ff149_ce1d4c28",
+        "ef1c7a6c_bb5f8f6a"
+      ],
+      "comments": [
+        {
+          "commit_id": "691a6f22e5648ca49137aa67baf9f7c7e6d937c0",
+          "file": "build-script/build-setup.sh",
+          "id": "3b3611da_175df270",
+          "line": 5,
+          "message": "这个变量名称和build-plugin.sh里的控制参数对应一下吧，plugin_target?更好一些",
+          "message_digest": "0f214ce42ccfa490b48efff67d6c4ddd66c7303b78012f922fd509d5a62ae752",
+          "patch_set": 3,
+          "range": {
+            "end_character": 12,
+            "end_line": 5,
+            "start_character": 0,
+            "start_line": 5
+          },
+          "unresolved": true,
+          "updated": "2026-02-04 06:17:35.000000000"
+        },
+        {
+          "commit_id": "691a6f22e5648ca49137aa67baf9f7c7e6d937c0",
+          "file": "build-script/build-setup.sh",
+          "id": "9a5ff149_ce1d4c28",
+          "in_reply_to": "3b3611da_175df270",
+          "line": 5,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 3,
+          "range": {
+            "end_character": 12,
+            "end_line": 5,
+            "start_character": 0,
+            "start_line": 5
+          },
+          "unresolved": false,
+          "updated": "2026-02-04 06:45:33.000000000"
+        },
+        {
+          "commit_id": "691a6f22e5648ca49137aa67baf9f7c7e6d937c0",
+          "file": "build-script/build-setup.sh",
+          "id": "ef1c7a6c_bb5f8f6a",
+          "in_reply_to": "3b3611da_175df270",
+          "line": 5,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 3,
+          "range": {
+            "end_character": 12,
+            "end_line": 5,
+            "start_character": 0,
+            "start_line": 5
+          },
+          "unresolved": false,
+          "updated": "2026-02-04 06:45:48.000000000"
+        }
+      ],
+      "commit_id": "691a6f22e5648ca49137aa67baf9f7c7e6d937c0",
+      "file": "build-script/build-setup.sh",
+      "last_patch_set": 3,
+      "last_updated": "2026-02-04 06:45:48.000000000",
+      "line": 5,
+      "message_digests": {
+        "3b3611da_175df270": "0f214ce42ccfa490b48efff67d6c4ddd66c7303b78012f922fd509d5a62ae752",
+        "9a5ff149_ce1d4c28": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "ef1c7a6c_bb5f8f6a": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "range": {
+        "end_character": 12,
+        "end_line": 5,
+        "start_character": 0,
+        "start_line": 5
+      },
+      "resolved": true,
+      "root_id": "3b3611da_175df270",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-04 06:17:35.000000000"
+    }
+  ]
+}

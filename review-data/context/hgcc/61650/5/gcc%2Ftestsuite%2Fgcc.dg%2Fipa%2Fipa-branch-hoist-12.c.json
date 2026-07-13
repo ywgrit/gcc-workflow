@@ -1,0 +1,216 @@
+{
+  "artifact_key": "hgcc:61650:5:gcc%2Ftestsuite%2Fgcc.dg%2Fipa%2Fipa-branch-hoist-12.c",
+  "change_context": {
+    "commit": "82f4599d05a7963934de39b6f7d1928ff3d363a6",
+    "comparison_base": null,
+    "parent_commits": [
+      "6df007f4eec6628d1d1d76b2afcaee9d31dceb1d"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]:add testcases of ipa-branch-hoist"
+  },
+  "change_number": 61650,
+  "diff_context": 50,
+  "endpoint": "/changes/61650/revisions/5/files/gcc%2Ftestsuite%2Fgcc.dg%2Fipa%2Fipa-branch-hoist-12.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-12.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 5,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: ipa-branch-outline",
+          " *- Case Name: ipa-branch-outline-12.c",
+          " *- Test factor that changed compared with case-1:",
+          " *  1. function pruning: there are three pruning functions that are called by itarget in sequence",
+          " *  2. function itarget: basic test",
+          " *  3. others: none.",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: PASS.",
+          " */",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -flto -fdump-ipa-all-details -fipa-branch-hoist --param=lgroup-tile-cost-threshold=1 -fno-inline-small-functions -fno-inline-functions-called-once\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <math.h>",
+          "#include <assert.h>",
+          "#include <stdlib.h>",
+          "",
+          "int flag = 0;",
+          "",
+          "typedef struct DataSet{",
+          "    int size;",
+          "    int sum;",
+          "}dataset;",
+          "",
+          "void",
+          "test_pruning1(int a1, dataset *reg)",
+          "{",
+          "    if(flag)",
+          "        reg->sum -= 1;",
+          "    else",
+          "    {",
+          "        for(int i=0; i<reg->size; i++){",
+          "            reg->sum += a1;",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "void",
+          "test_pruning2(int a1, dataset *reg)",
+          "{",
+          "    if(flag)",
+          "        reg->sum -= 1;",
+          "    else",
+          "    {",
+          "        for(int i=0; i<reg->size; i++){",
+          "            reg->sum += a1;",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "void",
+          "test_pruning3(int a1, dataset *reg)",
+          "{",
+          "    if(flag)",
+          "        reg->sum -= 1;",
+          "    else",
+          "    {",
+          "        for(int i=0; i<reg->size; i++){",
+          "            reg->sum += a1;",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "void",
+          "test_itarget (int sign, dataset *reg)",
+          "{",
+          "    if (sign)",
+          "    {",
+          "        test_pruning1(50, reg);",
+          "        test_pruning2(50, reg);",
+          "        test_pruning3(50, reg);",
+          "    }",
+          "}",
+          "",
+          "int main()",
+          "{",
+          "    dataset reg;",
+          "    reg.size = 50;",
+          "    reg.sum = 0;",
+          "    test_itarget(100, &reg);",
+          "    printf(\"%d\\n\", reg.sum);",
+          "    assert(reg.sum == 7500);",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-ltrans-ipa-dump \"Specialize node:test_pruning1.branch_hoist.* success\" \"branch-hoist\" } } */",
+          "/* { dg-final { scan-ltrans-ipa-dump \"Specialize node:test_pruning2.branch_hoist.* success\" \"branch-hoist\" } } */",
+          "/* { dg-final { scan-ltrans-ipa-dump \"Specialize node:test_pruning3.branch_hoist.* success\" \"branch-hoist\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-12.c b/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-12.c",
+      "new file mode 100644",
+      "index 0000000..33309a6",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-12.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 94,
+      "name": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-12.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F50%2F61650%2F5;f=gcc%2Ftestsuite%2Fgcc.dg%2Fipa%2Fipa-branch-hoist-12.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/50/61650/5/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-12.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "ef3f39546e2b4cac090ff0956e69d7b229c7d851ddf9f626a169021b2ef6a4ba",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "3737f032_9b970a47",
+        "598d134f_4bf1fccb"
+      ],
+      "comments": [
+        {
+          "commit_id": "82f4599d05a7963934de39b6f7d1928ff3d363a6",
+          "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-12.c",
+          "id": "3737f032_9b970a47",
+          "line": 92,
+          "message": "test_pruning2/test_pruning3跟test_pruning1是alais关系，没有函数体，不会做transform，\n改成scan dump\"test_pruning2 is an alias of test_pruning1, need to create ipbh transformation\"",
+          "message_digest": "76cdab2c0816ae14cb59da85221a1cceb24778c0f235e4c603fb40a8c2ba2c88",
+          "patch_set": 5,
+          "range": {
+            "end_character": 86,
+            "end_line": 92,
+            "start_character": 29,
+            "start_line": 92
+          },
+          "unresolved": true,
+          "updated": "2026-01-06 02:40:00.000000000"
+        },
+        {
+          "commit_id": "82f4599d05a7963934de39b6f7d1928ff3d363a6",
+          "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-12.c",
+          "id": "598d134f_4bf1fccb",
+          "in_reply_to": "3737f032_9b970a47",
+          "line": 92,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "range": {
+            "end_character": 86,
+            "end_line": 92,
+            "start_character": 29,
+            "start_line": 92
+          },
+          "unresolved": false,
+          "updated": "2026-01-06 03:28:36.000000000"
+        }
+      ],
+      "commit_id": "82f4599d05a7963934de39b6f7d1928ff3d363a6",
+      "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-12.c",
+      "last_patch_set": 5,
+      "last_updated": "2026-01-06 03:28:36.000000000",
+      "line": 92,
+      "message_digests": {
+        "3737f032_9b970a47": "76cdab2c0816ae14cb59da85221a1cceb24778c0f235e4c603fb40a8c2ba2c88",
+        "598d134f_4bf1fccb": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "range": {
+        "end_character": 86,
+        "end_line": 92,
+        "start_character": 29,
+        "start_line": 92
+      },
+      "resolved": true,
+      "root_id": "3737f032_9b970a47",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-06 02:40:00.000000000"
+    }
+  ]
+}

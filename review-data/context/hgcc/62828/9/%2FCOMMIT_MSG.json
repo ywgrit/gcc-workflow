@@ -1,0 +1,231 @@
+{
+  "artifact_key": "hgcc:62828:9:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "68d8ab602d453a1dfe112c37ab7315f37253ba26",
+    "comparison_base": null,
+    "parent_commits": [
+      "8522512c840c5f80be63558b424eadc30a58836d"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[fix][chengdu] chengdu: Fix unaligned load/store cost"
+  },
+  "change_number": 62828,
+  "diff_context": 50,
+  "endpoint": "/changes/62828/revisions/9/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 9,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     8522512c ([feat][chengdu] Add multi-level epilogue vectorization)",
+          "Author:     liuyani <liuyani@hygon.cn>",
+          "AuthorDate: 2026-01-26 19:48:35 +0000",
+          "Commit:     刘亚妮 <liuyani@hygon.cn>",
+          "CommitDate: 2026-01-27 18:45:22 +0800",
+          "",
+          "[fix][chengdu] chengdu: Fix unaligned load/store cost",
+          "",
+          "This patch is from GCC upstream.",
+          "",
+          "Currently, unaligned YMM and ZMM load and store costs are cheaper than",
+          "aligned which causes the vectorizer to purposely mis-align accesses by",
+          "adding an alignment prologue. It looks like the unaligned costs were",
+          "simply left untouched from znver3 where they equate the aligned costs",
+          "when tweaking aligned costs for znver4. The following makes the",
+          "unaligned costs equal to the aligned costs.",
+          "",
+          "This avoids the miscompile seen in PR115843, but it's of course not a",
+          "real fix for the issue uncovered there. But it makes it qualify as a",
+          "regression fix.",
+          "",
+          "Upstream commits:",
+          "1e3aa9c9278... [PATCH] Fixup unaligned load/store cost for znver4",
+          "",
+          "This patch also updates the checks in",
+          "gcc/testsuite/gcc.target/i386/multi-level-vect-6.c, since after the",
+          "cost adjustment the test no longer triggers prolog peeling",
+          "",
+          "Change-Id: I8fd6ce397384aa6577b71b535ad571b1399df342",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 30,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "8c222cba7576f829e46f9b1e41f385d0eb8b2cb0ef7f2d6e20bdcd235ebcdb27",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "224c43c5_530be8c5",
+        "02e3426d_e35ce0e1"
+      ],
+      "comments": [
+        {
+          "commit_id": "68d8ab602d453a1dfe112c37ab7315f37253ba26",
+          "file": "/COMMIT_MSG",
+          "id": "224c43c5_530be8c5",
+          "line": 7,
+          "message": "Nitpicking: 有[chengdu] tag应该不需要再加chengdu:前缀了?",
+          "message_digest": "4a4eae274f6e085150c5a232c65fc699ee7619f1aba94991e1c79c56a5e57021",
+          "patch_set": 9,
+          "unresolved": true,
+          "updated": "2026-01-28 02:24:07.000000000"
+        },
+        {
+          "commit_id": "68d8ab602d453a1dfe112c37ab7315f37253ba26",
+          "file": "/COMMIT_MSG",
+          "id": "02e3426d_e35ce0e1",
+          "in_reply_to": "224c43c5_530be8c5",
+          "line": 7,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 9,
+          "unresolved": false,
+          "updated": "2026-03-02 07:33:36.000000000"
+        }
+      ],
+      "commit_id": "68d8ab602d453a1dfe112c37ab7315f37253ba26",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 9,
+      "last_updated": "2026-03-02 07:33:36.000000000",
+      "line": 7,
+      "message_digests": {
+        "02e3426d_e35ce0e1": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "224c43c5_530be8c5": "4a4eae274f6e085150c5a232c65fc699ee7619f1aba94991e1c79c56a5e57021"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 9,
+      "resolved": true,
+      "root_id": "224c43c5_530be8c5",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-01-28 02:24:07.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "bfa71673_4a67fed8",
+        "3ced18f0_3e076b3f",
+        "47aa4059_6d1f08ed"
+      ],
+      "comments": [
+        {
+          "commit_id": "68d8ab602d453a1dfe112c37ab7315f37253ba26",
+          "file": "/COMMIT_MSG",
+          "id": "bfa71673_4a67fed8",
+          "line": 23,
+          "message": "这个commit也backport到了社区gcc-12 release branch.\n\n社区gcc-12最后一个release 12.5，后面不会再更新了，也许我们可以做一次rebase下? @laiqingkuan@hygon.cn 晓宽,你觉得呢?",
+          "message_digest": "4a35fd2ce2145c9167408045d56c96893317d54b44c8602a6414e1c9cdaa12ce",
+          "patch_set": 9,
+          "unresolved": true,
+          "updated": "2026-01-28 02:24:07.000000000"
+        },
+        {
+          "commit_id": "68d8ab602d453a1dfe112c37ab7315f37253ba26",
+          "file": "/COMMIT_MSG",
+          "id": "3ced18f0_3e076b3f",
+          "in_reply_to": "bfa71673_4a67fed8",
+          "line": 23,
+          "message": "可以，科文",
+          "message_digest": "19674b9548da3438920d7923873c5bb6efe81d6b090d16b7a457e3d825d7e6cb",
+          "patch_set": 9,
+          "unresolved": true,
+          "updated": "2026-01-28 02:49:31.000000000"
+        },
+        {
+          "commit_id": "68d8ab602d453a1dfe112c37ab7315f37253ba26",
+          "file": "/COMMIT_MSG",
+          "id": "47aa4059_6d1f08ed",
+          "in_reply_to": "3ced18f0_3e076b3f",
+          "line": 23,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 9,
+          "unresolved": false,
+          "updated": "2026-03-02 07:33:36.000000000"
+        }
+      ],
+      "commit_id": "68d8ab602d453a1dfe112c37ab7315f37253ba26",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 9,
+      "last_updated": "2026-03-02 07:33:36.000000000",
+      "line": 23,
+      "message_digests": {
+        "3ced18f0_3e076b3f": "19674b9548da3438920d7923873c5bb6efe81d6b090d16b7a457e3d825d7e6cb",
+        "47aa4059_6d1f08ed": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "bfa71673_4a67fed8": "4a35fd2ce2145c9167408045d56c96893317d54b44c8602a6414e1c9cdaa12ce"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 9,
+      "resolved": true,
+      "root_id": "bfa71673_4a67fed8",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-01-28 02:24:07.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "e53615fd_25919759",
+        "81911489_3e52e033"
+      ],
+      "comments": [
+        {
+          "commit_id": "68d8ab602d453a1dfe112c37ab7315f37253ba26",
+          "file": "/COMMIT_MSG",
+          "id": "e53615fd_25919759",
+          "line": 27,
+          "message": "Minor nit: miss an ending \".\"",
+          "message_digest": "b99b40876de7fdafbe8514fdb9861256050899653f72225e1e09800967af886c",
+          "patch_set": 9,
+          "unresolved": true,
+          "updated": "2026-01-28 02:24:07.000000000"
+        },
+        {
+          "commit_id": "68d8ab602d453a1dfe112c37ab7315f37253ba26",
+          "file": "/COMMIT_MSG",
+          "id": "81911489_3e52e033",
+          "in_reply_to": "e53615fd_25919759",
+          "line": 27,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 9,
+          "unresolved": false,
+          "updated": "2026-03-02 07:33:36.000000000"
+        }
+      ],
+      "commit_id": "68d8ab602d453a1dfe112c37ab7315f37253ba26",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 9,
+      "last_updated": "2026-03-02 07:33:36.000000000",
+      "line": 27,
+      "message_digests": {
+        "81911489_3e52e033": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "e53615fd_25919759": "b99b40876de7fdafbe8514fdb9861256050899653f72225e1e09800967af886c"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 9,
+      "resolved": true,
+      "root_id": "e53615fd_25919759",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-01-28 02:24:07.000000000"
+    }
+  ]
+}

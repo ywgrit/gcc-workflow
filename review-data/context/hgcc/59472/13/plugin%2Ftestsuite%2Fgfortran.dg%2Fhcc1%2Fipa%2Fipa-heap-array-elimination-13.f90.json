@@ -1,0 +1,201 @@
+{
+  "artifact_key": "hgcc:59472:13:plugin%2Ftestsuite%2Fgfortran.dg%2Fhcc1%2Fipa%2Fipa-heap-array-elimination-13.f90",
+  "change_context": {
+    "commit": "9dcb55c68f7fc9e1d08431289363adfad7e4d34c",
+    "comparison_base": null,
+    "parent_commits": [
+      "f891ea29b4c40372ffbde0827d7270fbe4e469cf"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[testsuite]add ipa-hae tets case"
+  },
+  "change_number": 59472,
+  "diff_context": 50,
+  "endpoint": "/changes/59472/revisions/13/files/plugin%2Ftestsuite%2Fgfortran.dg%2Fhcc1%2Fipa%2Fipa-heap-array-elimination-13.f90/diff?context=50",
+  "file": "plugin/testsuite/gfortran.dg/hcc1/ipa/ipa-heap-array-elimination-13.f90",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 13,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "! Test Type: feature test",
+          "! Feature Name: ipa-heap-array-elimination",
+          "! Case Name: ipa-heap-array-elimination-14.f90",
+          "! Test Factor: test the impact of the ipa-heap-array-elimination optimization feature",
+          "! when the upper bound value of the loop in a three-layer nested loop is equal to nx/2,ny/2,nz/2",
+          "",
+          "! { dg-do run }",
+          "! { dg-options \"-O3 -flto -flto-partition=one -fopenmp -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-ipa-heap-array-elim -fno-ipa-cp -fdump-ipa-all-details\" }",
+          "! { dg-final { scan-ltrans-ipa-dump-times \"ipa_heap_array_elim success\" 1 \"ipa-hae\" } }",
+          "",
+          "program main",
+          "    implicit none",
+          "    integer nx,ny,nz",
+          "",
+          "    nx=64",
+          "    ny=32",
+          "    nz=16",
+          "    call foo(nx,ny,nz)",
+          "end",
+          "",
+          "subroutine foo(nx,ny,nz)",
+          "    implicit none",
+          "    integer nx,ny,nz",
+          "    integer i,j,k",
+          "    real(kind=8) a(nx,ny,nz)",
+          "    real(kind=8) axp(nx,ny,nz),ayp(nx,ny,nz),azp(nx,ny,nz)",
+          "    real(kind=8) axm(nx,ny,nz),aym(nx,ny,nz),azm(nx,ny,nz)",
+          "    real(kind=8) q(nx,ny,nz)",
+          "    real(kind=8) sum",
+          "    real(kind=8) ret,epsilon",
+          "",
+          "!$OMP PARALLEL DO PRIVATE(i,j,k)",
+          "    do k=1,nz/2",
+          "        do j=1,ny/2",
+          "            do i=1,nx/2",
+          "                a(i,j,k)=0.0",
+          "                axp(i,j,k)=1.0",
+          "                ayp(i,j,k)=2.0",
+          "                azp(i,j,k)=3.0",
+          "                axm(i,j,k)=4.0",
+          "                aym(i,j,k)=5.0",
+          "                azm(i,j,k)=6.0",
+          "            enddo",
+          "        enddo",
+          "    enddo",
+          "!$OMP END PARALLEL DO",
+          "",
+          "!$OMP PARALLEL DO PRIVATE(i,j,k)",
+          "    do k=1,nz/2",
+          "        do j=1,ny/2",
+          "            do i=1,nx/2",
+          "                axp(i,j,k)=axp(i,j,k)+i*(j+k+1)*1.0",
+          "                ayp(i,j,k)=ayp(i,j,k)+i*(j+k+2)*2.0",
+          "                azp(i,j,k)=azp(i,j,k)+i*(j+k+3)*3.0",
+          "                axm(i,j,k)=axm(i,j,k)+i*(j+k+4)*4.0",
+          "                aym(i,j,k)=aym(i,j,k)+i*(j+k+5)*5.0",
+          "                azm(i,j,k)=azm(i,j,k)+i*(j+k+6)*6.0",
+          "            enddo",
+          "        enddo",
+          "    enddo",
+          "!$OMP END PARALLEL DO",
+          "",
+          "!$OMP PARALLEL DO PRIVATE(i,j,k)",
+          "    do k=1,nz/2",
+          "        do j=1,ny/2",
+          "            do i=1,nx/2",
+          "                a(i,j,k)=(axm(i,j,k)+aym(i,j,k)+azm(i,j,k))-(axp(i,j,k)+ayp(i,j,k)+azp(i,j,k))",
+          "            enddo",
+          "        enddo",
+          "    enddo",
+          "!$OMP END PARALLEL DO",
+          "",
+          "!$OMP PARALLEL DO PRIVATE(i,j,k)",
+          "    do k=1,nz/2",
+          "        do j=1,ny/2",
+          "            do i=1,nx/2",
+          "                q(i,j,k)=a(i,j,k)*1.5",
+          "            enddo",
+          "        enddo",
+          "    enddo",
+          "!$OMP END PARALLEL DO",
+          "",
+          "    sum=0.0",
+          "!$OMP PARALLEL DO PRIVATE(i,j) REDUCTION(+:sum)",
+          "    do k=1,nz/2",
+          "        do j=1,ny/2",
+          "            do i=1,nx/2",
+          "                sum=sum+q(i,j,k)",
+          "            enddo",
+          "        enddo",
+          "    enddo",
+          "!$OMP END PARALLEL DO",
+          "",
+          "    ret = 18302976.00000000",
+          "    epsilon = 1.0e-6",
+          "    if (abs(sum - ret) > epsilon * max(abs(sum), abs(ret))) stop 1",
+          "end"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gfortran.dg/hcc1/ipa/ipa-heap-array-elimination-13.f90 b/plugin/testsuite/gfortran.dg/hcc1/ipa/ipa-heap-array-elimination-13.f90",
+      "new file mode 100644",
+      "index 0000000..63f3940",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gfortran.dg/hcc1/ipa/ipa-heap-array-elimination-13.f90"
+    ],
+    "meta_b": {
+      "content_type": "text/x-fortran",
+      "lines": 97,
+      "name": "plugin/testsuite/gfortran.dg/hcc1/ipa/ipa-heap-array-elimination-13.f90",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F72%2F59472%2F13;f=plugin%2Ftestsuite%2Fgfortran.dg%2Fhcc1%2Fipa%2Fipa-heap-array-elimination-13.f90"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/72/59472/13/plugin/testsuite/gfortran.dg/hcc1/ipa/ipa-heap-array-elimination-13.f90"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "b1efd72a60ecf0a51345098075c9a336aae91025fbcac9af5b694fd1fefaec93",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5248e0b5_a5643a63",
+        "ba1b9813_90b8e247"
+      ],
+      "comments": [
+        {
+          "commit_id": "9dcb55c68f7fc9e1d08431289363adfad7e4d34c",
+          "file": "plugin/testsuite/gfortran.dg/hcc1/ipa/ipa-heap-array-elimination-13.f90",
+          "id": "5248e0b5_a5643a63",
+          "line": 18,
+          "message": "这里的nx，ny，nz会直接以常量的形式传播给foo函数么？\n如果以常量形式传播下去，nx/2或者nx*2都是常量，测试没有达到相应的要求。",
+          "message_digest": "d74addf07d400b8034d41d787bea7578e4e7d2191bfbba71ff7be35976c19e05",
+          "patch_set": 13,
+          "unresolved": true,
+          "updated": "2025-11-03 02:02:13.000000000"
+        },
+        {
+          "commit_id": "9dcb55c68f7fc9e1d08431289363adfad7e4d34c",
+          "file": "plugin/testsuite/gfortran.dg/hcc1/ipa/ipa-heap-array-elimination-13.f90",
+          "id": "ba1b9813_90b8e247",
+          "in_reply_to": "5248e0b5_a5643a63",
+          "line": 18,
+          "message": "加了选项-fno-ipa-cp，这里nx/ny/nz不是以常量形式传播的，从gimple中也可以看出：\nValue numbering stmt = .omp_data_o.80.nx = nx_15(D);\nValue numbering stmt = _1 = *nx_15(D);\nRecording nx_15(D) != 0",
+          "message_digest": "786c4b5cb59de0cf2a9bb9f1eb4bda43810d983f4bbcd71e6b89e499ff84b6a4",
+          "patch_set": 13,
+          "unresolved": false,
+          "updated": "2025-11-03 03:53:46.000000000"
+        }
+      ],
+      "commit_id": "9dcb55c68f7fc9e1d08431289363adfad7e4d34c",
+      "file": "plugin/testsuite/gfortran.dg/hcc1/ipa/ipa-heap-array-elimination-13.f90",
+      "last_patch_set": 13,
+      "last_updated": "2025-11-03 03:53:46.000000000",
+      "line": 18,
+      "message_digests": {
+        "5248e0b5_a5643a63": "d74addf07d400b8034d41d787bea7578e4e7d2191bfbba71ff7be35976c19e05",
+        "ba1b9813_90b8e247": "786c4b5cb59de0cf2a9bb9f1eb4bda43810d983f4bbcd71e6b89e499ff84b6a4"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 13,
+      "resolved": true,
+      "root_id": "5248e0b5_a5643a63",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-03 02:02:13.000000000"
+    }
+  ]
+}

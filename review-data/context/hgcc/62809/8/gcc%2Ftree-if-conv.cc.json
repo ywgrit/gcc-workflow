@@ -1,0 +1,233 @@
+{
+  "artifact_key": "hgcc:62809:8:gcc%2Ftree-if-conv.cc",
+  "change_context": {
+    "commit": "f5b5446e9fb3025486d5caa662d716c13bbff114",
+    "comparison_base": null,
+    "parent_commits": [
+      "33897e8c020b7b22b463788fb903462465dbad39"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]support loop distribution for unvectorizable loops."
+  },
+  "change_number": 62809,
+  "diff_context": 50,
+  "endpoint": "/changes/62809/revisions/8/files/gcc%2Ftree-if-conv.cc/diff?context=50",
+  "file": "gcc/tree-if-conv.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 8,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "skip": 4297
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/tree-if-conv.cc b/gcc/tree-if-conv.cc",
+      "index 10d1d8eb..3bc4fe2 100644",
+      "--- a/gcc/tree-if-conv.cc",
+      "+++ b/gcc/tree-if-conv.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 4297,
+      "name": "gcc/tree-if-conv.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=33897e8c020b7b22b463788fb903462465dbad39;f=gcc%2Ftree-if-conv.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/33897e8c020b7b22b463788fb903462465dbad39/gcc/tree-if-conv.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 4297,
+      "name": "gcc/tree-if-conv.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F09%2F62809%2F8;f=gcc%2Ftree-if-conv.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/09/62809/8/gcc/tree-if-conv.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_contexts": [
+    {
+      "content_digest": "6c5c15671be60936312c3364002189b607ace1405e8ac7d2ee958e19137895c2",
+      "end_line": 2119,
+      "endpoint": "/changes/62809/revisions/8/files/gcc%2Ftree-if-conv.cc/content",
+      "file": "gcc/tree-if-conv.cc",
+      "lines": [
+        "      gimple_stmt_iterator new_gsi = gsi_for_stmt (new_stmt);",
+        "      if (fold_stmt (&new_gsi, ifcvt_follow_ssa_use_edges))",
+        "\t{",
+        "\t  new_stmt = gsi_stmt (new_gsi);",
+        "\t  update_stmt (new_stmt);",
+        "\t}",
+        "",
+        "      if (dump_file && (dump_flags & TDF_DETAILS))",
+        "\t{",
+        "\t  fprintf (dump_file, \"new phi replacement stmt\\n\");",
+        "\t  print_gimple_stmt (dump_file, new_stmt, 0, TDF_SLIM);",
+        "\t}",
+        "      return;",
+        "    }",
+        "",
+        "  /* Create hashmap for PHI node which contain vector of argument indexes",
+        "     having the same value.  */",
+        "  bool swap = false;",
+        "  hash_map<tree_operand_hash, auto_vec<int> > phi_arg_map;",
+        "  unsigned int num_args = gimple_phi_num_args (phi);",
+        "  int max_ind = -1;",
+        "  /* Vector of different PHI argument values.  */",
+        "  auto_vec<tree> args (num_args);",
+        "",
+        "  /* Compute phi_arg_map.  */",
+        "  for (i = 0; i < num_args; i++)",
+        "    {",
+        "      tree arg;",
+        "",
+        "      arg = gimple_phi_arg_def (phi, i);",
+        "      if (!phi_arg_map.get (arg))",
+        "\targs.quick_push (arg);",
+        "      phi_arg_map.get_or_insert (arg).safe_push (i);",
+        "    }",
+        "",
+        "  /* Determine element with max number of occurrences.  */",
+        "  max_ind = -1;",
+        "  max = 1;",
+        "  args_len = args.length ();",
+        "  for (i = 0; i < args_len; i++)",
+        "    {",
+        "      unsigned int len;",
+        "      if ((len = phi_arg_map.get (args[i])->length ()) > max)",
+        "\t{",
+        "\t  max_ind = (int) i;",
+        "\t  max = len;",
+        "\t}",
+        "    }",
+        "",
+        "  /* Put element with max number of occurences to the end of ARGS.  */",
+        "  if (max_ind != -1 && max_ind +  1 != (int) args_len)",
+        "    std::swap (args[args_len - 1], args[max_ind]);",
+        "",
+        "  /* Handle one special case when number of arguments with different values",
+        "     is equal 2 and one argument has the only occurrence.  Such PHI can be",
+        "     handled as if would have only 2 arguments.  */",
+        "  if (args_len == 2 && phi_arg_map.get (args[0])->length () == 1)",
+        "    {",
+        "      vec<int> *indexes;",
+        "      indexes = phi_arg_map.get (args[0]);",
+        "      index0 = (*indexes)[0];",
+        "      arg0 = args[0];",
+        "      arg1 = args[1];",
+        "      e = gimple_phi_arg_edge (phi, index0);",
+        "      cond = bb_predicate (e->src);",
+        "      if (TREE_CODE (cond) == TRUTH_NOT_EXPR)",
+        "\t{",
+        "\t  swap = true;",
+        "\t  cond = TREE_OPERAND (cond, 0);",
+        "\t}",
+        "      /* Gimplify the condition to a valid cond-expr conditonal operand.  */",
+        "      cond = force_gimple_operand_gsi_1 (gsi, unshare_expr (cond),",
+        "\t\t\t\t\t is_gimple_condexpr, NULL_TREE,",
+        "\t\t\t\t\t true, GSI_SAME_STMT);",
+        "      if (!(is_cond_scalar_reduction (phi, &reduc, arg0 , arg1,",
+        "\t\t\t\t      &op0, &op1, true, &has_nop, &nop_reduc)))",
+        "\trhs = fold_build_cond_expr (TREE_TYPE (res), unshare_expr (cond),",
+        "\t\t\t\t    swap? arg1 : arg0,",
+        "\t\t\t\t    swap? arg0 : arg1);",
+        "      else",
+        "\t{",
+        "\t  /* Convert reduction stmt into vectorizable form.  */",
+        "\t  rhs = convert_scalar_cond_reduction (reduc, gsi, cond, op0, op1,",
+        "\t\t\t\t\t       swap,has_nop, nop_reduc);",
+        "\t  redundant_ssa_names.safe_push (std::make_pair (res, rhs));",
+        "\t}",
+        "      new_stmt = gimple_build_assign (res, rhs);",
+        "      gsi_insert_before (gsi, new_stmt, GSI_SAME_STMT);",
+        "      update_stmt (new_stmt);",
+        "    }",
+        "  else",
+        "    {",
+        "      /* Common case.  */",
+        "      vec<int> *indexes;",
+        "      tree type = TREE_TYPE (gimple_phi_result (phi));",
+        "      tree lhs;",
+        "      arg1 = args[args_len - 1];",
+        "      for (i = args_len - 1; i > 0; i--)",
+        "\t{",
+        "\t  arg0 = args[i - 1];",
+        "\t  indexes = phi_arg_map.get (args[i - 1]);"
+      ],
+      "root_id": "08efac70_0a1825c6",
+      "side": "REVISION",
+      "start_line": 2019,
+      "total_lines": 4296
+    }
+  ],
+  "source_digest": "3c1dac7b636ddb97e3aba8a6894d6154fa849139f2bc38df3515dfcf02a2b969",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "08efac70_0a1825c6",
+        "78b6ddf4_f7432cbc"
+      ],
+      "comments": [
+        {
+          "commit_id": "f5b5446e9fb3025486d5caa662d716c13bbff114",
+          "file": "gcc/tree-if-conv.cc",
+          "id": "08efac70_0a1825c6",
+          "line": 2069,
+          "message": "Nit: useless change?",
+          "message_digest": "264da9f3ff77d71297b2c9f804f0f0de750b34832e4867b57470be4ae3422aea",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2026-03-14 10:21:24.000000000"
+        },
+        {
+          "commit_id": "f5b5446e9fb3025486d5caa662d716c13bbff114",
+          "file": "gcc/tree-if-conv.cc",
+          "id": "78b6ddf4_f7432cbc",
+          "in_reply_to": "08efac70_0a1825c6",
+          "line": 2069,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 8,
+          "unresolved": false,
+          "updated": "2026-03-19 03:13:30.000000000"
+        }
+      ],
+      "commit_id": "f5b5446e9fb3025486d5caa662d716c13bbff114",
+      "file": "gcc/tree-if-conv.cc",
+      "last_patch_set": 8,
+      "last_updated": "2026-03-19 03:13:30.000000000",
+      "line": 2069,
+      "message_digests": {
+        "08efac70_0a1825c6": "264da9f3ff77d71297b2c9f804f0f0de750b34832e4867b57470be4ae3422aea",
+        "78b6ddf4_f7432cbc": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 8,
+      "resolved": true,
+      "root_id": "08efac70_0a1825c6",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-14 10:21:24.000000000"
+    }
+  ]
+}

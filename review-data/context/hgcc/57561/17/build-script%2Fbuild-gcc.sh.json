@@ -1,0 +1,112 @@
+{
+  "artifact_key": "hgcc:57561:17:build-script%2Fbuild-gcc.sh",
+  "change_context": {
+    "commit": "9c31475c99433539cac3e790cf7a5dd8a3a84c82",
+    "comparison_base": null,
+    "parent_commits": [
+      "8f77ef87d447e218bc5305803b1e6e569267709f"
+    ],
+    "patch_set_description": null,
+    "subject": "Optimize the hgcc repository."
+  },
+  "change_number": 57561,
+  "diff_context": 50,
+  "endpoint": "/changes/57561/revisions/17/files/build-script%2Fbuild-gcc.sh/diff?context=50",
+  "file": "build-script/build-gcc.sh",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 17,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "#!/bin/bash",
+          "",
+          "# build-hygon-gcc.sh - build and install hygon gcc",
+          "# this installation script is only used internally by Hygon",
+          "extra_configure_option=\"--with-arch=dhyana --with-tune=dhyana\"",
+          "build_script_path=\"$(cd \"$(dirname \"$0\")\" && pwd)\"",
+          "",
+          "source $build_script_path/build-setup.sh $@"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/build-gcc.sh b/build-script/build-gcc.sh",
+      "new file mode 100755",
+      "index 0000000..fa5ec52",
+      "--- /dev/null",
+      "+++ b/build-script/build-gcc.sh"
+    ],
+    "meta_b": {
+      "content_type": "text/x-sh",
+      "lines": 8,
+      "name": "build-script/build-gcc.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F61%2F57561%2F17;f=build-script%2Fbuild-gcc.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/61/57561/17/build-script/build-gcc.sh"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "410a09fce60e27d25f4825a4a7e203904a799ec821f5b25fdc91f7b876c36c95",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "49f7a6b3_90be1674",
+        "318c3887_bb805be2"
+      ],
+      "comments": [
+        {
+          "commit_id": "9c31475c99433539cac3e790cf7a5dd8a3a84c82",
+          "file": "build-script/build-gcc.sh",
+          "id": "49f7a6b3_90be1674",
+          "line": 2,
+          "message": "在开发过程中有时候需要构建公版的编译器，是否可以添加公版的tag和构建脚本呢？",
+          "message_digest": "d761121b7b1f3a6afa6b46daea9be23e2087cf932385e270b68f448d91c80b8c",
+          "patch_set": 17,
+          "unresolved": true,
+          "updated": "2025-09-22 06:58:04.000000000"
+        },
+        {
+          "commit_id": "9c31475c99433539cac3e790cf7a5dd8a3a84c82",
+          "file": "build-script/build-gcc.sh",
+          "id": "318c3887_bb805be2",
+          "in_reply_to": "49f7a6b3_90be1674",
+          "line": 2,
+          "message": "公版gcc 有个gcc-project的项目，请从那里构建",
+          "message_digest": "c06b5bb22a0a1fec7f18cbbfe8344e404478efe43bd0f7eecc0de3129d34d9d2",
+          "patch_set": 17,
+          "unresolved": false,
+          "updated": "2025-09-23 06:45:26.000000000"
+        }
+      ],
+      "commit_id": "9c31475c99433539cac3e790cf7a5dd8a3a84c82",
+      "file": "build-script/build-gcc.sh",
+      "last_patch_set": 17,
+      "last_updated": "2025-09-23 06:45:26.000000000",
+      "line": 2,
+      "message_digests": {
+        "318c3887_bb805be2": "c06b5bb22a0a1fec7f18cbbfe8344e404478efe43bd0f7eecc0de3129d34d9d2",
+        "49f7a6b3_90be1674": "d761121b7b1f3a6afa6b46daea9be23e2087cf932385e270b68f448d91c80b8c"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 17,
+      "resolved": true,
+      "root_id": "49f7a6b3_90be1674",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-09-22 06:58:04.000000000"
+    }
+  ]
+}

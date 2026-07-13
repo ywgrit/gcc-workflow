@@ -1,0 +1,3711 @@
+{
+  "artifact_key": "hgcc-plugin:64730:31:hcc1%2Ftree-loop-strip-mining.cc",
+  "change_context": {
+    "commit": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+    "comparison_base": null,
+    "parent_commits": [
+      "ab8471b494cb84f0e47b63374ddcb813e846ca14"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat] loop-strip-mining productization stage1"
+  },
+  "change_number": 64730,
+  "diff_context": 50,
+  "endpoint": "/changes/64730/revisions/31/files/hcc1%2Ftree-loop-strip-mining.cc/diff?context=50",
+  "file": "hcc1/tree-loop-strip-mining.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 31,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Loop strip mining optimization code.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "   Contributed by Dian He <hedian@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "/* This file implements an optimization to do the movnt to loops.",
+          " */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"target.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"gimple-ssa.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"gimplify-me.h\"",
+          "#include \"tree-ssa-loop-manip.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"ssa.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"cfganal.h\"",
+          "#include \"cfgloop.h\""
+        ]
+      },
+      {
+        "b": [
+          "#include \"cfgloopmanip.h\""
+        ]
+      },
+      {
+        "ab": [
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"cgraph.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"cfghooks.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include \"context.h\"",
+          "#include \"tree-cfgcleanup.h\"",
+          "#include \"tree-chrec.h\"",
+          "#include \"tree-scalar-evolution.h\"",
+          "#include \"math.h\"",
+          "#include \"tree-data-ref.h\"",
+          "#include \"tree-loop-strip-mining.h\"",
+          "#include \"tree-ssa-loop-ivopts.h\"",
+          "#include \"tree-ssa.h\"",
+          "#include \"tree-ssa-loop-niter.h\"",
+          "#include \"aremap-utils.h\"",
+          "#include \"tree-ssa-poev.h\"",
+          "#include \"lblock-utils.h\"",
+          "#include \"lsm-utils.h\"",
+          "#include \"awc-utils.h\"",
+          "#include \"aremap-utils.h\"",
+          "",
+          "#define MOVNT_BYTES_ONCE 8",
+          "#define UNKNOWN_REF_TYPE_SIZE 1",
+          "#define MAX_BUFFERS_SIZE (1024 * 1024)",
+          "#define MIN_OPT_CACHE_MULTIPLE 10",
+          "#define MAX_NUM_LOOP_PATHS 5",
+          "#define MAX_NUM_LOOP_BRANCHES 4",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Integer size of data buffer to store the optimizable data-refs. */"
+        ],
+        "b": [
+          "/* Integer size of data buffer to store the opt data-refs. We cannot get the",
+          " * application's glibc path, so we cannot determine",
+          " * __x86_shared_non_temporal_threshold, we set the data buffer size to be",
+          " * 10*page_size as a workround */"
+        ]
+      },
+      {
+        "ab": [
+          "static HOST_WIDE_INT hwi_data_buf_size = param_min_pagesize * 10;",
+          "/* Integer number of loops to optimize. */",
+          "static HOST_WIDE_INT hwi_num_movnt_loops = 0;"
+        ]
+      },
+      {
+        "a": [
+          "/* The array base address SSA_NAME of array which store the every data buffer"
+        ],
+        "b": [
+          "/* The array which store the each data buffer"
+        ]
+      },
+      {
+        "ab": [
+          " * base address. */",
+          "static auto_vec<tree> data_buf_bases;"
+        ]
+      },
+      {
+        "b": [
+          "/* The array which store the each data buffer",
+          " * end address. */",
+          "static auto_vec<tree> data_buf_ends;"
+        ]
+      },
+      {
+        "ab": [
+          "/* Nontemporal memmove threshold. */",
+          "static tree nt_threshold_decl = NULL_TREE;",
+          "/* 1 means to adjust x86_non_temporal_threshold to go into glibc nontemporal",
+          " * memcpy, 2 means use extern libhrt function, 3 means to use compiler",
+          " * artificial function. */",
+          "int flag_tree_lsm_ntmemcpy_scheme = 1;"
+        ]
+      },
+      {
+        "b": [
+          "/* Max number of alias checks to verion for optimization. */",
+          "int flag_tree_lsm_max_version_for_alias_checks = 1000;"
+        ]
+      },
+      {
+        "ab": [
+          "/* Memcpy FUNCTION_DECL which we will use in this feature. */",
+          "static tree memcpy_fndecl = NULL_TREE;"
+        ]
+      },
+      {
+        "b": [
+          "/* A string indicating the environment variables that need to be set to achieve",
+          " * the optimization effect. */",
+          "static const char *success_dump_env_str = NULL;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "/* Information which we need to use to optimize a loop. */"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "class lsm_loop_info",
+          "{",
+          "public:"
+        ]
+      },
+      {
+        "a": [
+          "  auto_vec<data_reference_p> uni_drs_vec;",
+          "  hash_map<data_reference_p, auto_vec<data_reference_p>> uni_dr2same_drs;",
+          "  tree helper_iv;"
+        ],
+        "b": [
+          "  auto_vec<data_reference_p> uni_drs;",
+          "  auto_vec<data_reference_p> opt_uni_drs;",
+          "  hash_map<data_reference_p, auto_vec<data_reference_p>> uni_dr2same_ref_drs;",
+          "  hash_map<data_reference_p, auto_vec<data_reference_p>>",
+          "    opt_uni_dr2same_ref_drs;"
+        ]
+      },
+      {
+        "ab": [
+          "  hash_map<data_reference_p, tree> dr2movnt_dest_buf_base;",
+          "  auto_vec<data_reference_p> datarefs;"
+        ]
+      },
+      {
+        "b": [
+          "  auto_vec<data_reference_p> opt_datarefs;"
+        ]
+      },
+      {
+        "ab": [
+          "  HOST_WIDE_INT hwi_niters;",
+          "  hash_map<data_reference_p, tree> dr2base;",
+          "  tree data_buf_ele_idx;"
+        ]
+      },
+      {
+        "a": [
+          "  HOST_WIDE_INT hwi_max_step;"
+        ],
+        "b": [
+          "  HOST_WIDE_INT hwi_abs_max_step;",
+          "  edge exit_edge;",
+          "  tree iv;",
+          "  tree ori_iv_base;",
+          "  tree new_iv_base;",
+          "  tree iv_step;",
+          "  tree ori_niters;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  lsm_loop_info ()"
+        ]
+      },
+      {
+        "a": [
+          "    : helper_iv (NULL_TREE), uni_dr2same_drs (), dr2movnt_dest_buf_base (),",
+          "      dr2base (), data_buf_ele_idx (NULL_TREE), hwi_max_step (0)"
+        ],
+        "b": [
+          "    : data_buf_ele_idx (NULL_TREE), hwi_abs_max_step (0), exit_edge (NULL),",
+          "      iv (NULL_TREE), ori_iv_base (NULL_TREE), new_iv_base (NULL_TREE),",
+          "      iv_step (NULL_TREE), ori_niters (NULL_TREE)"
+        ]
+      },
+      {
+        "ab": [
+          "  {}",
+          "};",
+          "",
+          "/* Find first data-refs which have same ref to DR in DATAREFS. Return the",
+          " * index in the DATAREFS if we can find, otherwise return -1. */",
+          "",
+          "static int",
+          "find_datarefs_same_ref_dr (vec<data_reference_p> &datarefs, data_reference_p dr)",
+          "{",
+          "  auto i = datarefs.length ();",
+          "  for (i = 0; i < datarefs.length (); ++i)",
+          "    {",
+          "      auto dataref = datarefs[i];",
+          "      if (drs_both_have_same_ref_p (dataref, dr))",
+          "\treturn i;",
+          "    }",
+          "  return -1;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Collect the consecutive and write data-refs in DATAREFS, return the",
+          " * result by a auto_vec<data_reference_p>. */"
+        ],
+        "b": [
+          "/* Collect DATAREF's consecutive and write data-refs in RET. */"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static auto_vec<data_reference_p>",
+          "collect_consecutive_write_datarefs (vec<data_reference_p> &datarefs)"
+        ],
+        "b": [
+          "static void",
+          "collect_consecutive_write_datarefs (vec<data_reference_p> &datarefs,",
+          "\t\t\t\t    vec<data_reference_p> &ret)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  /* Screen out the consecutive wirte data-refs. */"
+        ]
+      },
+      {
+        "a": [
+          "  auto_vec<data_reference_p> ret;"
+        ]
+      },
+      {
+        "ab": [
+          "  for (auto dr : datarefs)",
+          "    {",
+          "      auto ref = DR_REF (dr);",
+          "      if (!ref)",
+          "\tcontinue;",
+          "      auto ref_code = TREE_CODE (ref);",
+          "      if (ref_code != ARRAY_REF && ref_code != MEM_REF)",
+          "\tcontinue;",
+          "      auto is_read = DR_IS_READ (dr);",
+          "      if (is_read)",
+          "\tcontinue;",
+          "      auto step = DR_STEP (dr);"
+        ]
+      },
+      {
+        "a": [
+          "      /* CAUTION: DR_STEP may not be a INTEGER_CST, e.g., (ssizetype) (_63 * 8)."
+        ],
+        "b": [
+          "      /* CAUTION: DR_STEP may not be a INTEGER_CST, e.g., (ssizetype) (_63",
+          "       * * 8)."
+        ]
+      },
+      {
+        "ab": [
+          "       */",
+          "      if (!step || TREE_CODE (step) != INTEGER_CST)",
+          "\tcontinue;",
+          "      auto hwi_step = int_cst_value (step);",
+          "      auto addr = build_fold_addr_expr (ref);",
+          "      auto addr_ele_type = get_innermost_type (addr);",
+          "      auto addr_ele_type_size = TYPE_SIZE_UNIT (addr_ele_type);",
+          "      if (!addr_ele_type_size)",
+          "\tcontinue;",
+          "      auto int_addr_ele_type_size = int_cst_value (addr_ele_type_size);",
+          "      if (abs (hwi_step) != int_addr_ele_type_size)",
+          "\tcontinue;",
+          "      ret.safe_push (dr);",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  return ret;"
+        ],
+        "b": [
+          "}",
+          "",
+          "static void",
+          "update_opt_datarefs (loop_p loop, vec<data_reference_p> &opt_datarefs)",
+          "{",
+          "  auto &li = *(lsm_loop_info *) loop->aux;",
+          "  auto_vec<data_reference_p> new_opt_datarefs;",
+          "  auto_vec<data_reference_p> unopt_datarefs;",
+          "",
+          "  /* Keep consistency of opt_uni_drs and uni_dr2same_ref_drs. */",
+          "  for (auto elt : li.opt_uni_dr2same_ref_drs)",
+          "    {",
+          "      auto opt_uni_dr = elt.first;",
+          "      if (!li.opt_uni_drs.contains (opt_uni_dr))",
+          "\tunopt_datarefs.safe_push (opt_uni_dr);",
+          "    }",
+          "  for (auto opt_uni_dr : li.opt_uni_drs)",
+          "    {",
+          "      if (!li.opt_uni_dr2same_ref_drs.get (opt_uni_dr))",
+          "\tunopt_datarefs.safe_push (opt_uni_dr);",
+          "    }",
+          "  for (auto dr : unopt_datarefs)",
+          "    {",
+          "      li.opt_uni_dr2same_ref_drs.remove (dr);",
+          "      vec_remove (li.opt_uni_drs, dr);",
+          "    }",
+          "",
+          "  /* Update opt_datarefs. */",
+          "  unopt_datarefs.release ();",
+          "  for (auto opt_uni_dr : li.opt_uni_drs)",
+          "    {",
+          "      auto &same_ref_drs = li.uni_dr2same_ref_drs.get_or_insert (opt_uni_dr);",
+          "      for (auto same_ref_dr : same_ref_drs)",
+          "\tnew_opt_datarefs.safe_push (same_ref_dr);",
+          "    }",
+          "  for (auto dr : opt_datarefs)",
+          "    {",
+          "      if (!new_opt_datarefs.contains (dr))",
+          "\tunopt_datarefs.safe_push (dr);",
+          "    }",
+          "  for (auto dr : unopt_datarefs)",
+          "    vec_remove (li.opt_datarefs, dr);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Judge if every group of same ref data-ref must be execute in every loop"
+        ]
+      },
+      {
+        "a": [
+          " * iteration. */"
+        ],
+        "b": [
+          " * iteration, if we can find a path from header to latch not containing same ref",
+          " * data-refs' bb, return false, otherwise true. */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "same_drs_must_execute_in_loop_p (loop_p loop, vec<data_reference_p> &datarefs)"
+        ],
+        "b": [
+          "same_ref_drs_must_execute_in_loop_p (loop_p loop,",
+          "\t\t\t\t     vec<data_reference_p> &datarefs)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "b": [
+          "  hash_set<basic_block> hit_bbs;",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  for (auto dr : datarefs)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      if (!dr)",
+          "\treturn false;",
+          "      auto stmt = DR_STMT (dr);"
+        ],
+        "b": [
+          "      gimple *stmt = dr ? DR_STMT (dr) : NULL;"
+        ]
+      },
+      {
+        "ab": [
+          "      if (!stmt)"
+        ]
+      },
+      {
+        "a": [
+          "\treturn false;",
+          "      auto bb = gimple_bb (stmt);",
+          "      auto latch = loop->latch;",
+          "      if (dominated_by_p (CDI_DOMINATORS, latch, bb))"
+        ],
+        "b": [
+          "\tcontinue;",
+          "",
+          "      basic_block bb = gimple_bb (stmt);",
+          "      hit_bbs.add (bb);",
+          "",
+          "      if (dominated_by_p (CDI_DOMINATORS, loop->latch, bb))"
+        ]
+      },
+      {
+        "ab": [
+          "\treturn true;",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* The same ref data-refs must occur in the every path. */",
+          "  auto ret = true;",
+          "  auto paths = collect_loop_all_paths (loop);",
+          "  for (auto &path : paths)"
+        ],
+        "b": [
+          "  if (hit_bbs.contains (loop->header))",
+          "    return true;",
+          "",
+          "  auto_bitmap visited;",
+          "  auto_vec<basic_block> worklist;",
+          "  bitmap_set_bit (visited, loop->header->index);",
+          "  worklist.safe_push (loop->header);",
+          "",
+          "  while (!worklist.is_empty ())"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      auto occur = false;",
+          "      for (auto dr : datarefs)"
+        ],
+        "b": [
+          "      basic_block bb = worklist.pop ();",
+          "      edge e;",
+          "      edge_iterator ei;",
+          "",
+          "      FOR_EACH_EDGE (e, ei, bb->succs)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto stmt = DR_STMT (dr);",
+          "\t  if (!stmt)"
+        ],
+        "b": [
+          "\t  basic_block dst = e->dest;",
+          "\t  if (!flow_bb_inside_loop_p (loop, dst))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    continue;"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto bb = gimple_bb (stmt);",
+          "\t  if (path->contains (bb->index))"
+        ],
+        "b": [
+          "",
+          "\t  if (hit_bbs.contains (dst))",
+          "\t    continue;",
+          "",
+          "\t  if (dst == loop->latch)",
+          "\t    return false;",
+          "",
+          "\t  if (!bitmap_bit_p (visited, dst->index))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      occur = true;",
+          "\t      break;"
+        ],
+        "b": [
+          "\t      bitmap_set_bit (visited, dst->index);",
+          "\t      worklist.safe_push (dst);"
+        ]
+      },
+      {
+        "ab": [
+          "\t    }",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "      path->release ();",
+          "      delete path;",
+          "      if (!occur)",
+          "\t{",
+          "\t  ret = false;",
+          "\t  goto last;",
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "last:",
+          "  paths.release ();",
+          "  return ret;"
+        ],
+        "b": [
+          "  return true;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* If one of optimizable data-refs DATAREFS have read or too narrow in the",
+          " * loop, dont optimize it, remove it from DATAREFS. */",
+          "",
+          "static void",
+          "prune_opt_datarefs_with_read_narrow_wide (loop_p loop,",
+          "\t\t\t\t\t  vec<data_reference_p> &datarefs,",
+          "\t\t\t\t\t  vec<data_reference_p> &loop_datarefs)",
+          "{",
+          "  /* Remove optimizable data refereces which have read. */",
+          "  for (auto loop_dr : loop_datarefs)",
+          "    {",
+          "      auto ref = DR_REF (loop_dr);",
+          "      auto stmt = DR_STMT (loop_dr);",
+          "      if (!ref || !stmt)",
+          "\tcontinue;",
+          "      auto ref_code = TREE_CODE (ref);",
+          "      if (ref_code != ARRAY_REF && ref_code != MEM_REF)",
+          "\tcontinue;",
+          "      auto is_read = DR_IS_READ (loop_dr);",
+          "      if (!is_read)",
+          "\tcontinue;",
+          "      auto same_idx = find_datarefs_same_ref_dr (datarefs, loop_dr);",
+          "      vec_remove (datarefs, loop_dr);",
+          "      if (same_idx > -1)",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file, \"data-ref \");",
+          "\t      print_generic_expr (dump_file, DR_REF (loop_dr), dump_flags);",
+          "\t      fprintf (dump_file,",
+          "\t\t       \" have same ref read data-refs in loop, remove it.\\n\");",
+          "\t    }",
+          "\t  datarefs.ordered_remove (same_idx);",
+          "\t}",
+          "    }",
+          "",
+          "  /* Remove optimizable data refereces which are too narrow and wide. */",
+          "  unsigned i = 0;",
+          "  for (auto dr : datarefs)",
+          "    {",
+          "      auto step = DR_STEP (dr);",
+          "      auto hwi_step",
+          "\t= step ? int_cst_value (step) : get_int_dataref_addr_ele_type_size (dr);",
+          "      if (hwi_step != 8)",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file, \"data-ref \");",
+          "\t      print_generic_expr (dump_file, DR_REF (dr), dump_flags);",
+          "\t      fprintf (dump_file, \"width is %ld(!=8), remove it.\\n\", hwi_step);",
+          "\t    }",
+          "\t  datarefs.ordered_remove (i);",
+          "\t  continue;",
+          "\t}",
+          "      i++;",
+          "    }",
+          "}",
+          "",
+          "/* Get the unique data-refs and store in the auto_vec<>, then return it."
+        ],
+        "b": [
+          "/* Get the unique data-refs in DATAREFS's order and store in the RET."
+        ]
+      },
+      {
+        "ab": [
+          " */",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static auto_vec<data_reference_p>",
+          "get_uni_drs_vec (",
+          "  vec<data_reference_p> &datarefs,",
+          "  hash_map<data_reference_p, auto_vec<data_reference_p>> &uni_dr2same_drs)"
+        ],
+        "b": [
+          "static void",
+          "get_uni_drs (loop_p loop, vec<data_reference_p> &datarefs,",
+          "\t     vec<data_reference_p> &ret)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto_vec<data_reference_p> uni_drs_vec;"
+        ],
+        "b": [
+          "  auto &li = *(lsm_loop_info *) loop->aux;"
+        ]
+      },
+      {
+        "ab": [
+          "  for (auto dr : datarefs)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      if (uni_dr2same_drs.get (dr))",
+          "\tuni_drs_vec.safe_push (dr);"
+        ],
+        "b": [
+          "      if (li.uni_dr2same_ref_drs.get (dr))",
+          "\tret.safe_push (dr);"
+        ]
+      },
+      {
+        "ab": [
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  return uni_drs_vec;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Analzye the data-refs in DATAREFS and store the unique data-refs"
+        ]
+      },
+      {
+        "a": [
+          " * in the UNI_DR2SAME_DRS key, store the related same ref data refereces in the",
+          " * UNI_DR2SAME_DRS value. */"
+        ],
+        "b": [
+          " * in the loop's UNI_DR2SAME_REF_DRS key, store the related same ref data",
+          " * refereces in the loop's UNI_DR2SAME_REF_DRS value. */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "static void",
+          "collect_same_datarefs ("
+        ]
+      },
+      {
+        "b": [
+          "  loop_p loop, vec<data_reference_p> &loop_datarefs,"
+        ]
+      },
+      {
+        "ab": [
+          "  vec<data_reference_p> &datarefs,"
+        ]
+      },
+      {
+        "a": [
+          "  hash_map<data_reference_p, auto_vec<data_reference_p>> &uni_dr2same_drs)"
+        ],
+        "b": [
+          "  hash_map<data_reference_p, auto_vec<data_reference_p>> &uni_dr2same_ref_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "b": [
+          "  hash_set<data_reference_p> visited_drs;"
+        ]
+      },
+      {
+        "ab": [
+          "  for (auto dr : datarefs)",
+          "    {",
+          "      auto add_dr = false;"
+        ]
+      },
+      {
+        "a": [
+          "      for (auto elt : uni_dr2same_drs)"
+        ],
+        "b": [
+          "      for (auto elt : uni_dr2same_ref_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  auto uni_dr = elt.first;"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto &same_drs = elt.second;"
+        ],
+        "b": [
+          "\t  auto &same_ref_drs = elt.second;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (drs_both_have_same_ref_p (uni_dr, dr)"
+        ]
+      },
+      {
+        "a": [
+          "\t      || find_datarefs_same_ref_dr (same_drs, dr) != -1)"
+        ],
+        "b": [
+          "\t      || find_datarefs_same_ref_dr (same_ref_drs, dr) != -1)"
+        ]
+      },
+      {
+        "ab": [
+          "\t    {",
+          "\t      add_dr = true;"
+        ]
+      },
+      {
+        "a": [
+          "\t      same_drs.safe_push (dr);"
+        ],
+        "b": [
+          "\t      same_ref_drs.safe_push (dr);",
+          "\t      visited_drs.add (dr);"
+        ]
+      },
+      {
+        "ab": [
+          "\t    }",
+          "\t}",
+          "      if (!add_dr)",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto &same_drs = uni_dr2same_drs.get_or_insert (dr);",
+          "\t  same_drs.safe_push (dr);"
+        ],
+        "b": [
+          "\t  auto &same_ref_drs = uni_dr2same_ref_drs.get_or_insert (dr);",
+          "\t  same_ref_drs.safe_push (dr);",
+          "\t  visited_drs.add (dr);",
+          "\t}",
+          "    }",
+          "",
+          "  for (auto dr : loop_datarefs)",
+          "    {",
+          "      if (visited_drs.contains (dr))",
+          "\tcontinue;",
+          "      auto add_dr = false;",
+          "      for (auto elt : uni_dr2same_ref_drs)",
+          "\t{",
+          "\t  auto opt_uni_dr = elt.first;",
+          "\t  auto &same_ref_drs = elt.second;",
+          "\t  if (drs_both_have_same_ref_p (opt_uni_dr, dr)",
+          "\t      || find_datarefs_same_ref_dr (same_ref_drs, dr) != -1)",
+          "\t    {",
+          "\t      same_ref_drs.safe_push (dr);",
+          "\t      break;",
+          "\t    }"
+        ]
+      },
+      {
+        "ab": [
+          "\t}",
+          "    }",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* If an optimizable data-ref stmt may not execute, remove it from the",
+          " * optimizable data-refs DATAREFS. */"
+        ],
+        "b": [
+          "/* If an opt data-ref stmt may not execute, remove it from the",
+          " * opt data-refs DATAREFS. */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "static void",
+          "prune_opt_datarefs_may_not_execute (loop_p loop,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t    vec<data_reference_p> &datarefs)"
+        ],
+        "b": [
+          "\t\t\t\t    vec<data_reference_p> &opt_datarefs)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  hash_set<data_reference_p> may_not_execute_drs;",
+          "  auto lip = (lsm_loop_info *) loop->aux;",
+          "  for (auto elt : lip->uni_dr2same_drs)"
+        ],
+        "b": [
+          "  hash_set<data_reference_p> may_not_execute_datarefs;",
+          "  auto &li = *(lsm_loop_info *) loop->aux;",
+          "  for (auto opt_uni_dr : li.opt_uni_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      auto uni_dr = elt.first;",
+          "      auto &same_drs = elt.second;",
+          "      if (!same_drs_must_execute_in_loop_p (loop, same_drs))",
+          "\t{"
+        ],
+        "b": [
+          "      auto &same_ref_drs = li.uni_dr2same_ref_drs.get_or_insert (opt_uni_dr);",
+          "      if (same_ref_drs_must_execute_in_loop_p (loop, same_ref_drs))",
+          "\tcontinue;"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file, \"data-ref \");"
+        ],
+        "b": [
+          "      if (dump_file)",
+          "\t{",
+          "\t  fprintf (dump_file, \"data-ref \");"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      print_generic_expr (dump_file, DR_REF (uni_dr), dump_flags);"
+        ],
+        "b": [
+          "\t  print_generic_expr (dump_file, DR_REF (opt_uni_dr), dump_flags);"
+        ]
+      },
+      {
+        "a": [
+          "\t      fprintf (dump_file, \" and its same ref data-refs may not \"",
+          "\t\t\t\t  \"execute in loop, remove it.\\n\");",
+          "\t    }"
+        ],
+        "b": [
+          "\t  fprintf (dump_file, \" and its same ref data-refs may not \"",
+          "\t\t\t      \"execute in loop, remove it.\\n\");",
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t  for (auto dr : same_drs)",
+          "\t    may_not_execute_drs.add (dr);"
+        ],
+        "b": [
+          "      may_not_execute_datarefs.add (opt_uni_dr);"
+        ]
+      },
+      {
+        "a": [
+          "\t}"
+        ],
+        "b": [
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }",
+          "  for (auto dr : may_not_execute_drs)",
+          "    {",
+          "      lip->uni_dr2same_drs.remove (dr);",
+          "      vec_remove (datarefs, dr);",
+          "    }"
+        ],
+        "b": [
+          "  for (auto dr : may_not_execute_datarefs)",
+          "    vec_remove (li.opt_uni_drs, dr);",
+          "  update_opt_datarefs (loop, opt_datarefs);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* If an optimizable data-ref has no base address, remove it from the",
+          " * optimizable data-refs DATAREFS. */"
+        ],
+        "b": [
+          "/* If an opt data-ref has no base address, remove it from the",
+          " * opt data-refs DATAREFS. */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "prune_opt_datarefs_no_base (loop_p loop, vec<data_reference_p> &datarefs)"
+        ],
+        "b": [
+          "prune_opt_datarefs_no_base (loop_p loop, vec<data_reference_p> &opt_datarefs)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto_vec<data_reference_p> drs2removed;",
+          "  auto lip = (lsm_loop_info *) loop->aux;",
+          "  for (auto dr : datarefs)"
+        ],
+        "b": [
+          "  auto_vec<data_reference_p> unopt_datarefs;",
+          "  auto &li = *(lsm_loop_info *) loop->aux;",
+          "  for (auto dr : li.opt_uni_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto ba = DR_BASE_ADDRESS (dr);",
+          "      auto init = DR_INIT (dr);",
+          "      auto offset = DR_OFFSET (dr);",
+          "      auto ref = DR_REF (dr);",
+          "      auto addr = build_fold_addr_expr (ref);",
+          "      auto base",
+          "\t= (ba && init && offset)",
+          "\t    ? fold_build2 (POINTER_PLUS_EXPR, TREE_TYPE (ba),",
+          "\t\t\t   fold_build2 (POINTER_PLUS_EXPR, TREE_TYPE (ba), ba,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t\tfold_convert (size_type_node, init)),",
+          "\t\t\t   fold_convert (size_type_node, offset))"
+        ],
+        "b": [
+          "\t\t\t\t\tfold_convert (sizetype, init)),",
+          "\t\t\t   fold_convert (sizetype, offset))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    : get_ssa_base (STRIP_NOPS (addr));",
+          "",
+          "      if (base)",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (lip->uni_dr2same_drs.get (dr))",
+          "\t    lip->dr2base.put (dr, base);"
+        ],
+        "b": [
+          "\t  if (li.uni_dr2same_ref_drs.get (dr))",
+          "\t    li.dr2base.put (dr, base);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  continue;",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "      drs2removed.safe_push (dr);"
+        ],
+        "b": [
+          "      unopt_datarefs.safe_push (dr);"
+        ]
+      },
+      {
+        "ab": [
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto dr : drs2removed)"
+        ],
+        "b": [
+          "  for (auto dr : unopt_datarefs)",
+          "    vec_remove (li.opt_uni_drs, dr);",
+          "  update_opt_datarefs (loop, opt_datarefs);",
+          "}",
+          "",
+          "/* We must ensure the optimzied same ref data-refs do not overlap with loop's",
+          " * other data-refs, if unique data-ref a overlap with b, remove them in",
+          " * UNI_DRS_VEC. */",
+          "",
+          "static void",
+          "prune_opt_datarefs_must_overlap (loop_p loop,",
+          "\t\t\t\t vec<data_reference_p> &loop_datarefs,",
+          "\t\t\t\t vec<data_reference_p> &opt_datarefs)",
+          "{",
+          "  auto &li = *(lsm_loop_info *) loop->aux;",
+          "  auto node = cgraph_node::get (current_function_decl);",
+          "  /* We conservatively consider the omp loop's niters is origin loop's niters by",
+          "   * get_hwi_omp_loop_ori_niters() in extreme cases, beacause now the",
+          "   * data-refs may overlap more likey, maybe we can use its real niters by",
+          "   * get_number_of_latch_executions() to add a runtime-check later. */",
+          "  auto niters = get_number_of_latch_executions (loop);",
+          "  hash_set<data_reference_p> unopt_datarefs;",
+          "  auto n = li.opt_uni_drs.length ();",
+          "  for (unsigned i = 0; i < n; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      vec_remove (datarefs, dr);",
+          "      lip->uni_dr2same_drs.remove (dr);"
+        ],
+        "b": [
+          "      auto dr0 = li.opt_uni_drs[i];",
+          "      for (unsigned j = i + 1; j < n; ++j)",
+          "\t{",
+          "\t  auto dr1 = li.opt_uni_drs[j];",
+          "\t  if (loop_drs_overlap_p (dr0, dr1, loop, niters) != 2)",
+          "\t    continue;",
+          "\t  unopt_datarefs.add (dr0);",
+          "\t  unopt_datarefs.add (dr1);"
+        ]
+      },
+      {
+        "a": [
+          "    }"
+        ],
+        "b": [
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "      if (unopt_datarefs.contains (dr0))",
+          "\tcontinue;",
+          "      for (auto dr1 : li.uni_drs)",
+          "\t{",
+          "\t  if (li.opt_uni_drs.contains (dr1)",
+          "\t      || (loop_drs_overlap_p (dr0, dr1, loop, niters) != 2))",
+          "\t    continue;",
+          "\t  unopt_datarefs.add (dr0);",
+          "\t}",
+          "    }",
+          "  for (auto dr : unopt_datarefs)",
+          "    vec_remove (li.opt_uni_drs, dr);",
+          "  update_opt_datarefs (loop, opt_datarefs);",
+          "}",
+          "",
+          "/* We must ensure the optimzied same ref data-refs do not overlap with loop's",
+          " * other data-refs, if unique data-ref a overlap with b, remove them in",
+          " * UNI_DRS_VEC. */",
+          "",
+          "static void",
+          "prune_opt_datarefs_have_read (loop_p loop, vec<data_reference_p> &opt_datarefs)",
+          "{",
+          "  auto &li = *(lsm_loop_info *) loop->aux;",
+          "  auto niters = get_number_of_latch_executions (loop);",
+          "  auto_vec<data_reference_p> unopt_datarefs;",
+          "  for (auto opt_uni_dr : li.opt_uni_drs)",
+          "    {",
+          "      auto &same_ref_drs = li.uni_dr2same_ref_drs.get_or_insert (opt_uni_dr);",
+          "      for (auto same_ref_dr : same_ref_drs)",
+          "\t{",
+          "\t  if (DR_IS_READ (same_ref_dr))",
+          "\t    {",
+          "\t      unopt_datarefs.safe_push (opt_uni_dr);",
+          "\t      break;",
+          "\t    }",
+          "\t}",
+          "    }",
+          "",
+          "  for (auto dr : unopt_datarefs)",
+          "    vec_remove (li.opt_uni_drs, dr);",
+          "  update_opt_datarefs (loop, opt_datarefs);",
+          "}",
+          "",
+          "/* Return true if DR can be used in a runtime alias check emitted before",
+          " * LOOP. */",
+          "",
+          "static bool",
+          "data_ref_runtime_checkable_p (loop_p loop, data_reference_p dr)",
+          "{",
+          "  if (!dr || !DR_REF (dr) || !DR_STMT (dr) || !DR_BASE_ADDRESS (dr)",
+          "      || !DR_OFFSET (dr) || !DR_INIT (dr) || !DR_STEP (dr))",
+          "    return false;",
+          "",
+          "  if (!expr_invariant_in_loop_p (loop, DR_BASE_ADDRESS (dr))",
+          "      || !expr_invariant_in_loop_p (loop, DR_OFFSET (dr))",
+          "      || !expr_invariant_in_loop_p (loop, DR_INIT (dr))",
+          "      || !expr_invariant_in_loop_p (loop, DR_STEP (dr)))",
+          "    return false;",
+          "",
+          "  auto type_size = TYPE_SIZE_UNIT (TREE_TYPE (DR_REF (dr)));",
+          "  return type_size && tree_fits_uhwi_p (type_size);",
+          "}",
+          "",
+          "/* Return true if DR is in OPT_UNI_DR's same-ref group. */",
+          "",
+          "static bool",
+          "data_ref_in_same_ref_group_p (loop_p loop, data_reference_p opt_uni_dr,",
+          "\t\t\t      data_reference_p dr)",
+          "{",
+          "  auto &li = *(lsm_loop_info *) loop->aux;",
+          "  auto same_ref_drs = li.uni_dr2same_ref_drs.get (opt_uni_dr);",
+          "  if (!same_ref_drs)",
+          "    return false;",
+          "",
+          "  for (auto same_ref_dr : *same_ref_drs)",
+          "    if (same_ref_dr == dr)",
+          "      return true;",
+          "  return false;",
+          "}",
+          "",
+          "/* Return true if alias check pair {DR_A, DR_B} already exists. */",
+          "",
+          "static bool",
+          "runtime_alias_pair_exists_p (vec<dr_with_seg_len_pair_t> &alias_pairs,",
+          "\t\t\t     data_reference_p dr_a, data_reference_p dr_b)",
+          "{",
+          "  for (auto alias_pair : alias_pairs)",
+          "    if ((alias_pair.first.dr == dr_a && alias_pair.second.dr == dr_b)",
+          "\t|| (alias_pair.first.dr == dr_b && alias_pair.second.dr == dr_a))",
+          "      return true;",
+          "  return false;",
+          "}",
+          "",
+          "/* Return true if LOOP's exit bb is dominated by DR's statement. */",
+          "",
+          "static bool",
+          "data_ref_dominates_loop_exit_p (loop_p loop, data_reference_p dr)",
+          "{",
+          "  auto exit_edge = single_exit (loop);",
+          "  return exit_edge",
+          "\t && dominated_by_p (CDI_DOMINATORS, exit_edge->src,",
+          "\t\t\t    gimple_bb (DR_STMT (dr)));",
+          "}",
+          "",
+          "/* Return the segment length accessed by DR for NITERS executions. */",
+          "",
+          "static tree",
+          "data_ref_segment_size (data_reference_p dr, tree niters)",
+          "{",
+          "  niters",
+          "    = size_binop (MINUS_EXPR, fold_convert (sizetype, niters), size_one_node);",
+          "  return size_binop (MULT_EXPR, fold_convert (sizetype, DR_STEP (dr)),",
+          "\t\t     fold_convert (sizetype, niters));",
+          "}",
+          "",
+          "/* Add a runtime alias check pair for DR_A and DR_B. */",
+          "",
+          "static bool",
+          "add_runtime_alias_check_pair (loop_p loop,",
+          "\t\t\t      vec<dr_with_seg_len_pair_t> &alias_pairs,",
+          "\t\t\t      data_reference_p dr_a, data_reference_p dr_b,",
+          "\t\t\t      tree niters, tree niters_plus_one)",
+          "{",
+          "  if (runtime_alias_pair_exists_p (alias_pairs, dr_a, dr_b))",
+          "    return true;",
+          "",
+          "  if (!data_ref_runtime_checkable_p (loop, dr_a)",
+          "      || !data_ref_runtime_checkable_p (loop, dr_b))",
+          "    return false;",
+          "",
+          "  tree seg_length_a",
+          "    = data_ref_segment_size (dr_a, data_ref_dominates_loop_exit_p (loop, dr_a)",
+          "\t\t\t\t     ? niters_plus_one",
+          "\t\t\t\t     : niters);",
+          "  tree seg_length_b",
+          "    = data_ref_segment_size (dr_b, data_ref_dominates_loop_exit_p (loop, dr_b)",
+          "\t\t\t\t     ? niters_plus_one",
+          "\t\t\t\t     : niters);",
+          "  unsigned HOST_WIDE_INT access_size_a",
+          "    = tree_to_uhwi (TYPE_SIZE_UNIT (TREE_TYPE (DR_REF (dr_a))));",
+          "  unsigned HOST_WIDE_INT access_size_b",
+          "    = tree_to_uhwi (TYPE_SIZE_UNIT (TREE_TYPE (DR_REF (dr_b))));",
+          "  auto align_a = TYPE_ALIGN_UNIT (TREE_TYPE (DR_REF (dr_a)));",
+          "  auto align_b = TYPE_ALIGN_UNIT (TREE_TYPE (DR_REF (dr_b)));",
+          "",
+          "  alias_pairs.safe_push (dr_with_seg_len_pair_t (",
+          "    dr_with_seg_len (dr_a, seg_length_a, access_size_a, align_a),",
+          "    dr_with_seg_len (dr_b, seg_length_b, access_size_b, align_b),",
+          "    dr_with_seg_len_pair_t::REORDERED));",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "/* Collect runtime alias check pairs required by the LSM transform. */",
+          "",
+          "static bool",
+          "collect_lsm_runtime_alias_check_pairs (loop_p loop,",
+          "\t\t\t\t       vec<dr_with_seg_len_pair_t> &alias_pairs)",
+          "{",
+          "  auto &li = *(lsm_loop_info *) loop->aux;",
+          "  tree niters = get_number_of_latch_executions (loop);",
+          "",
+          "  if (!niters || niters == chrec_dont_know)",
+          "    return false;",
+          "",
+          "  niters = fold_convert (sizetype, niters);",
+          "  tree niters_plus_one = size_binop (PLUS_EXPR, niters, size_one_node);",
+          "",
+          "  for (auto opt_uni_dr : li.opt_uni_drs)",
+          "    {",
+          "      if (!data_ref_runtime_checkable_p (loop, opt_uni_dr))",
+          "\treturn false;",
+          "",
+          "      for (auto dr : li.uni_drs)",
+          "\t{",
+          "\t  if (dr == opt_uni_dr",
+          "\t      || data_ref_in_same_ref_group_p (loop, opt_uni_dr, dr)",
+          "\t      || !data_ref_runtime_checkable_p (loop, dr)",
+          "\t      || !dr_may_alias_p (opt_uni_dr, dr, loop))",
+          "\t    continue;",
+          "",
+          "\t  if (!add_runtime_alias_check_pair (loop, alias_pairs, opt_uni_dr, dr,",
+          "\t\t\t\t\t     niters, niters_plus_one))",
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "",
+          "  unsigned HOST_WIDE_INT factor = 1;",
+          "  if (tree_fits_uhwi_p (niters))",
+          "    factor = tree_to_uhwi (niters);",
+          "  prune_runtime_alias_test_list (&alias_pairs, factor);",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "/* Version LOOP so that the LSM transform runs only when optimized data-refs",
+          " * are proven disjoint from the rest of the loop data-refs at run time. */",
+          "",
+          "static bool",
+          "version_loop_for_lsm_alias_checks (loop_p loop)",
+          "{",
+          "  auto_vec<dr_with_seg_len_pair_t> alias_pairs;",
+          "  tree cond_expr = NULL_TREE;",
+          "",
+          "  if (!collect_lsm_runtime_alias_check_pairs (loop, alias_pairs))",
+          "    return false;",
+          "",
+          "  if (alias_pairs.is_empty ())",
+          "    return true;",
+          "",
+          "  CHECK_AND_RET_STH (alias_pairs.length ()",
+          "\t\t       > flag_tree_lsm_max_version_for_alias_checks,",
+          "\t\t     false,",
+          "\t\t     \"number of runtime alias checks is too large(%u) and more \"",
+          "\t\t     \"than max number of version for alias checks(%d)\\n\",",
+          "\t\t     alias_pairs.length (),",
+          "\t\t     flag_tree_lsm_max_version_for_alias_checks);",
+          "",
+          "  create_runtime_alias_checks (loop, &alias_pairs, &cond_expr);",
+          "  if (!cond_expr)",
+          "    return false;",
+          "",
+          "  gimple_seq cond_stmts = NULL;",
+          "  cond_expr = force_gimple_operand_1 (unshare_expr (cond_expr), &cond_stmts,",
+          "\t\t\t\t      is_gimple_condexpr, NULL_TREE);",
+          "",
+          "  basic_block cond_bb = NULL;",
+          "  profile_probability prob",
+          "    = profile_probability::guessed_always ().apply_scale (9, 10);",
+          "",
+          "  initialize_original_copy_tables ();",
+          "  loop_p new_loop = loop_version (loop, cond_expr, &cond_bb, prob,",
+          "\t\t\t\t  prob.invert (), prob, prob.invert (), true);",
+          "  free_original_copy_tables ();",
+          "  if (!new_loop)",
+          "    return false;",
+          "",
+          "  if (cond_stmts)",
+          "    {",
+          "      auto gsi = gsi_last_bb (cond_bb);",
+          "      gsi_insert_seq_before (&gsi, cond_stmts, GSI_SAME_STMT);",
+          "    }",
+          "",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"version loop_%d with %u LSM runtime alias check%s and create new \"",
+          "\t     \"loop_%d.\\n\",",
+          "\t     loop->num, alias_pairs.length (),",
+          "\t     alias_pairs.length () == 1 ? \"\" : \"s\", new_loop->num);",
+          "",
+          "  return true;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Remove the data-refs which have same read in loop. Maybe we can relax",
+          " * the situation in read before write? */",
+          "",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "prune_opt_datarefs (loop_p loop, vec<data_reference_p> &datarefs,",
+          "\t\t    vec<data_reference_p> &loop_datarefs)"
+        ],
+        "b": [
+          "prune_opt_datarefs (loop_p loop, vec<data_reference_p> &loop_datarefs,",
+          "\t\t    vec<data_reference_p> &opt_datarefs)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto lip = (lsm_loop_info *) loop->aux;",
+          "  prune_opt_datarefs_with_read_narrow_wide (loop, datarefs, loop_datarefs);",
+          "  CHECK_AND_RET (datarefs.is_empty (),",
+          "\t\t \"no data-refs after removing data-refs which have read or too \"",
+          "\t\t \"narrow or too wide.\\n\");"
+        ],
+        "b": [
+          "  /* Collect unique data-ref and its same ref data-ref info. */",
+          "  auto &li = *(lsm_loop_info *) loop->aux;",
+          "  collect_same_datarefs (loop, loop_datarefs, opt_datarefs,",
+          "\t\t\t li.opt_uni_dr2same_ref_drs);",
+          "  get_uni_drs (loop, opt_datarefs, li.opt_uni_drs);",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file, \"find %d unique data-refs.\\n\",",
+          "\t       li.uni_dr2same_ref_drs.elements ());",
+          "      for (auto opt_uni_dr : li.opt_uni_drs)",
+          "\t{",
+          "\t  auto &same_ref_drs",
+          "\t    = li.uni_dr2same_ref_drs.get_or_insert (opt_uni_dr);",
+          "\t  fprintf (dump_file, \"unique data-ref \");",
+          "\t  auto stmt = DR_STMT (opt_uni_dr);",
+          "\t  print_gimple_stmt_no_newline (dump_file, stmt, dump_flags);",
+          "\t  fprintf (dump_file, \" have %d same ref data-refs except itself: \",",
+          "\t\t   same_ref_drs.length () - 1);",
+          "\t  for (auto same_ref_dr : &same_ref_drs)",
+          "\t    {",
+          "\t      if (same_ref_dr == opt_uni_dr)",
+          "\t\tcontinue;",
+          "\t      stmt = DR_STMT (same_ref_dr);",
+          "\t      print_gimple_stmt_no_newline (dump_file, stmt, dump_flags);",
+          "\t      fprintf (dump_file, \" \", dump_flags);",
+          "\t    }",
+          "\t  fprintf (dump_file, \"\\n\", dump_flags);",
+          "\t}",
+          "    }",
+          "",
+          "  /* Unique optimized data-refs must be execute in each loop iterations. */",
+          "  prune_opt_datarefs_may_not_execute (loop, opt_datarefs);"
+        ]
+      },
+      {
+        "ab": [
+          "  if (dump_file)",
+          "    fprintf (dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "\t     \"find %u data-refs after removing data-refs which have read \"",
+          "\t     \"or too narrow or too wide.\\n\",",
+          "\t     datarefs.length ());"
+        ],
+        "b": [
+          "\t     \"find optimzied %u unique data-refs and %u data-refs after \"",
+          "\t     \"removing data-refs which have may not execute.\\n\",",
+          "\t     li.opt_uni_drs.length (), li.opt_datarefs.length ());",
+          "  CHECK_AND_RET (li.opt_uni_drs.is_empty (), \"\");"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* Debug code start */",
+          "  auto dr = datarefs[0];",
+          "  auto &same_drs = lip->uni_dr2same_drs.get_or_insert (dr);",
+          "  /* Debug code end*/",
+          "",
+          "  collect_same_datarefs (datarefs, lip->uni_dr2same_drs);",
+          "  // collect_same_datarefs (datarefs, lip->uni_dr2same_drs);",
+          "  prune_opt_datarefs_may_not_execute (loop, datarefs);",
+          "  CHECK_AND_RET (",
+          "    datarefs.is_empty (),",
+          "    \"no data-refs after removing data-refs which may not execute in loop.\\n\");",
+          "",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"find %u data-refs after removing data-refs which may not execute \"",
+          "\t     \"in loop.\\n\",",
+          "\t     datarefs.length ());",
+          "",
+          "  prune_opt_datarefs_no_base (loop, datarefs);",
+          "  CHECK_AND_RET (",
+          "    datarefs.is_empty (),",
+          "    \"data-refs after removing data-refs which have no base addres.\\n\");",
+          ""
+        ],
+        "b": [
+          "  /* Unique optimized data-refs must have base address. */",
+          "  prune_opt_datarefs_no_base (loop, opt_datarefs);"
+        ]
+      },
+      {
+        "ab": [
+          "  if (dump_file)",
+          "    fprintf (",
+          "      dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "      \"find %u data-refs after removing data-refs which have no base addres.\\n\",",
+          "      datarefs.length ());"
+        ],
+        "b": [
+          "      \"find unique %u optimzied data-refs and %u data-refs after removing \"",
+          "      \"data-refs which have no base address.\\n\",",
+          "      li.opt_uni_drs.length (), li.opt_datarefs.length ());",
+          "  CHECK_AND_RET (li.opt_uni_drs.is_empty (), \"\");"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  lip->uni_drs_vec = get_uni_drs_vec (datarefs, lip->uni_dr2same_drs);"
+        ],
+        "b": [
+          "  /* Unique optimized data-refs must not overlap with each data-ref in this",
+          "   * loop. */",
+          "  prune_opt_datarefs_must_overlap (loop, loop_datarefs, opt_datarefs);",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"find optimzied %u unique data-refs and %u data-refs after \"",
+          "\t     \"removing data-refs which must overlap.\\n\",",
+          "\t     li.opt_uni_drs.length (), li.opt_datarefs.length ());",
+          "  CHECK_AND_RET (li.opt_uni_drs.is_empty (), \"\");",
+          "",
+          "  prune_opt_datarefs_have_read (loop, opt_datarefs);",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"find optimzied %u unique data-refs and %u data-refs after \"",
+          "\t     \"removing data-refs which have read.\\n\",",
+          "\t     li.opt_uni_drs.length (), li.opt_datarefs.length ());",
+          "  CHECK_AND_RET (li.opt_uni_drs.is_empty (), \"\");"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Analyze the unoptimizable and optimizable data-refs's memory usage"
+        ],
+        "b": [
+          "/* Analyze the unopt and opt data-refs's memory usage"
+        ]
+      },
+      {
+        "ab": [
+          " * size. */",
+          "",
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "opt_datarefs_mem_usage_suitable_p (loop_p loop,",
+          "\t\t\t\t   vec<data_reference_p> &loop_datarefs,",
+          "\t\t\t\t   vec<data_reference_p> &datarefs)"
+        ],
+        "b": [
+          "opt_datarefs_mem_usage_suitable_p (loop_p loop)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  /* Cannot get the integer loop's number of iterations. */",
+          "  auto n = cgraph_node::get (current_function_decl);"
+        ]
+      },
+      {
+        "a": [
+          "  auto lip = (lsm_loop_info *) loop->aux;",
+          "  auto hwi_niters = lip->hwi_niters",
+          "    = n->parallelized_function ? get_min_estimated_omp_loop_iterations_int (n)"
+        ],
+        "b": [
+          "  auto &li = *(lsm_loop_info *) loop->aux;",
+          "  auto hwi_niters = n->parallelized_function",
+          "\t\t      ? get_min_estimated_omp_loop_iterations_int (loop)"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t       : get_estimated_loop_iterations_int (loop);"
+        ],
+        "b": [
+          "\t\t      : get_estimated_loop_iterations_int (loop);"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "  auto nonpositive_int_niters_p = hwi_niters == 0 || hwi_niters == -1;",
+          "  CHECK_AND_RET_STH (",
+          "    nonpositive_int_niters_p, false,",
+          "    \"cannot get the estimated loop's positive integer number of iterations.\\n\");",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  unsigned HOST_WIDE_INT unoptimizable_datarefs_usage = 0;",
+          "  unsigned HOST_WIDE_INT optimizable_datarefs_usage = 0;",
+          "  for (auto dr : loop_datarefs)"
+        ],
+        "b": [
+          "  unsigned HOST_WIDE_INT unopt_datarefs_usage = 0;",
+          "  unsigned HOST_WIDE_INT opt_datarefs_usage = 0;",
+          "  for (auto dr : li.uni_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      /* Optimizable data-refs. */",
+          "      if (datarefs.contains (dr))"
+        ],
+        "b": [
+          "      if (li.opt_uni_drs.contains (dr))"
+        ]
+      },
+      {
+        "ab": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto hwi_step = get_int_dataref_addr_ele_type_size (dr);",
+          "\t  optimizable_datarefs_usage += hwi_step * hwi_niters;",
+          "\t  continue;"
+        ],
+        "b": [
+          "\t  auto hwi_step = get_hwi_dataref_addr_ele_type_size (dr);",
+          "\t  opt_datarefs_usage += hwi_step * hwi_niters;"
+        ]
+      },
+      {
+        "ab": [
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "",
+          "      /* Unoptimizable data-refs. */"
+        ],
+        "b": [
+          "      else",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "      auto ref = DR_REF (dr);",
+          "      if (!ref)",
+          "\t{"
+        ],
+        "b": [
+          "\t  auto ref = DR_REF (dr);",
+          "\t  if (!ref)",
+          "\t    {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t  unoptimizable_datarefs_usage += UNKNOWN_REF_TYPE_SIZE;"
+        ],
+        "b": [
+          "\t      unopt_datarefs_usage += UNKNOWN_REF_TYPE_SIZE;"
+        ]
+      },
+      {
+        "a": [
+          "\t  continue;",
+          "\t}",
+          "      auto type = TREE_TYPE (ref);",
+          "      auto type_size = TYPE_SIZE_UNIT (type);",
+          "      auto int_type_size = TREE_INT_CST_LOW (type_size);",
+          "      auto step = DR_STEP (dr);",
+          "      if (!step || integer_zerop (step))"
+        ],
+        "b": [
+          "\t      continue;",
+          "\t    }",
+          "\t  auto type = TREE_TYPE (ref);",
+          "\t  auto type_size = TYPE_SIZE_UNIT (type);",
+          "\t  auto int_type_size = TREE_INT_CST_LOW (type_size);",
+          "\t  auto step = DR_STEP (dr);",
+          "\t  if (!step || integer_zerop (step))"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\tunoptimizable_datarefs_usage += int_type_size;"
+        ],
+        "b": [
+          "\t    unopt_datarefs_usage += int_type_size;"
+        ]
+      },
+      {
+        "a": [
+          "      else"
+        ],
+        "b": [
+          "\t  else"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\tunoptimizable_datarefs_usage += int_type_size * hwi_niters;"
+        ],
+        "b": [
+          "\t    unopt_datarefs_usage += int_type_size * hwi_niters;",
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* If the unoptimizable data-refs' size is too small, we dont optimize. */"
+        ],
+        "b": [
+          "  /* If the unopt data-refs' size is too small, we dont optimize. */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto uhwi_min_opt_size = (unsigned HOST_WIDE_INT) param_l1_cache_size * 1024",
+          "\t\t\t   * MIN_OPT_CACHE_MULTIPLE;",
+          "  CHECK_AND_RET_STH ("
+        ]
+      },
+      {
+        "a": [
+          "    unoptimizable_datarefs_usage < uhwi_min_opt_size, false,",
+          "    \"the unoptimizable data-refs' size is %lu (< %lu(%d*L1D)).\\n\",",
+          "    unoptimizable_datarefs_usage, uhwi_min_opt_size, MIN_OPT_CACHE_MULTIPLE);"
+        ],
+        "b": [
+          "    unopt_datarefs_usage < uhwi_min_opt_size, false,",
+          "    \"loop's unopt data-refs' size is %lu and too small (< %lu(%d*L1D)).\\n\",",
+          "    unopt_datarefs_usage, uhwi_min_opt_size, MIN_OPT_CACHE_MULTIPLE);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* If the optimizable data-ref's percentage is too small(we temporarily set it"
+        ],
+        "b": [
+          "  /* If the opt data-ref's percentage is too small(we temporarily set it"
+        ]
+      },
+      {
+        "ab": [
+          "   * to 1/3), dont optimize. */"
+        ]
+      },
+      {
+        "a": [
+          "  auto total_datarefs_usage",
+          "    = optimizable_datarefs_usage + unoptimizable_datarefs_usage;"
+        ],
+        "b": [
+          "  auto total_datarefs_usage = opt_datarefs_usage + unopt_datarefs_usage;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  CHECK_AND_RET_STH (",
+          "    3 * optimizable_datarefs_usage < total_datarefs_usage, false,",
+          "    \"the optimizable data-refs' percentage is too samll and < \"",
+          "    \"minimum optimizable data-refs memory usage percentage(1/3).\\n\");"
+        ],
+        "b": [
+          "  CHECK_AND_RET_STH (3 * opt_datarefs_usage < total_datarefs_usage, false,",
+          "\t\t     \"the opt data-refs' percentage is too samll and < \"",
+          "\t\t     \"minimum opt data-refs memory usage percentage(1/3).\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  return true;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* The legality analysis and cost model entry. */"
+        ],
+        "b": [
+          "/* The legality analysis entry. */"
+        ]
+      },
+      {
+        "ab": [
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "should_do_strip_mining (loop_p loop)"
+        ],
+        "b": [
+          "can_do_strip_mining (loop_p loop)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto lip = (lsm_loop_info *) loop->aux;"
+        ],
+        "b": [
+          "  auto &li = *(lsm_loop_info *) loop->aux;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  /* Loop must have single exit and exiting bb must dominate latch. */",
+          "  auto exit_edge = single_exit (loop);",
+          "  CHECK_AND_RET_STH (!exit_edge, false,",
+          "\t\t     \"loop dont have single exit, dont optimize.\\n\");"
+        ]
+      },
+      {
+        "b": [
+          "  li.exit_edge = exit_edge;"
+        ]
+      },
+      {
+        "ab": [
+          "  auto exiting_bb = exit_edge->src;",
+          "  CHECK_AND_RET_STH (!dominated_by_p (CDI_DOMINATORS, loop->latch, exiting_bb),",
+          "\t\t     false,",
+          "\t\t     \"loop single exiting bb does not dominate latch.\\n\");",
+          "",
+          "  /* Loop must can get single IV and IV base and IV step. */",
+          "  auto iv = get_single_iv (loop);",
+          "  auto iv_base = get_iv_base (iv);",
+          "  auto iv_step = get_iv_step (iv);",
+          "  CHECK_AND_RET_STH ((!iv || !iv_base || !iv_step), false,",
+          "\t\t     \"loop doesn't have single IV or we cannot get IV base and \"",
+          "\t\t     \"IV step, dont optimize.\\n\");"
+        ]
+      },
+      {
+        "b": [
+          "  li.iv = iv;",
+          "  li.ori_iv_base = iv_base;",
+          "  li.iv_step = iv_step;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  /* Because the iterative DFS algorithm is too time-consuming and may trigger",
+          "   * OOM, we reduce the complexity of the loop by limiting the number of its"
+        ]
+      },
+      {
+        "a": [
+          "   * branches and number of loop paths, maybe we can relax it in the future. */"
+        ],
+        "b": [
+          "   * branches and number of loop paths, maybe we can relax it in the future.",
+          "   */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto num_loop_branches = get_num_loop_branches (loop);",
+          "  CHECK_AND_RET_STH (num_loop_branches > MAX_NUM_LOOP_BRANCHES, false,",
+          "\t\t     \"the loop's number of branches is %d(>%d), we dont \"",
+          "\t\t     \"support it because of Out-Of-Memory in dfs.\\n\",",
+          "\t\t     num_loop_branches, MAX_NUM_LOOP_BRANCHES);",
+          "  auto num_loop_paths = get_num_loop_paths (loop);",
+          "  CHECK_AND_RET_STH (",
+          "    num_loop_paths > MAX_NUM_LOOP_PATHS, false,",
+          "    \"the loop's number of paths from header to latch is %d(>%d), we dont \"",
+          "    \"support it because of Out-Of-Memory in dfs.\",",
+          "    num_loop_paths, MAX_NUM_LOOP_PATHS);",
+          "",
+          "  /* Collect and check if loop have data-refs. */"
+        ]
+      },
+      {
+        "a": [
+          "  auto &loop_datarefs = lip->datarefs;",
+          "  find_all_data_references_in_loop (loop, &loop_datarefs);",
+          "  CHECK_AND_RET_STH (loop_datarefs.is_empty (), false,",
+          "\t\t     \"no data-refs in loop.\\n\");"
+        ],
+        "b": [
+          "  find_all_data_references_in_loop (loop, &li.datarefs);",
+          "  CHECK_AND_RET_STH (li.datarefs.is_empty (), false, \"no data-refs in loop.\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "  if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "    fprintf (dump_file, \"find %u data-refs in loop.\\n\", loop_datarefs.length (),"
+        ],
+        "b": [
+          "    fprintf (dump_file, \"find %u data-refs in loop.\\n\", li.datarefs.length (),"
+        ]
+      },
+      {
+        "ab": [
+          "\t     loop->num);",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "  collect_same_datarefs (loop, li.datarefs, li.datarefs,",
+          "\t\t\t li.uni_dr2same_ref_drs);",
+          "  get_uni_drs (loop, li.datarefs, li.uni_drs);",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  /* Collect and check if loop have consecutive and write data-refs. */"
+        ]
+      },
+      {
+        "a": [
+          "  auto opt_datarefs = collect_consecutive_write_datarefs (loop_datarefs);",
+          "  CHECK_AND_RET_STH (opt_datarefs.is_empty (), false,",
+          "\t\t     \"no data-refs which is wirte and consecutive.\\n\");"
+        ],
+        "b": [
+          "  collect_consecutive_write_datarefs (li.datarefs, li.opt_datarefs);",
+          "  CHECK_AND_RET_STH (li.opt_datarefs.is_empty (), false,",
+          "\t\t     \"no opt data-refs which is wirte and consecutive.\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"find %u data-refs which is wirte and consecutive.\\n\","
+        ]
+      },
+      {
+        "a": [
+          "\t     loop_datarefs.length (), loop->num);"
+        ],
+        "b": [
+          "\t     li.opt_datarefs.length (), loop->num);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* Collect and check if loop have optimizable data-refs. */",
+          "  prune_opt_datarefs (loop, opt_datarefs, loop_datarefs);",
+          "  CHECK_AND_RET_STH (opt_datarefs.is_empty (), false,",
+          "\t\t     \"no data-refs after pruning.\\n\");"
+        ],
+        "b": [
+          "  /* Collect and check if loop have opt data-refs. */",
+          "  prune_opt_datarefs (loop, li.datarefs, li.opt_datarefs);"
+        ]
+      },
+      {
+        "ab": [
+          "  if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "    fprintf (dump_file, \"find %u data-refs after pruning.\\n\",",
+          "\t     opt_datarefs.length ());"
+        ],
+        "b": [
+          "    fprintf (dump_file, \"find optizmied %u data-refs after pruning.\\n\",",
+          "\t     li.opt_datarefs.length ());",
+          "  CHECK_AND_RET_STH (li.opt_datarefs.is_empty (), false,",
+          "\t\t     \"no opt data-refs after pruning.\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  auto hwi_used_num_bufs = lip->uni_drs_vec.length ();"
+        ],
+        "b": [
+          "  return true;",
+          "}",
+          "",
+          "/* The cost model entry. */",
+          "",
+          "static bool",
+          "should_do_strip_mining (loop_p loop)",
+          "{",
+          "  auto &li = *(lsm_loop_info *) loop->aux;",
+          "",
+          "  auto hwi_used_num_bufs = li.opt_uni_drs.length ();"
+        ]
+      },
+      {
+        "ab": [
+          "  auto hwi_used_bufs_size = hwi_used_num_bufs * hwi_data_buf_size;",
+          "  CHECK_AND_RET_STH (",
+          "    hwi_used_bufs_size > MAX_BUFFERS_SIZE, false,"
+        ]
+      },
+      {
+        "a": [
+          "    \"the optimizable data-refs' used buffer size > maximum buffer size(%d).\\n\","
+        ],
+        "b": [
+          "    \"the opt data-refs' used buffer size > maximum buffer size(%d).\\n\","
+        ]
+      },
+      {
+        "ab": [
+          "    MAX_BUFFERS_SIZE);",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  auto suitable_p",
+          "    = opt_datarefs_mem_usage_suitable_p (loop, loop_datarefs, opt_datarefs);"
+        ]
+      },
+      {
+        "ab": [
+          "  CHECK_AND_RET_STH ("
+        ]
+      },
+      {
+        "a": [
+          "    !suitable_p, false,"
+        ],
+        "b": [
+          "    !opt_datarefs_mem_usage_suitable_p (loop), false,"
+        ]
+      },
+      {
+        "ab": [
+          "    \"loop's data-refs' memory usage is not suitable to optimize.\\n\");",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "static void",
+          "create_data_bufs (int hwi_num_bufs)",
+          "{"
+        ]
+      },
+      {
+        "b": [
+          "  data_buf_bases.release ();",
+          "  data_buf_ends.release ();",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  if (hwi_num_bufs < 1)",
+          "    return;",
+          "",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"create %d buffer%s with size %ld at the beginning of the \"",
+          "\t     \"function to prepare for used in  nontemporal memcpy source.\\n\",",
+          "\t     hwi_num_bufs, hwi_num_bufs > 1 ? \"s\" : \"\", hwi_data_buf_size);",
+          "  auto alloca_fndecl = builtin_decl_explicit (BUILT_IN_ALLOCA_WITH_ALIGN);"
+        ]
+      },
+      {
+        "a": [
+          "  auto buf_size = build_int_cst (size_type_node, hwi_data_buf_size);",
+          "  auto alignment = build_int_cst (size_type_node, param_min_pagesize);"
+        ],
+        "b": [
+          "  auto data_buf_size = build_int_cst (sizetype, hwi_data_buf_size);",
+          "  auto alignment = build_int_cst (sizetype, param_min_pagesize);"
+        ]
+      },
+      {
+        "ab": [
+          "  auto entry_bb = ENTRY_BLOCK_PTR_FOR_FN (cfun);",
+          "  auto first_bb = single_succ (entry_bb);",
+          "  auto gsi = gsi_last_bb (first_bb);",
+          "  for (unsigned i = 0; i < hwi_num_bufs; ++i)",
+          "    {",
+          "      auto alloca_stmt"
+        ]
+      },
+      {
+        "a": [
+          "\t= gimple_build_call (alloca_fndecl, 2, buf_size, alignment);"
+        ],
+        "b": [
+          "\t= gimple_build_call (alloca_fndecl, 2, data_buf_size, alignment);"
+        ]
+      },
+      {
+        "ab": [
+          "      if (i == 0)",
+          "\tgsi_insert_before (&gsi, alloca_stmt, GSI_LAST_NEW_STMT);",
+          "      else",
+          "\tgsi_insert_after (&gsi, alloca_stmt, GSI_LAST_NEW_STMT);",
+          "      auto data_buf_base = make_ssa_name (ptr_type_node);",
+          "      gimple_call_set_lhs (alloca_stmt, data_buf_base);",
+          "      data_buf_bases.safe_push (data_buf_base);"
+        ]
+      },
+      {
+        "b": [
+          "      auto type = TREE_TYPE (data_buf_base);",
+          "      auto data_buf_end",
+          "\t= fold_build2 (POINTER_PLUS_EXPR, type, data_buf_base, data_buf_size);",
+          "      data_buf_end = force_gimple_operand_gsi (&gsi, data_buf_end, true, NULL,",
+          "\t\t\t\t\t       false, GSI_LAST_NEW_STMT);",
+          "      data_buf_ends.safe_push (data_buf_end);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "}",
+          "",
+          "/* Replace the data-ref DR's ref with buffer element ref BUF_REF, if the",
+          " * BUF_REF is NULL, we should create a new one. We dont put stmts which we can",
+          " * reused to the loop header, it may lead to the failure of the ch2 pass",
+          " * conversion because of too many instructions. */",
+          "",
+          "static tree",
+          "replace_dr_ref_with_buf_ref (data_reference_p dr, tree data_buf_base,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t     tree &data_buf_ele_addr)"
+        ],
+        "b": [
+          "\t\t\t     tree data_buf_end, tree &data_buf_ele_addr)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  auto ref = DR_REF (dr);",
+          "  auto stmt = DR_STMT (dr);",
+          "  auto bb = gimple_bb (stmt);",
+          "  auto loop = bb->loop_father;"
+        ]
+      },
+      {
+        "a": [
+          "  auto lip = (lsm_loop_info *) loop->aux;"
+        ],
+        "b": [
+          "  auto &li = *(lsm_loop_info *) loop->aux;"
+        ]
+      },
+      {
+        "ab": [
+          "  auto buf_ref = NULL_TREE;",
+          "  auto type = TREE_TYPE (ref);",
+          "",
+          "  /* Maybe we can reuse the data_buf_ele_addr */",
+          "  if (data_buf_ele_addr)",
+          "    {",
+          "      STRIP_NOPS (data_buf_ele_addr);",
+          "      if (TREE_CODE (data_buf_ele_addr) == SSA_NAME)",
+          "\t{",
+          "\t  auto data_buf_ele_addr_stmt = SSA_NAME_DEF_STMT (data_buf_ele_addr);",
+          "\t  auto bb1 = gimple_bb (data_buf_ele_addr_stmt);",
+          "\t  if (dominated_by_p (CDI_DOMINATORS, bb, bb1))",
+          "\t    {",
+          "\t      auto zero = build_int_cst (TREE_TYPE (data_buf_ele_addr), 0);",
+          "\t      buf_ref = fold_build2 (MEM_REF, type, data_buf_ele_addr, zero);",
+          "\t    }",
+          "\t}",
+          "    }",
+          "",
+          "  /* No reusable buf ref, we should create a new buf ref. */",
+          "  if (!buf_ref)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      auto hwi_step = get_int_dataref_addr_ele_type_size (dr);",
+          "      auto type = TREE_TYPE (lip->data_buf_ele_idx);",
+          "      auto step = build_int_cst (type, hwi_step);"
+        ],
+        "b": [
+          "      auto step = DR_STEP (dr);",
+          "      auto sizetype_step = fold_convert (sizetype, step);",
+          "      auto hwi_step = int_cst_value (step);"
+        ]
+      },
+      {
+        "ab": [
+          "      auto data_buf_ele_addr_off"
+        ]
+      },
+      {
+        "a": [
+          "\t= fold_build2 (MULT_EXPR, type, lip->data_buf_ele_idx, step);",
+          "      data_buf_ele_addr_off",
+          "\t= fold_convert (size_type_node, data_buf_ele_addr_off);"
+        ],
+        "b": [
+          "\t= fold_build2 (MULT_EXPR, sizetype,",
+          "\t\t       fold_convert (sizetype, li.data_buf_ele_idx),",
+          "\t\t       sizetype_step);",
+          "      data_buf_ele_addr_off = fold_convert (sizetype, data_buf_ele_addr_off);"
+        ]
+      },
+      {
+        "ab": [
+          "      type = TREE_TYPE (data_buf_base);"
+        ]
+      },
+      {
+        "b": [
+          "      if (hwi_step > 0)"
+        ]
+      },
+      {
+        "a": [
+          "      data_buf_ele_addr = fold_build2 (POINTER_PLUS_EXPR, type, data_buf_base,",
+          "\t\t\t\t       data_buf_ele_addr_off);"
+        ],
+        "b": [
+          "\tdata_buf_ele_addr = fold_build2 (POINTER_PLUS_EXPR, type, data_buf_base,",
+          "\t\t\t\t\t data_buf_ele_addr_off);"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "      else",
+          "\t{",
+          "\t  auto data_buf_last_ele_addr",
+          "\t    = fold_build2 (POINTER_PLUS_EXPR, type, data_buf_end,",
+          "\t\t\t   sizetype_step);",
+          "\t  data_buf_ele_addr",
+          "\t    = fold_build2 (POINTER_PLUS_EXPR,",
+          "\t\t\t   TREE_TYPE (data_buf_last_ele_addr),",
+          "\t\t\t   data_buf_last_ele_addr, data_buf_ele_addr_off);",
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      auto gsi = gsi_for_stmt (stmt);",
+          "      data_buf_ele_addr",
+          "\t= force_gimple_operand_gsi (&gsi, data_buf_ele_addr, true, NULL, true,",
+          "\t\t\t\t    GSI_LAST_NEW_STMT);",
+          "      type = TREE_TYPE (ref);",
+          "      auto zero = build_int_cst (TREE_TYPE (data_buf_ele_addr), 0);",
+          "      buf_ref = fold_build2 (MEM_REF, type, data_buf_ele_addr, zero);",
+          "    }",
+          "",
+          "  /* Update stmt ref. */",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file, \"replace ref in \");",
+          "      print_gimple_stmt_no_newline (dump_file, stmt, dump_flags);",
+          "      fprintf (dump_file, \" with \");",
+          "      print_generic_stmt (dump_file, buf_ref, dump_flags);",
+          "    }",
+          "  gimple_assign_set_lhs (stmt, buf_ref);",
+          "  update_stmt (stmt);",
+          "  return buf_ref;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Replace the optimizable data-refs' ref with buffer element ref in the"
+        ],
+        "b": [
+          "/* Replace the opt data-refs' ref with buffer element ref in the"
+        ]
+      },
+      {
+        "ab": [
+          " * loop LOOP, and the NEW_LOOP is the new loop generated by blocking the LOOP.",
+          " */",
+          "",
+          "static void",
+          "replace_dr_refs_with_buf_refs (loop_p loop, loop_p new_loop)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  /* If there is no consecutive IV, create one. */"
+        ],
+        "b": [
+          "  /* If there is no consecutive IV starting from zero to indicate the data",
+          "   * buffer's element index, create one. */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto ivs = get_simple_ivs (loop);"
+        ]
+      },
+      {
+        "a": [
+          "  auto lip = (lsm_loop_info *) loop->aux;"
+        ],
+        "b": [
+          "  auto &li = *(lsm_loop_info *) loop->aux;"
+        ]
+      },
+      {
+        "ab": [
+          "  for (auto iv : ivs)",
+          "    {",
+          "      auto iv_base = get_iv_base (iv);",
+          "      auto iv_step = get_iv_step (iv);"
+        ]
+      },
+      {
+        "a": [
+          "      if (!iv_base || !iv_step || !integer_onep (iv_step))"
+        ],
+        "b": [
+          "      if (!iv_base || !iv_step || !integer_onep (iv_step)",
+          "\t  || !integer_zerop (iv_base))"
+        ]
+      },
+      {
+        "ab": [
+          "\tcontinue;"
+        ]
+      },
+      {
+        "a": [
+          "      lip->helper_iv = iv;"
+        ],
+        "b": [
+          "      li.data_buf_ele_idx = iv;"
+        ]
+      },
+      {
+        "ab": [
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  if (!lip->helper_iv)",
+          "    lip->helper_iv = add_a_consecutive_iv_starting_from_zero (loop);",
+          "",
+          "  /* No buffer element index SSA_NAME, create it. */",
+          "  auto type = TREE_TYPE (lip->helper_iv);",
+          "  auto header = loop->header;",
+          "  auto new_loop_iv = get_single_iv (new_loop);",
+          "  if (!lip->data_buf_ele_idx)",
+          "    {",
+          "      lip->data_buf_ele_idx",
+          "\t= fold_build2 (MINUS_EXPR, type, lip->helper_iv, new_loop_iv);",
+          "      auto gsi = gsi_start_bb (header);",
+          "      lip->data_buf_ele_idx",
+          "\t= force_gimple_operand_gsi (&gsi, lip->data_buf_ele_idx, true, NULL,",
+          "\t\t\t\t    true, GSI_LAST_NEW_STMT);",
+          "    }"
+        ],
+        "b": [
+          "  if (!li.data_buf_ele_idx)",
+          "    li.data_buf_ele_idx = add_a_consecutive_iv_starting_from_zero (loop);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  /* Start to replace. */",
+          "  auto i = 0;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto uni_dr : lip->uni_drs_vec)"
+        ],
+        "b": [
+          "  for (auto opt_uni_dr : li.opt_uni_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto data_buf_ele_addr = NULL_TREE;",
+          "      auto data_buf_base = data_buf_bases[i];"
+        ]
+      },
+      {
+        "a": [
+          "      replace_dr_ref_with_buf_ref (uni_dr, data_buf_base, data_buf_ele_addr);",
+          "      auto &same_drs = *lip->uni_dr2same_drs.get (uni_dr);",
+          "      for (auto same_dr : same_drs)"
+        ],
+        "b": [
+          "      auto data_buf_end = data_buf_ends[i];",
+          "      replace_dr_ref_with_buf_ref (opt_uni_dr, data_buf_base, data_buf_end,",
+          "\t\t\t\t   data_buf_ele_addr);",
+          "      auto &same_ref_drs = *li.uni_dr2same_ref_drs.get (opt_uni_dr);",
+          "      for (auto same_ref_dr : same_ref_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (same_dr == uni_dr)"
+        ],
+        "b": [
+          "\t  if (same_ref_dr == opt_uni_dr)"
+        ]
+      },
+      {
+        "ab": [
+          "\t    continue;"
+        ]
+      },
+      {
+        "a": [
+          "\t  replace_dr_ref_with_buf_ref (same_dr, data_buf_base,"
+        ],
+        "b": [
+          "\t  replace_dr_ref_with_buf_ref (same_ref_dr, data_buf_base, data_buf_end,"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\t\t       data_buf_ele_addr);",
+          "\t}",
+          "      i++;",
+          "    }",
+          "}",
+          "",
+          "/* Add the movnt operation into the loop exit bb. */",
+          "",
+          "static void",
+          "add_movnt_operation (loop_p loop)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto lip = (lsm_loop_info *) loop->aux;",
+          "  auto exit_edge = single_exit (loop);",
+          "  auto exit_bb = exit_edge->dest;"
+        ],
+        "b": [
+          "  auto &li = *(lsm_loop_info *) loop->aux;",
+          "  auto exit_bb = li.exit_edge->dest;"
+        ]
+      },
+      {
+        "ab": [
+          "  auto gsi = gsi_start_bb (exit_bb);"
+        ]
+      },
+      {
+        "a": [
+          "  auto exit_gcond = last_stmt (exit_edge->src);"
+        ],
+        "b": [
+          "  auto exit_gcond = last_stmt (li.exit_edge->src);"
+        ]
+      },
+      {
+        "ab": [
+          "  auto_vec<tree> arg_types;",
+          "  auto char_ptr_type = build_pointer_type (char_type_node);",
+          "  auto const_char_ptr_type",
+          "    = build_qualified_type (char_ptr_type, TYPE_QUAL_CONST);",
+          "  arg_types.safe_push (const_char_ptr_type);",
+          "  arg_types.safe_push (const_char_ptr_type);",
+          "  arg_types.safe_push (long_integer_type_node);"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  /* Select different function to do memcpy operation according to",
+          "   * flag_tree_lsm_ntmemcpy_scheme. */",
+          "  if (!memcpy_fndecl)",
+          "    {",
+          "      if (flag_tree_lsm_ntmemcpy_scheme == 1)",
+          "\tmemcpy_fndecl = builtin_decl_explicit (BUILT_IN_MEMCPY);",
+          "      else if (flag_tree_lsm_ntmemcpy_scheme == 2)",
+          "\tmemcpy_fndecl",
+          "\t  = build_library_function_decl_with_spec (\"libhrt_nontemporal_memcpy\",",
+          "\t\t\t\t\t\t   NULL, ptr_type_node,",
+          "\t\t\t\t\t\t   arg_types);",
+          "      else if (flag_tree_lsm_ntmemcpy_scheme == 3)",
+          "\tmemcpy_fndecl = build_nontemporal_memcpy_fun ();",
+          "      else",
+          "\tgcc_unreachable ();",
+          "    }",
+          "",
+          "  /* Insert memcpy operation to each unique data-ref. */",
+          "  unsigned i = 0;"
+        ]
+      },
+      {
+        "a": [
+          "  auto exiting_bb = exit_edge->src;",
+          "  hash_map<int_hash<int, -1, -2>, tree> hwi_dr_step2memcpy_size;"
+        ],
+        "b": [
+          "  auto exiting_bb = li.exit_edge->src;",
+          "  hash_map<int_hash<int, -1, -2>, tree> hwi_step2memcpy_size;"
+        ]
+      },
+      {
+        "ab": [
+          "  auto memcpy_num_eles = NULL_TREE;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto uni_dr : lip->uni_drs_vec)"
+        ],
+        "b": [
+          "  for (auto opt_uni_dr : li.opt_uni_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      auto base = *lip->dr2base.get (uni_dr);",
+          "      auto iv = get_single_iv (loop);",
+          "      auto iv_base = get_iv_base (iv);",
+          "      auto type = TREE_TYPE (iv_base);",
+          "      auto hwi_dr_step = get_int_dataref_addr_ele_type_size (uni_dr);",
+          "      auto dr_step = build_int_cst (type, hwi_dr_step);",
+          "      auto off = fold_build2 (MULT_EXPR, type, iv_base, dr_step);",
+          "      off = fold_convert (size_type_node, off);",
+          "      type = TREE_TYPE (base);",
+          "      auto dest = fold_build2 (POINTER_PLUS_EXPR, type, base, off);",
+          "      dest = force_gimple_operand_gsi (&gsi, dest, true, NULL, false,",
+          "\t\t\t\t       GSI_LAST_NEW_STMT);",
+          "      auto src = data_buf_bases[i];",
+          "      type = TREE_TYPE (lip->data_buf_ele_idx);",
+          "      auto memcpy_size = NULL_TREE;",
+          "      auto stmt = DR_STMT (uni_dr);"
+        ],
+        "b": [
+          "      auto base = *li.dr2base.get (opt_uni_dr);",
+          "      auto type = TREE_TYPE (li.new_iv_base);",
+          "      auto dr_step = DR_STEP (opt_uni_dr);",
+          "      auto hwi_step = int_cst_value (dr_step);",
+          "      auto ref = DR_REF (opt_uni_dr);",
+          "      auto stmt = DR_STMT (opt_uni_dr);"
+        ]
+      },
+      {
+        "ab": [
+          "      auto bb = gimple_bb (stmt);"
+        ]
+      },
+      {
+        "b": [
+          "      auto data_buf_base = data_buf_bases[i];",
+          "      auto data_buf_end = data_buf_ends[i];",
+          "",
+          "      /* Compute memcpy dest. */",
+          "      auto memcpy_dest = NULL_TREE;",
+          "      auto num_off_eles = NULL_TREE;",
+          "      if (hwi_step > 0)",
+          "\tnum_off_eles",
+          "\t  = fold_build2 (MINUS_EXPR, type, li.new_iv_base, li.ori_iv_base);",
+          "      else",
+          "\t{",
+          "\t  type = TREE_TYPE (li.iv);"
+        ]
+      },
+      {
+        "a": [
+          "      auto one = build_one_cst (type);"
+        ],
+        "b": [
+          "\t  auto one = build_one_cst (type);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "      /* We should ensure all optimized data-refs place before or after the exit",
+          "       * gcond, we will add this in later PR. */"
+        ],
+        "b": [
+          "\t  num_off_eles = fold_build2 (MINUS_EXPR, type, li.ori_iv_base, li.iv);",
+          "\t  num_off_eles = stmt_dominates_stmt_p (exit_gcond, stmt)",
+          "\t\t\t   ? fold_build2 (MINUS_EXPR, type, num_off_eles, one)",
+          "\t\t\t   : num_off_eles;",
+          "\t}",
+          "      auto off = fold_build2 (MULT_EXPR, type, num_off_eles,",
+          "\t\t\t      fold_convert (type, dr_step));",
+          "      off = fold_convert (sizetype, off);",
+          "      type = TREE_TYPE (base);",
+          "      memcpy_dest = fold_build2 (POINTER_PLUS_EXPR, type, base, off);",
+          "      memcpy_dest = force_gimple_operand_gsi (&gsi, memcpy_dest, true, NULL,",
+          "\t\t\t\t\t      false, GSI_LAST_NEW_STMT);",
+          "",
+          "      /* Compute memcpy size. */",
+          "      type = TREE_TYPE (li.data_buf_ele_idx);",
+          "      auto memcpy_size = NULL_TREE;",
+          "      auto one = build_one_cst (type);"
+        ]
+      },
+      {
+        "ab": [
+          "      if (!memcpy_num_eles)"
+        ]
+      },
+      {
+        "b": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\tmemcpy_num_eles",
+          "\t  = stmt_dominates_stmt_p (exit_gcond, stmt)"
+        ],
+        "b": [
+          "\t  memcpy_num_eles",
+          "\t    = stmt_dominates_stmt_p (exit_gcond, stmt)"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      ? lip->data_buf_ele_idx",
+          "\t      : fold_build2 (PLUS_EXPR, type, lip->data_buf_ele_idx, one);",
+          "",
+          "      if (!hwi_dr_step2memcpy_size.get (hwi_dr_step))"
+        ],
+        "b": [
+          "\t\t? li.data_buf_ele_idx",
+          "\t\t: fold_build2 (PLUS_EXPR, type, li.data_buf_ele_idx, one);",
+          "\t  memcpy_num_eles = fold_convert (sizetype, memcpy_num_eles);",
+          "\t}",
+          "      if (!hwi_step2memcpy_size.get (hwi_step))"
+        ]
+      },
+      {
+        "ab": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  memcpy_size = fold_build2 (MULT_EXPR, type, memcpy_num_eles, dr_step);",
+          "\t  memcpy_size = fold_convert (sizetype, memcpy_size);"
+        ],
+        "b": [
+          "\t  memcpy_size = fold_build2 (MULT_EXPR, sizetype, memcpy_num_eles,",
+          "\t\t\t\t     build_int_cst (sizetype, abs (hwi_step)));"
+        ]
+      },
+      {
+        "ab": [
+          "\t  memcpy_size = force_gimple_operand_gsi (&gsi, memcpy_size, true, NULL,",
+          "\t\t\t\t\t\t  false, GSI_LAST_NEW_STMT);"
+        ]
+      },
+      {
+        "a": [
+          "\t  hwi_dr_step2memcpy_size.put (hwi_dr_step, memcpy_size);"
+        ],
+        "b": [
+          "\t  hwi_step2memcpy_size.put (hwi_step, memcpy_size);"
+        ]
+      },
+      {
+        "ab": [
+          "\t}",
+          "      else"
+        ]
+      },
+      {
+        "a": [
+          "\tmemcpy_size = *hwi_dr_step2memcpy_size.get (hwi_dr_step);",
+          "      auto gc = gimple_build_call (memcpy_fndecl, 3, dest, src, memcpy_size);"
+        ],
+        "b": [
+          "\tmemcpy_size = *hwi_step2memcpy_size.get (hwi_step);",
+          "",
+          "      /* Compute memcpy src, we should compute this after computing size,",
+          "       * because when DR step < 0, the data buffer real last element's smallest",
+          "       * address depend on 'size' */",
+          "      auto memcpy_src = NULL_TREE;",
+          "      if (hwi_step > 0)",
+          "\tmemcpy_src = data_buf_bases[i];",
+          "      else",
+          "\t{",
+          "\t  type = TREE_TYPE (data_buf_base);",
+          "\t  auto data_buf_size = build_int_cst (sizetype, hwi_data_buf_size);",
+          "\t  auto neg_memcpy_size",
+          "\t    = fold_build1 (NEGATE_EXPR, sizetype, memcpy_size);",
+          "\t  memcpy_src = fold_build2 (POINTER_PLUS_EXPR, type, data_buf_end,",
+          "\t\t\t\t    neg_memcpy_size);",
+          "\t  memcpy_src = force_gimple_operand_gsi (&gsi, memcpy_src, true, NULL,",
+          "\t\t\t\t\t\t false, GSI_LAST_NEW_STMT);",
+          "\t}",
+          "",
+          "      /* Insert the memcpy stmt. */",
+          "      auto gc = gimple_build_call (memcpy_fndecl, 3, memcpy_dest, memcpy_src,",
+          "\t\t\t\t   memcpy_size);"
+        ]
+      },
+      {
+        "ab": [
+          "      gsi_insert_after (&gsi, gc, GSI_LAST_NEW_STMT);"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "      i++;",
+          "    }",
+          "",
+          "  /* When we use glibc memcpy, we should set the environment variables",
+          "   * GLIBC_TUNABLES in the SPEC config or before the test command, it will fail",
+          "   * if we use setenv() to set in the application. */",
+          "}",
+          "",
+          "/* Transform entry to a loop. */",
+          "",
+          "static void",
+          "loop_transform (loop_p loop)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto lip = (lsm_loop_info *) loop->aux;"
+        ],
+        "b": [
+          "  auto &li = *(lsm_loop_info *) loop->aux;"
+        ]
+      },
+      {
+        "ab": [
+          "  auto preheader = loop_preheader_edge (loop)->src;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto uni_dr : lip->uni_drs_vec)"
+        ],
+        "b": [
+          "  for (auto opt_uni_dr : li.opt_uni_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      auto hwi_step",
+          "\t= (HOST_WIDE_INT) get_int_dataref_addr_ele_type_size (uni_dr);",
+          "      lip->hwi_max_step",
+          "\t= lip->hwi_max_step < hwi_step ? hwi_step : lip->hwi_max_step;"
+        ],
+        "b": [
+          "      HOST_WIDE_INT hwi_abs_step = abs (int_cst_value (DR_STEP (opt_uni_dr)));",
+          "      li.hwi_abs_max_step = li.hwi_abs_max_step < hwi_abs_step",
+          "\t\t\t      ? hwi_abs_step",
+          "\t\t\t      : li.hwi_abs_max_step;"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  auto block_size = hwi_data_buf_size / lip->hwi_max_step;"
+        ],
+        "b": [
+          "  auto block_size = hwi_data_buf_size / li.hwi_abs_max_step;"
+        ]
+      },
+      {
+        "ab": [
+          "  auto new_loop = block_loop (loop, block_size, loop);"
+        ]
+      },
+      {
+        "b": [
+          "  li.new_iv_base = get_iv_base (li.iv);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  replace_dr_refs_with_buf_refs (loop, new_loop);",
+          "",
+          "  add_movnt_operation (loop);",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Compute the integer size of data buffer, we should keep the buffer size to",
+          " * align pagesize to have good performance. */",
+          "",
+          "static HOST_WIDE_INT",
+          "compute_hwi_data_buf_size ()"
+        ],
+        "b": [
+          "static void",
+          "remove_unsed_bufs ()"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto ret = param_min_pagesize * 10;",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"we cannot get the application's glibc path, so we cannot \"",
+          "\t     \"determine __x86_shared_non_temporal_threshold, we set the data \"",
+          "\t     \"buffer size to be 10*page_size as a workround: %ld.\\n\",",
+          "\t     ret);"
+        ],
+        "b": [
+          "  for (auto data_buf_end : data_buf_ends)",
+          "    {",
+          "      if (!has_zero_uses (data_buf_end))",
+          "\tcontinue;",
+          "      auto g = SSA_NAME_DEF_STMT (data_buf_end);",
+          "      auto gsi = gsi_for_stmt (g);",
+          "      gsi_remove (&gsi, true);",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  return ret;"
+        ],
+        "b": [
+          "  for (auto data_buf_base : data_buf_bases)",
+          "    {",
+          "      if (!has_zero_uses (data_buf_base))",
+          "\tcontinue;",
+          "      auto g = SSA_NAME_DEF_STMT (data_buf_base);",
+          "      auto gsi = gsi_for_stmt (g);",
+          "      gsi_remove (&gsi, true);",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Pass main entry. */",
+          "",
+          "static unsigned int",
+          "loop_strip_mining ()",
+          "{",
+          "  auto n = cgraph_node::get (current_function_decl);",
+          "",
+          "  /* Node generate by branch_elim pass have some problem, dont optimize it. */",
+          "  if (number_of_loops (cfun) <= 1 || branch_elim_node_p (n))",
+          "    return 0;",
+          "",
+          "  /* Classify the loop form and initialize the optization enviroment. */",
+          "  auto lf = LOOPS_NORMAL | LOOP_CLOSED_SSA | LOOPS_HAVE_RECORDED_EXITS;",
+          "  if (!loops_state_satisfies_p (cfun, lf))",
+          "    loop_optimizer_init (lf);",
+          "  auto ori_scev_initialized_p = scev_initialized_p ();",
+          "  if (!scev_initialized_p ())",
+          "    scev_initialize ();"
+        ]
+      },
+      {
+        "b": [
+          "  if (!dom_info_available_p (CDI_POST_DOMINATORS))",
+          "    calculate_dominance_info (CDI_POST_DOMINATORS);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  /* Create data buf if not have. */",
+          "  data_buf_bases.release ();",
+          "  auto int_max_num_bufs = MAX_BUFFERS_SIZE / hwi_data_buf_size;",
+          "  create_data_bufs (int_max_num_bufs);",
+          "",
+          "  /* Start to analyze and transform each innermost loop. */",
+          "  calculate_dominance_info (CDI_POST_DOMINATORS);",
+          "  for (auto loop : loops_list (cfun, LI_ONLY_INNERMOST))",
+          "    {",
+          "      lsm_loop_info li;",
+          "      loop->aux = (void *) &li;",
+          "      if (dump_file)",
+          "\tfprintf (",
+          "\t  dump_file,",
+          "\t  \"\\n\\n\\n====== start to process\"",
+          "\t  \" innermost loop_%d\\n\\n===start to analyze innermost loop_%d.\\n\",",
+          "\t  loop->num, loop->num);",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      /* Check if we should do strip mining to this loop. */",
+          "      CHECK_AND_CONTINUE (",
+          "\t!should_do_strip_mining (loop),",
+          "\t\"loop should not do loop-strip-mining optimization.\\n\");"
+        ],
+        "b": [
+          "      CHECK_AND_CONTINUE (!can_do_strip_mining (loop),",
+          "\t\t\t  \"loop can not do loop-strip-mining optimization \"",
+          "\t\t\t  \"because of legality.\\n\");",
+          "",
+          "      CHECK_AND_CONTINUE (!should_do_strip_mining (loop),",
+          "\t\t\t  \"loop should not do loop-strip-mining optimization \"",
+          "\t\t\t  \"because of cost model.\\n\");",
+          "",
+          "      CHECK_AND_CONTINUE (!version_loop_for_lsm_alias_checks (loop),",
+          "\t\t\t  \"loop can not do loop-strip-mining optimization \"",
+          "\t\t\t  \"because runtime alias checks can not be created.\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"\\n===start to transform loop_%d.\\n\", loop->num);",
+          "      loop_transform (loop);"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "      ++hwi_num_movnt_loops;",
+          "      if (dump_file)",
+          "\tfprintf (dump_file,",
+          "\t\t \"successfully do strip mining %ldth loop_%d in \"",
+          "\t\t \"funciton %s(%s).\\n\",",
+          "\t\t hwi_num_movnt_loops, loop->num, current_function_name (),",
+          "\t\t cgraph_node::get (current_function_decl)->asm_name ());",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "  if (hwi_num_movnt_loops > 0 && flag_tree_lsm_ntmemcpy_scheme == 1",
+          "      && !success_dump_env_str && dump_file)",
+          "    {",
+          "      success_dump_env_str",
+          "\t= \"warning: successfully do strip-mining to at least 1 loop by glibc \"",
+          "\t  \"memcpy. If you want this optimization effect, you should set the \"",
+          "\t  \"environment variables as follows to make \"",
+          "\t  \"memcpy follow the non-temporal path: export \"",
+          "\t  \"GLIBC_TUNABLES=glibc.cpu.x86_non_temporal_threshold=0x4041:glibc.\"",
+          "\t  \"tune.x86_non_temporal_threshold=0x4041:%{ENV_GLIBC_TUNABLES}\\n\";",
+          "      fprintf (dump_file, success_dump_env_str);",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  /* Retore the innermost loop's aux field. */",
+          "  for (auto loop : loops_list (cfun, LI_ONLY_INNERMOST))",
+          "    loop->aux = (void *) NULL;",
+          "",
+          "  /* Last clean work */",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"\\n\\n\");"
+        ]
+      },
+      {
+        "b": [
+          "  remove_unsed_bufs ();"
+        ]
+      },
+      {
+        "ab": [
+          "  loop_optimizer_finalize ();",
+          "  if (!ori_scev_initialized_p)",
+          "    scev_finalize ();",
+          "  recalculate_dominance_info (CDI_DOMINATORS);",
+          "  free_dominance_info (CDI_POST_DOMINATORS);",
+          "  mark_virtual_operands_for_renaming (cfun);",
+          "  update_ssa (TODO_update_ssa);",
+          "  cleanup_tree_cfg ();",
+          "",
+          "  return 0;",
+          "}",
+          "",
+          "const pass_data pass_data_loop_strip_mining = {",
+          "  GIMPLE_PASS,\t\t /* type */",
+          "  \"lsm\",\t\t /* name */",
+          "  OPTGROUP_LOOP,\t /* optinfo_flags */",
+          "  TV_NONE,\t\t /* tv_id */",
+          "  (PROP_cfg | PROP_ssa), /* properties_required */",
+          "  0,\t\t\t /* properties_provided */",
+          "  0,\t\t\t /* properties_destroyed */",
+          "  0,\t\t\t /* todo_flags_start */",
+          "  0,\t\t\t /* todo_flags_finish */",
+          "};",
+          "",
+          "pass_loop_strip_mining::pass_loop_strip_mining (gcc::context *ctxt)",
+          "  : gimple_opt_pass (pass_data_loop_strip_mining, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_loop_strip_mining::gate (function *)",
+          "{",
+          "  return optimize >= 3;",
+          "}",
+          "",
+          "unsigned int",
+          "pass_loop_strip_mining::execute (function *fun)",
+          "{",
+          "  return loop_strip_mining ();",
+          "}",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_loop_strip_mining (gcc::context *ctxt)",
+          "{",
+          "  return new pass_loop_strip_mining (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/tree-loop-strip-mining.cc b/hcc1/tree-loop-strip-mining.cc",
+      "index 6289f90..b12a665 100644",
+      "--- a/hcc1/tree-loop-strip-mining.cc",
+      "+++ b/hcc1/tree-loop-strip-mining.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 978,
+      "name": "hcc1/tree-loop-strip-mining.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=ab8471b494cb84f0e47b63374ddcb813e846ca14;f=hcc1%2Ftree-loop-strip-mining.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/ab8471b494cb84f0e47b63374ddcb813e846ca14/hcc1/tree-loop-strip-mining.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 1403,
+      "name": "hcc1/tree-loop-strip-mining.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F30%2F64730%2F31;f=hcc1%2Ftree-loop-strip-mining.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/30/64730/31/hcc1/tree-loop-strip-mining.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "ccbf182fed4f72567c9a0e3527689e39bea0f1bcf5b051ab206cf1c6ce80d8f6",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "0bce9964_646b89c5",
+        "a6535223_4f69cf9e",
+        "96aa1b1c_e73f51eb"
+      ],
+      "comments": [
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "0bce9964_646b89c5",
+          "line": 337,
+          "message": "最好能共享同一个same_ref_dr",
+          "message_digest": "c525316f7b7bd30a229f1183493936b9e7b0478324c8de6f1c8d4cf75141cd18",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-05 07:17:22.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "a6535223_4f69cf9e",
+          "in_reply_to": "0bce9964_646b89c5",
+          "line": 337,
+          "message": "已将条件find_datarefs_same_ref_dr (same_ref_drs, dr) != -1去除。\n我理解实际上跑起来应该只需要将pending DR与目标的unique DR进行比较即可， 使用find_datarefs_same_ref_dr (same_ref_drs, dr)函数想让pending DR与unique DR的所有same ref DRs进行比较可能是为了保险当时，担心pending DR与unique DR比较会因为一些特殊原因失败",
+          "message_digest": "300705cd12bb8301aa0ef3f0f6f2e3f891856d0ec9c250bcd73aaf254b5e3c13",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-07 10:08:32.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "96aa1b1c_e73f51eb",
+          "in_reply_to": "a6535223_4f69cf9e",
+          "line": 337,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 31,
+          "unresolved": false,
+          "updated": "2026-06-08 13:12:47.000000000"
+        }
+      ],
+      "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+      "file": "hcc1/tree-loop-strip-mining.cc",
+      "last_patch_set": 31,
+      "last_updated": "2026-06-08 13:12:47.000000000",
+      "line": 337,
+      "message_digests": {
+        "0bce9964_646b89c5": "c525316f7b7bd30a229f1183493936b9e7b0478324c8de6f1c8d4cf75141cd18",
+        "96aa1b1c_e73f51eb": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a6535223_4f69cf9e": "300705cd12bb8301aa0ef3f0f6f2e3f891856d0ec9c250bcd73aaf254b5e3c13"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 31,
+      "resolved": true,
+      "root_id": "0bce9964_646b89c5",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-05 07:17:22.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "139de5ee_9836f120",
+        "999b24a3_b4f23211",
+        "990ed71e_fca6e255"
+      ],
+      "comments": [
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "139de5ee_9836f120",
+          "line": 523,
+          "message": "```\nsame_ref_drs->contains(dr);\n```",
+          "message_digest": "ed4219463d0541189a36bb4122e1dbb90df151ba2b923f06f7ddf0809084d99a",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-05 07:17:22.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "999b24a3_b4f23211",
+          "in_reply_to": "139de5ee_9836f120",
+          "line": 523,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-07 10:08:32.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "990ed71e_fca6e255",
+          "in_reply_to": "999b24a3_b4f23211",
+          "line": 523,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 31,
+          "unresolved": false,
+          "updated": "2026-06-08 10:48:22.000000000"
+        }
+      ],
+      "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+      "file": "hcc1/tree-loop-strip-mining.cc",
+      "last_patch_set": 31,
+      "last_updated": "2026-06-08 10:48:22.000000000",
+      "line": 523,
+      "message_digests": {
+        "139de5ee_9836f120": "ed4219463d0541189a36bb4122e1dbb90df151ba2b923f06f7ddf0809084d99a",
+        "990ed71e_fca6e255": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "999b24a3_b4f23211": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 31,
+      "resolved": true,
+      "root_id": "139de5ee_9836f120",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-05 07:17:22.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "27b5afd4_5ccb2e9b",
+        "d50efae3_4b5c0405",
+        "b86acfda_2ecbf33e"
+      ],
+      "comments": [
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "27b5afd4_5ccb2e9b",
+          "line": 377,
+          "message": "直接从li.opt_uni_drs删除，不需要通过另一个临时数组中转",
+          "message_digest": "0837c97119bfcc4dde031d3f36a132912ec646f1493628b839734edc66aac24f",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-05 07:17:22.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "d50efae3_4b5c0405",
+          "in_reply_to": "27b5afd4_5ccb2e9b",
+          "line": 377,
+          "message": "之前可能觉得直接删除会大乱for循环的遍历结果，就使用了比较保险的方式，先记录要删除的来最后集中删除。已删除",
+          "message_digest": "837be339c461bdc7ae06e501ee6788e076a9da63343d393530517a1ae17f2d88",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-07 10:08:32.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "b86acfda_2ecbf33e",
+          "in_reply_to": "d50efae3_4b5c0405",
+          "line": 377,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 31,
+          "unresolved": false,
+          "updated": "2026-06-08 10:48:22.000000000"
+        }
+      ],
+      "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+      "file": "hcc1/tree-loop-strip-mining.cc",
+      "last_patch_set": 31,
+      "last_updated": "2026-06-08 10:48:22.000000000",
+      "line": 377,
+      "message_digests": {
+        "27b5afd4_5ccb2e9b": "0837c97119bfcc4dde031d3f36a132912ec646f1493628b839734edc66aac24f",
+        "b86acfda_2ecbf33e": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "d50efae3_4b5c0405": "837be339c461bdc7ae06e501ee6788e076a9da63343d393530517a1ae17f2d88"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 31,
+      "resolved": true,
+      "root_id": "27b5afd4_5ccb2e9b",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-05 07:17:22.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2e54d2c5_d078329d",
+        "ed10321b_4018e19d",
+        "fa340e14_108ec49d"
+      ],
+      "comments": [
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "2e54d2c5_d078329d",
+          "line": 216,
+          "message": "假设{dr0, dr1, dr2}是同组same refs，会出现其中某个dr被从same_ref_drs中被删除的情况？如果不会的话，这个检查就可以不需要",
+          "message_digest": "7e098f8ac342034f24cde4b6a2fba36c942248b729b28fa9b7ca3bb5f1e2f446",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-05 07:17:22.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "ed10321b_4018e19d",
+          "in_reply_to": "2e54d2c5_d078329d",
+          "line": 216,
+          "message": "应该不会出现dr从same_ref_drs中删除的情况。薛老师的意思是从211到225行的内容都可以不要吗，但这样好像这样li.opt_datarefs和li.opt_uni_drs，li.uni_dr2same_ref_drs的信息就没有同步？",
+          "message_digest": "8c5c51c526b02884ae43cf90863fdfd1702d6dc823bd0ea5b97502f409b6b592",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-07 10:08:32.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "fa340e14_108ec49d",
+          "in_reply_to": "ed10321b_4018e19d",
+          "line": 216,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 31,
+          "unresolved": false,
+          "updated": "2026-06-08 13:12:47.000000000"
+        }
+      ],
+      "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+      "file": "hcc1/tree-loop-strip-mining.cc",
+      "last_patch_set": 31,
+      "last_updated": "2026-06-08 13:12:47.000000000",
+      "line": 216,
+      "message_digests": {
+        "2e54d2c5_d078329d": "7e098f8ac342034f24cde4b6a2fba36c942248b729b28fa9b7ca3bb5f1e2f446",
+        "ed10321b_4018e19d": "8c5c51c526b02884ae43cf90863fdfd1702d6dc823bd0ea5b97502f409b6b592",
+        "fa340e14_108ec49d": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 31,
+      "resolved": true,
+      "root_id": "2e54d2c5_d078329d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-05 07:17:22.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "99b0980d_bf97e8d5",
+        "396d336d_841cbb4f",
+        "bed3cbf2_b8d2e4aa",
+        "9dab7c8b_547ea3b1",
+        "27290a5a_2666184b"
+      ],
+      "comments": [
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "99b0980d_bf97e8d5",
+          "line": 443,
+          "message": "是不是可以同组ref_drs中只取一个代表来比较就可以了？",
+          "message_digest": "60ec6b1ce81061085b35415ad9780f8f3d07f646dbc89c0797471292df56c8c1",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-05 07:17:22.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "396d336d_841cbb4f",
+          "in_reply_to": "99b0980d_bf97e8d5",
+          "line": 443,
+          "message": "没有太理解这里的意思。这里的dr0和dr1应该就是每一组same_ref_drs中选出的一个代表",
+          "message_digest": "b0ba9ce8e5d257298167157ffac3419be03c5383b9418df16db19b080b7f3c05",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-07 10:08:32.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "bed3cbf2_b8d2e4aa",
+          "in_reply_to": "396d336d_841cbb4f",
+          "line": 443,
+          "message": "对于{ dra_0, dra_1 } 和 { drb_0, drb_1 }，opt_uni_drs只包含 { dra_0, drb_1}，而不是全部？这样的话，就没问题",
+          "message_digest": "66dfd9f426913655a2b8a1a64e6a768d3911796671a09544b2ce300779a43f26",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-08 13:12:47.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "9dab7c8b_547ea3b1",
+          "in_reply_to": "bed3cbf2_b8d2e4aa",
+          "line": 443,
+          "message": "嗯是的，这里的opt_uni_drs应该只会包含每组相同ref的data-refs的代表，这里的话确实只会包含{dra0, drb1}，在每组里面选择哪一个作为代表是依据find_data_reference_in_loop按照支配序找到的第一个data-ref，例如在循环中有如下基本块：\n_2=MEM[_1];\n_3=MEM[_1];\n_5=MEM[_4];\n_6=MEM[_4];\n那么会选择_2=MEM[_1]; 和_5=MEM[_4]; 作为代表加入到opt_uni_drs",
+          "message_digest": "6896f8a576420645345b03646e78b91ac24c56953d097697f0fe9e45ac480f8f",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-09 03:57:21.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "27290a5a_2666184b",
+          "in_reply_to": "9dab7c8b_547ea3b1",
+          "line": 443,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 31,
+          "unresolved": false,
+          "updated": "2026-06-09 04:34:13.000000000"
+        }
+      ],
+      "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+      "file": "hcc1/tree-loop-strip-mining.cc",
+      "last_patch_set": 31,
+      "last_updated": "2026-06-09 04:34:13.000000000",
+      "line": 443,
+      "message_digests": {
+        "27290a5a_2666184b": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "396d336d_841cbb4f": "b0ba9ce8e5d257298167157ffac3419be03c5383b9418df16db19b080b7f3c05",
+        "99b0980d_bf97e8d5": "60ec6b1ce81061085b35415ad9780f8f3d07f646dbc89c0797471292df56c8c1",
+        "9dab7c8b_547ea3b1": "6896f8a576420645345b03646e78b91ac24c56953d097697f0fe9e45ac480f8f",
+        "bed3cbf2_b8d2e4aa": "66dfd9f426913655a2b8a1a64e6a768d3911796671a09544b2ce300779a43f26"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 31,
+      "resolved": true,
+      "root_id": "99b0980d_bf97e8d5",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-05 07:17:22.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "dd29400b_506ab141",
+        "200d95e5_9e9ec38f",
+        "766b5305_4e8484a9"
+      ],
+      "comments": [
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "dd29400b_506ab141",
+          "line": 109,
+          "message": "same_ref_drs可以在多个dr间共享\n\n另一个建议，是不是可以把和data_reference相关的信息放到一个结构体，存在data_reference.aux中，比通过hash_map去查找效率会更好？",
+          "message_digest": "8464572dcfa39d7b26f96df73da51d31927e9ae289b7bc4e66b6597fb3445613",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-05 07:17:22.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "200d95e5_9e9ec38f",
+          "in_reply_to": "dd29400b_506ab141",
+          "line": 109,
+          "message": "目前因为只有在uni_dr(如dr0)中使用了其他的same_ref_drs (dr1, dr2), 并没有通过dr1取使用dr0 dr2，所以感觉没有改动的必要。如果将所有DR相关信息都挂在每个DR的aux上，是否会有点臃肿，例如每个DR的aux都有uni_drs，opt_uni_drs等这些信息？",
+          "message_digest": "ce8cdc68b3abeb8ce765ba17dca4cf03f46eb395b414fa95ed0a604b73f19010",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-07 10:08:32.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "766b5305_4e8484a9",
+          "in_reply_to": "200d95e5_9e9ec38f",
+          "line": 109,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 31,
+          "unresolved": false,
+          "updated": "2026-06-08 13:12:47.000000000"
+        }
+      ],
+      "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+      "file": "hcc1/tree-loop-strip-mining.cc",
+      "last_patch_set": 31,
+      "last_updated": "2026-06-08 13:12:47.000000000",
+      "line": 109,
+      "message_digests": {
+        "200d95e5_9e9ec38f": "ce8cdc68b3abeb8ce765ba17dca4cf03f46eb395b414fa95ed0a604b73f19010",
+        "766b5305_4e8484a9": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "dd29400b_506ab141": "8464572dcfa39d7b26f96df73da51d31927e9ae289b7bc4e66b6597fb3445613"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 31,
+      "resolved": true,
+      "root_id": "dd29400b_506ab141",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-05 07:17:22.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f980b9e4_2874b7d4",
+        "01d08e7a_5d17b271",
+        "53b86d90_ad6003eb"
+      ],
+      "comments": [
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "f980b9e4_2874b7d4",
+          "line": 575,
+          "message": "调用点已经检查过了",
+          "message_digest": "22060c975c370bafeda00d056a36a0be008d3347e8a99d91651dbd651e1681c9",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-05 07:17:22.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "01d08e7a_5d17b271",
+          "in_reply_to": "f980b9e4_2874b7d4",
+          "line": 575,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 31,
+          "unresolved": true,
+          "updated": "2026-06-07 10:08:32.000000000"
+        },
+        {
+          "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+          "file": "hcc1/tree-loop-strip-mining.cc",
+          "id": "53b86d90_ad6003eb",
+          "in_reply_to": "01d08e7a_5d17b271",
+          "line": 575,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 31,
+          "unresolved": false,
+          "updated": "2026-06-08 10:48:22.000000000"
+        }
+      ],
+      "commit_id": "1cfccaa5f755341b5867b89ecb771367f00162a2",
+      "file": "hcc1/tree-loop-strip-mining.cc",
+      "last_patch_set": 31,
+      "last_updated": "2026-06-08 10:48:22.000000000",
+      "line": 575,
+      "message_digests": {
+        "01d08e7a_5d17b271": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+        "53b86d90_ad6003eb": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "f980b9e4_2874b7d4": "22060c975c370bafeda00d056a36a0be008d3347e8a99d91651dbd651e1681c9"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 31,
+      "resolved": true,
+      "root_id": "f980b9e4_2874b7d4",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-05 07:17:22.000000000"
+    }
+  ]
+}

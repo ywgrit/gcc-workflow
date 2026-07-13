@@ -1,0 +1,466 @@
+{
+  "artifact_key": "hgcc:62177:1:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Floop-tile-hoist-fusion-neg-30.c",
+  "change_context": {
+    "commit": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+    "comparison_base": null,
+    "parent_commits": [
+      "aa1fe88b4f611590e4420ba58dfa6f2b776bbc21"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]: add testcases of loop fusion & loop tile + loop hoist"
+  },
+  "change_number": 62177,
+  "diff_context": 50,
+  "endpoint": "/changes/62177/revisions/1/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Floop-tile-hoist-fusion-neg-30.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 1,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop-tile-hoist-fusion-neg",
+          " *- Case Name: loop-tile-hoist-fusion-neg-30.c",
+          " *- Test factor:",
+          " *  1. loop information: 1 single-layer 'for' loops before and 2 under the 'if'",
+          " *                       branch",
+          " *  2. loop header: for (unsigned i = 19; i < 0; i--)",
+          " *  3. if branch information: 1 single 'if' branch",
+          " *  3. others: none",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: Not triggered.",
+          " */",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -flto -floop-group-tile --param=min-fused-loops-for-tile-hoist=0 -fdump-tree-lgroup-tile-all\" } */",
+          "",
+          "#include <assert.h>",
+          "#include <stdio.h>",
+          "",
+          "#define I 400",
+          "",
+          "typedef struct DataSet",
+          "{",
+          "  int sign;",
+          "  int varA;",
+          "} dataset;",
+          "",
+          "__attribute__ ((noinline)) int",
+          "result_calculation (int A[I])",
+          "{",
+          "  int result = 0;",
+          "  for (unsigned i = 0; i < I; i++)",
+          "    {",
+          "      result += A[i];",
+          "    }",
+          "  return result;",
+          "}",
+          "",
+          "__attribute__ ((noinline)) void",
+          "test_tile_hoist (dataset *reg, int *A)",
+          "{",
+          "",
+          "  for (int i = I - 1; i < 0; i--)",
+          "    {",
+          "      A[i] += i;",
+          "    }",
+          "",
+          "  if (reg->sign)",
+          "    {",
+          "      for (int i = I - 1; i < 0; i--)",
+          "        {",
+          "          A[i] += i * 2;",
+          "        }",
+          "      for (int i = I - 1; i < 0; i--)",
+          "        {",
+          "          A[i] -= i + 5;",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  int A[I] = { 0 };",
+          "  dataset reg;",
+          "  reg.sign = 0;",
+          "  reg.varA = 3;",
+          "  test_tile_hoist (&reg, A);",
+          "  int result = result_calculation (A);",
+          "  printf (\"%d\\n\", result);",
+          "  assert (result == 0);",
+          "  return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-ltrans-tree-dump-not \"Successfully fused loops into loop\" \"lgroup-tile\" } } */",
+          "/* { dg-final { scan-ltrans-tree-dump-not \"Successfully tile the .* with tile size .*, new fused loop is loop_\" \"lgroup-tile\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c b/gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+      "new file mode 100644",
+      "index 0000000..6300e2e",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 80,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F77%2F62177%2F1;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Floop-tile-hoist-fusion-neg-30.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/77/62177/1/gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "f1c887981f0af8f2db343676e4311fc4bba35c8d4b0cfc113aa4b3722f23f7e0",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "4e4fe6c7_c20bb208",
+        "6eb061fb_85100794"
+      ],
+      "comments": [
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+          "id": "4e4fe6c7_c20bb208",
+          "line": 78,
+          "message": "改成正向测试用例",
+          "message_digest": "084c186def2dc9b6c46ba89d64311f246801213630e86d23abb76a71237e6fb0",
+          "patch_set": 1,
+          "range": {
+            "end_character": 41,
+            "end_line": 78,
+            "start_character": 32,
+            "start_line": 78
+          },
+          "unresolved": true,
+          "updated": "2026-03-09 06:15:45.000000000"
+        },
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+          "id": "6eb061fb_85100794",
+          "in_reply_to": "4e4fe6c7_c20bb208",
+          "line": 78,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "range": {
+            "end_character": 41,
+            "end_line": 78,
+            "start_character": 32,
+            "start_line": 78
+          },
+          "unresolved": false,
+          "updated": "2026-03-12 07:33:33.000000000"
+        }
+      ],
+      "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+      "last_patch_set": 1,
+      "last_updated": "2026-03-12 07:33:33.000000000",
+      "line": 78,
+      "message_digests": {
+        "4e4fe6c7_c20bb208": "084c186def2dc9b6c46ba89d64311f246801213630e86d23abb76a71237e6fb0",
+        "6eb061fb_85100794": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "range": {
+        "end_character": 41,
+        "end_line": 78,
+        "start_character": 32,
+        "start_line": 78
+      },
+      "resolved": true,
+      "root_id": "4e4fe6c7_c20bb208",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-09 06:15:45.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5b5ac583_4f98c74b",
+        "07b1d316_0ab5869c"
+      ],
+      "comments": [
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+          "id": "5b5ac583_4f98c74b",
+          "line": 79,
+          "message": "改成正常测试用例",
+          "message_digest": "6dacf12d99d8eeb7c4e374726ce46ef4dd0bf16ac682f4034e9f56ee22c26241",
+          "patch_set": 1,
+          "range": {
+            "end_character": 41,
+            "end_line": 79,
+            "start_character": 33,
+            "start_line": 79
+          },
+          "unresolved": true,
+          "updated": "2026-03-09 06:15:45.000000000"
+        },
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+          "id": "07b1d316_0ab5869c",
+          "in_reply_to": "5b5ac583_4f98c74b",
+          "line": 79,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "range": {
+            "end_character": 41,
+            "end_line": 79,
+            "start_character": 33,
+            "start_line": 79
+          },
+          "unresolved": false,
+          "updated": "2026-03-12 07:33:33.000000000"
+        }
+      ],
+      "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+      "last_patch_set": 1,
+      "last_updated": "2026-03-12 07:33:33.000000000",
+      "line": 79,
+      "message_digests": {
+        "07b1d316_0ab5869c": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "5b5ac583_4f98c74b": "6dacf12d99d8eeb7c4e374726ce46ef4dd0bf16ac682f4034e9f56ee22c26241"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "range": {
+        "end_character": 41,
+        "end_line": 79,
+        "start_character": 33,
+        "start_line": 79
+      },
+      "resolved": true,
+      "root_id": "5b5ac583_4f98c74b",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-09 06:15:45.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "7842a74f_ffc1284c",
+        "b4c1d857_5d66f88b"
+      ],
+      "comments": [
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+          "id": "7842a74f_ffc1284c",
+          "line": 46,
+          "message": "改成i>=0",
+          "message_digest": "e9852d0bbe5b7ef1e1d519ff93792710ee0b8bd38117a3c0b0726cba507addc1",
+          "patch_set": 1,
+          "range": {
+            "end_character": 28,
+            "end_line": 46,
+            "start_character": 22,
+            "start_line": 46
+          },
+          "unresolved": true,
+          "updated": "2026-03-09 06:15:45.000000000"
+        },
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+          "id": "b4c1d857_5d66f88b",
+          "in_reply_to": "7842a74f_ffc1284c",
+          "line": 46,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "range": {
+            "end_character": 28,
+            "end_line": 46,
+            "start_character": 22,
+            "start_line": 46
+          },
+          "unresolved": false,
+          "updated": "2026-03-12 07:33:33.000000000"
+        }
+      ],
+      "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+      "last_patch_set": 1,
+      "last_updated": "2026-03-12 07:33:33.000000000",
+      "line": 46,
+      "message_digests": {
+        "7842a74f_ffc1284c": "e9852d0bbe5b7ef1e1d519ff93792710ee0b8bd38117a3c0b0726cba507addc1",
+        "b4c1d857_5d66f88b": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "range": {
+        "end_character": 28,
+        "end_line": 46,
+        "start_character": 22,
+        "start_line": 46
+      },
+      "resolved": true,
+      "root_id": "7842a74f_ffc1284c",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-09 06:15:45.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "afe33007_9ae46ee4",
+        "b2b38971_1e00be40"
+      ],
+      "comments": [
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+          "id": "afe33007_9ae46ee4",
+          "line": 57,
+          "message": "同上",
+          "message_digest": "15552b136dfb0c6a9b3f1eeaef6f39a2ef98df1d59d24198baacc6dc75169b44",
+          "patch_set": 1,
+          "range": {
+            "end_character": 31,
+            "end_line": 57,
+            "start_character": 26,
+            "start_line": 57
+          },
+          "unresolved": true,
+          "updated": "2026-03-09 06:15:45.000000000"
+        },
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+          "id": "b2b38971_1e00be40",
+          "in_reply_to": "afe33007_9ae46ee4",
+          "line": 57,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "range": {
+            "end_character": 31,
+            "end_line": 57,
+            "start_character": 26,
+            "start_line": 57
+          },
+          "unresolved": false,
+          "updated": "2026-03-12 07:33:33.000000000"
+        }
+      ],
+      "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+      "last_patch_set": 1,
+      "last_updated": "2026-03-12 07:33:33.000000000",
+      "line": 57,
+      "message_digests": {
+        "afe33007_9ae46ee4": "15552b136dfb0c6a9b3f1eeaef6f39a2ef98df1d59d24198baacc6dc75169b44",
+        "b2b38971_1e00be40": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "range": {
+        "end_character": 31,
+        "end_line": 57,
+        "start_character": 26,
+        "start_line": 57
+      },
+      "resolved": true,
+      "root_id": "afe33007_9ae46ee4",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-09 06:15:45.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "ef479fe9_2ba0d10e",
+        "0af87c40_6f145a24"
+      ],
+      "comments": [
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+          "id": "ef479fe9_2ba0d10e",
+          "line": 53,
+          "message": "同上",
+          "message_digest": "15552b136dfb0c6a9b3f1eeaef6f39a2ef98df1d59d24198baacc6dc75169b44",
+          "patch_set": 1,
+          "range": {
+            "end_character": 31,
+            "end_line": 53,
+            "start_character": 25,
+            "start_line": 53
+          },
+          "unresolved": true,
+          "updated": "2026-03-09 06:15:45.000000000"
+        },
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+          "id": "0af87c40_6f145a24",
+          "in_reply_to": "ef479fe9_2ba0d10e",
+          "line": 53,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "range": {
+            "end_character": 31,
+            "end_line": 53,
+            "start_character": 25,
+            "start_line": 53
+          },
+          "unresolved": false,
+          "updated": "2026-03-12 07:33:33.000000000"
+        }
+      ],
+      "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-30.c",
+      "last_patch_set": 1,
+      "last_updated": "2026-03-12 07:33:33.000000000",
+      "line": 53,
+      "message_digests": {
+        "0af87c40_6f145a24": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "ef479fe9_2ba0d10e": "15552b136dfb0c6a9b3f1eeaef6f39a2ef98df1d59d24198baacc6dc75169b44"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "range": {
+        "end_character": 31,
+        "end_line": 53,
+        "start_character": 25,
+        "start_line": 53
+      },
+      "resolved": true,
+      "root_id": "ef479fe9_2ba0d10e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-09 06:15:45.000000000"
+    }
+  ]
+}

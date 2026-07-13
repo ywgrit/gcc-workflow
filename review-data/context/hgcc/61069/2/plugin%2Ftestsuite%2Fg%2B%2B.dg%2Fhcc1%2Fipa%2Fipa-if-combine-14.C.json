@@ -1,0 +1,148 @@
+{
+  "artifact_key": "hgcc:61069:2:plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-14.C",
+  "change_context": {
+    "commit": "4e711230314b335db39b02ed77acb01cb3935a71",
+    "comparison_base": null,
+    "parent_commits": [
+      "872bc0945a87ec5c26e1e24ecf36f21965d8468f"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]:add testcases of ipa-ifcombine"
+  },
+  "change_number": 61069,
+  "diff_context": 50,
+  "endpoint": "/changes/61069/revisions/2/files/plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-14.C/diff?context=50",
+  "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-14.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "/* { dg-options \" -flto -fdump-ipa-all-details -fplugin=libhcc1plugin -ffast-math -fplugin-arg-libhcc1plugin-combine-cost-model-unlimited=true\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <math.h>",
+          "#include <assert.h>",
+          "#include <stdlib.h>",
+          "",
+          "struct DataSet {",
+          "    int a;",
+          "    float b[10];",
+          "    double *c;",
+          "    int d[20];",
+          "};",
+          "",
+          "__attribute__((noinline)) int",
+          "test_if_combine (struct DataSet A)",
+          "{",
+          "    int res = 0;",
+          "    if (A.a > (int)*A.c)",
+          "        if (A.a + (int)*A.c > 20)",
+          "            res += A.a;",
+          "    return res;",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "    struct DataSet dataA;",
+          "    double a = 13 / 0.425;",
+          "    dataA.a = 2;",
+          "    dataA.c = &a;",
+          "    for (int i = 0; i < 20; i++) {",
+          "        dataA.b[(int)(i/2)] = i * 0.7125;",
+          "        dataA.d[i] = i - 10;",
+          "    }",
+          "    int result = test_if_combine(dataA);",
+          "    printf (\"%d\\n\", result);",
+          "    //assert(result == 5);",
+          "",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-wpa-ipa-dump-times \"combining inner_cond_bb which cannot pass gimple_could_trap check\" 1 \"ipa_plugin_driver\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-14.C b/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-14.C",
+      "new file mode 100644",
+      "index 0000000..2c7f7b0",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-14.C"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 44,
+      "name": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-14.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F69%2F61069%2F2;f=plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-14.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/69/61069/2/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-14.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "244bff063cc4396029dfb1a932776d466a43177d4af09172799403a57c817bc3",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b4f1a3e8_b26f36aa",
+        "15e0c9ff_df8e079e"
+      ],
+      "comments": [
+        {
+          "commit_id": "4e711230314b335db39b02ed77acb01cb3935a71",
+          "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-14.C",
+          "id": "b4f1a3e8_b26f36aa",
+          "line": 22,
+          "message": "这里的计算如果修改了A.a,会不会受影响\nA.a += A.c;\n\nres = A.a;\nreturn res;",
+          "message_digest": "1d89de989127f3c9a7824ca81feb1de650dcab47313020e287020b7521571227",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-11-21 09:32:42.000000000"
+        },
+        {
+          "commit_id": "4e711230314b335db39b02ed77acb01cb3935a71",
+          "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-14.C",
+          "id": "15e0c9ff_df8e079e",
+          "in_reply_to": "b4f1a3e8_b26f36aa",
+          "line": 22,
+          "message": "增加对应用例16.C，在分支前后及分支内增加对相关变量的计算的场景，特性可正常触发，结果正常",
+          "message_digest": "a86077b3b6b69d6fa1407bde4a7d8f0c6dc3bb42b9aecbadf954fce32fca2eb5",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2025-11-28 05:58:06.000000000"
+        }
+      ],
+      "commit_id": "4e711230314b335db39b02ed77acb01cb3935a71",
+      "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-14.C",
+      "last_patch_set": 2,
+      "last_updated": "2025-11-28 05:58:06.000000000",
+      "line": 22,
+      "message_digests": {
+        "15e0c9ff_df8e079e": "a86077b3b6b69d6fa1407bde4a7d8f0c6dc3bb42b9aecbadf954fce32fca2eb5",
+        "b4f1a3e8_b26f36aa": "1d89de989127f3c9a7824ca81feb1de650dcab47313020e287020b7521571227"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "b4f1a3e8_b26f36aa",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-21 09:32:42.000000000"
+    }
+  ]
+}

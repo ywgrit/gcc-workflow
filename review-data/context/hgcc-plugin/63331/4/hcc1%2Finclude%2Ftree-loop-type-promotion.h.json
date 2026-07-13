@@ -1,0 +1,247 @@
+{
+  "artifact_key": "hgcc-plugin:63331:4:hcc1%2Finclude%2Ftree-loop-type-promotion.h",
+  "change_context": {
+    "commit": "d072c3787754c7468942bc613fbe40c5c25c2ba2",
+    "comparison_base": null,
+    "parent_commits": [
+      "9aea5fe41962f476e3c69c56f29c57354320805a"
+    ],
+    "patch_set_description": null,
+    "subject": "[plugin][chengdu]: pre-vect loop type promotion"
+  },
+  "change_number": 63331,
+  "diff_context": 50,
+  "endpoint": "/changes/63331/revisions/4/files/hcc1%2Finclude%2Ftree-loop-type-promotion.h/diff?context=50",
+  "file": "hcc1/include/tree-loop-type-promotion.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 4,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "#include \"tree-pass.h\"",
+          "#include \"function.h\"",
+          "#include \"tree-vectorizer.h\"",
+          "",
+          "class pass_tree_loop_type_promotion : public gimple_opt_pass",
+          "{",
+          "public:",
+          "  pass_tree_loop_type_promotion (gcc::context *ctxt);",
+          " ",
+          "  /* opt_pass methods: */",
+          "  //virtual bool gate (function *);",
+          "  //virtual bool clone (function *);",
+          "  virtual unsigned int execute (function *);",
+          "};",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_tree_loop_type_promotion (gcc::context *ctxt);",
+          "",
+          "extern opt_result vect_analyze_loop_form (class loop *, vect_loop_form_info *);"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/include/tree-loop-type-promotion.h b/hcc1/include/tree-loop-type-promotion.h",
+      "new file mode 100644",
+      "index 0000000..c2aef8c",
+      "--- /dev/null",
+      "+++ b/hcc1/include/tree-loop-type-promotion.h"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 19,
+      "name": "hcc1/include/tree-loop-type-promotion.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F31%2F63331%2F4;f=hcc1%2Finclude%2Ftree-loop-type-promotion.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/31/63331/4/hcc1/include/tree-loop-type-promotion.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "a4b346639b4d925e99f016aaae800344c7da7b3278e9aeb5ae453e095336e877",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "7b465e7b_6a533dee",
+        "3507809c_57cff0e7",
+        "fd80f9c1_d254efba"
+      ],
+      "comments": [
+        {
+          "commit_id": "d072c3787754c7468942bc613fbe40c5c25c2ba2",
+          "file": "hcc1/include/tree-loop-type-promotion.h",
+          "id": "7b465e7b_6a533dee",
+          "line": 9,
+          "message": "空格去掉",
+          "message_digest": "d85b0696c53c7d8d7468ff2da59deba77b543a89acb4b68612adc990da01f0da",
+          "patch_set": 4,
+          "range": {
+            "end_character": 1,
+            "end_line": 9,
+            "start_character": 0,
+            "start_line": 9
+          },
+          "unresolved": true,
+          "updated": "2026-02-24 13:17:44.000000000"
+        },
+        {
+          "commit_id": "d072c3787754c7468942bc613fbe40c5c25c2ba2",
+          "file": "hcc1/include/tree-loop-type-promotion.h",
+          "id": "3507809c_57cff0e7",
+          "in_reply_to": "7b465e7b_6a533dee",
+          "line": 9,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 4,
+          "range": {
+            "end_character": 1,
+            "end_line": 9,
+            "start_character": 0,
+            "start_line": 9
+          },
+          "unresolved": true,
+          "updated": "2026-03-03 03:49:25.000000000"
+        },
+        {
+          "commit_id": "d072c3787754c7468942bc613fbe40c5c25c2ba2",
+          "file": "hcc1/include/tree-loop-type-promotion.h",
+          "id": "fd80f9c1_d254efba",
+          "in_reply_to": "3507809c_57cff0e7",
+          "line": 9,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 4,
+          "range": {
+            "end_character": 1,
+            "end_line": 9,
+            "start_character": 0,
+            "start_line": 9
+          },
+          "unresolved": false,
+          "updated": "2026-03-05 08:12:13.000000000"
+        }
+      ],
+      "commit_id": "d072c3787754c7468942bc613fbe40c5c25c2ba2",
+      "file": "hcc1/include/tree-loop-type-promotion.h",
+      "last_patch_set": 4,
+      "last_updated": "2026-03-05 08:12:13.000000000",
+      "line": 9,
+      "message_digests": {
+        "3507809c_57cff0e7": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "7b465e7b_6a533dee": "d85b0696c53c7d8d7468ff2da59deba77b543a89acb4b68612adc990da01f0da",
+        "fd80f9c1_d254efba": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 4,
+      "range": {
+        "end_character": 1,
+        "end_line": 9,
+        "start_character": 0,
+        "start_line": 9
+      },
+      "resolved": true,
+      "root_id": "7b465e7b_6a533dee",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-24 13:17:44.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a83fe94f_2daf00dd",
+        "953a6e60_9499ca83",
+        "86d0f245_730d9d3a"
+      ],
+      "comments": [
+        {
+          "commit_id": "d072c3787754c7468942bc613fbe40c5c25c2ba2",
+          "file": "hcc1/include/tree-loop-type-promotion.h",
+          "id": "a83fe94f_2daf00dd",
+          "line": 12,
+          "message": "没用的注释可以删掉",
+          "message_digest": "73b7d9200f21620c3d82ada267331a498bb1b576aed42eb35b310aab6d32acaa",
+          "patch_set": 4,
+          "range": {
+            "end_character": 36,
+            "end_line": 12,
+            "start_character": 0,
+            "start_line": 11
+          },
+          "unresolved": true,
+          "updated": "2026-02-24 13:17:44.000000000"
+        },
+        {
+          "commit_id": "d072c3787754c7468942bc613fbe40c5c25c2ba2",
+          "file": "hcc1/include/tree-loop-type-promotion.h",
+          "id": "953a6e60_9499ca83",
+          "in_reply_to": "a83fe94f_2daf00dd",
+          "line": 12,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 4,
+          "range": {
+            "end_character": 36,
+            "end_line": 12,
+            "start_character": 0,
+            "start_line": 11
+          },
+          "unresolved": true,
+          "updated": "2026-03-03 03:49:25.000000000"
+        },
+        {
+          "commit_id": "d072c3787754c7468942bc613fbe40c5c25c2ba2",
+          "file": "hcc1/include/tree-loop-type-promotion.h",
+          "id": "86d0f245_730d9d3a",
+          "in_reply_to": "953a6e60_9499ca83",
+          "line": 12,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 4,
+          "range": {
+            "end_character": 36,
+            "end_line": 12,
+            "start_character": 0,
+            "start_line": 11
+          },
+          "unresolved": false,
+          "updated": "2026-03-05 08:12:13.000000000"
+        }
+      ],
+      "commit_id": "d072c3787754c7468942bc613fbe40c5c25c2ba2",
+      "file": "hcc1/include/tree-loop-type-promotion.h",
+      "last_patch_set": 4,
+      "last_updated": "2026-03-05 08:12:13.000000000",
+      "line": 12,
+      "message_digests": {
+        "86d0f245_730d9d3a": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "953a6e60_9499ca83": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "a83fe94f_2daf00dd": "73b7d9200f21620c3d82ada267331a498bb1b576aed42eb35b310aab6d32acaa"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 4,
+      "range": {
+        "end_character": 36,
+        "end_line": 12,
+        "start_character": 0,
+        "start_line": 11
+      },
+      "resolved": true,
+      "root_id": "a83fe94f_2daf00dd",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-24 13:17:44.000000000"
+    }
+  ]
+}

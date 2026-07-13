@@ -1,0 +1,217 @@
+{
+  "artifact_key": "hgcc:57561:24:build-script%2Fpack-deb.sh",
+  "change_context": {
+    "commit": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+    "comparison_base": null,
+    "parent_commits": [
+      "8f77ef87d447e218bc5305803b1e6e569267709f"
+    ],
+    "patch_set_description": null,
+    "subject": "[script] optimize the hgcc repository."
+  },
+  "change_number": 57561,
+  "diff_context": 50,
+  "endpoint": "/changes/57561/revisions/24/files/build-script%2Fpack-deb.sh/diff?context=50",
+  "file": "build-script/pack-deb.sh",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 24,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "arch=$(dpkg --print-architecture)",
+          "tmp_dstdir=.tmp_dstdir",
+          "version=$1",
+          "buildId=$2",
+          "installDir=$3",
+          "type=$4",
+          "reversion=${buildId}${type:+-${type}}",
+          "packageDir=./packages",
+          "pkgconfig=./pkg-config",
+          "installPath=/opt/hygon/hgcc",
+          "architecture=\"amd64\"",
+          "dstPackage=\"hgcc-${version}-${reversion}-${architecture}.deb\"",
+          "releaseName=\"hgcc_${version}-${reversion}_${architecture}.deb\"",
+          "# the deb will not be packed again if exist.",
+          "if [ -f $packageDir/$dstPackage ]; then",
+          "  echo \"Package <$dstPackage> has been already built.\"",
+          "  exit 0",
+          "fi",
+          "",
+          "if [ -d ./$tmp_dstdir ]; then",
+          "  rm -rf ./${tmp_dstdir}/*",
+          "fi",
+          "",
+          "#1. HygonGCC files",
+          "mkdir -p ${tmp_dstdir}${installPath}",
+          "mkdir -p ${tmp_dstdir}/DEBIAN",
+          "cp -rf $installDir/* ${tmp_dstdir}${installPath}",
+          "",
+          "if [[ $type == \"internal\" ]]; then",
+          "  sh install-requirments.sh ${tmp_dstdir}${installPath}",
+          "else",
+          "  rm -rf ${tmp_dstdir}${installPath}/lib/gcc/x86_64-linux-gnu/12.3.1/plugin/libhccxplugin.so",
+          "fi",
+          "",
+          "#2.",
+          "cat $pkgconfig/env/hgcc_module | sed \"s|hgcc_path|$installPath|\" >${tmp_dstdir}${installPath}/hgcc_module",
+          "cp $pkgconfig/env/set_hgcc_env.sh ${tmp_dstdir}${installPath}",
+          "#3. license todo",
+          "#cp ./HygonGCC-License/HygonGCC-EULA.TXT ${tmp_dstdir}${installPath}",
+          "#cp ./HygonGCC-License/LICENSE.TXT ${tmp_dstdir}${installPath}",
+          "#cp ./HygonGCC-License/README ${tmp_dstdir}${installPath}",
+          "",
+          "#4. no scripts in deb",
+          "",
+          "#5. configure in deb",
+          "echo \"Package: ${dstPackage}\" >${tmp_dstdir}/DEBIAN/control",
+          "echo \"Version: ${version}\" >>${tmp_dstdir}/DEBIAN/control",
+          "echo \"Architecture: $arch\" >>${tmp_dstdir}/DEBIAN/control",
+          "echo \"Description: HygonGCC-${version}\" >>${tmp_dstdir}/DEBIAN/control",
+          "echo \"Maintainer: <laiqingkuan@hygon.cn>\" >>${tmp_dstdir}/DEBIAN/control",
+          "",
+          "#6. build deb",
+          "echo \"Building $dstPackage on Debian ...\"",
+          "packageDir=./packages",
+          "echo \"pack deb in $packageDir/${dstPackage} ...\"",
+          "if ! [ -d $packageDir ]; then",
+          "  mkdir -p $packageDir",
+          "fi",
+          "dpkg -b ${tmp_dstdir} $packageDir/${dstPackage}",
+          "",
+          "if ! [ $? = 0 ]; then",
+          "  rm -rf $tmp_dstdir",
+          "  rm -rf $installDir",
+          "  echo \"打包${dstPackage}失败，请检查！\"",
+          "fi",
+          "mv $packageDir/${dstPackage} $packageDir/$releaseName",
+          "rm -rf $tmp_dstdir",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/pack-deb.sh b/build-script/pack-deb.sh",
+      "new file mode 100755",
+      "index 0000000..00cf06f",
+      "--- /dev/null",
+      "+++ b/build-script/pack-deb.sh"
+    ],
+    "meta_b": {
+      "content_type": "text/x-sh",
+      "lines": 68,
+      "name": "build-script/pack-deb.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F61%2F57561%2F24;f=build-script%2Fpack-deb.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/61/57561/24/build-script/pack-deb.sh"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "979cd302ba8abd6806148d7e5cb5159b4fc158cf0a0b900c62602e0cee4cbc69",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a818373e_c43a5b8b",
+        "04d54605_ba3c1b52"
+      ],
+      "comments": [
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/pack-deb.sh",
+          "id": "a818373e_c43a5b8b",
+          "message": "Nit: 是否需要对齐其他脚本的显式#!/bin/bash\n\nbtw, build-script/pack-rpm.sh也是没写",
+          "message_digest": "47a01cc2ade4b91f4a421aaafc57d940c2cce96b8e2bd22cc8791aca090261eb",
+          "patch_set": 24,
+          "unresolved": true,
+          "updated": "2025-09-26 11:05:34.000000000"
+        },
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/pack-deb.sh",
+          "id": "04d54605_ba3c1b52",
+          "in_reply_to": "a818373e_c43a5b8b",
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 24,
+          "unresolved": false,
+          "updated": "2025-09-28 07:27:00.000000000"
+        }
+      ],
+      "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+      "file": "build-script/pack-deb.sh",
+      "last_patch_set": 24,
+      "last_updated": "2025-09-28 07:27:00.000000000",
+      "message_digests": {
+        "04d54605_ba3c1b52": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a818373e_c43a5b8b": "47a01cc2ade4b91f4a421aaafc57d940c2cce96b8e2bd22cc8791aca090261eb"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 24,
+      "resolved": true,
+      "root_id": "a818373e_c43a5b8b",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-09-26 11:05:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "e23e7a85_456aed9a",
+        "9862418c_9bd674ba"
+      ],
+      "comments": [
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/pack-deb.sh",
+          "id": "e23e7a85_456aed9a",
+          "line": 35,
+          "message": "Nit: 空注释",
+          "message_digest": "994b7733f06ff8bd9c0ec051af226d67148a88bb3c848ad7ec54d89f183f31c5",
+          "patch_set": 24,
+          "unresolved": true,
+          "updated": "2025-09-26 11:05:34.000000000"
+        },
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/pack-deb.sh",
+          "id": "9862418c_9bd674ba",
+          "in_reply_to": "e23e7a85_456aed9a",
+          "line": 35,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 24,
+          "unresolved": false,
+          "updated": "2025-09-28 07:27:00.000000000"
+        }
+      ],
+      "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+      "file": "build-script/pack-deb.sh",
+      "last_patch_set": 24,
+      "last_updated": "2025-09-28 07:27:00.000000000",
+      "line": 35,
+      "message_digests": {
+        "9862418c_9bd674ba": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "e23e7a85_456aed9a": "994b7733f06ff8bd9c0ec051af226d67148a88bb3c848ad7ec54d89f183f31c5"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 24,
+      "resolved": true,
+      "root_id": "e23e7a85_456aed9a",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-09-26 11:05:34.000000000"
+    }
+  ]
+}

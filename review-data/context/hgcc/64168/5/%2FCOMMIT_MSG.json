@@ -1,0 +1,126 @@
+{
+  "artifact_key": "hgcc:64168:5:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+    "comparison_base": null,
+    "parent_commits": [
+      "800b95994dcab0a757d09ab082708a127c415f1f"
+    ],
+    "patch_set_description": null,
+    "subject": "[backport][chengdu] Add a new tune avx512_avoid_vec_perm for m_C86_4G_M7"
+  },
+  "change_number": 64168,
+  "diff_context": 50,
+  "endpoint": "/changes/64168/revisions/5/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 5,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     800b9599 (Jenkins update submodule to latest)",
+          "Author:     shitianle <shitianle@hygon.cn>",
+          "AuthorDate: 2026-03-19 16:18:47 +0000",
+          "Commit:     shitianle <shitianle@hygon.cn>",
+          "CommitDate: 2026-05-12 16:57:15 +0000",
+          "",
+          "[backport][chengdu] Add a new tune avx512_avoid_vec_perm for m_C86_4G_M7",
+          "",
+          "This patch is to backport the commit:",
+          "",
+          "https://gcc.gnu.org/g:9eaecce3d8c1d9349adbf8c2cdaf8d87672ed29c",
+          "https://gcc.gnu.org/g:f4154da55586ab591c1b01936ebd6ab370bc2e80",
+          "",
+          "Backport the AVX256 avoid-vec-perm cost model to AVX512 and",
+          "count 512-bit vec_perm statements for TARGET_AVX512_AVOID_VEC_PERM.",
+          "When such permutations are detected, make the corresponding vector",
+          "cost region unprofitable by setting the cost to INT_MAX.",
+          "",
+          "Change-Id: Ida620cc155af4d19b5f7b3e5ef458e8e00fa29a6",
+          "Signed-off-by: shitianle <shitianle@hygon.cn>",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 21,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "5f8b96910fa91fa2113ce482390363663f7823d0c4139a7f1702aabffc385be3",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "de33bbd4_b206de2d",
+        "7b5d90e8_3cd34851",
+        "095c5f45_06fac63f"
+      ],
+      "comments": [
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "/COMMIT_MSG",
+          "id": "de33bbd4_b206de2d",
+          "line": 12,
+          "message": "如果我没看错的话 这个patch并没有backport这两个patch 只是参考了这两个patch的256bit avoid vec_perm的支持 实现了这个512bit的版本。这样的话 说backport了这两个commits 不太准确 commit log和标题需要更新一下",
+          "message_digest": "aa58913700acf8eac3bb66d2da2b5b0591d97429c232fb87ba0543442af3ac8d",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-14 05:32:44.000000000"
+        },
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "/COMMIT_MSG",
+          "id": "7b5d90e8_3cd34851",
+          "in_reply_to": "de33bbd4_b206de2d",
+          "line": 12,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2026-05-14 12:23:22.000000000"
+        },
+        {
+          "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+          "file": "/COMMIT_MSG",
+          "id": "095c5f45_06fac63f",
+          "in_reply_to": "7b5d90e8_3cd34851",
+          "line": 12,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2026-05-14 12:31:13.000000000"
+        }
+      ],
+      "commit_id": "e5518a5da3418d77a2830274455ca4f52d0f0621",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 5,
+      "last_updated": "2026-05-14 12:31:13.000000000",
+      "line": 12,
+      "message_digests": {
+        "095c5f45_06fac63f": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "7b5d90e8_3cd34851": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "de33bbd4_b206de2d": "aa58913700acf8eac3bb66d2da2b5b0591d97429c232fb87ba0543442af3ac8d"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "de33bbd4_b206de2d",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-05-14 05:32:44.000000000"
+    }
+  ]
+}

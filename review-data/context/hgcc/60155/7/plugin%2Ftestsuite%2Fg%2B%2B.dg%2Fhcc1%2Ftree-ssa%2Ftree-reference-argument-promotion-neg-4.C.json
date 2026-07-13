@@ -1,0 +1,138 @@
+{
+  "artifact_key": "hgcc:60155:7:plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-neg-4.C",
+  "change_context": {
+    "commit": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+    "comparison_base": null,
+    "parent_commits": [
+      "80038f9f53b6f0261fb59b530ffed78781098e28"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[testsuite]Add reference-argument-promotion tets case"
+  },
+  "change_number": 60155,
+  "diff_context": 50,
+  "endpoint": "/changes/60155/revisions/7/files/plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-neg-4.C/diff?context=50",
+  "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-4.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 7,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: reference-argument-promotion",
+          " *- Case Name: tree-reference-argument-promotion-neg-4.C",
+          " *- Description: The test examines the impact of reading parameters",
+          " *- before function calls on the reference-argument-promotion pass.",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-tree-all-details -fplugin=libhcc1plugin\" } */",
+          "/* { dg-final { scan-tree-dump-not \"Perform replacement for\" \"rap\" } } */",
+          "",
+          "int ret;",
+          "",
+          "__attribute__ ((noinline)) void",
+          "foo (int &val)",
+          "{",
+          "  val++;",
+          "  ret = val;",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  int val = 10;",
+          "  int tmp = val;",
+          "",
+          "  foo (val);",
+          "",
+          "  if (ret != 11)",
+          "    __builtin_abort ();",
+          "",
+          "  return 0;",
+          "}"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-4.C b/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-4.C",
+      "new file mode 100644",
+      "index 0000000..99987ef",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-4.C"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 34,
+      "name": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-4.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F55%2F60155%2F7;f=plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-neg-4.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/55/60155/7/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-4.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "1e5ee91e27d1b0179c7b9aadc89b9f8bc0839325b8bcaebe2547ef0bd5e8ca36",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "397b3cb2_c2e678ed",
+        "671dd7e8_161dcfae"
+      ],
+      "comments": [
+        {
+          "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+          "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-4.C",
+          "id": "397b3cb2_c2e678ed",
+          "line": 26,
+          "message": "这个变量没有使用的地方，应该会被编译器当作死代码删除？\n如果删除，这个是一个正向用例吧？",
+          "message_digest": "31b06c072d7e67fc2508a45bcdca46d293b063f5d4044b4a66cf88bd3e1984f5",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2025-11-06 02:05:31.000000000"
+        },
+        {
+          "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+          "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-4.C",
+          "id": "671dd7e8_161dcfae",
+          "in_reply_to": "397b3cb2_c2e678ed",
+          "line": 26,
+          "message": "if语句读取tmp的值作为判定结果，代码已修改\ndone",
+          "message_digest": "5e2a8c751ad1d2c36be4952781fdfeba829b3fb9d2de4a71081e475e5a633245",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2025-11-06 08:33:45.000000000"
+        }
+      ],
+      "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+      "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-4.C",
+      "last_patch_set": 7,
+      "last_updated": "2025-11-06 08:33:45.000000000",
+      "line": 26,
+      "message_digests": {
+        "397b3cb2_c2e678ed": "31b06c072d7e67fc2508a45bcdca46d293b063f5d4044b4a66cf88bd3e1984f5",
+        "671dd7e8_161dcfae": "5e2a8c751ad1d2c36be4952781fdfeba829b3fb9d2de4a71081e475e5a633245"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "397b3cb2_c2e678ed",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-06 02:05:31.000000000"
+    }
+  ]
+}

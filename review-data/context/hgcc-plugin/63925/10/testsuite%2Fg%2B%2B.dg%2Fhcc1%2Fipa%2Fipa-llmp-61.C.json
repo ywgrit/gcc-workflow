@@ -1,0 +1,363 @@
+{
+  "artifact_key": "hgcc-plugin:63925:10:testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-llmp-61.C",
+  "change_context": {
+    "commit": "cf86d5137aa13754427e7cf958f30bd38605ea63",
+    "comparison_base": null,
+    "parent_commits": [
+      "3bedf424e4e86f1c9d9245ae3170af5718f0599f"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[fix] linked-list mempool: fix bugs and productization review comments"
+  },
+  "change_number": 63925,
+  "diff_context": 50,
+  "endpoint": "/changes/63925/revisions/10/files/testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-llmp-61.C/diff?context=50",
+  "file": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 10,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: linked list optimization",
+          " *- Description:",
+          " *  1. Use dg do compile and dg options to run test cases and specify test case",
+          " *     compilation options",
+          " *  2. Use dg final to check if case IR contains signs of successful optimization",
+          " *     conversion , in order to verify if optimization is successful",
+          " *  3. Test scenario description:",
+          " *     (1)Scenarios with less than 60 when simulating memory opening",
+          " *",
+          " *",
+          " *- Expect: pass",
+          " */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-do run } */"
+        ],
+        "b": [
+          "/* { dg-do compile } */"
+        ]
+      },
+      {
+        "ab": [
+          "/* { dg-options \"-O3 -fwhole-program -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-ipa-llmp -fdump-ipa-all-details\" } */",
+          "/* { dg-final { scan-ipa-dump \"successfully change the function\" \"llmp\" } } */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-output \"Memory allocation failed for array of size\" } */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "#include <cassert>",
+          "#include <cstdlib>",
+          "#include <cstring>",
+          "#include <ctime>",
+          "#include <iostream>",
+          "#include <sys/resource.h>",
+          "#include <vector>",
+          "",
+          "#define ARR_SIZE 10",
+          "using namespace std;",
+          "",
+          "struct data_item",
+          "{",
+          "  int *ap;",
+          "  int arr_size;",
+          "};",
+          "",
+          "struct linked_list_node",
+          "{",
+          "  struct data_item *dip;",
+          "  linked_list_node *prev;",
+          "  linked_list_node *next;",
+          "  linked_list_node () : prev (NULL), next (NULL) {}",
+          "};",
+          "",
+          "static __attribute__ ((noinline)) linked_list_node *",
+          "alloc_lln ()",
+          "{",
+          "  return new linked_list_node ();",
+          "}",
+          "",
+          "class MemoryFiller",
+          "{",
+          "private:",
+          "  struct MemoryBlock",
+          "  {",
+          "    char *block;",
+          "    size_t size;",
+          "  };",
+          "  vector<MemoryBlock> allocated_blocks;",
+          "",
+          "public:",
+          "  void",
+          "  allocate (size_t size)",
+          "  {",
+          "    char *block = new (std::nothrow) char[size];",
+          "    if (block)",
+          "      {",
+          "\tallocated_blocks.push_back (MemoryBlock ());",
+          "\tallocated_blocks.back ().block = block;",
+          "\tallocated_blocks.back ().size = size;",
+          "\tmemset (block, 0xAA, size);",
+          "      }",
+          "    else",
+          "      {",
+          "\tstd::cerr << \"Memory allocation failed for size: \" << size",
+          "\t\t  << std::endl;",
+          "      }",
+          "  }",
+          "",
+          "  size_t",
+          "  get_total_allocated () const",
+          "  {",
+          "    size_t total = 0;",
+          "    for (size_t i = 0; i < allocated_blocks.size (); ++i)",
+          "      {",
+          "\ttotal += allocated_blocks[i].size;",
+          "      }",
+          "    return total;",
+          "  }",
+          "",
+          "  ~MemoryFiller ()",
+          "  {",
+          "    for (size_t i = 0; i < allocated_blocks.size (); ++i)",
+          "      {",
+          "\tdelete[] allocated_blocks[i].block;",
+          "      }",
+          "  }",
+          "};",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  size_t total_limit = 1 * 1024 * 1024;",
+          "  struct rlimit limit;",
+          "  limit.rlim_cur = total_limit;",
+          "  limit.rlim_max = total_limit;",
+          "  if (setrlimit (RLIMIT_AS, &limit) != 0)",
+          "    {",
+          "      std::cerr << \"Failed to set resource limit\" << std::endl;",
+          "      return 1;",
+          "    }",
+          "",
+          "  MemoryFiller filler;",
+          "",
+          "  for (int i = 0; i < 14; i++)",
+          "    {",
+          "      filler.allocate (4296);",
+          "    }",
+          "",
+          "  std::cout << \"Memory pressure created\" << std::endl;",
+          "",
+          "  size_t allocated_memory = filler.get_total_allocated ();",
+          "  std::cout << \"Allocated memory: \" << allocated_memory << \" bytes\"",
+          "\t    << std::endl;",
+          "",
+          "  size_t remaining_memory = total_limit - allocated_memory;",
+          "  std::cout << \"Remaining memory: \" << remaining_memory << \" bytes\"",
+          "\t    << std::endl;",
+          "",
+          "  linked_list_node *prev = NULL;",
+          "  linked_list_node *head = NULL;",
+          "  long unsigned arr_size = rand () % ARR_SIZE;",
+          "",
+          "  for (int i = 0; i < 10; ++i)",
+          "    {",
+          "      linked_list_node *lln = alloc_lln ();",
+          "      int *ap = (int *)malloc (arr_size * sizeof (int));",
+          "      std::cout << arr_size << std::endl;",
+          "      if (ap == NULL)",
+          "\t{",
+          "\t  std::cerr << \"Memory allocation failed for array of size: \"",
+          "\t\t    << arr_size << std::endl;"
+        ]
+      },
+      {
+        "a": [
+          "\t  assert (arr_size > 20);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  return 0;",
+          "\t}",
+          "      lln->dip = new data_item ();",
+          "      lln->dip->ap = ap;",
+          "      lln->dip->arr_size = arr_size;",
+          "      if (i == 0)",
+          "\thead = lln;",
+          "      lln->prev = prev;",
+          "      if (prev)",
+          "\tprev->next = lln;",
+          "      prev = lln;",
+          "    }",
+          "",
+          "  for (linked_list_node *lln = head; lln; lln = lln->next)",
+          "    {",
+          "      if (lln->dip->ap != NULL)",
+          "\t{",
+          "\t  cout << lln->dip->ap[arr_size - 1] << endl;",
+          "\t}"
+        ]
+      },
+      {
+        "b": [
+          "      for (int i = 0; i < lln->dip->arr_size; i++)",
+          "      {",
+          "        cout << lln->dip->ap[i] << endl;",
+          "      }"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "",
+          "  return 0;",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C b/testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C",
+      "index 25029c1..cba46e2 100644",
+      "--- a/testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C",
+      "+++ b/testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c++src",
+      "lines": 167,
+      "name": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=3bedf424e4e86f1c9d9245ae3170af5718f0599f;f=testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-llmp-61.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/3bedf424e4e86f1c9d9245ae3170af5718f0599f/testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 169,
+      "name": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F25%2F63925%2F10;f=testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-llmp-61.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/25/63925/10/testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "4dcb367bef5856491a0c000b36269d2a6c58e6d88e1b7633b42547c7aa1504a6",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "cfc772cb_73fbfd91",
+        "726db4c1_285ac96e",
+        "c34533e7_3dbfd704"
+      ],
+      "comments": [
+        {
+          "commit_id": "cf86d5137aa13754427e7cf958f30bd38605ea63",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C",
+          "id": "cfc772cb_73fbfd91",
+          "line": 164,
+          "message": "格式",
+          "message_digest": "0e8b1c78c5f335ba3c2e5ac0e42fc8975a1a67177de43299e8b94f1677a626b0",
+          "patch_set": 10,
+          "range": {
+            "end_character": 7,
+            "end_line": 164,
+            "start_character": 1,
+            "start_line": 161
+          },
+          "unresolved": true,
+          "updated": "2026-03-31 09:32:56.000000000"
+        },
+        {
+          "commit_id": "cf86d5137aa13754427e7cf958f30bd38605ea63",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C",
+          "id": "726db4c1_285ac96e",
+          "in_reply_to": "cfc772cb_73fbfd91",
+          "line": 164,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 10,
+          "range": {
+            "end_character": 7,
+            "end_line": 164,
+            "start_character": 1,
+            "start_line": 161
+          },
+          "unresolved": true,
+          "updated": "2026-04-01 06:34:02.000000000"
+        },
+        {
+          "commit_id": "cf86d5137aa13754427e7cf958f30bd38605ea63",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C",
+          "id": "c34533e7_3dbfd704",
+          "in_reply_to": "726db4c1_285ac96e",
+          "line": 164,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 10,
+          "range": {
+            "end_character": 7,
+            "end_line": 164,
+            "start_character": 1,
+            "start_line": 161
+          },
+          "unresolved": false,
+          "updated": "2026-04-07 03:58:24.000000000"
+        }
+      ],
+      "commit_id": "cf86d5137aa13754427e7cf958f30bd38605ea63",
+      "file": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-61.C",
+      "last_patch_set": 10,
+      "last_updated": "2026-04-07 03:58:24.000000000",
+      "line": 164,
+      "message_digests": {
+        "726db4c1_285ac96e": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "c34533e7_3dbfd704": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "cfc772cb_73fbfd91": "0e8b1c78c5f335ba3c2e5ac0e42fc8975a1a67177de43299e8b94f1677a626b0"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 10,
+      "range": {
+        "end_character": 7,
+        "end_line": 164,
+        "start_character": 1,
+        "start_line": 161
+      },
+      "resolved": true,
+      "root_id": "cfc772cb_73fbfd91",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-31 09:32:56.000000000"
+    }
+  ]
+}

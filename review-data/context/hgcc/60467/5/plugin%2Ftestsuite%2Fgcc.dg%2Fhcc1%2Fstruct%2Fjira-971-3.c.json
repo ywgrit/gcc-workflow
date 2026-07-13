@@ -1,0 +1,135 @@
+{
+  "artifact_key": "hgcc:60467:5:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fjira-971-3.c",
+  "change_context": {
+    "commit": "ae93ef2563897eb620c91442caf5d6eb812cdec4",
+    "comparison_base": null,
+    "parent_commits": [
+      "801e4aaf2a39b12011ffe5d8fe7986ebce529df0"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[fix]Escape check for no-def void pointer"
+  },
+  "change_number": 60467,
+  "diff_context": 50,
+  "endpoint": "/changes/60467/revisions/5/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fjira-971-3.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-971-3.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 5,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          " /* { dg-do compile } */",
+          "",
+          "struct a",
+          "{",
+          "  int t, t1;",
+          "};",
+          "",
+          "static struct a *b;",
+          "",
+          "void *xmalloc(int)",
+          "{",
+          "  int aa;",
+          "};",
+          "",
+          "",
+          "void f(void)",
+          "{",
+          "  b = xmalloc (sizeof(*b));",
+          "}",
+          "",
+          "int g(void)",
+          "{",
+          "  return b->t;",
+          "}",
+          "",
+          "int main()",
+          "{",
+          "  f ();",
+          "  return g ();",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/struct/jira-971-3.c b/plugin/testsuite/gcc.dg/hcc1/struct/jira-971-3.c",
+      "new file mode 100644",
+      "index 0000000..adea47b",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/struct/jira-971-3.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 31,
+      "name": "plugin/testsuite/gcc.dg/hcc1/struct/jira-971-3.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F67%2F60467%2F5;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fjira-971-3.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/67/60467/5/plugin/testsuite/gcc.dg/hcc1/struct/jira-971-3.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "054d724a5d82c8fdd49d7b6336cc3482f3f19dac3c77037b485517a8606a096d",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "e21eb6e8_3f70761d",
+        "21dea3b3_3d2a4428"
+      ],
+      "comments": [
+        {
+          "commit_id": "ae93ef2563897eb620c91442caf5d6eb812cdec4",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-971-3.c",
+          "id": "e21eb6e8_3f70761d",
+          "line": 2,
+          "message": "Nit: /\\* Verify there is no ICE.  \\*/ ?",
+          "message_digest": "9a4b8bd9f30723ae5ce7152804d5e895742b292dece69348ae4061b63b84a43a",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-11-14 03:33:42.000000000"
+        },
+        {
+          "commit_id": "ae93ef2563897eb620c91442caf5d6eb812cdec4",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-971-3.c",
+          "id": "21dea3b3_3d2a4428",
+          "in_reply_to": "e21eb6e8_3f70761d",
+          "line": 2,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2025-11-14 08:06:20.000000000"
+        }
+      ],
+      "commit_id": "ae93ef2563897eb620c91442caf5d6eb812cdec4",
+      "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-971-3.c",
+      "last_patch_set": 5,
+      "last_updated": "2025-11-14 08:06:20.000000000",
+      "line": 2,
+      "message_digests": {
+        "21dea3b3_3d2a4428": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "e21eb6e8_3f70761d": "9a4b8bd9f30723ae5ce7152804d5e895742b292dece69348ae4061b63b84a43a"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "e21eb6e8_3f70761d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-14 03:33:42.000000000"
+    }
+  ]
+}

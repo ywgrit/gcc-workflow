@@ -1,0 +1,126 @@
+{
+  "artifact_key": "hgcc:57561:20:build-script%2Fpkg-config%2Fenv%2Fset_hgcc_env.sh",
+  "change_context": {
+    "commit": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+    "comparison_base": null,
+    "parent_commits": [
+      "8f77ef87d447e218bc5305803b1e6e569267709f"
+    ],
+    "patch_set_description": null,
+    "subject": "Optimize the hgcc repository."
+  },
+  "change_number": 57561,
+  "diff_context": 50,
+  "endpoint": "/changes/57561/revisions/20/files/build-script%2Fpkg-config%2Fenv%2Fset_hgcc_env.sh/diff?context=50",
+  "file": "build-script/pkg-config/env/set_hgcc_env.sh",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 20,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "#!/bin/bash",
+          "",
+          "COMPILER_ROOT=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"",
+          "COMPILER_BIN_DIR=$COMPILER_ROOT/bin",
+          "",
+          "export PATH=\"$COMPILER_BIN_DIR:$PATH\"",
+          "export CC=\"$COMPILER_BIN_DIR/gcc\"",
+          "export CXX=\"$COMPILER_BIN_DIR/g++\"",
+          "export CPP=\"$COMPILER_BIN_DIR/cpp\"",
+          "",
+          "export LIBRARY_PATH=\"$COMPILER_ROOT/lib:$COMPILER_ROOT/lib64:$LIBRARY_PATH\"",
+          "export LD_LIBRARY_PATH=\"$COMPILER_ROOT/lib:$COMPILER_ROOT/lib64:$LD_LIBRARY_PATH\"",
+          "export C_INCLUDE_PATH=\"$COMPILER_ROOT/include:$C_INCLUDE_PATH\"",
+          "export CPLUS_INCLUDE_PATH=\"$COMPILER_ROOT/include:$CPLUS_INCLUDE_PATH\"",
+          "export MANPATH=\"$COMPILER_ROOT/share/man:$MANPATH\"",
+          "",
+          "echo \"GCC compiler environment has been set up!\"",
+          "echo \"Compiler root directory: $COMPILER_ROOT\"",
+          "echo \"C compiler: $(which gcc)\"",
+          "echo \"C++ compiler: $(which g++)\"",
+          "echo \"GCC version:\"",
+          "$CC --version | head -n 1"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/pkg-config/env/set_hgcc_env.sh b/build-script/pkg-config/env/set_hgcc_env.sh",
+      "new file mode 100644",
+      "index 0000000..32b48e8",
+      "--- /dev/null",
+      "+++ b/build-script/pkg-config/env/set_hgcc_env.sh"
+    ],
+    "meta_b": {
+      "content_type": "text/x-sh",
+      "lines": 22,
+      "name": "build-script/pkg-config/env/set_hgcc_env.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F61%2F57561%2F20;f=build-script%2Fpkg-config%2Fenv%2Fset_hgcc_env.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/61/57561/20/build-script/pkg-config/env/set_hgcc_env.sh"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "d74ca5ac4703358f5bdc0d148069960b3d695de200786d0f4109201720295bee",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "7c83ddfd_45f92797",
+        "51fa9e87_9e23933c"
+      ],
+      "comments": [
+        {
+          "commit_id": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+          "file": "build-script/pkg-config/env/set_hgcc_env.sh",
+          "id": "7c83ddfd_45f92797",
+          "line": 3,
+          "message": "这个脚本没有install到安装路径中，请检查",
+          "message_digest": "13378991ff4f54fde20e0a576d789a822f367e9f2036c71d0dbfc027a79d97aa",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2025-09-23 02:57:09.000000000"
+        },
+        {
+          "commit_id": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+          "file": "build-script/pkg-config/env/set_hgcc_env.sh",
+          "id": "51fa9e87_9e23933c",
+          "in_reply_to": "7c83ddfd_45f92797",
+          "line": 3,
+          "message": "此为模版文件，打包后会放在打包好的安装包目录下，可直接执行",
+          "message_digest": "bf8f9c07fc08dc5678da56c3984918f65e4304b72f807f7bc28146feba767a8e",
+          "patch_set": 20,
+          "unresolved": false,
+          "updated": "2025-09-23 06:45:26.000000000"
+        }
+      ],
+      "commit_id": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+      "file": "build-script/pkg-config/env/set_hgcc_env.sh",
+      "last_patch_set": 20,
+      "last_updated": "2025-09-23 06:45:26.000000000",
+      "line": 3,
+      "message_digests": {
+        "51fa9e87_9e23933c": "bf8f9c07fc08dc5678da56c3984918f65e4304b72f807f7bc28146feba767a8e",
+        "7c83ddfd_45f92797": "13378991ff4f54fde20e0a576d789a822f367e9f2036c71d0dbfc027a79d97aa"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 20,
+      "resolved": true,
+      "root_id": "7c83ddfd_45f92797",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-09-23 02:57:09.000000000"
+    }
+  ]
+}

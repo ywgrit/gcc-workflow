@@ -1,0 +1,195 @@
+{
+  "artifact_key": "hgcc:64820:17:gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fchengdu-fma-reduc-ymm.c",
+  "change_context": {
+    "commit": "2e17928fc2b52fc9360a27097cd6452fdedfbb07",
+    "comparison_base": null,
+    "parent_commits": [
+      "c12ecd56fbac99072ba05718578ea976b88cdd28"
+    ],
+    "patch_set_description": null,
+    "subject": "[opt]Adjust vectorization cost model on split-regs arch"
+  },
+  "change_number": 64820,
+  "diff_context": 50,
+  "endpoint": "/changes/64820/revisions/17/files/gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fchengdu-fma-reduc-ymm.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 17,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O3 -march=c86-4g-m7 -ffast-math -fdump-tree-vect-details\" } */",
+          "",
+          "#include <stdint.h>",
+          "",
+          "#define N 32",
+          "",
+          "#define DEF_INT_FUNC(TYPE, NAME, INIT)                                         \\",
+          "  void __attribute__ ((noipa))                                                 \\",
+          "  NAME (TYPE *__restrict a, TYPE *__restrict b, TYPE *out)                     \\",
+          "  {                                                                            \\",
+          "    TYPE s0 = (TYPE) (INIT);                                                   \\",
+          "                                                                               \\",
+          "    for (int i = 0; i < N; ++i)                                                \\",
+          "      s0 += a[i] * b[i];                                                       \\",
+          "                                                                               \\",
+          "    out[0] = s0;                                                               \\",
+          "  }",
+          "",
+          "#define DEF_FP_FUNC(TYPE, NAME, INIT)                                          \\",
+          "  void __attribute__ ((noipa))                                                 \\",
+          "  NAME (TYPE *__restrict a, TYPE *__restrict b, TYPE *out)                     \\",
+          "  {                                                                            \\",
+          "    TYPE s0 = (TYPE) (INIT);                                                   \\",
+          "                                                                               \\",
+          "    for (int i = 0; i < N; ++i)                                                \\",
+          "      s0 += a[i] * b[i];                                                       \\",
+          "                                                                               \\",
+          "    out[0] = s0;                                                               \\",
+          "  }",
+          "",
+          "DEF_INT_FUNC (unsigned char, func_u8, 1)",
+          "DEF_INT_FUNC (unsigned short, func_u16, 1)",
+          "DEF_INT_FUNC (unsigned int, func_u32, 1)",
+          "DEF_INT_FUNC (unsigned long, func_u64, 1)",
+          "DEF_FP_FUNC (float, func_float, 1.0)",
+          "DEF_FP_FUNC (double, func_double, 1.0)",
+          "",
+          "/* All reduction loops on split-regs AVX512 targets should avoid using",
+          "   64-byte vectorization.  */",
+          "/* { dg-final { scan-tree-dump-not \"optimized: loop vectorized using 64 byte",
+          " * vectors\" \"vect\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c b/gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c",
+      "new file mode 100644",
+      "index 0000000..e0ab205",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 43,
+      "name": "gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F20%2F64820%2F17;f=gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fchengdu-fma-reduc-ymm.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/20/64820/17/gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "d1f12f548986edc89a137ec6e67b76b4025aa983228322c0a63c218fd5217a9a",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "147ca328_26f4f221",
+        "80b43785_084a87a6"
+      ],
+      "comments": [
+        {
+          "commit_id": "2e17928fc2b52fc9360a27097cd6452fdedfbb07",
+          "file": "gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c",
+          "id": "147ca328_26f4f221",
+          "line": 42,
+          "message": "需要确认下这里的换行之后 它能够正确使用这个string么 在我印象中应该是不能的 一般都是一行也满 另外也适用于另一个case (和dg-options)",
+          "message_digest": "2ff8cd2119feedad21b0bc5a102e937e4532b3079f2e119383a4a517e0eee3f5",
+          "patch_set": 17,
+          "unresolved": true,
+          "updated": "2026-04-17 06:41:05.000000000"
+        },
+        {
+          "commit_id": "2e17928fc2b52fc9360a27097cd6452fdedfbb07",
+          "file": "gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c",
+          "id": "80b43785_084a87a6",
+          "in_reply_to": "147ca328_26f4f221",
+          "line": 42,
+          "message": "不能换行，之前换行是因为刷格式的时候自动换行了。现在不对这行做格式刷(或者考虑把scan的内容减小,就不用换行了）。",
+          "message_digest": "b54cea891eafefa1b3713de1ee9f03318b70157ca33b913c085210a8bf923458",
+          "patch_set": 17,
+          "unresolved": false,
+          "updated": "2026-04-22 02:37:18.000000000"
+        }
+      ],
+      "commit_id": "2e17928fc2b52fc9360a27097cd6452fdedfbb07",
+      "file": "gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c",
+      "last_patch_set": 17,
+      "last_updated": "2026-04-22 02:37:18.000000000",
+      "line": 42,
+      "message_digests": {
+        "147ca328_26f4f221": "2ff8cd2119feedad21b0bc5a102e937e4532b3079f2e119383a4a517e0eee3f5",
+        "80b43785_084a87a6": "b54cea891eafefa1b3713de1ee9f03318b70157ca33b913c085210a8bf923458"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 17,
+      "resolved": true,
+      "root_id": "147ca328_26f4f221",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-17 06:41:05.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "8f80b731_72f1473a",
+        "1ea97e0a_c1c68eb9"
+      ],
+      "comments": [
+        {
+          "commit_id": "2e17928fc2b52fc9360a27097cd6452fdedfbb07",
+          "file": "gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c",
+          "id": "8f80b731_72f1473a",
+          "line": 36,
+          "message": "Nit: int和fp貌似可以合并 因为有TYPE的强制转换 常数应该没关系?",
+          "message_digest": "34dfe54eb3d2654d56a095bc062da1eb90e790348ad5ada11aa1c01e1f7e6e74",
+          "patch_set": 17,
+          "unresolved": true,
+          "updated": "2026-04-17 06:41:05.000000000"
+        },
+        {
+          "commit_id": "2e17928fc2b52fc9360a27097cd6452fdedfbb07",
+          "file": "gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c",
+          "id": "1ea97e0a_c1c68eb9",
+          "in_reply_to": "8f80b731_72f1473a",
+          "line": 36,
+          "message": "在表示范围内的转换的确没关系，已修改。",
+          "message_digest": "b38f65d6b4ddd65263970301efebd4254409561ac727318e232cc9d9eecd33ae",
+          "patch_set": 17,
+          "unresolved": false,
+          "updated": "2026-04-22 02:37:18.000000000"
+        }
+      ],
+      "commit_id": "2e17928fc2b52fc9360a27097cd6452fdedfbb07",
+      "file": "gcc/testsuite/gcc.target/i386/chengdu-fma-reduc-ymm.c",
+      "last_patch_set": 17,
+      "last_updated": "2026-04-22 02:37:18.000000000",
+      "line": 36,
+      "message_digests": {
+        "1ea97e0a_c1c68eb9": "b38f65d6b4ddd65263970301efebd4254409561ac727318e232cc9d9eecd33ae",
+        "8f80b731_72f1473a": "34dfe54eb3d2654d56a095bc062da1eb90e790348ad5ada11aa1c01e1f7e6e74"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 17,
+      "resolved": true,
+      "root_id": "8f80b731_72f1473a",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-17 06:41:05.000000000"
+    }
+  ]
+}

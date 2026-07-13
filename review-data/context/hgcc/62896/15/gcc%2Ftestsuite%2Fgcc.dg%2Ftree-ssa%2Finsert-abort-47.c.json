@@ -1,0 +1,193 @@
+{
+  "artifact_key": "hgcc:62896:15:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Finsert-abort-47.c",
+  "change_context": {
+    "commit": "8d5317b5d4ce7158228816c93dbe6f46fa086ce1",
+    "comparison_base": null,
+    "parent_commits": [
+      "ab3c189b16b936d43af71061dfe4f99ccd8e4dd8"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] Fix incorrect PG initialization"
+  },
+  "change_number": 62896,
+  "diff_context": 50,
+  "endpoint": "/changes/62896/revisions/15/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Finsert-abort-47.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-47.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 15,
+  "payload": {
+    "change_type": "RENAMED",
+    "content": [
+      {
+        "ab": [
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O2 -fabort-null-deref -fdump-tree-abort-null-deref-details -w\" } */",
+          "#include <stddef.h>",
+          "#include <stdio.h>",
+          "",
+          "typedef int INT_T;",
+          "",
+          "void",
+          "func1 ();",
+          "void",
+          "test2 (INT_T **pearlist, int i, int mytaskid, FILE *nabout)",
+          "{",
+          "  int sum = 0;",
+          "  if (pearlist[i] == NULL)",
+          "    {",
+          "      fprintf (nabout, \"NULL pair list entry in egb loop 1, taskid = %d\\n\",",
+          "\t       mytaskid);",
+          "      fflush (nabout);",
+          "      sum += mytaskid;",
+          "      fprintf (nabout, \"Recorded null at index %d\\n\", i);",
+          "    }",
+          "  else",
+          "    {",
+          "      func1 ();",
+          "      exit (0);",
+          "    }",
+          "",
+          "  printf (\"Accessed pearlist[%d][0]\\n\", i);",
+          "",
+          "  fprintf (nabout, \"Sum is %d\\n\", sum);",
+          "",
+          "  if (sum > 100000)",
+          "    {",
+          "      sum -= mytaskid;",
+          "    }",
+          "  else",
+          "    {",
+          "      INT_T c = pearlist[i][sum];",
+          "      printf (\"%d\", c);",
+          "    }",
+          "  int k = 1;",
+          "  int j = 2;",
+          "  mytaskid += k + j;"
+        ]
+      },
+      {
+        "a": [
+          "  printf (\"%d\", mytaskid);"
+        ]
+      },
+      {
+        "ab": [
+          "  INT_T result = pearlist[i][mytaskid];",
+          "  printf (\"%d\", result);",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump \"Insert abort in stmt\" \"abort-null-deref\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/abortinsert-6.c b/gcc/testsuite/gcc.dg/tree-ssa/insert-abort-47.c",
+      "similarity index 96%",
+      "rename from gcc/testsuite/gcc.dg/tree-ssa/abortinsert-6.c",
+      "rename to gcc/testsuite/gcc.dg/tree-ssa/insert-abort-47.c",
+      "index d8e7cbd..4e6c872 100644",
+      "--- a/gcc/testsuite/gcc.dg/tree-ssa/abortinsert-6.c",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/insert-abort-47.c"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 49,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/abortinsert-6.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=ab3c189b16b936d43af71061dfe4f99ccd8e4dd8;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fabortinsert-6.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/ab3c189b16b936d43af71061dfe4f99ccd8e4dd8/gcc/testsuite/gcc.dg/tree-ssa/abortinsert-6.c"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 48,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-47.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F96%2F62896%2F15;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Finsert-abort-47.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/96/62896/15/gcc/testsuite/gcc.dg/tree-ssa/insert-abort-47.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "f8b4f50fa4a51ca0c03aa41c065d978cb5f79df6d0fd74f1392b281107f866cd",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "cb8835e8_e9c1fc01",
+        "3bf7de8d_54c596df",
+        "8617d5cb_8b7c8de0"
+      ],
+      "comments": [
+        {
+          "commit_id": "8d5317b5d4ce7158228816c93dbe6f46fa086ce1",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-47.c",
+          "id": "cb8835e8_e9c1fc01",
+          "line": 20,
+          "message": "这个不能插入abort，因为28行和29行就不能执行了",
+          "message_digest": "56ed808ac3b9f24d8e6c9ceccc3d61138482ddde4f540ef7d99fe1f226667eb4",
+          "patch_set": 15,
+          "unresolved": true,
+          "updated": "2026-02-13 14:31:33.000000000"
+        },
+        {
+          "commit_id": "8d5317b5d4ce7158228816c93dbe6f46fa086ce1",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-47.c",
+          "id": "3bf7de8d_54c596df",
+          "in_reply_to": "cb8835e8_e9c1fc01",
+          "line": 20,
+          "message": "在cfg中这两个printf都是在解引用之后才执行的",
+          "message_digest": "3fb759a4d1d2227735731e1cf649258745ba0aaebffcc4b34a29bd736c6b1670",
+          "patch_set": 15,
+          "unresolved": true,
+          "updated": "2026-02-25 06:21:29.000000000"
+        },
+        {
+          "commit_id": "8d5317b5d4ce7158228816c93dbe6f46fa086ce1",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-47.c",
+          "id": "8617d5cb_8b7c8de0",
+          "in_reply_to": "3bf7de8d_54c596df",
+          "line": 20,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 15,
+          "unresolved": false,
+          "updated": "2026-02-26 02:19:02.000000000"
+        }
+      ],
+      "commit_id": "8d5317b5d4ce7158228816c93dbe6f46fa086ce1",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-47.c",
+      "last_patch_set": 15,
+      "last_updated": "2026-02-26 02:19:02.000000000",
+      "line": 20,
+      "message_digests": {
+        "3bf7de8d_54c596df": "3fb759a4d1d2227735731e1cf649258745ba0aaebffcc4b34a29bd736c6b1670",
+        "8617d5cb_8b7c8de0": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "cb8835e8_e9c1fc01": "56ed808ac3b9f24d8e6c9ceccc3d61138482ddde4f540ef7d99fe1f226667eb4"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 15,
+      "resolved": true,
+      "root_id": "cb8835e8_e9c1fc01",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-13 14:31:33.000000000"
+    }
+  ]
+}

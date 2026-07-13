@@ -1,0 +1,182 @@
+{
+  "artifact_key": "hgcc:66719:8:gcc%2Ftestsuite%2Fg%2B%2B.dg%2Fvect%2Fslp-pr-padding-slp-8.cc",
+  "change_context": {
+    "commit": "d282cd5ec144e92117b80c8da0858fa2c606f970",
+    "comparison_base": null,
+    "parent_commits": [
+      "dafd6f52077130e05397761e95cc0fedef927e13"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat][chengdu]support reduction IOR for boolean type"
+  },
+  "change_number": 66719,
+  "diff_context": 50,
+  "endpoint": "/changes/66719/revisions/8/files/gcc%2Ftestsuite%2Fg%2B%2B.dg%2Fvect%2Fslp-pr-padding-slp-8.cc/diff?context=50",
+  "file": "gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 8,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do compile } */",
+          "/* { dg-additional-options \"-O3 -ffast-math -march=c86-4g-m7 -fpadding-slp -fno-vect-cost-model\" } */",
+          "",
+          "typedef struct Isect",
+          "{",
+          "  float start[3];",
+          "  float dist;",
+          "  int bv_index[6];",
+          "  float idot_axis[3];",
+          "} Isect;",
+          "",
+          "int",
+          "foo (const Isect *isec, const float *_bb)",
+          "{",
+          "  const float *bb = _bb;",
+          "",
+          "  float t1x = (bb[isec->bv_index[0]] - isec->start[0]) * isec->idot_axis[0];",
+          "  float t2x = (bb[isec->bv_index[1]] - isec->start[0]) * isec->idot_axis[0];",
+          "  float t1y = (bb[isec->bv_index[2]] - isec->start[1]) * isec->idot_axis[1];",
+          "  float t2y = (bb[isec->bv_index[3]] - isec->start[1]) * isec->idot_axis[1];",
+          "  float t1z = (bb[isec->bv_index[4]] - isec->start[2]) * isec->idot_axis[2];",
+          "  float t2z = (bb[isec->bv_index[5]] - isec->start[2]) * isec->idot_axis[2];",
+          "",
+          "  if (t1x > t2y || t2x < t1y || t1x > t2z || t2x < t1z || t1y > t2z",
+          "      || t2y < t1z)",
+          "    return 0;",
+          "  if (t2x < 0.0f || t2y < 0.0f || t2z < 0.0f)",
+          "    return 0;",
+          "  if (t1y > isec->dist || t1x > isec->dist || t1z > isec->dist)",
+          "    return 0;",
+          "",
+          "  return 1;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump-times \"optimized: basic block part do padding slp\" 1 \"slp2\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc b/gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc",
+      "new file mode 100644",
+      "index 0000000..1de7171",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 36,
+      "name": "gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F19%2F66719%2F8;f=gcc%2Ftestsuite%2Fg%2B%2B.dg%2Fvect%2Fslp-pr-padding-slp-8.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/19/66719/8/gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "3aaacad39940e9d01fc8a0c977e8671da895810c9e9a0b8e21c9bc758ddfad60",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "21869a6e_066baa13",
+        "64be7e42_3605d227",
+        "fa246ca7_29014332",
+        "935f9681_5ac11d15",
+        "b54822d6_92f1244c"
+      ],
+      "comments": [
+        {
+          "commit_id": "d282cd5ec144e92117b80c8da0858fa2c606f970",
+          "file": "gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc",
+          "id": "21869a6e_066baa13",
+          "line": 2,
+          "message": "Nit: 这里需要这么多选项吗？ -march=c86-4g-m7 -fpadding-slp 就够了?",
+          "message_digest": "7147d6803c364cd3ad312174b3755654e17ea3838aaed69d8fb92cc57d629efd",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2026-06-04 06:17:01.000000000"
+        },
+        {
+          "commit_id": "d282cd5ec144e92117b80c8da0858fa2c606f970",
+          "file": "gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc",
+          "id": "64be7e42_3605d227",
+          "in_reply_to": "21869a6e_066baa13",
+          "line": 2,
+          "message": "删除了-fno-vect-cost-model，但-O3 -ffast-math需要保留，不然在ifcombine中不会对bb块进行合并，会影响后续SLP。",
+          "message_digest": "3a3629275a1c6fd4174e0227b3816654d3c265fb06836de9e3c8fe3cb710d794",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2026-06-05 09:12:48.000000000"
+        },
+        {
+          "commit_id": "d282cd5ec144e92117b80c8da0858fa2c606f970",
+          "file": "gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc",
+          "id": "fa246ca7_29014332",
+          "in_reply_to": "64be7e42_3605d227",
+          "line": 2,
+          "message": "建议添加一个注释说明下",
+          "message_digest": "af9d64ecbb15467ac5eb08aee7bdff82a3b5045dbbbe990526fd541ee029e24b",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2026-06-09 02:32:55.000000000"
+        },
+        {
+          "commit_id": "d282cd5ec144e92117b80c8da0858fa2c606f970",
+          "file": "gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc",
+          "id": "935f9681_5ac11d15",
+          "in_reply_to": "fa246ca7_29014332",
+          "line": 2,
+          "message": "已添加",
+          "message_digest": "889839915c3f4b8da43889be3c455496945c601ae38e669873f688c736486949",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2026-06-09 12:13:32.000000000"
+        },
+        {
+          "commit_id": "d282cd5ec144e92117b80c8da0858fa2c606f970",
+          "file": "gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc",
+          "id": "b54822d6_92f1244c",
+          "in_reply_to": "935f9681_5ac11d15",
+          "line": 2,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 8,
+          "unresolved": false,
+          "updated": "2026-06-09 12:28:35.000000000"
+        }
+      ],
+      "commit_id": "d282cd5ec144e92117b80c8da0858fa2c606f970",
+      "file": "gcc/testsuite/g++.dg/vect/slp-pr-padding-slp-8.cc",
+      "last_patch_set": 8,
+      "last_updated": "2026-06-09 12:28:35.000000000",
+      "line": 2,
+      "message_digests": {
+        "21869a6e_066baa13": "7147d6803c364cd3ad312174b3755654e17ea3838aaed69d8fb92cc57d629efd",
+        "64be7e42_3605d227": "3a3629275a1c6fd4174e0227b3816654d3c265fb06836de9e3c8fe3cb710d794",
+        "935f9681_5ac11d15": "889839915c3f4b8da43889be3c455496945c601ae38e669873f688c736486949",
+        "b54822d6_92f1244c": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "fa246ca7_29014332": "af9d64ecbb15467ac5eb08aee7bdff82a3b5045dbbbe990526fd541ee029e24b"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 8,
+      "resolved": true,
+      "root_id": "21869a6e_066baa13",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-04 06:17:01.000000000"
+    }
+  ]
+}

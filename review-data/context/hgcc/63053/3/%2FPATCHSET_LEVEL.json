@@ -1,0 +1,130 @@
+{
+  "artifact_key": "hgcc:63053:3:%2FPATCHSET_LEVEL",
+  "change_context": {
+    "commit": "089279347ea28a9177a7e53482ef88b323ee3c5c",
+    "comparison_base": null,
+    "parent_commits": [
+      "02703137a2ed1bf1b0a66acb8f3cc59cf63e2855"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[feat] backport small unroll factor"
+  },
+  "change_number": 63053,
+  "endpoint": "/changes/63053/revisions/3/files",
+  "file": "/PATCHSET_LEVEL",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "patchset",
+  "patch_set": 3,
+  "payload": {
+    "/COMMIT_MSG": {
+      "lines_inserted": 12,
+      "size": 376,
+      "size_delta": 376,
+      "status": "A"
+    },
+    "gcc/common/config/i386/i386-common.cc": {
+      "lines_inserted": 1,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 71980,
+      "size_delta": 77
+    },
+    "gcc/config/i386/i386.cc": {
+      "lines_inserted": 18,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 716364,
+      "size_delta": 479
+    },
+    "gcc/config/i386/i386.h": {
+      "lines_inserted": 5,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 113659,
+      "size_delta": 202
+    },
+    "gcc/config/i386/i386.opt": {
+      "lines_inserted": 4,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 35027,
+      "size_delta": 122
+    },
+    "gcc/config/i386/x86-tune-costs.h": {
+      "lines_deleted": 1,
+      "lines_inserted": 65,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 177190,
+      "size_delta": 2337
+    },
+    "gcc/loop-init.cc": {
+      "lines_deleted": 3,
+      "lines_inserted": 7,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 16653,
+      "size_delta": 135
+    },
+    "gcc/testsuite/gcc.dg/guality/loop-1.c": {
+      "lines_inserted": 2,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 740,
+      "size_delta": 80
+    },
+    "gcc/testsuite/gcc.target/i386/pr86270.c": {
+      "lines_deleted": 1,
+      "lines_inserted": 1,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 291,
+      "size_delta": 29
+    },
+    "gcc/testsuite/gcc.target/i386/pr93002.c": {
+      "lines_deleted": 1,
+      "lines_inserted": 1,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 316,
+      "size_delta": 29
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "d7917b9a38ac1228a7372b4b96e5e0ac4a3d3a2701767d1d73226126c8bdeebb",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "24d22175_700652c0"
+      ],
+      "comments": [
+        {
+          "commit_id": "089279347ea28a9177a7e53482ef88b323ee3c5c",
+          "file": "/PATCHSET_LEVEL",
+          "id": "24d22175_700652c0",
+          "message": "这里的 unroll-small-loops 实际上只会 unroll inner loops，在 loop-unroll.cc 的 decide_unrolling 函数中有\n\n      /* Skip non-innermost loops.  */\n      if (loop->inner)\n\t{\n\t  if (dump_file)\n\t    fprintf (dump_file, \";; Not considering loop, is not innermost\\n\");\n\t  continue;\n\t}\n\n所以国策哥担心的 unroll 中间某层循环不会发生",
+          "message_digest": "924c40019841dd0e83257bf23ab03713b490af3a7f631f57f6549a6081f4e011",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2026-02-25 06:14:36.000000000"
+        }
+      ],
+      "commit_id": "089279347ea28a9177a7e53482ef88b323ee3c5c",
+      "file": "/PATCHSET_LEVEL",
+      "last_patch_set": 3,
+      "last_updated": "2026-02-25 06:14:36.000000000",
+      "message_digests": {
+        "24d22175_700652c0": "924c40019841dd0e83257bf23ab03713b490af3a7f631f57f6549a6081f4e011"
+      },
+      "outcome": "resolved_without_reply",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "24d22175_700652c0",
+      "source_kind": "patch_set_root",
+      "unresolved": false,
+      "updated": "2026-02-25 06:14:36.000000000"
+    }
+  ]
+}

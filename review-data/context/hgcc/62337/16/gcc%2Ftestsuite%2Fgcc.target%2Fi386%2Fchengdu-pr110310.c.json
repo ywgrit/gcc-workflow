@@ -1,0 +1,166 @@
+{
+  "artifact_key": "hgcc:62337:16:gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fchengdu-pr110310.c",
+  "change_context": {
+    "commit": "55f2749b79595229cf5f8b2805f8c896227ce2d6",
+    "comparison_base": null,
+    "parent_commits": [
+      "bcd49684ab924b423263770afd6b5c56f8f1e015"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[feat][chengdu] Add multi-level epilogue vectorization"
+  },
+  "change_number": 62337,
+  "diff_context": 50,
+  "endpoint": "/changes/62337/revisions/16/files/gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fchengdu-pr110310.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.target/i386/chengdu-pr110310.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 16,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O3 -march=chengdu -fdump-tree-vect-optimized\" } */",
+          "",
+          "void foo (int * __restrict a, int *b)",
+          "{",
+          "  for (int i = 0; i < 20; ++i)",
+          "    a[i] = b[i] + 42;",
+          "}",
+          "",
+          "/* We should vectorize the main loop with AVX512 and the epilog with SSE.  */",
+          "",
+          "/* { dg-final { scan-tree-dump \"optimized: loop vectorized using 64 byte vectors\" \"vect\" } } */",
+          "/* { dg-final { scan-tree-dump \"optimized: loop vectorized using 16 byte vectors\" \"vect\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.target/i386/chengdu-pr110310.c b/gcc/testsuite/gcc.target/i386/chengdu-pr110310.c",
+      "new file mode 100644",
+      "index 0000000..c6ba45b",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.target/i386/chengdu-pr110310.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 14,
+      "name": "gcc/testsuite/gcc.target/i386/chengdu-pr110310.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F37%2F62337%2F16;f=gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fchengdu-pr110310.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/37/62337/16/gcc/testsuite/gcc.target/i386/chengdu-pr110310.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "40cc82f60c26ac4480ae2f52feac1e46f146e49a5eaa57623e6d8352f34605d1",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "61d9950a_f0c7589a",
+        "25b781e5_ca588439"
+      ],
+      "comments": [
+        {
+          "commit_id": "55f2749b79595229cf5f8b2805f8c896227ce2d6",
+          "file": "gcc/testsuite/gcc.target/i386/chengdu-pr110310.c",
+          "id": "61d9950a_f0c7589a",
+          "line": 2,
+          "message": "加上--param vect-partial-vector-usage=0，显式关闭masked-AVX向量化，虽然gcc12还没有完全支持，避免以后升级到更高版本出现回归测试错误",
+          "message_digest": "628f42fdd2bfd7c1bba786f2041157bddf727a4d9b5ce92c39df71c2b93e6315",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-01-22 05:38:34.000000000"
+        },
+        {
+          "commit_id": "55f2749b79595229cf5f8b2805f8c896227ce2d6",
+          "file": "gcc/testsuite/gcc.target/i386/chengdu-pr110310.c",
+          "id": "25b781e5_ca588439",
+          "in_reply_to": "61d9950a_f0c7589a",
+          "line": 2,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2026-01-27 08:35:53.000000000"
+        }
+      ],
+      "commit_id": "55f2749b79595229cf5f8b2805f8c896227ce2d6",
+      "file": "gcc/testsuite/gcc.target/i386/chengdu-pr110310.c",
+      "last_patch_set": 16,
+      "last_updated": "2026-01-27 08:35:53.000000000",
+      "line": 2,
+      "message_digests": {
+        "25b781e5_ca588439": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "61d9950a_f0c7589a": "628f42fdd2bfd7c1bba786f2041157bddf727a4d9b5ce92c39df71c2b93e6315"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "61d9950a_f0c7589a",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-22 05:38:34.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "621cb437_d628b39e",
+        "85ce2e80_b8d5bcc8"
+      ],
+      "comments": [
+        {
+          "commit_id": "55f2749b79595229cf5f8b2805f8c896227ce2d6",
+          "file": "gcc/testsuite/gcc.target/i386/chengdu-pr110310.c",
+          "id": "621cb437_d628b39e",
+          "line": 6,
+          "message": "最好用31，把所有epilog向量化宽度都覆盖。或者再加一个变量长度的循环。",
+          "message_digest": "0154abfc85c7edf83f8eb8df5dc5e74873db7360a602e85eaa3877b5961c6563",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-01-22 04:51:13.000000000"
+        },
+        {
+          "commit_id": "55f2749b79595229cf5f8b2805f8c896227ce2d6",
+          "file": "gcc/testsuite/gcc.target/i386/chengdu-pr110310.c",
+          "id": "85ce2e80_b8d5bcc8",
+          "in_reply_to": "621cb437_d628b39e",
+          "line": 6,
+          "message": "已添加测试用例multi-level-vect-*，其中包含覆盖所有向量宽度的用例",
+          "message_digest": "c1740c77bfebf650b3395a19fe77039f88137f436fb6dd4d7cdff88d79e82706",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2026-01-27 08:35:53.000000000"
+        }
+      ],
+      "commit_id": "55f2749b79595229cf5f8b2805f8c896227ce2d6",
+      "file": "gcc/testsuite/gcc.target/i386/chengdu-pr110310.c",
+      "last_patch_set": 16,
+      "last_updated": "2026-01-27 08:35:53.000000000",
+      "line": 6,
+      "message_digests": {
+        "621cb437_d628b39e": "0154abfc85c7edf83f8eb8df5dc5e74873db7360a602e85eaa3877b5961c6563",
+        "85ce2e80_b8d5bcc8": "c1740c77bfebf650b3395a19fe77039f88137f436fb6dd4d7cdff88d79e82706"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "621cb437_d628b39e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-22 04:51:13.000000000"
+    }
+  ]
+}

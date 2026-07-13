@@ -1,0 +1,309 @@
+{
+  "artifact_key": "hgcc:67788:3:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fvolatile_optimization_51.c",
+  "change_context": {
+    "commit": "62e5275842f9f65405c7e3fadb88dcfdf4ffd2ef",
+    "comparison_base": null,
+    "parent_commits": [
+      "4027bbe35c7ce7ef1e8ced2eddcf8277c91e7595"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite][gcc][plugin]: Fix thread-safety issue"
+  },
+  "change_number": 67788,
+  "diff_context": 50,
+  "endpoint": "/changes/67788/revisions/3/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fvolatile_optimization_51.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-rtl-expand-details -pthread\" } */",
+          "/* { dg-final { scan-rtl-dump-times \"replace with\" 4 \"expand\" } } */",
+          "",
+          "/* Test: multi-thread, worker sets volatile flag, main spin-waits */",
+          "",
+          "#include <pthread.h>",
+          "",
+          "volatile int ready = 0;",
+          "volatile unsigned char gbuf[4];",
+          "",
+          "void *worker(void *arg) {",
+          "    gbuf[0] = 10; gbuf[1] = 20; gbuf[2] = 30; gbuf[3] = 40;",
+          "    ready = 1;",
+          "    return NULL;",
+          "}",
+          "",
+          "__attribute__((noinline))",
+          "void test() {",
+          "    gbuf[0] = 0; gbuf[1] = 0; gbuf[2] = 0; gbuf[3] = 0;",
+          "    ready = 0;",
+          "",
+          "    pthread_t tid;",
+          "    pthread_create(&tid, NULL, worker, NULL);",
+          "",
+          "    int timeout = 1000000;",
+          "    while (ready == 0 && --timeout > 0)",
+          "        ;"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "    if (timeout == 0)"
+        ]
+      },
+      {
+        "a": [
+          "        __builtin_abort();",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "    pthread_join(tid, NULL);"
+        ],
+        "b": [
+          "      pthread_join(tid, NULL);"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "    if (ready == 0 && timeout == 0){",
+          "\tprintf(\"timeout\\n\");",
+          "        __builtin_abort();",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "    unsigned char a = gbuf[0];",
+          "    unsigned char b = gbuf[2];",
+          "    unsigned char c = gbuf[3];",
+          "    unsigned char sum = b + c;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "    if (a != 10)"
+        ],
+        "b": [
+          "    if (a != 10){",
+          "\tprintf(\"a = %d\\n\", a);"
+        ]
+      },
+      {
+        "ab": [
+          "        __builtin_abort();"
+        ]
+      },
+      {
+        "b": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "    if ((a != 10) & (b != 30))"
+        ]
+      },
+      {
+        "a": [
+          "        __builtin_abort();"
+        ],
+        "b": [
+          "    {printf(\"b = %d\\n\", b);",
+          "        __builtin_abort();}"
+        ]
+      },
+      {
+        "ab": [
+          "    if ((b != 30) | (c != 40))"
+        ]
+      },
+      {
+        "b": [
+          "    {printf(\"c = %d\\n\", c);",
+          "        __builtin_abort();}",
+          "    if (sum != 70){",
+          "\tprintf(\"sum = %d\\n\", sum);",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "        __builtin_abort();"
+        ]
+      },
+      {
+        "a": [
+          "    if (sum != 70)",
+          "        __builtin_abort();"
+        ],
+        "b": [
+          "    }",
+          "    if (timeout)",
+          "      pthread_join(tid, NULL);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "int main() { test(); return 0; }",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c b/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c",
+      "index 117d0d9..145ea91 100644",
+      "--- a/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 51,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=4027bbe35c7ce7ef1e8ced2eddcf8277c91e7595;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fvolatile_optimization_51.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/4027bbe35c7ce7ef1e8ced2eddcf8277c91e7595/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 61,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F88%2F67788%2F3;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fvolatile_optimization_51.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/88/67788/3/gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "1c36975a87a7cba6b7d07c04b7290618980263c1277c5cd8b88917b56a51e8c9",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "282ea189_29b7a0f0",
+        "283ff05a_9349fc08"
+      ],
+      "comments": [
+        {
+          "commit_id": "62e5275842f9f65405c7e3fadb88dcfdf4ffd2ef",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c",
+          "id": "282ea189_29b7a0f0",
+          "line": 31,
+          "message": "这里是要测试关于timeout的什么行为吗？如果不是，if (timeout == 0)可以不需要，直接pthread_join就行",
+          "message_digest": "da419ec393d8ceb47490b5e849d091eeb3c9f13dd2d6ccce9ab4f5af1e9f9afa",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-06-18 05:44:51.000000000"
+        },
+        {
+          "commit_id": "62e5275842f9f65405c7e3fadb88dcfdf4ffd2ef",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c",
+          "id": "283ff05a_9349fc08",
+          "in_reply_to": "282ea189_29b7a0f0",
+          "line": 31,
+          "message": "和测试确认，可以直接join，已修改",
+          "message_digest": "6e484f985a98c3ae8e2b85ed4d115d2f6878b55d613673d3b876ea2c082b6a98",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2026-06-18 07:33:15.000000000"
+        }
+      ],
+      "commit_id": "62e5275842f9f65405c7e3fadb88dcfdf4ffd2ef",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c",
+      "last_patch_set": 3,
+      "last_updated": "2026-06-18 07:33:15.000000000",
+      "line": 31,
+      "message_digests": {
+        "282ea189_29b7a0f0": "da419ec393d8ceb47490b5e849d091eeb3c9f13dd2d6ccce9ab4f5af1e9f9afa",
+        "283ff05a_9349fc08": "6e484f985a98c3ae8e2b85ed4d115d2f6878b55d613673d3b876ea2c082b6a98"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "282ea189_29b7a0f0",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-18 05:44:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "81b4ed21_4dcb9b5d",
+        "22087d9b_730fd896"
+      ],
+      "comments": [
+        {
+          "commit_id": "62e5275842f9f65405c7e3fadb88dcfdf4ffd2ef",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c",
+          "id": "81b4ed21_4dcb9b5d",
+          "line": 49,
+          "message": "这些格式再调整一下? 最好能够只diff显示修改的行 另外可以加一个DEBUG的宏 默认不开启 printf guard在DEBUG宏下面\n\n另外printf不会报warning? 能跑过?",
+          "message_digest": "0a9f0092a2df27242f239a44e83d7cbf03eb96366b37f40270acd0e6a8fd5fa5",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-06-18 02:29:32.000000000"
+        },
+        {
+          "commit_id": "62e5275842f9f65405c7e3fadb88dcfdf4ffd2ef",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c",
+          "id": "22087d9b_730fd896",
+          "in_reply_to": "81b4ed21_4dcb9b5d",
+          "line": 49,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2026-06-18 07:07:58.000000000"
+        }
+      ],
+      "commit_id": "62e5275842f9f65405c7e3fadb88dcfdf4ffd2ef",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/volatile_optimization_51.c",
+      "last_patch_set": 3,
+      "last_updated": "2026-06-18 07:07:58.000000000",
+      "line": 49,
+      "message_digests": {
+        "22087d9b_730fd896": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "81b4ed21_4dcb9b5d": "0a9f0092a2df27242f239a44e83d7cbf03eb96366b37f40270acd0e6a8fd5fa5"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "81b4ed21_4dcb9b5d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-18 02:29:32.000000000"
+    }
+  ]
+}

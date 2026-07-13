@@ -1,0 +1,204 @@
+{
+  "artifact_key": "hgcc-plugin:63925:10:testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-llmp-65.C",
+  "change_context": {
+    "commit": "cf86d5137aa13754427e7cf958f30bd38605ea63",
+    "comparison_base": null,
+    "parent_commits": [
+      "3bedf424e4e86f1c9d9245ae3170af5718f0599f"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[fix] linked-list mempool: fix bugs and productization review comments"
+  },
+  "change_number": 63925,
+  "diff_context": 50,
+  "endpoint": "/changes/63925/revisions/10/files/testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-llmp-65.C/diff?context=50",
+  "file": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-65.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 10,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "// arr size init function directly call the aligned_alloc()",
+          "",
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O3 -fwhole-program -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-ipa-llmp -fdump-ipa-all-details\" } */",
+          "/* { dg-final { scan-ipa-dump \"successfully change the function\" \"llmp\" } } */",
+          "",
+          "#include <iostream>",
+          "#include <stdlib.h>",
+          "",
+          "#define ARR_SIZE 10",
+          "",
+          "using namespace std;",
+          "",
+          "struct data_item",
+          "{",
+          "  int *ap;",
+          "  int arr_size;",
+          "};",
+          "",
+          "struct linked_list_node",
+          "{",
+          "  struct data_item *dip;",
+          "  linked_list_node *prev;",
+          "  linked_list_node *next;",
+          "  linked_list_node () : prev (NULL), next (NULL) {}",
+          "};",
+          "",
+          "static __attribute__ ((noinline)) linked_list_node *",
+          "alloc_lln ()",
+          "{",
+          "  return new linked_list_node ();",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  linked_list_node *prev = NULL;",
+          "  linked_list_node *next = NULL;",
+          "  linked_list_node *head = NULL;",
+          "  long unsigned arr_size = rand () % ARR_SIZE;",
+          "  for (int i = 0; i < 10; ++i)",
+          "    {",
+          "      linked_list_node *lln = alloc_lln ();",
+          "      int *ap = (int *)aligned_alloc (16, arr_size * sizeof (int));",
+          "      lln->dip = new data_item ();",
+          "      lln->dip->ap = ap;",
+          "      if (i == 0)",
+          "        head = lln;",
+          "      lln->prev = prev;",
+          "      if (prev)",
+          "        prev->next = lln;",
+          "      prev = lln;",
+          "    }",
+          "",
+          "  for (linked_list_node *lln = head; lln; lln = lln->next)",
+          "    {",
+          "      cout << lln->dip->ap[arr_size - 1] << endl;",
+          "    }",
+          "",
+          "  return 0;",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/g++.dg/hcc1/ipa/ipa-llmp-65.C b/testsuite/g++.dg/hcc1/ipa/ipa-llmp-65.C",
+      "new file mode 100644",
+      "index 0000000..1056559",
+      "--- /dev/null",
+      "+++ b/testsuite/g++.dg/hcc1/ipa/ipa-llmp-65.C"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 62,
+      "name": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-65.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F25%2F63925%2F10;f=testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-llmp-65.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/25/63925/10/testsuite/g++.dg/hcc1/ipa/ipa-llmp-65.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "2cab0157f399f6eb5172c07cb6df7a2c88b3f9b2b0936738e2a97a8113621011",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "414265dd_9cc52d34",
+        "3cde8bb3_310dbba9",
+        "e1202c6e_76bf4bdd"
+      ],
+      "comments": [
+        {
+          "commit_id": "cf86d5137aa13754427e7cf958f30bd38605ea63",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-65.C",
+          "id": "414265dd_9cc52d34",
+          "line": 1,
+          "message": "注释的话尽量用/* */格式统一一下吧",
+          "message_digest": "81ce25740a44169891b7e602432c996bee547a9821d95c7dd3c08d9a98168ff7",
+          "patch_set": 10,
+          "range": {
+            "end_character": 59,
+            "end_line": 1,
+            "start_character": 0,
+            "start_line": 1
+          },
+          "unresolved": true,
+          "updated": "2026-03-31 09:32:56.000000000"
+        },
+        {
+          "commit_id": "cf86d5137aa13754427e7cf958f30bd38605ea63",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-65.C",
+          "id": "3cde8bb3_310dbba9",
+          "in_reply_to": "414265dd_9cc52d34",
+          "line": 1,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 10,
+          "range": {
+            "end_character": 59,
+            "end_line": 1,
+            "start_character": 0,
+            "start_line": 1
+          },
+          "unresolved": true,
+          "updated": "2026-04-01 06:34:02.000000000"
+        },
+        {
+          "commit_id": "cf86d5137aa13754427e7cf958f30bd38605ea63",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-65.C",
+          "id": "e1202c6e_76bf4bdd",
+          "in_reply_to": "3cde8bb3_310dbba9",
+          "line": 1,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 10,
+          "range": {
+            "end_character": 59,
+            "end_line": 1,
+            "start_character": 0,
+            "start_line": 1
+          },
+          "unresolved": false,
+          "updated": "2026-04-07 03:58:24.000000000"
+        }
+      ],
+      "commit_id": "cf86d5137aa13754427e7cf958f30bd38605ea63",
+      "file": "testsuite/g++.dg/hcc1/ipa/ipa-llmp-65.C",
+      "last_patch_set": 10,
+      "last_updated": "2026-04-07 03:58:24.000000000",
+      "line": 1,
+      "message_digests": {
+        "3cde8bb3_310dbba9": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "414265dd_9cc52d34": "81ce25740a44169891b7e602432c996bee547a9821d95c7dd3c08d9a98168ff7",
+        "e1202c6e_76bf4bdd": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 10,
+      "range": {
+        "end_character": 59,
+        "end_line": 1,
+        "start_character": 0,
+        "start_line": 1
+      },
+      "resolved": true,
+      "root_id": "414265dd_9cc52d34",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-31 09:32:56.000000000"
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "artifact_key": "hgcc:60902:2:build-script%2Fbuild-gcc.sh",
+  "change_context": {
+    "commit": "4a7d3f8c7f93dce29685a3b38047b318201eca53",
+    "comparison_base": null,
+    "parent_commits": [
+      "59684b5d62da00d057cfbd97f6217c3374748d8b"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix]Add arch check in build scripts"
+  },
+  "change_number": 60902,
+  "diff_context": 50,
+  "endpoint": "/changes/60902/revisions/2/files/build-script%2Fbuild-gcc.sh/diff?context=50",
+  "file": "build-script/build-gcc.sh",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "#!/bin/bash",
+          "",
+          "# build-hygon-gcc.sh - build and install hygon gcc",
+          "# this installation script is only used internally by Hygon"
+        ]
+      },
+      {
+        "a": [
+          "extra_configure_option=\"--with-arch=dhyana --with-tune=dhyana\""
+        ],
+        "b": [
+          "ARCH=$(uname -m)",
+          "if [ \"$ARCH\" = \"x86_64\" ];then",
+          "  extra_configure_option=\"--with-arch=dhyana --with-tune=dhyana\"",
+          "elif [ \"$ARCH\" = \"aarch64\" ];then",
+          "  extra_configure_option=\"\"",
+          "fi"
+        ]
+      },
+      {
+        "ab": [
+          "build_script_path=\"$(cd \"$(dirname \"$0\")\" && pwd)\"",
+          "",
+          "source $build_script_path/build-setup.sh $@",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/build-gcc.sh b/build-script/build-gcc.sh",
+      "index d8534cf..2120dd3 100755",
+      "--- a/build-script/build-gcc.sh",
+      "+++ b/build-script/build-gcc.sh"
+    ],
+    "meta_a": {
+      "content_type": "text/x-sh",
+      "lines": 9,
+      "name": "build-script/build-gcc.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=59684b5d62da00d057cfbd97f6217c3374748d8b;f=build-script%2Fbuild-gcc.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/59684b5d62da00d057cfbd97f6217c3374748d8b/build-script/build-gcc.sh"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-sh",
+      "lines": 14,
+      "name": "build-script/build-gcc.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F02%2F60902%2F2;f=build-script%2Fbuild-gcc.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/02/60902/2/build-script/build-gcc.sh"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "9079d34b2d5dd1812b1bf44ef1a2d117ee7f3cca8008d7423c2b724011df9094",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "bd0a5869_2d0c4579",
+        "79a71c84_e7b23ff1",
+        "62cb799c_61bb9adb"
+      ],
+      "comments": [
+        {
+          "commit_id": "4a7d3f8c7f93dce29685a3b38047b318201eca53",
+          "file": "build-script/build-gcc.sh",
+          "id": "bd0a5869_2d0c4579",
+          "line": 8,
+          "message": "Nit: 也许直接用else就行? 对于其他arch都不加--with..",
+          "message_digest": "3176d03e48467f60556841c1e73f08af99fec434802941dda61d9a100cf46287",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-11-21 02:45:02.000000000"
+        },
+        {
+          "commit_id": "4a7d3f8c7f93dce29685a3b38047b318201eca53",
+          "file": "build-script/build-gcc.sh",
+          "id": "79a71c84_e7b23ff1",
+          "in_reply_to": "bd0a5869_2d0c4579",
+          "line": 8,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-11-25 02:47:46.000000000"
+        },
+        {
+          "commit_id": "4a7d3f8c7f93dce29685a3b38047b318201eca53",
+          "file": "build-script/build-gcc.sh",
+          "id": "62cb799c_61bb9adb",
+          "in_reply_to": "79a71c84_e7b23ff1",
+          "line": 8,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2025-11-25 05:33:30.000000000"
+        }
+      ],
+      "commit_id": "4a7d3f8c7f93dce29685a3b38047b318201eca53",
+      "file": "build-script/build-gcc.sh",
+      "last_patch_set": 2,
+      "last_updated": "2025-11-25 05:33:30.000000000",
+      "line": 8,
+      "message_digests": {
+        "62cb799c_61bb9adb": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "79a71c84_e7b23ff1": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "bd0a5869_2d0c4579": "3176d03e48467f60556841c1e73f08af99fec434802941dda61d9a100cf46287"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "bd0a5869_2d0c4579",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-21 02:45:02.000000000"
+    }
+  ]
+}

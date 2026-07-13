@@ -1,0 +1,133 @@
+{
+  "artifact_key": "hgcc-plugin:63193:6:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "f7a090f4b7387944a15a5bf5608e5b366956fb74",
+    "comparison_base": null,
+    "parent_commits": [
+      "731fd962775adbb3cd5ab64e99ff76952bb6ffcb"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] fix testcase fail in KylinGCC"
+  },
+  "change_number": 63193,
+  "diff_context": 50,
+  "endpoint": "/changes/63193/revisions/6/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 6,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     731fd962 ([feat] add build id)",
+          "Author:     luozhongrui <luozhongrui@hygon.cn>",
+          "AuthorDate: 2026-02-06 13:51:34 +0800",
+          "Commit:     luozhongrui <luozhongrui@hygon.cn>",
+          "CommitDate: 2026-02-10 09:46:28 +0800",
+          "",
+          "[fix] fix testcase fail in KylinGCC",
+          "",
+          "The test case loop-eliminate-condition-jira-1195.c is only valid for",
+          "hgcc. Check whether the compiler supports -march=dharma and use it",
+          "to detect hgcc before enabling this test.",
+          "",
+          "Change-Id: Ib6ed1eaa2d347b4417dddf85ffb881fee9205217",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 14,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "293ceaddc581e7c59da3efe1044e332d7a2ec3bcbd8bf503f42e08856d0c9765",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "96f22256_49dbaf90",
+        "23226318_93c33be5",
+        "99f57df5_72cd5b11",
+        "8a9638e5_def412b1"
+      ],
+      "comments": [
+        {
+          "commit_id": "f7a090f4b7387944a15a5bf5608e5b366956fb74",
+          "file": "/COMMIT_MSG",
+          "id": "96f22256_49dbaf90",
+          "line": 11,
+          "message": "所以现在主要使用-march=dharma来标识hgcc 从而限定该用例只在hgcc上\n\n忽然想到一个问题 如果dharma support推到了公版 后面其他开源社区回合对应的支持 这时候其他版本相当于也支持-march=dharma了 这时候这个检查可能会被打开\n\n另外这个用例不能被其他非hgcc支持的底层原因是什么？",
+          "message_digest": "80332adaefe145c73757d458e0dc396bc52c6534128e7f3bfa01c3f715cc634e",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-02-10 02:04:02.000000000"
+        },
+        {
+          "commit_id": "f7a090f4b7387944a15a5bf5608e5b366956fb74",
+          "file": "/COMMIT_MSG",
+          "id": "23226318_93c33be5",
+          "in_reply_to": "96f22256_49dbaf90",
+          "line": 11,
+          "message": "修改为检查gcc版本为hgcc时才触发这个用例，该用例依赖hgcc中的前序优化，在公版中没有这些优化所有不会产生对应的pattern。",
+          "message_digest": "0b9a8f972aa552cd02d642c69c928e250659f14bfd8bab7cad42fcc08d1d0035",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-02-11 02:04:22.000000000"
+        },
+        {
+          "commit_id": "f7a090f4b7387944a15a5bf5608e5b366956fb74",
+          "file": "/COMMIT_MSG",
+          "id": "99f57df5_72cd5b11",
+          "in_reply_to": "23226318_93c33be5",
+          "line": 11,
+          "message": "在禁用dce4后在公版上也能触发优化，已修改",
+          "message_digest": "ddd5ea83bc0492a54da85b68c12b3859571cc21e1cad68d73e17c8aad7c8f4c0",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-02-11 06:11:22.000000000"
+        },
+        {
+          "commit_id": "f7a090f4b7387944a15a5bf5608e5b366956fb74",
+          "file": "/COMMIT_MSG",
+          "id": "8a9638e5_def412b1",
+          "in_reply_to": "99f57df5_72cd5b11",
+          "line": 11,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-02-11 06:22:50.000000000"
+        }
+      ],
+      "commit_id": "f7a090f4b7387944a15a5bf5608e5b366956fb74",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 6,
+      "last_updated": "2026-02-11 06:22:50.000000000",
+      "line": 11,
+      "message_digests": {
+        "23226318_93c33be5": "0b9a8f972aa552cd02d642c69c928e250659f14bfd8bab7cad42fcc08d1d0035",
+        "8a9638e5_def412b1": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "96f22256_49dbaf90": "80332adaefe145c73757d458e0dc396bc52c6534128e7f3bfa01c3f715cc634e",
+        "99f57df5_72cd5b11": "ddd5ea83bc0492a54da85b68c12b3859571cc21e1cad68d73e17c8aad7c8f4c0"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "96f22256_49dbaf90",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-02-10 02:04:02.000000000"
+    }
+  ]
+}

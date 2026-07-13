@@ -1,0 +1,175 @@
+{
+  "artifact_key": "hgcc:60757:4:gcc%2Ftestsuite%2Fg%2B%2B.target%2Fi386%2Falign-loop.cc",
+  "change_context": {
+    "commit": "4030f35118487f67e568947134cf728cabccce28",
+    "comparison_base": null,
+    "parent_commits": [
+      "1e9dea3a774dbadedf778de13fd8c90e6f00733c"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[feat] Add feature for hot loop alignment"
+  },
+  "change_number": 60757,
+  "diff_context": 50,
+  "endpoint": "/changes/60757/revisions/4/files/gcc%2Ftestsuite%2Fg%2B%2B.target%2Fi386%2Falign-loop.cc/diff?context=50",
+  "file": "gcc/testsuite/g++.target/i386/align-loop.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 4,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O3 -march=znver3 -fdump-rtl-align_tight_loops-all -fmulti-exits-loop-slp\" } */",
+          "",
+          "class classA",
+          "{",
+          "public:",
+          "  int x;",
+          "};",
+          "",
+          "classA **",
+          "search (classA **__first, classA **__last, classA *current)",
+          "{",
+          "  int __trip_count = (__last - __first) >> 2;",
+          "  for (; __trip_count > 0; --__trip_count)",
+          "    {",
+          "      if (*__first != current)",
+          "\t{",
+          "\t  ++__first;",
+          "\t}",
+          "      else",
+          "\t{",
+          "\t  return __first;",
+          "\t}",
+          "",
+          "      if (*__first != current)",
+          "\t{",
+          "\t  ++__first;",
+          "\t}",
+          "      else",
+          "\t{",
+          "\t  return __first;",
+          "\t}",
+          "",
+          "      if (*__first != current)",
+          "\t{",
+          "\t  ++__first;",
+          "\t}",
+          "      else",
+          "\t{",
+          "\t  return __first;",
+          "\t}",
+          "",
+          "      if (*__first != current)",
+          "\t{",
+          "\t  ++__first;",
+          "\t}",
+          "      else",
+          "\t{",
+          "\t  return __first;",
+          "\t}",
+          "    }",
+          "  return __first;",
+          "}",
+          "",
+          "/* { dg-final { scan-rtl-dump \"aligned success\" \"align_tight_loops\" } } */",
+          "/* { dg-final { scan-rtl-dump-times \"aligned success\" 1 \"align_tight_loops\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/g++.target/i386/align-loop.cc b/gcc/testsuite/g++.target/i386/align-loop.cc",
+      "new file mode 100644",
+      "index 0000000..487a6fc",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/g++.target/i386/align-loop.cc"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 57,
+      "name": "gcc/testsuite/g++.target/i386/align-loop.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F57%2F60757%2F4;f=gcc%2Ftestsuite%2Fg%2B%2B.target%2Fi386%2Falign-loop.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/57/60757/4/gcc/testsuite/g++.target/i386/align-loop.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "4d1688ed17e5ae845f30e2fe3318ccf9d67cfcffa672e3cbce3ac7f9257662c9",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "25f38f5a_eff2b5e4",
+        "75eb64d7_be8885a1",
+        "e2242fe2_e00d756e"
+      ],
+      "comments": [
+        {
+          "commit_id": "4030f35118487f67e568947134cf728cabccce28",
+          "file": "gcc/testsuite/g++.target/i386/align-loop.cc",
+          "id": "25f38f5a_eff2b5e4",
+          "line": 56,
+          "message": "Nit: 有dump-times就不需要上面的-dump了 上面的 scan-rtl-dump 行是多余的",
+          "message_digest": "970fb32e977d90c9d920be58dc233ac1bc7e2da01c45033aaa8c75d51c128612",
+          "patch_set": 4,
+          "unresolved": true,
+          "updated": "2025-11-20 11:51:45.000000000"
+        },
+        {
+          "commit_id": "4030f35118487f67e568947134cf728cabccce28",
+          "file": "gcc/testsuite/g++.target/i386/align-loop.cc",
+          "id": "75eb64d7_be8885a1",
+          "in_reply_to": "25f38f5a_eff2b5e4",
+          "line": 56,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 4,
+          "unresolved": true,
+          "updated": "2025-11-24 01:54:25.000000000"
+        },
+        {
+          "commit_id": "4030f35118487f67e568947134cf728cabccce28",
+          "file": "gcc/testsuite/g++.target/i386/align-loop.cc",
+          "id": "e2242fe2_e00d756e",
+          "in_reply_to": "75eb64d7_be8885a1",
+          "line": 56,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 4,
+          "unresolved": false,
+          "updated": "2025-11-24 09:02:26.000000000"
+        }
+      ],
+      "commit_id": "4030f35118487f67e568947134cf728cabccce28",
+      "file": "gcc/testsuite/g++.target/i386/align-loop.cc",
+      "last_patch_set": 4,
+      "last_updated": "2025-11-24 09:02:26.000000000",
+      "line": 56,
+      "message_digests": {
+        "25f38f5a_eff2b5e4": "970fb32e977d90c9d920be58dc233ac1bc7e2da01c45033aaa8c75d51c128612",
+        "75eb64d7_be8885a1": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "e2242fe2_e00d756e": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 4,
+      "resolved": true,
+      "root_id": "25f38f5a_eff2b5e4",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 11:51:45.000000000"
+    }
+  ]
+}

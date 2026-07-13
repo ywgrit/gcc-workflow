@@ -1,0 +1,151 @@
+{
+  "artifact_key": "hgcc:62519:12:hclog%2Fhygon_log_template.def",
+  "change_context": {
+    "commit": "a6d9cd6a4c0fdeb12b381fdd04a7d65f821afefb",
+    "comparison_base": null,
+    "parent_commits": [
+      "f7da2be0fb7bf1fc6e81ac21a327b8c141a5a151"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]hclog initial commit"
+  },
+  "change_number": 62519,
+  "diff_context": 50,
+  "endpoint": "/changes/62519/revisions/12/files/hclog%2Fhygon_log_template.def/diff?context=50",
+  "file": "hclog/hygon_log_template.def",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 12,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "// Log template definition file",
+          "// Format: LOG_TEMPLATE_DEF(id, level, message)",
+          "//",
+          "// Generate arrays by defining different macros in hygon_logger.cpp:",
+          "//   #define LOG_TEMPLATE_DEF(id, level, msg) msg,",
+          "// or",
+          "//   #define LOG_TEMPLATE_DEF(id, level, msg) level,",
+          "//",
+          "// Templates are ordered by log level:",
+          "//   LOG_LEVEL_OPT (0)",
+          "//   LOG_LEVEL_SUGGEST (1)",
+          "//   LOG_LEVEL_MISSING (2)",
+          "//   LOG_LEVEL_RISK (3)",
+          "//   LOG_LEVEL_WARNING (4)",
+          "",
+          "// ========== LOG_LEVEL_OPT (0) ==========",
+          "LOG_TEMPLATE_DEF(LOOP_VECTORIZE_SUCCESS, LOG_LEVEL_OPT, \"Loop %d can be vectorized with %d elements\")",
+          "LOG_TEMPLATE_DEF(SLP_VECTORIZATION, LOG_LEVEL_OPT, \"SLP vectorization successful: %d statements grouped\")",
+          "",
+          "// ========== LOG_LEVEL_SUGGEST (1) ==========",
+          "",
+          "// ========== LOG_LEVEL_MISSING (2) ==========",
+          "LOG_TEMPLATE_DEF(IRREDUCIBLE_LOOP, LOG_LEVEL_MISSING, \"A loop is an irreducible loop\")",
+          "LOG_TEMPLATE_DEF(LESS_LOOP_ITERATIONS, LOG_LEVEL_MISSING, \"Too few iterations of the loop\")",
+          "LOG_TEMPLATE_DEF(LOOP_FORMAT_ILLEGAL, LOG_LEVEL_MISSING, \"Loop format check failed\")",
+          "LOG_TEMPLATE_DEF(LOOP_NOT_SINGLE_EXIT, LOG_LEVEL_MISSING, \"Loop is not a single exit loop\")",
+          "",
+          "// ========== LOG_LEVEL_RISK (3) ==========",
+          "LOG_TEMPLATE_DEF(OUT_OF_BOUNDS_RISK, LOG_LEVEL_RISK, \"Potential out-of-bounds access: %d elements ahead of load data\")",
+          "",
+          "// ========== LOG_LEVEL_WARNING (4) ==========",
+          "LOG_TEMPLATE_DEF(ARRAY_BOUNDS_WARNING, LOG_LEVEL_WARNING, \"Array access may be out of bounds at index %d\")",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hclog/hygon_log_template.def b/hclog/hygon_log_template.def",
+      "new file mode 100644",
+      "index 0000000..fa071b8",
+      "--- /dev/null",
+      "+++ b/hclog/hygon_log_template.def"
+    ],
+    "meta_b": {
+      "content_type": "text/plain",
+      "lines": 33,
+      "name": "hclog/hygon_log_template.def",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F19%2F62519%2F12;f=hclog%2Fhygon_log_template.def"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/19/62519/12/hclog/hygon_log_template.def"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "a9c1d4a291966b90bf678a241daa61081eea8be12b2120c8cb545ca5f3e72d14",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "60b454c2_eb98b878",
+        "a39b9d43_364ce4a0",
+        "8fa74866_2a15a725"
+      ],
+      "comments": [
+        {
+          "commit_id": "a6d9cd6a4c0fdeb12b381fdd04a7d65f821afefb",
+          "file": "hclog/hygon_log_template.def",
+          "id": "60b454c2_eb98b878",
+          "line": 4,
+          "message": "Nit: stale comments, s/.cpp/.h/?",
+          "message_digest": "069f89f6fb9cf9de21c9ea42e142f1eee6165b79f7bd2c3f3f9b86924e94559e",
+          "patch_set": 12,
+          "unresolved": true,
+          "updated": "2026-01-28 06:10:31.000000000"
+        },
+        {
+          "commit_id": "a6d9cd6a4c0fdeb12b381fdd04a7d65f821afefb",
+          "file": "hclog/hygon_log_template.def",
+          "id": "a39b9d43_364ce4a0",
+          "in_reply_to": "60b454c2_eb98b878",
+          "line": 4,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 12,
+          "unresolved": true,
+          "updated": "2026-01-28 11:25:43.000000000"
+        },
+        {
+          "commit_id": "a6d9cd6a4c0fdeb12b381fdd04a7d65f821afefb",
+          "file": "hclog/hygon_log_template.def",
+          "id": "8fa74866_2a15a725",
+          "in_reply_to": "a39b9d43_364ce4a0",
+          "line": 4,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 12,
+          "unresolved": false,
+          "updated": "2026-01-29 07:47:58.000000000"
+        }
+      ],
+      "commit_id": "a6d9cd6a4c0fdeb12b381fdd04a7d65f821afefb",
+      "file": "hclog/hygon_log_template.def",
+      "last_patch_set": 12,
+      "last_updated": "2026-01-29 07:47:58.000000000",
+      "line": 4,
+      "message_digests": {
+        "60b454c2_eb98b878": "069f89f6fb9cf9de21c9ea42e142f1eee6165b79f7bd2c3f3f9b86924e94559e",
+        "8fa74866_2a15a725": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a39b9d43_364ce4a0": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 12,
+      "resolved": true,
+      "root_id": "60b454c2_eb98b878",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-28 06:10:31.000000000"
+    }
+  ]
+}

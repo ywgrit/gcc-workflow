@@ -1,0 +1,500 @@
+{
+  "artifact_key": "hgcc-plugin:62861:1:CMakeLists.txt",
+  "change_context": {
+    "commit": "010920331f88e897380d1c6ce6fec6fc325089a1",
+    "comparison_base": null,
+    "parent_commits": [
+      "f31b716a2f102cef18c2435a94c155b68e457909"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix]Add plugin support for Kylin GCC 12.3"
+  },
+  "change_number": 62861,
+  "diff_context": 50,
+  "endpoint": "/changes/62861/revisions/1/files/CMakeLists.txt/diff?context=50",
+  "file": "CMakeLists.txt",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 1,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "#set the cmake minimum version requirement",
+          "cmake_minimum_required(VERSION 3.10)",
+          "",
+          "#set the project name",
+          "project(hgcc_plugin)",
+          "",
+          "#set build id",
+          "set(HYGON_BUILD_ID \"UNKNOWN\" CACHE STRING \"Hygon build id\")",
+          "",
+          "#set the c++ standard requirement",
+          "set(CMAKE_CXX_STANDARD 11)",
+          "set(CMAKE_CXX_STANDARD_REQUIRED ON)",
+          "set(HIDE_DUMP OFF CACHE BOOL \"Whether to hide the dump functionality\")",
+          "",
+          "# get the gcc plugin default path, you may need to set the gcc in PATH before this",
+          "execute_process(",
+          "  COMMAND ${CMAKE_C_COMPILER} -print-file-name=plugin",
+          "  OUTPUT_VARIABLE PLUGIN_PATH",
+          "  OUTPUT_STRIP_TRAILING_WHITESPACE",
+          ")",
+          "",
+          "#set *.so's path to current build dir",
+          "execute_process(",
+          "  COMMAND pwd",
+          "  OUTPUT_VARIABLE PLUGIN_BUILD_DIR",
+          "  OUTPUT_STRIP_TRAILING_WHITESPACE",
+          ")",
+          "set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PLUGIN_BUILD_DIR})",
+          "set (GCC_BUILD_DIR ${PLUGIN_BUILD_DIR}/../..)",
+          "execute_process(",
+          "  COMMAND awk \"/^prefix/{print $NF}\" ${GCC_BUILD_DIR}/Makefile",
+          "  OUTPUT_VARIABLE GCC_INSTALL_DIR",
+          "  OUTPUT_STRIP_TRAILING_WHITESPACE",
+          ")",
+          "set(GCC_LIBS_DIR ${GCC_INSTALL_DIR}/lib64)",
+          "file(GLOB common_srcs *.cc)",
+          "",
+          "if(HIDE_DUMP)",
+          "    set(HIDE_DUMP_VALUE 1)",
+          "else()",
+          "    set(HIDE_DUMP_VALUE 0)",
+          "endif()",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "",
+          "set(PLUGIN_TARGET \"DEFAULT\" CACHE STRING ",
+          "    \"Plugin target type: DEFAULT, KYLIN, GUN, or HGCC\")",
+          "",
+          "set(VALID_TARGETS \"DEFAULT\" \"KYLIN\" \"GUN\" \"HGCC\")",
+          "if(NOT PLUGIN_TARGET IN_LIST VALID_TARGETS)",
+          "    message(FATAL_ERROR \"Invalid PLUGIN_TARGET: ${PLUGIN_TARGET}. Valid options: ${VALID_TARGETS}\")",
+          "endif()",
+          "",
+          "if(PLUGIN_TARGET STREQUAL \"HYGON\")",
+          "    add_compile_definitions(PLUGIN_TARGET_HYGON)",
+          "    message(STATUS \"HYGON plugin target enabled\")",
+          "elseif(PLUGIN_TARGET STREQUAL \"GNU\")",
+          "    add_compile_definitions(PLUGIN_TARGET_GNU)",
+          "    message(STATUS \"GUN plugin target enabled\")",
+          "elseif(PLUGIN_TARGET STREQUAL \"KYLIN\")",
+          "    add_compile_definitions(PLUGIN_TARGET_KYLIN)",
+          "    message(STATUS \"KYLIN plugin target enabled\")",
+          "elseif(PLUGIN_TARGET STREQUAL \"EULER\")",
+          "    add_compile_definitions(PLUGIN_TARGET_EULER)",
+          "    message(STATUS \"OPENEULER plugin target enabled\")    ",
+          "else()",
+          "    add_compile_definitions(PLUGIN_TARGET_HYGON)",
+          "    add_definitions(-DPLUGIN_TARGET_HGCC)",
+          "endif()",
+          "",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "#set the real sub plugins",
+          "add_subdirectory(hcc1)",
+          "add_subdirectory(hccx)",
+          "add_subdirectory(hgfortran)"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/CMakeLists.txt b/CMakeLists.txt",
+      "index 04a7602..afdb554 100644",
+      "--- a/CMakeLists.txt",
+      "+++ b/CMakeLists.txt"
+    ],
+    "meta_a": {
+      "content_type": "text/x-cmake",
+      "lines": 47,
+      "name": "CMakeLists.txt",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=f31b716a2f102cef18c2435a94c155b68e457909;f=CMakeLists.txt"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/f31b716a2f102cef18c2435a94c155b68e457909/CMakeLists.txt"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-cmake",
+      "lines": 75,
+      "name": "CMakeLists.txt",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F61%2F62861%2F1;f=CMakeLists.txt"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/61/62861/1/CMakeLists.txt"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "4b3ebc0d5a2a5b7d917a45b1e198cbba9683e65cda08b78cc42051c8deb1d72b",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "04dd2d22_37ab8306",
+        "ba2eb40f_82bd6154"
+      ],
+      "comments": [
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "04dd2d22_37ab8306",
+          "line": 53,
+          "message": "HYGON不在上述候选列表，应该是HGCC？\n同样的，列表中也没有定义EULER\nDEFAULT没有指定规则",
+          "message_digest": "3512fc16d7914baee5f8ec874b2ae696750d3c87d76d4bf9f0f05239c191b34d",
+          "patch_set": 1,
+          "range": {
+            "end_character": 33,
+            "end_line": 53,
+            "start_character": 26,
+            "start_line": 53
+          },
+          "unresolved": true,
+          "updated": "2026-01-28 05:52:59.000000000"
+        },
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "ba2eb40f_82bd6154",
+          "in_reply_to": "04dd2d22_37ab8306",
+          "line": 53,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "range": {
+            "end_character": 33,
+            "end_line": 53,
+            "start_character": 26,
+            "start_line": 53
+          },
+          "unresolved": false,
+          "updated": "2026-01-28 08:00:30.000000000"
+        }
+      ],
+      "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+      "file": "CMakeLists.txt",
+      "last_patch_set": 1,
+      "last_updated": "2026-01-28 08:00:30.000000000",
+      "line": 53,
+      "message_digests": {
+        "04dd2d22_37ab8306": "3512fc16d7914baee5f8ec874b2ae696750d3c87d76d4bf9f0f05239c191b34d",
+        "ba2eb40f_82bd6154": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "range": {
+        "end_character": 33,
+        "end_line": 53,
+        "start_character": 26,
+        "start_line": 53
+      },
+      "resolved": true,
+      "root_id": "04dd2d22_37ab8306",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-28 05:52:59.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "30aef14e_72d6a323",
+        "a4a63b26_fa7d3a4b"
+      ],
+      "comments": [
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "30aef14e_72d6a323",
+          "line": 58,
+          "message": "GNU",
+          "message_digest": "82781e26505c5484af6435ae1aab1b44a5f4f49ffec39a4bdee63f9d347862b0",
+          "patch_set": 1,
+          "range": {
+            "end_character": 23,
+            "end_line": 58,
+            "start_character": 20,
+            "start_line": 58
+          },
+          "unresolved": true,
+          "updated": "2026-01-28 05:52:59.000000000"
+        },
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "a4a63b26_fa7d3a4b",
+          "in_reply_to": "30aef14e_72d6a323",
+          "line": 58,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "range": {
+            "end_character": 23,
+            "end_line": 58,
+            "start_character": 20,
+            "start_line": 58
+          },
+          "unresolved": false,
+          "updated": "2026-01-28 08:00:30.000000000"
+        }
+      ],
+      "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+      "file": "CMakeLists.txt",
+      "last_patch_set": 1,
+      "last_updated": "2026-01-28 08:00:30.000000000",
+      "line": 58,
+      "message_digests": {
+        "30aef14e_72d6a323": "82781e26505c5484af6435ae1aab1b44a5f4f49ffec39a4bdee63f9d347862b0",
+        "a4a63b26_fa7d3a4b": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "range": {
+        "end_character": 23,
+        "end_line": 58,
+        "start_character": 20,
+        "start_line": 58
+      },
+      "resolved": true,
+      "root_id": "30aef14e_72d6a323",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-28 05:52:59.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "51532c85_24f32007",
+        "dac5abc0_83877251"
+      ],
+      "comments": [
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "51532c85_24f32007",
+          "line": 48,
+          "message": "这里没有包含EULER，但是62行存在EULER，建议把62行删除吧，现在还没有需求支持欧拉社区gcc，只支持os自带的gcc，但os gcc主要来源于欧拉社区。",
+          "message_digest": "3f1e3e442a7a37122863cfcde4a04ddef104baadc72c48f8aed791a06dffe594",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-01-27 13:05:01.000000000"
+        },
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "dac5abc0_83877251",
+          "in_reply_to": "51532c85_24f32007",
+          "line": 48,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-01-28 08:00:30.000000000"
+        }
+      ],
+      "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+      "file": "CMakeLists.txt",
+      "last_patch_set": 1,
+      "last_updated": "2026-01-28 08:00:30.000000000",
+      "line": 48,
+      "message_digests": {
+        "51532c85_24f32007": "3f1e3e442a7a37122863cfcde4a04ddef104baadc72c48f8aed791a06dffe594",
+        "dac5abc0_83877251": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "51532c85_24f32007",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-27 13:05:01.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "918c7d14_220a2b0b",
+        "b94f45c4_4e5638d2"
+      ],
+      "comments": [
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "918c7d14_220a2b0b",
+          "line": 45,
+          "message": "这里加一个注释，说明Default",
+          "message_digest": "d2fb4e5fabe0a1b89502cdcacb8839bafa370775e1a71046b0d53d444472234f",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-01-27 13:05:01.000000000"
+        },
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "b94f45c4_4e5638d2",
+          "in_reply_to": "918c7d14_220a2b0b",
+          "line": 45,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-01-28 08:00:30.000000000"
+        }
+      ],
+      "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+      "file": "CMakeLists.txt",
+      "last_patch_set": 1,
+      "last_updated": "2026-01-28 08:00:30.000000000",
+      "line": 45,
+      "message_digests": {
+        "918c7d14_220a2b0b": "d2fb4e5fabe0a1b89502cdcacb8839bafa370775e1a71046b0d53d444472234f",
+        "b94f45c4_4e5638d2": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "918c7d14_220a2b0b",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-27 13:05:01.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "98928306_b9617f63",
+        "d6241543_c5909dfe"
+      ],
+      "comments": [
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "98928306_b9617f63",
+          "line": 48,
+          "message": "typo：GNU",
+          "message_digest": "9089109b72cc22e7f2ae45e262f1264a9e3d8928ac32fd61e8fc97ed6c9cf475",
+          "patch_set": 1,
+          "range": {
+            "end_character": 40,
+            "end_line": 48,
+            "start_character": 37,
+            "start_line": 48
+          },
+          "unresolved": true,
+          "updated": "2026-01-28 05:52:59.000000000"
+        },
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "d6241543_c5909dfe",
+          "in_reply_to": "98928306_b9617f63",
+          "line": 48,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "range": {
+            "end_character": 40,
+            "end_line": 48,
+            "start_character": 37,
+            "start_line": 48
+          },
+          "unresolved": false,
+          "updated": "2026-01-28 08:00:30.000000000"
+        }
+      ],
+      "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+      "file": "CMakeLists.txt",
+      "last_patch_set": 1,
+      "last_updated": "2026-01-28 08:00:30.000000000",
+      "line": 48,
+      "message_digests": {
+        "98928306_b9617f63": "9089109b72cc22e7f2ae45e262f1264a9e3d8928ac32fd61e8fc97ed6c9cf475",
+        "d6241543_c5909dfe": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "range": {
+        "end_character": 40,
+        "end_line": 48,
+        "start_character": 37,
+        "start_line": 48
+      },
+      "resolved": true,
+      "root_id": "98928306_b9617f63",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-28 05:52:59.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b82aa2be_4166f304",
+        "bda42d2a_826506bf"
+      ],
+      "comments": [
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "b82aa2be_4166f304",
+          "line": 46,
+          "message": "最后一个,多余。",
+          "message_digest": "a648a2e0a7359f3cb19b87299020f00455c5e57fba0c43ba8d8f86b85ad3c713",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-01-27 13:05:01.000000000"
+        },
+        {
+          "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+          "file": "CMakeLists.txt",
+          "id": "bda42d2a_826506bf",
+          "in_reply_to": "b82aa2be_4166f304",
+          "line": 46,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-01-28 08:00:30.000000000"
+        }
+      ],
+      "commit_id": "010920331f88e897380d1c6ce6fec6fc325089a1",
+      "file": "CMakeLists.txt",
+      "last_patch_set": 1,
+      "last_updated": "2026-01-28 08:00:30.000000000",
+      "line": 46,
+      "message_digests": {
+        "b82aa2be_4166f304": "a648a2e0a7359f3cb19b87299020f00455c5e57fba0c43ba8d8f86b85ad3c713",
+        "bda42d2a_826506bf": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "b82aa2be_4166f304",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-27 13:05:01.000000000"
+    }
+  ]
+}

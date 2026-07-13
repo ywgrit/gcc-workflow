@@ -1,0 +1,2432 @@
+{
+  "artifact_key": "hgcc:60584:3:plugin%2Fhcc1%2Ftree-loop-distribute-math-patterns.cc",
+  "change_context": {
+    "commit": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+    "comparison_base": null,
+    "parent_commits": [
+      "59684b5d62da00d057cfbd97f6217c3374748d8b"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] ICE and errors in loop distribute math"
+  },
+  "change_number": 60584,
+  "diff_context": 50,
+  "endpoint": "/changes/60584/revisions/3/files/plugin%2Fhcc1%2Ftree-loop-distribute-math-patterns.cc/diff?context=50",
+  "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Loop distribute math patterns.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "",
+          "   This file is part of GCC.",
+          "",
+          "   GCC is free software; you can redistribute it and/or modify it",
+          "   under the terms of the GNU General Public License as published by the",
+          "   Free Software Foundation; either version 3, or (at your option) any",
+          "   later version.",
+          "",
+          "   GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "   ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "   FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "   for more details.",
+          "",
+          "   You should have received a copy of the GNU General Public License",
+          "   along with GCC; see the file COPYING3.  If not see",
+          "   <http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"tree.h\"",
+          "#include \"c-tree.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"tree-ssa.h\"",
+          "#include \"gimple.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"basic-block.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"function.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"tree-vectorizer.h\"",
+          "#include \"dumpfile.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"cfgloopmanip.h\"",
+          "#include \"wide-int.h\"",
+          "#include \"value-range.h\"",
+          "#include \"tree-vrp.h\"",
+          "#include \"stringpool.h\"",
+          "#include \"tree-ssanames.h\"",
+          "#include \"gimple-ssa.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"cfg.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"flags.h\"",
+          "#include \"tree-phinodes.h\"",
+          "#include \"ssa-iterators.h\"",
+          "#include \"tree-ssa-operands.h\"",
+          "#include \"tree-cfgcleanup.h\"",
+          "#include \"tree-ssa-loop-ivopts.h\"",
+          "#include \"vec.h\"",
+          "#include \"plugin-utils.h\""
+        ]
+      },
+      {
+        "b": [
+          "#include \"tree-scalar-evolution.h\"",
+          "#include \"hash-map.h\"",
+          "#include \"cgraph.h\""
+        ]
+      },
+      {
+        "ab": [
+          "#include \"tree-loop-distribute-math-patterns.h\"",
+          "/* Loop distribute math patterns.",
+          "   Recognize a latch-local pattern:",
+          "     v1 = log(x);",
+          "     v2 = v1 / t;",
+          "     v3 = exp(v2);",
+          "     v4 = sqrt(v3);",
+          "     [optional] x = <...>;",
+          "   and replace one or more perfectly nested loops with a closed-form update:",
+          "     n = product_over_levels ((ub - base) / step);",
+          "     x = pow (x, pow (0.5 / t, (double) n));",
+          "",
+          "   Preconditions:",
+          "   - `t` is invariant w.r.t. the surviving outermost loop.",
+          "   - Each removed outer level has exactly one inner loop and only loop",
+          "     skeleton stmts (PHIs/cond/goto/nop and the IV update).",
+          "   - IV base/step/ub are extractable and integer-like at each level.",
+          "",
+          "   Notes:",
+          "   - Runs at -O3 with -fassociative-math.",
+          "   - Refuses if extra stmts appear in the latch or invariance fails.",
+          "   - Uses get_iv_* helpers, check_math_formula, and removes loops while",
+          "     updating CFG/SSA. */",
+          "typedef struct iv_info_t",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  tree base;\t /* Initial value of the induction variable. */",
+          "  tree step;\t /* Step of the induction variable. */",
+          "  tree up_bound; /* Upper bound of the induction variable. */"
+        ],
+        "b": [
+          "  tree base;\t     /* Initial value of the induction variable. */",
+          "  tree step;\t     /* Step of the induction variable. */",
+          "  tree up_bound;     /* Upper bound of the induction variable. */"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "  iv_info_t () : base (NULL_TREE), step (NULL_TREE), up_bound (NULL_TREE) {}",
+          "  iv_info_t (tree _base, tree _step, tree _up_brand)",
+          "    : base (_base), step (_step), up_bound (_up_brand)"
+        ],
+        "b": [
+          "  tree_code iv_code; /* condition code */",
+          "  iv_info_t ()",
+          "    : base (NULL_TREE), step (NULL_TREE), up_bound (NULL_TREE),",
+          "      iv_code (ERROR_MARK)",
+          "  {}",
+          "  iv_info_t (tree _base, tree _step, tree _up_brand, tree_code _iv_code)",
+          "    : base (_base), step (_step), up_bound (_up_brand), iv_code (_iv_code)"
+        ]
+      },
+      {
+        "ab": [
+          "  {}",
+          "} iv_info;",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "static tree_code",
+          "get_iv_cond_code (class loop *loop)",
+          "{",
+          "  basic_block latch = loop->latch;",
+          "  basic_block pre_latch = single_succ (latch);",
+          "  gimple_stmt_iterator gsi0 = gsi_last_bb (pre_latch);",
+          "  gimple *last = gsi_stmt (gsi0);",
+          "  if (!last)",
+          "    return ERROR_MARK;",
+          "  gcond *cond = dyn_cast<gcond *> (last);",
+          "  if (!cond)",
+          "    return ERROR_MARK;",
+          "  tree var;",
+          "  tree cond_lhs = gimple_cond_lhs (cond);",
+          "  tree cond_rhs = gimple_cond_rhs (cond);",
+          "  for (gphi_iterator gsi = gsi_start_phis (loop->header); !gsi_end_p (gsi);",
+          "       gsi_next (&gsi))",
+          "    {",
+          "      gphi *phi = gsi.phi ();",
+          "      var = gimple_phi_result (phi);",
+          "      bool matches = (var == cond_lhs || var == cond_rhs);",
+          "      if (!matches)",
+          "\t{",
+          "\t  for (unsigned i = 0; i < gimple_phi_num_args (phi); i++)",
+          "\t    {",
+          "\t      tree arg = gimple_phi_arg_def (phi, i);",
+          "\t      if (arg == cond_lhs || arg == cond_rhs)",
+          "\t\t{",
+          "\t\t  matches = true;",
+          "\t\t  break;",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "",
+          "      if (matches)",
+          "\t{",
+          "\t  switch (gimple_cond_code (cond))",
+          "\t    {",
+          "\t    /* Since this optimization targets inscribed circular regions within",
+          "\t    rectangular iteration spaces, only PHI nodes with relational",
+          "\t    conditions such as >, >=, <, <=, == or != are considered potential",
+          "\t    candidates for the pattern. */",
+          "\t    case LT_EXPR:",
+          "\t    case LE_EXPR:",
+          "\t    case GT_EXPR:",
+          "\t    case GE_EXPR:",
+          "\t    case EQ_EXPR:",
+          "\t    case NE_EXPR:",
+          "\t      return gimple_cond_code (cond);",
+          "\t    default:",
+          "\t      return ERROR_MARK;",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  return ERROR_MARK;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "/* Return the first header PHI in LOOP that is not the IV PHI and whose",
+          "   result is a register SSA_NAME.  Return NULL if none.  */",
+          "static gphi *",
+          "get_first_non_iv_phi (loop_p loop)",
+          "{",
+          "  if (!loop)",
+          "    return NULL;",
+          "",
+          "  /* Identify the IV PHI to skip.  */",
+          "  gphi *iv_phi = get_iv_phi_node (loop);",
+          "  tree iv_res = iv_phi ? gimple_phi_result (iv_phi) : NULL_TREE;",
+          "",
+          "  for (gphi_iterator gsi = gsi_start_phis (loop->header); !gsi_end_p (gsi);",
+          "       gsi_next (&gsi))",
+          "    {",
+          "      gphi *phi = gsi.phi ();",
+          "      tree res = gimple_phi_result (phi);",
+          "",
+          "      /* Skip the IV PHI and non-register/virtual PHIs.  */",
+          "      if (phi == iv_phi || res == iv_res || !is_gimple_reg (res))",
+          "\tcontinue;",
+          "",
+          "      return phi;",
+          "    }",
+          "",
+          "  return NULL;",
+          "}",
+          "",
+          "/* Return true if STMT is a call to sqrt (any of sqrt, sqrtf, or sqrtl),",
+          "   either as an internal function or as a builtin.  */",
+          "static bool",
+          "is_call_sqrt (gimple *stmt)",
+          "{",
+          "  if (gimple_code (stmt) != GIMPLE_CALL)",
+          "    return false;",
+          "  if (gimple_call_internal_p (stmt))",
+          "    return gimple_call_internal_fn (stmt) == IFN_SQRT;",
+          "  tree fndecl = gimple_call_fndecl (stmt);",
+          "  return fndecl",
+          "\t && (gimple_call_builtin_p (stmt, BUILT_IN_SQRT)",
+          "\t     || gimple_call_builtin_p (stmt, BUILT_IN_SQRTF)",
+          "\t     || gimple_call_builtin_p (stmt, BUILT_IN_SQRTL));",
+          "}",
+          "",
+          "/* Return true if STMT is a call to exp (any of exp, expf, or expl),",
+          "   either as an internal function or as a builtin.  */",
+          "static bool",
+          "is_call_exp (gimple *stmt)",
+          "{",
+          "  if (gimple_code (stmt) != GIMPLE_CALL)",
+          "    return false;",
+          "  if (gimple_call_internal_p (stmt))",
+          "    return gimple_call_internal_fn (stmt) == IFN_EXP;",
+          "  tree fndecl = gimple_call_fndecl (stmt);",
+          "  return fndecl",
+          "\t && (gimple_call_builtin_p (stmt, BUILT_IN_EXP)",
+          "\t     || gimple_call_builtin_p (stmt, BUILT_IN_EXPF)",
+          "\t     || gimple_call_builtin_p (stmt, BUILT_IN_EXPL));",
+          "}",
+          "",
+          "/* Return true if STMT is a call to log (any of log, logf, or logl),",
+          "   either as an internal function or as a builtin.  */",
+          "static bool",
+          "is_call_log (gimple *stmt)",
+          "{",
+          "  if (gimple_code (stmt) != GIMPLE_CALL)",
+          "    return false;",
+          "  if (gimple_call_internal_p (stmt))",
+          "    return gimple_call_internal_fn (stmt) == IFN_LOG;",
+          "  tree fndecl = gimple_call_fndecl (stmt);",
+          "  return fndecl",
+          "\t && (gimple_call_builtin_p (stmt, BUILT_IN_LOG)",
+          "\t     || gimple_call_builtin_p (stmt, BUILT_IN_LOGF)",
+          "\t     || gimple_call_builtin_p (stmt, BUILT_IN_LOGL));",
+          "}",
+          "",
+          "/* Match the strict formula sequence inside one BB:",
+          "     1) v_log  = log(x)",
+          "     2) v_div  = v_log / t",
+          "     3) v_exp  = exp(v_div)",
+          "     4) v_sqrt = sqrt(v_exp)",
+          "     5) [optional, but if present it must be the ONLY stmt after sqrt]",
+          "\tx = <anything>   // capture its LHS as `x`",
+          "",
+          "   Constraints:",
+          "     - Only the statements above are allowed in BB order.",
+          "     - If any other GIMPLE statement appears, return false immediately.",
+          "",
+          "   Extract:",
+          "     - t: denominator of the division",
+          "     - x: the first assignment LHS after sqrt (fallback to sqrt LHS if absent)",
+          "*/",
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "check_math_formula (basic_block bb, tree &x, tree &t, tree iv_update)"
+        ],
+        "b": [
+          "check_math_formula (basic_block bb, tree &x, tree &t, tree iv_update,",
+          "\t\t    tree iv_step, gimple *loop_exit_cond)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (dump_enabled_p ())",
+          "    dump_printf (MSG_NOTE, \"stmt in bb %d:\\n\", bb->index);",
+          "",
+          "  /* Track SSA chain. */"
+        ]
+      },
+      {
+        "a": [
+          "  tree log_res, div_res, exp_res = NULL_TREE;"
+        ],
+        "b": [
+          "  tree log_res, div_res, exp_res, x_input = NULL_TREE;"
+        ]
+      },
+      {
+        "ab": [
+          "  gimple *sqrt_stmt = NULL;",
+          "",
+          "  t = NULL_TREE;",
+          "  x = NULL_TREE;",
+          "",
+          "  enum stage_t",
+          "  {",
+          "    ST_LOG,",
+          "    ST_DIV,",
+          "    ST_EXP,",
+          "    ST_SQRT,",
+          "    ST_AFTER_SQRT_OPT,",
+          "    ST_DONE",
+          "  };",
+          "  stage_t st = ST_LOG;",
+          "",
+          "  for (gimple_stmt_iterator gsi = gsi_start_bb (bb); !gsi_end_p (gsi);",
+          "       gsi_next (&gsi))",
+          "    {",
+          "      gimple *stmt = gsi_stmt (gsi);",
+          "",
+          "      if (dump_enabled_p ())",
+          "\t{",
+          "\t  location_t loc = gimple_location (stmt);",
+          "\t  dump_user_location_t d_u_loc",
+          "\t    = dump_user_location_t::from_location_t (loc);",
+          "\t  dump_printf_loc (MSG_NOTE, d_u_loc, \"Processing stmt: %G\\n\", stmt);",
+          "\t}",
+          "      if (is_gimple_debug (stmt))",
+          "\tcontinue;",
+          "      if (gimple_code (stmt) == GIMPLE_ASSIGN)",
+          "\t{"
+        ]
+      },
+      {
+        "b": [
+          "\t  tree_code rhs_code = gimple_assign_rhs_code (stmt);",
+          "\t  if (CONVERT_EXPR_CODE_P (rhs_code) || rhs_code == FLOAT_EXPR",
+          "\t      || rhs_code == FIX_TRUNC_EXPR || rhs_code == FIXED_CONVERT_EXPR)",
+          "\t    continue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  tree lhs = gimple_assign_lhs (stmt);",
+          "\t  if (lhs == iv_update)",
+          "\t    continue;",
+          "\t  tree rhs = gimple_assign_rhs1 (stmt);",
+          "\t  if (TREE_CODE (rhs) == VAR_DECL)",
+          "\t    continue;",
+          "\t}",
+          "",
+          "      switch (st)",
+          "\t{",
+          "\tcase ST_LOG:",
+          "\t  /* Expect: v_log = log(arg) */",
+          "\t  if (is_call_log (stmt))",
+          "\t    {",
+          "\t      gcall *call = as_a<gcall *> (stmt);",
+          "\t      gcc_assert (gimple_call_num_args (call) == 1);",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "\t      x_input = gimple_call_arg (stmt, 0);",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "\t      tree lhs = gimple_call_lhs (call);",
+          "\t      if (!lhs || TREE_CODE (lhs) != SSA_NAME)",
+          "\t\treturn false;",
+          "",
+          "\t      log_res = lhs;",
+          "\t      st = ST_DIV;",
+          "\t      continue;",
+          "\t    }",
+          "\t  /* Any other statement is illegal. */",
+          "\t  return false;",
+          "",
+          "\tcase ST_DIV:",
+          "\t  /* Expect: v_div = v_log / t  (DIV of any allowed kind) */",
+          "\t  if (gimple_code (stmt) == GIMPLE_ASSIGN)",
+          "\t    {",
+          "\t      enum tree_code code = gimple_assign_rhs_code (stmt);",
+          "\t      if (code == RDIV_EXPR)",
+          "\t\t{",
+          "\t\t  tree dividend = gimple_assign_rhs1 (stmt);",
+          "\t\t  tree denom = gimple_assign_rhs2 (stmt);"
+        ]
+      },
+      {
+        "b": [
+          "\t\t  gimple *dividend_stmt = SSA_NAME_DEF_STMT (dividend);",
+          "\t\t  if (dividend_stmt)",
+          "\t\t    {",
+          "\t\t      tree_code dividend_rhs_code",
+          "\t\t\t= gimple_assign_rhs_code (dividend_stmt);",
+          "\t\t      if (CONVERT_EXPR_CODE_P (dividend_rhs_code)",
+          "\t\t\t  || dividend_rhs_code == FLOAT_EXPR",
+          "\t\t\t  || dividend_rhs_code == FIX_TRUNC_EXPR",
+          "\t\t\t  || dividend_rhs_code == FIXED_CONVERT_EXPR)",
+          "\t\t\t{",
+          "\t\t\t  dividend = gimple_assign_rhs1 (dividend_stmt);",
+          "\t\t\t}",
+          "\t\t    }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "\t\t  if (!dividend || TREE_CODE (dividend) != SSA_NAME",
+          "\t\t      || dividend != log_res)",
+          "\t\t    return false;",
+          "",
+          "\t\t  t = denom;"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ],
+        "b": [
+          "\t\t  gimple *t_stmt = SSA_NAME_DEF_STMT (t);",
+          "\t\t  if (t_stmt)",
+          "\t\t    {",
+          "\t\t      tree_code t_rhs_code = gimple_assign_rhs_code (t_stmt);",
+          "\t\t      if (CONVERT_EXPR_CODE_P (t_rhs_code)",
+          "\t\t\t  || t_rhs_code == FLOAT_EXPR",
+          "\t\t\t  || t_rhs_code == FIX_TRUNC_EXPR",
+          "\t\t\t  || t_rhs_code == FIXED_CONVERT_EXPR)",
+          "\t\t\t{",
+          "\t\t\t  t = gimple_assign_rhs1 (t_stmt);",
+          "\t\t\t}",
+          "\t\t    }"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t  tree lhs = gimple_assign_lhs (stmt);",
+          "\t\t  if (!lhs || TREE_CODE (lhs) != SSA_NAME)",
+          "\t\t    return false;",
+          "",
+          "\t\t  div_res = lhs;",
+          "\t\t  st = ST_EXP;",
+          "\t\t  continue;",
+          "\t\t}",
+          "\t    }",
+          "\t  return false;",
+          "",
+          "\tcase ST_EXP:",
+          "\t  /* Expect: v_exp = exp(v_div) */",
+          "\t  if (is_call_exp (stmt))",
+          "\t    {",
+          "\t      gcall *call = as_a<gcall *> (stmt);",
+          "\t      gcc_assert (gimple_call_num_args (call) == 1);",
+          "",
+          "\t      tree arg0 = gimple_call_arg (call, 0);"
+        ]
+      },
+      {
+        "b": [
+          "\t      gimple *arg0_stmt = SSA_NAME_DEF_STMT (arg0);",
+          "\t      if (arg0_stmt)",
+          "\t\t{",
+          "\t\t  tree_code arg0_rhs_code = gimple_assign_rhs_code (arg0_stmt);",
+          "\t\t  if (CONVERT_EXPR_CODE_P (arg0_rhs_code)",
+          "\t\t      || arg0_rhs_code == FLOAT_EXPR",
+          "\t\t      || arg0_rhs_code == FIX_TRUNC_EXPR",
+          "\t\t      || arg0_rhs_code == FIXED_CONVERT_EXPR)",
+          "\t\t    {",
+          "\t\t      arg0 = gimple_assign_rhs1 (arg0_stmt);",
+          "\t\t    }",
+          "\t\t}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "\t      if (!arg0 || TREE_CODE (arg0) != SSA_NAME || arg0 != div_res)",
+          "\t\treturn false;",
+          "",
+          "\t      tree lhs = gimple_call_lhs (call);",
+          "\t      if (!lhs || TREE_CODE (lhs) != SSA_NAME)",
+          "\t\treturn false;",
+          "",
+          "\t      exp_res = lhs;",
+          "\t      st = ST_SQRT;",
+          "\t      continue;",
+          "\t    }",
+          "\t  return false;",
+          "",
+          "\tcase ST_SQRT:",
+          "\t  /* Expect: v_sqrt = sqrt(v_exp) */",
+          "\t  if (is_call_sqrt (stmt))",
+          "\t    {",
+          "\t      gcall *call = as_a<gcall *> (stmt);",
+          "\t      gcc_assert (gimple_call_num_args (call) == 1);",
+          "",
+          "\t      tree arg0 = gimple_call_arg (call, 0);",
+          "\t      if (!arg0 || TREE_CODE (arg0) != SSA_NAME || arg0 != exp_res)",
+          "\t\treturn false;",
+          "",
+          "\t      sqrt_stmt = stmt;",
+          "\t      st = ST_AFTER_SQRT_OPT; /* Next: optional single assignment. */",
+          "\t      continue;",
+          "\t    }",
+          "\t  return false;",
+          "",
+          "\tcase ST_AFTER_SQRT_OPT:",
+          "\t  /* Either:",
+          "\t     - No more statements (fine), or",
+          "\t     - Exactly ONE assignment; capture its LHS as x, then DONE.",
+          "\t     Anything else => false. */",
+          "\t  if (gimple_code (stmt) == GIMPLE_ASSIGN)",
+          "\t    {",
+          "\t      tree lhs = gimple_assign_lhs (stmt);",
+          "\t      if (!lhs)",
+          "\t\treturn false;"
+        ]
+      },
+      {
+        "b": [
+          "\t      if (lhs == iv_step)",
+          "\t\tcontinue;",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "\t      if (TREE_CODE (lhs) != VAR_DECL)",
+          "\t\treturn false;",
+          "\t      x = lhs;",
+          "\t      st = ST_DONE;",
+          "\t      continue;",
+          "\t    }"
+        ]
+      },
+      {
+        "b": [
+          "\t  if (gimple_code (stmt) == GIMPLE_COND && stmt == loop_exit_cond)",
+          "\t    continue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  /* Any other statement after sqrt is illegal. */",
+          "\t  return false;",
+          "",
+          "\tcase ST_DONE:",
+          "\t  /* After optional post-sqrt assignment, NOTHING else is allowed. */",
+          "\t  return false;",
+          "\t}",
+          "    }",
+          "",
+          "  /* End-of-block validations. */",
+          "  if (st != ST_AFTER_SQRT_OPT && st != ST_DONE)",
+          "    return false;",
+          "",
+          "  /* If no post-sqrt assignment captured, fall back to sqrt LHS. */",
+          "  if (!x)",
+          "    x = gimple_call_lhs (sqrt_stmt);",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  return x != NULL_TREE;"
+        ],
+        "b": [
+          "  return x != NULL_TREE && SSA_NAME_VAR (x) == SSA_NAME_VAR (x_input);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Return true iff STMT defines the SSA_NAME that feeds the latch-arg of",
+          "   some header PHI in LOOP (i.e. it is the IV update for that PHI).",
+          "   This check is purely structural and robust to RHS shapes.  */",
+          "static bool",
+          "stmt_is_iv_update (class loop *loop, gimple *stmt)",
+          "{",
+          "  basic_block header = loop->header;",
+          "  basic_block latch = loop->latch;",
+          "",
+          "  if (!header || !latch || !stmt)",
+          "    return false;",
+          "",
+          "  /* Extract LHS (SSA name) from STMT.  Support both ASSIGN and CALL.  */",
+          "  tree lhs = NULL_TREE;",
+          "  if (is_gimple_assign (stmt))",
+          "    lhs = gimple_assign_lhs (stmt);",
+          "  else if (is_gimple_call (stmt))",
+          "    lhs = gimple_call_lhs (stmt);",
+          "  else",
+          "    return false;",
+          "",
+          "  if (!lhs || TREE_CODE (lhs) != SSA_NAME)",
+          "    return false;",
+          "",
+          "  /* Scan PHIs in the loop header. If any PHI takes LHS from the latch edge,",
+          "     then STMT is the update that produces the next-iteration value.  */",
+          "  edge latch_e = loop_latch_edge (loop);",
+          "  for (gphi_iterator gpi = gsi_start_phis (header); !gsi_end_p (gpi);",
+          "       gsi_next (&gpi))",
+          "    {",
+          "      gphi *phi = gpi.phi ();",
+          "      if (!phi)",
+          "\tcontinue;",
+          "",
+          "      /* The PHI's result should be an SSA name used inside the loop.  */",
+          "      tree phi_res = gimple_phi_result (phi);",
+          "      if (!phi_res || TREE_CODE (phi_res) != SSA_NAME)",
+          "\tcontinue;",
+          "",
+          "      const unsigned nargs = gimple_phi_num_args (phi);",
+          "      for (unsigned i = 0; i < nargs; ++i)",
+          "\t{",
+          "\t  /* We only care about the argument that comes from the latch.  */",
+          "\t  edge e = gimple_phi_arg_edge (phi, i);",
+          "\t  if (e != latch_e)",
+          "\t    continue;",
+          "",
+          "\t  tree arg = gimple_phi_arg_def (phi, i);",
+          "\t  if (arg == lhs)",
+          "\t    {",
+          "\t      /* Optional: be a bit stricter and verify typical IV shape and",
+          "\t\t that the preheader input is loop-invariant.  This helps",
+          "\t\t filter out accidental matches in exotic forms.  */",
+          "",
+          "\t      bool shape_ok = true;",
+          "\t      if (is_gimple_assign (stmt))",
+          "\t\t{",
+          "\t\t  enum tree_code code = gimple_assign_rhs_code (stmt);",
+          "\t\t  switch (code)",
+          "\t\t    {",
+          "\t\t    case PLUS_EXPR:",
+          "\t\t    case MINUS_EXPR:",
+          "\t\t    case POINTER_PLUS_EXPR:",
+          "\t\t    case MULT_EXPR: /* Sometimes appears in strength-reduced",
+          "\t\t\t\t       code.  */",
+          "\t\t      /* Heuristically require the STEP to be invariant.  */",
+          "\t\t      {",
+          "\t\t\ttree rhs1 = NULL_TREE, rhs2 = NULL_TREE;",
+          "\t\t\tif (get_gimple_rhs_class (code) == GIMPLE_BINARY_RHS)",
+          "\t\t\t  {",
+          "\t\t\t    rhs1 = gimple_assign_rhs1 (stmt);",
+          "\t\t\t    rhs2 = gimple_assign_rhs2 (stmt);",
+          "\t\t\t  }",
+          "\t\t\t/* Consider one operand the \"base\" and the other the",
+          "\t\t\t   \"step\". If neither is invariant, leave shape_ok but",
+          "\t\t\t   do not reject outright — structural PHI/latch match",
+          "\t\t\t   already proves IV role. */",
+          "\t\t\tif (rhs1 && rhs2)",
+          "\t\t\t  {",
+          "\t\t\t    /* Prefer to see at least one invariant (constant or",
+          "\t\t\t     * loop-invariant).  */",
+          "\t\t\t    shape_ok = expr_invariant_in_loop_p (loop, rhs1)",
+          "\t\t\t\t       || expr_invariant_in_loop_p (loop, rhs2);",
+          "\t\t\t  }",
+          "\t\t      }",
+          "\t\t      break;",
+          "\t\t    default:",
+          "\t\t      /* Other shapes are allowed but less typical. Keep true.",
+          "\t\t       */",
+          "\t\t      break;",
+          "\t\t    }",
+          "\t\t}",
+          "\t      return shape_ok;",
+          "\t    }",
+          "\t}",
+          "    }",
+          "",
+          "  return false;",
+          "}",
+          "",
+          "/* Check only:",
+          "   - LOOP has exactly one direct inner loop and no siblings;",
+          "   - At this level (excluding the subtree of the inner loop), only loop",
+          "     skeleton stmts are present (control, PHIs, IV updates).",
+          "   Requires: SSA form, valid loop tree/CFG. */",
+          "static inline bool",
+          "stmt_is_loop_skeleton (class loop *loop, gimple *stmt,",
+          "\t\t       bool (*is_iv_update) (class loop *, gimple *))",
+          "{",
+          "  if (is_gimple_debug (stmt))",
+          "    return true;",
+          "",
+          "  switch (gimple_code (stmt))",
+          "    {",
+          "    case GIMPLE_PHI:",
+          "    case GIMPLE_COND:",
+          "    case GIMPLE_GOTO:",
+          "    case GIMPLE_LABEL:",
+          "    case GIMPLE_NOP:",
+          "      return true;",
+          "",
+          "    case GIMPLE_ASSIGN:",
+          "    case GIMPLE_CALL:",
+          "      return is_iv_update && is_iv_update (loop, stmt);",
+          "",
+          "    default:",
+          "      return false;",
+          "    }",
+          "}",
+          "",
+          "/* Return true if LOOP has exactly one direct inner loop and the current",
+          "   level contains only loop skeleton statements, except that the inner",
+          "   loop's IV-base defining statement is allowed in its preheader.  */",
+          "static bool",
+          "loop_is_single_inner_pure (class loop *loop)",
+          "{",
+          "  if (!loop)",
+          "    return false;",
+          "",
+          "  /* 1) Exactly one direct inner loop */",
+          "  if (!loop->inner || loop->inner->next)",
+          "    return false;",
+          "",
+          "  class loop *inner = loop->inner;",
+          "",
+          "  /* Preheader basic block of the inner loop (NULL if absent) */",
+          "  edge inner_pre_e = loop_preheader_edge (inner);",
+          "  basic_block inner_pre_bb = inner_pre_e ? inner_pre_e->src : NULL;",
+          "",
+          "  /* Use API to obtain the IV base of the inner loop. If it is an SSA_NAME,",
+          "   * record its unique defining statement. */",
+          "  gimple *inner_iv_base_def = NULL;",
+          "",
+          "  tree base = get_iv_base (inner);",
+          "  if (base && TREE_CODE (base) == SSA_NAME)",
+          "    {",
+          "      gimple *def = SSA_NAME_DEF_STMT (base);",
+          "      /* Allow the statement only if its definition is located in the inner",
+          "       * preheader. */",
+          "      if (def && gimple_bb (def) == inner_pre_bb)",
+          "\tinner_iv_base_def = def;",
+          "    }",
+          "",
+          "  /* 3) At this level only loop skeleton statements are allowed */",
+          "  basic_block *bbs = get_loop_body (loop);",
+          "  unsigned nbbs = loop->num_nodes;",
+          "",
+          "  for (unsigned i = 0; i < nbbs; i++)",
+          "    {",
+          "      basic_block bb = bbs[i];",
+          "      /* Skip the body of the inner subloop */",
+          "      if (bb->loop_father != loop)",
+          "\tcontinue;",
+          "      const bool is_inner_preheader = (bb == inner_pre_bb);",
+          "",
+          "      for (gimple_stmt_iterator gsi = gsi_start_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  /* Allow loop skeleton statements directly. */",
+          "\t  if (stmt_is_loop_skeleton (loop, stmt, stmt_is_iv_update))",
+          "\t    continue;",
+          "",
+          "\t  /* If in the unique inner loop's preheader and it is exactly the",
+          "\t   * defining statement of its IV base, allow it. */",
+          "\t  if (is_inner_preheader && inner_iv_base_def",
+          "\t      && stmt == inner_iv_base_def)",
+          "\t    continue;",
+          "",
+          "\t  /* Any other statements are considered invalid. */",
+          "\t  free (bbs);",
+          "\t  return false;",
+          "\t}",
+          "    }",
+          "",
+          "  free (bbs);",
+          "  return true;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "static class loop *",
+          "outermost_invariant_loop_for_expr_recursion (",
+          "  class loop *loop, tree node, auto_vec<gimple *> &dependecy_stmts,",
+          "  auto_vec<gimple *> &dependecy_stmts_1, hash_map<tree, tree> &dependency_hash,",
+          "  hash_map<tree, tree> &dependency_hash_1)",
+          "{",
+          "  class loop *invariant_loop = outermost_invariant_loop_for_expr (loop, node);",
+          "  if (!invariant_loop)",
+          "    {",
+          "      gimple *stmt = SSA_NAME_DEF_STMT (node);",
+          "      if (!stmt || gimple_code (stmt) == GIMPLE_PHI)",
+          "\treturn NULL;",
+          "",
+          "      unsigned n = gimple_num_ops (stmt);",
+          "      invariant_loop",
+          "\t= outermost_invariant_loop_for_expr (loop, gimple_op (stmt, 1));",
+          "      if (!invariant_loop)",
+          "\treturn NULL;",
+          "      for (unsigned i = 1; i < n; i++)",
+          "\t{",
+          "\t  tree rhs = gimple_op (stmt, i);",
+          "\t  class loop *l = outermost_invariant_loop_for_expr (loop, rhs);",
+          "\t  if (!l)",
+          "\t    return NULL;",
+          "\t  invariant_loop",
+          "\t    = flow_loop_nested_p (invariant_loop, l) ? l : invariant_loop;",
+          "\t}",
+          "      gimple *copy_stmt = gimple_copy (stmt);",
+          "      tree lhs = gimple_op (copy_stmt, 0);",
+          "      tree new_lhs = make_ssa_name (TREE_TYPE (lhs), copy_stmt);",
+          "      gimple_set_lhs (copy_stmt, new_lhs);",
+          "      update_stmt (copy_stmt);",
+          "      dependency_hash.put (node, new_lhs);",
+          "      dependecy_stmts.safe_push (copy_stmt);",
+          "",
+          "      gimple *copy_stmt_1 = gimple_copy (stmt);",
+          "      tree lhs_1 = gimple_op (copy_stmt_1, 0);",
+          "      tree new_lhs_1 = make_ssa_name (TREE_TYPE (lhs), copy_stmt_1);",
+          "      gimple_set_lhs (copy_stmt_1, new_lhs_1);",
+          "      update_stmt (copy_stmt_1);",
+          "      dependency_hash.put (node, new_lhs_1);",
+          "      dependecy_stmts.safe_push (copy_stmt_1);",
+          "    }",
+          "  return invariant_loop;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "/* Return the innermost loop that encloses the invariants IV_STEP and IV_UB.",
+          "   This is determined by comparing the depths of the outermost invariant",
+          "   loops for the two expressions.  */",
+          "static class loop *"
+        ]
+      },
+      {
+        "a": [
+          "most_inner_loop (class loop *l, tree iv_step, tree iv_ub)"
+        ],
+        "b": [
+          "most_inner_loop (class loop *l, tree iv_step, tree iv_ub,",
+          "\t\t auto_vec<gimple *> &dependency_stmts,",
+          "\t\t auto_vec<gimple *> &dependency_stmts_1,",
+          "\t\t hash_map<tree, tree> &dependency_hash,",
+          "\t\t hash_map<tree, tree> &dependency_hash_1)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  class loop *iv_step_l = outermost_invariant_loop_for_expr (l, iv_step);",
+          "  class loop *iv_ub_l = outermost_invariant_loop_for_expr (l, iv_ub);"
+        ],
+        "b": [
+          "  class loop *iv_step_l",
+          "    = outermost_invariant_loop_for_expr_recursion (l, iv_step, dependency_stmts,",
+          "\t\t\t\t\t\t   dependency_stmts_1,",
+          "\t\t\t\t\t\t   dependency_hash,",
+          "\t\t\t\t\t\t   dependency_hash_1);",
+          "  class loop *iv_ub_l",
+          "    = outermost_invariant_loop_for_expr_recursion (l, iv_ub, dependency_stmts,",
+          "\t\t\t\t\t\t   dependency_stmts_1,",
+          "\t\t\t\t\t\t   dependency_hash,",
+          "\t\t\t\t\t\t   dependency_hash_1);",
+          "  if (!iv_step_l || !iv_ub_l)",
+          "    return NULL;"
+        ]
+      },
+      {
+        "ab": [
+          "  int depth_step = loop_depth (iv_step_l);",
+          "  int depth_ub = loop_depth (iv_ub_l);",
+          "",
+          "  return depth_step < depth_ub ? iv_ub_l : iv_step_l;",
+          "}",
+          "",
+          "/* Return true if STMT is an assignment whose RHS is an integer constant",
+          "   or a cast of an integer constant (e.g. (long)10 or (short)-5).  */",
+          "bool",
+          "gimple_rhs_is_integer_cst_like (gimple *stmt)",
+          "{",
+          "  if (!stmt || gimple_code (stmt) != GIMPLE_ASSIGN)",
+          "    return false;",
+          "",
+          "  int nops = get_gimple_rhs_num_ops (gimple_assign_rhs_code (stmt));",
+          "  if (nops != 1)",
+          "    return false;",
+          "",
+          "  tree rhs = gimple_assign_rhs1 (stmt);",
+          "  STRIP_NOPS (rhs);",
+          "  /* Directly an integer constant */",
+          "  return TREE_CODE (rhs) == INTEGER_CST;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "static tree",
+          "cover_type_to_double (tree node, gimple_stmt_iterator &gsi)",
+          "{",
+          "  tree node_double = make_ssa_name (double_type_node);",
+          "  gimple *trans_type_stmt = NULL;",
+          "  switch (TREE_CODE (TREE_TYPE (node)))",
+          "    {",
+          "    case REAL_TYPE:",
+          "      trans_type_stmt = gimple_build_assign (node_double, CONVERT_EXPR, node);",
+          "      break;",
+          "    case INTEGER_TYPE:",
+          "      trans_type_stmt = gimple_build_assign (node_double, FLOAT_EXPR, node);",
+          "      break;",
+          "    default:",
+          "      break;",
+          "    }",
+          "",
+          "  if (trans_type_stmt)",
+          "    {",
+          "      gsi_insert_after (&gsi, trans_type_stmt, GSI_NEW_STMT);",
+          "      return node_double;",
+          "    }",
+          "  return node;",
+          "}",
+          "",
+          "static tree",
+          "cover_double_to_origin (tree x, tree node, gimple_stmt_iterator &gsi)",
+          "{",
+          "  tree origin_node = make_ssa_name (TREE_TYPE (x));",
+          "  gimple *trans_type_stmt = NULL;",
+          "  switch (TREE_CODE (TREE_TYPE (x)))",
+          "    {",
+          "    case INTEGER_TYPE:",
+          "      trans_type_stmt = gimple_build_assign (origin_node, FIX_TRUNC_EXPR, node);",
+          "      break;",
+          "    case REAL_TYPE:",
+          "      trans_type_stmt = gimple_build_assign (origin_node, CONVERT_EXPR, node);",
+          "      break;",
+          "    default:",
+          "      break;",
+          "    }",
+          "  if (trans_type_stmt)",
+          "    {",
+          "      gsi_insert_after (&gsi, trans_type_stmt, GSI_NEW_STMT);",
+          "      return origin_node;",
+          "    }",
+          "  return node;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "/* Insert the formula:",
+          "     cofo = n_i ((UB_i - BASE_i) / STEP_i)",
+          "     x = pow (x, pow (0.5 / t, (double)cofo))",
+          "   Also clone IV base defining statements in order (last in info_ivs first).  */",
+          "static void",
+          "insert_formula (basic_block bb, tree x, tree t, tree old_x,"
+        ]
+      },
+      {
+        "a": [
+          "\t\tauto_vec<iv_info *> &info_ivs)"
+        ],
+        "b": [
+          "\t\tauto_vec<iv_info *> &info_ivs,",
+          "\t\tauto_vec<gimple *> &dependecy_stmts,",
+          "\t\thash_map<tree, tree> &dependency_hash)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (dump_enabled_p ())",
+          "    {",
+          "      dump_printf (MSG_NOTE, \"insert gimple in: bb_%d\\n\", bb->index);",
+          "    }",
+          "  gimple_stmt_iterator gsi = gsi_start_bb (bb);"
+        ]
+      },
+      {
+        "b": [
+          "  /* insert dependency stmt */",
+          "  for (gimple *stmt : dependecy_stmts)",
+          "    {",
+          "      gsi_insert_after (&gsi, stmt, GSI_NEW_STMT);",
+          "    }",
+          "  t = dependency_hash.get (t) ? *(dependency_hash.get (t)) : t;",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  /* insert iv base */",
+          "  for (int i = info_ivs.length () - 1; i >= 0; i--)",
+          "    {",
+          "      tree base = info_ivs[i]->base;",
+          "      gimple *stmt = SSA_NAME_DEF_STMT (base);",
+          "      gimple *new_stmt = gimple_copy (stmt);",
+          "      tree new_base = make_ssa_name (SSA_NAME_VAR (base), new_stmt);",
+          "      gimple_assign_set_lhs (new_stmt, new_base);",
+          "      gsi_insert_after (&gsi, new_stmt, GSI_NEW_STMT);",
+          "      info_ivs[i]->base = new_base;",
+          "    }",
+          "  tree cofo;",
+          "  /* insert (upbound - base) / step */"
+        ]
+      },
+      {
+        "a": [
+          "  tree base = info_ivs[0]->base;",
+          "  tree up = info_ivs[0]->up_bound;",
+          "  tree step = info_ivs[0]->step;"
+        ],
+        "b": [
+          "  tree base = dependency_hash.get (info_ivs[0]->base)",
+          "\t\t? *(dependency_hash.get (info_ivs[0]->base))",
+          "\t\t: info_ivs[0]->base;",
+          "  tree up = dependency_hash.get (info_ivs[0]->up_bound)",
+          "\t      ? *(dependency_hash.get (info_ivs[0]->up_bound))",
+          "\t      : info_ivs[0]->up_bound;",
+          "  tree step = dependency_hash.get (info_ivs[0]->step)",
+          "\t\t? *(dependency_hash.get (info_ivs[0]->step))",
+          "\t\t: info_ivs[0]->step;"
+        ]
+      },
+      {
+        "ab": [
+          "  tree iv_type = TREE_TYPE (up);"
+        ]
+      },
+      {
+        "b": [
+          "  /* insert up bround + 1 */",
+          "  if (info_ivs[0]->iv_code == LE_EXPR)",
+          "    {",
+          "      tree new_up = make_ssa_name (iv_type);",
+          "      gimple *new_up_stmt",
+          "\t= gimple_build_assign (new_up, PLUS_EXPR, up, integer_one_node);",
+          "      gsi_insert_after (&gsi, new_up_stmt, GSI_NEW_STMT);",
+          "      up = new_up;",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  /*up - base*/",
+          "  tree up_base = make_ssa_name (iv_type);",
+          "  gimple *up_base_stmt = gimple_build_assign (up_base, MINUS_EXPR, up, base);",
+          "  gsi_insert_after (&gsi, up_base_stmt, GSI_NEW_STMT);",
+          "  /*(up - base) / step */",
+          "  tree up_base_step = make_ssa_name (iv_type);",
+          "  gimple *up_base_step_stmt"
+        ]
+      },
+      {
+        "a": [
+          "    = gimple_build_assign (up_base_step, FLOOR_DIV_EXPR, up_base, step);"
+        ],
+        "b": [
+          "    = gimple_build_assign (up_base_step, CEIL_DIV_EXPR, up_base, step);"
+        ]
+      },
+      {
+        "ab": [
+          "  gsi_insert_after (&gsi, up_base_step_stmt, GSI_NEW_STMT);",
+          "  cofo = up_base_step;",
+          "",
+          "  tree mul_cofo;",
+          "",
+          "  for (int i = 1; i < info_ivs.length (); i++)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      tree base = info_ivs[i]->base;",
+          "      tree up = info_ivs[i]->up_bound;",
+          "      tree step = info_ivs[i]->step;"
+        ],
+        "b": [
+          "      tree base = dependency_hash.get (info_ivs[i]->base)",
+          "\t\t    ? *(dependency_hash.get (info_ivs[i]->base))",
+          "\t\t    : info_ivs[i]->base;",
+          "      tree up = dependency_hash.get (info_ivs[i]->up_bound)",
+          "\t\t  ? *(dependency_hash.get (info_ivs[i]->up_bound))",
+          "\t\t  : info_ivs[i]->up_bound;",
+          "      tree step = dependency_hash.get (info_ivs[i]->step)",
+          "\t\t    ? *(dependency_hash.get (info_ivs[i]->step))",
+          "\t\t    : info_ivs[i]->step;"
+        ]
+      },
+      {
+        "ab": [
+          "      /*up - base*/",
+          "      tree up_base = make_ssa_name (iv_type);",
+          "      gimple *up_base_stmt",
+          "\t= gimple_build_assign (up_base, MINUS_EXPR, up, base);",
+          "      gsi_insert_after (&gsi, up_base_stmt, GSI_NEW_STMT);"
+        ]
+      },
+      {
+        "b": [
+          "      /* insert up bround + 1 */",
+          "      if (info_ivs[i]->iv_code == LE_EXPR)",
+          "\t{",
+          "\t  tree new_up_i = make_ssa_name (iv_type);",
+          "\t  gimple *new_up_i_stmt",
+          "\t    = gimple_build_assign (new_up_i, PLUS_EXPR, up, integer_one_node);",
+          "\t  gsi_insert_after (&gsi, new_up_i_stmt, GSI_NEW_STMT);",
+          "\t  up = new_up_i;",
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      /*(up - base) / step */",
+          "      tree up_base_step = make_ssa_name (iv_type);",
+          "      gimple *up_base_step_stmt"
+        ]
+      },
+      {
+        "a": [
+          "\t= gimple_build_assign (up_base_step, TRUNC_DIV_EXPR, up_base, step);"
+        ],
+        "b": [
+          "\t= gimple_build_assign (up_base_step, CEIL_DIV_EXPR, up_base, step);"
+        ]
+      },
+      {
+        "ab": [
+          "      gsi_insert_after (&gsi, up_base_step_stmt, GSI_NEW_STMT);",
+          "      /* mul */",
+          "      mul_cofo = make_ssa_name (iv_type);",
+          "      gimple *mul_stmt",
+          "\t= gimple_build_assign (mul_cofo, MULT_EXPR, cofo, up_base_step);",
+          "      gsi_insert_after (&gsi, mul_stmt, GSI_NEW_STMT);",
+          "      cofo = mul_cofo;",
+          "    }",
+          "",
+          "  /* n = (double) n */",
+          "  tree doub_n = make_ssa_name (double_type_node);",
+          "  gimple *stmt = gimple_build_assign (doub_n, FLOAT_EXPR, cofo);",
+          "  gsi_insert_after (&gsi, stmt, GSI_NEW_STMT);"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ],
+        "b": [
+          "  /* t = (double) t */",
+          "  tree t_double = cover_type_to_double (t, gsi);"
+        ]
+      },
+      {
+        "ab": [
+          "  /* div_res = 0.5 / t */",
+          "  tree div_res = make_ssa_name (double_type_node);",
+          "  tree half = build_real (double_type_node, dconsthalf);"
+        ]
+      },
+      {
+        "a": [
+          "  stmt = gimple_build_assign (div_res, RDIV_EXPR, half, t);"
+        ],
+        "b": [
+          "  stmt = gimple_build_assign (div_res, RDIV_EXPR, half, t_double);"
+        ]
+      },
+      {
+        "ab": [
+          "  gsi_insert_after (&gsi, stmt, GSI_NEW_STMT);",
+          "  /* pow(0.5/t, n*xtra) */",
+          "  tree inner_pow = make_ssa_name (double_type_node);",
+          "  tree pow_fndecl = builtin_decl_explicit (BUILT_IN_POW);",
+          "  gcall *call = gimple_build_call (pow_fndecl, 2, div_res, doub_n);",
+          "  gimple_call_set_lhs (call, inner_pow);",
+          "  update_stmt (call);",
+          "  gsi_insert_after (&gsi, call, GSI_NEW_STMT);",
+          "  if (TREE_CODE (x) == VAR_DECL)",
+          "    {",
+          "      /* x ssaname = x var decl */",
+          "      tree x_ssa = make_ssa_name (x);",
+          "      stmt = gimple_build_assign (x_ssa, x);",
+          "      gsi_insert_after (&gsi, stmt, GSI_NEW_STMT);"
+        ]
+      },
+      {
+        "b": [
+          "      /* x = (double) x */",
+          "      tree x_double = cover_type_to_double (x_ssa, gsi);"
+        ]
+      },
+      {
+        "ab": [
+          "      /* pow(x, pow(0.5/t, n*xtra)) */",
+          "      tree result = make_ssa_name (double_type_node);"
+        ]
+      },
+      {
+        "a": [
+          "      call = gimple_build_call (pow_fndecl, 2, x_ssa, inner_pow);"
+        ],
+        "b": [
+          "      call = gimple_build_call (pow_fndecl, 2, x_double, inner_pow);"
+        ]
+      },
+      {
+        "ab": [
+          "      gimple_call_set_lhs (call, result);",
+          "      update_stmt (call);",
+          "      gsi_insert_after (&gsi, call, GSI_NEW_STMT);",
+          "      /* x = pow(x, pow(0.5/t, n*xtra)) */"
+        ]
+      },
+      {
+        "a": [
+          "      stmt = gimple_build_assign (x, result);"
+        ],
+        "b": [
+          "      stmt = gimple_build_assign (x_double, result);"
+        ]
+      },
+      {
+        "ab": [
+          "      gsi_insert_after (&gsi, stmt, GSI_NEW_STMT);"
+        ]
+      },
+      {
+        "b": [
+          "      cover_double_to_origin (x, x_double, gsi);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "  else",
+          "    {"
+        ]
+      },
+      {
+        "b": [
+          "      /*x = (double) x */",
+          "      tree x_double = cover_type_to_double (x, gsi);"
+        ]
+      },
+      {
+        "ab": [
+          "      /* pow(x, pow(0.5/t, n*xtra)) */",
+          "      tree result = make_ssa_name (double_type_node);"
+        ]
+      },
+      {
+        "a": [
+          "      call = gimple_build_call (pow_fndecl, 2, x, inner_pow);"
+        ],
+        "b": [
+          "      call = gimple_build_call (pow_fndecl, 2, x_double, inner_pow);"
+        ]
+      },
+      {
+        "ab": [
+          "      gimple_call_set_lhs (call, result);",
+          "      update_stmt (call);",
+          "      gsi_insert_after (&gsi, call, GSI_NEW_STMT);"
+        ]
+      },
+      {
+        "b": [
+          "      /* covert to origin type */",
+          "      tree orign = cover_double_to_origin (x, result, gsi);"
+        ]
+      },
+      {
+        "ab": [
+          "      /* repleace x */"
+        ]
+      },
+      {
+        "a": [
+          "      replace_uses_by (old_x, result);"
+        ],
+        "b": [
+          "      replace_uses_by (old_x, orign);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "}",
+          "",
+          "static void",
+          "mark_virtual_phi_remove (basic_block bb)",
+          "{",
+          "  for (gphi_iterator gsi = gsi_start_phis (bb); !gsi_end_p (gsi);",
+          "       gsi_next (&gsi))",
+          "    {",
+          "      gphi *phi = gsi.phi ();",
+          "      tree res = gimple_phi_result (phi);",
+          "      if (virtual_operand_p (res))",
+          "\tmark_virtual_phi_result_for_renaming (phi);",
+          "    }",
+          "}",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "static class loop *",
+          "control_loop_check (basic_block cond_bb, class loop *l,",
+          "\t\t    auto_vec<iv_info *> &info_ivs,",
+          "\t\t    auto_vec<gimple *> &dependecy_stmts,",
+          "\t\t    hash_map<tree, tree> &dependency_hash)",
+          "{",
+          "  gimple_stmt_iterator gsi = gsi_start_bb (cond_bb);",
+          "",
+          "  /* insert dependency stmt */",
+          "  for (gimple *stmt : dependecy_stmts)",
+          "    {",
+          "      gsi_insert_after (&gsi, stmt, GSI_NEW_STMT);",
+          "    }",
+          "",
+          "  tree condition;",
+          "  tree one_node = boolean_true_node;",
+          "  if (info_ivs.length () <= 1)",
+          "    {",
+          "      tree base_i = dependency_hash.get (info_ivs[0]->base)",
+          "\t\t      ? *(dependency_hash.get (info_ivs[0]->base))",
+          "\t\t      : info_ivs[0]->base;",
+          "      tree up_i = dependency_hash.get (info_ivs[0]->up_bound)",
+          "\t\t    ? *(dependency_hash.get (info_ivs[0]->up_bound))",
+          "\t\t    : info_ivs[0]->up_bound;",
+          "      condition = make_ssa_name (boolean_type_node);",
+          "      gimple *stmt = gimple_build_assign (condition, GT_EXPR, up_i, base_i);",
+          "      gsi_insert_after (&gsi, stmt, GSI_NEW_STMT);",
+          "    }",
+          "  else",
+          "    {",
+          "      for (int i = 0; i < info_ivs.length () - 1; i++)",
+          "\t{",
+          "\t  tree base_i = dependency_hash.get (info_ivs[i]->base)",
+          "\t\t\t  ? *(dependency_hash.get (info_ivs[i]->base))",
+          "\t\t\t  : info_ivs[i]->base;",
+          "\t  tree up_i = dependency_hash.get (info_ivs[i]->up_bound)",
+          "\t\t\t? *(dependency_hash.get (info_ivs[i]->up_bound))",
+          "\t\t\t: info_ivs[i]->up_bound;",
+          "\t  tree base_up_cond = make_ssa_name (boolean_type_node);",
+          "\t  gimple *stmt",
+          "\t    = gimple_build_assign (base_up_cond, GT_EXPR, up_i, base_i);",
+          "\t  gsi_insert_after (&gsi, stmt, GSI_NEW_STMT);",
+          "",
+          "\t  tree base_i_1 = dependency_hash.get (info_ivs[i + 1]->base)",
+          "\t\t\t    ? *(dependency_hash.get (info_ivs[i + 1]->base))",
+          "\t\t\t    : info_ivs[i + 1]->base;",
+          "\t  tree up_i_1 = dependency_hash.get (info_ivs[i + 1]->up_bound)",
+          "\t\t\t  ? *(dependency_hash.get (info_ivs[i + 1]->up_bound))",
+          "\t\t\t  : info_ivs[i + 1]->up_bound;",
+          "\t  tree up_base_i_1 = make_ssa_name (boolean_type_node);",
+          "\t  stmt = gimple_build_assign (up_base_i_1, GT_EXPR, up_i_1, base_i_1);",
+          "\t  gsi_insert_after (&gsi, stmt, GSI_NEW_STMT);",
+          "\t  tree base_and_base = make_ssa_name (boolean_type_node);",
+          "\t  stmt = gimple_build_assign (base_and_base, BIT_AND_EXPR, base_up_cond,",
+          "\t\t\t\t      up_base_i_1);",
+          "\t  gsi_insert_after (&gsi, stmt, GSI_NEW_STMT);",
+          "\t  tree cond = make_ssa_name (boolean_type_node);",
+          "\t  stmt",
+          "\t    = gimple_build_assign (cond, BIT_AND_EXPR, base_and_base, one_node);",
+          "\t  gsi_insert_after (&gsi, stmt, GSI_NEW_STMT);",
+          "\t  one_node = cond;",
+          "\t  condition = cond;",
+          "\t}",
+          "    }",
+          "  initialize_original_copy_tables ();",
+          "  class loop *new_loop = loop_version (",
+          "    l, build2 (EQ_EXPR, boolean_type_node, boolean_true_node, condition),",
+          "    &(cond_bb), profile_probability::even (), profile_probability::even (),",
+          "    profile_probability::even (), profile_probability::even (), true);",
+          "  free_original_copy_tables ();",
+          "  update_ssa (TODO_update_ssa);",
+          "",
+          "  return new_loop;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "static void",
+          "math_formula_replace (class loop *lp, tree x, tree t, tree old_x,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t      auto_vec<iv_info *> &info_ivs)"
+        ],
+        "b": [
+          "\t\t      auto_vec<iv_info *> &info_ivs,",
+          "\t\t      auto_vec<gimple *> &dependency_stmts,",
+          "\t\t      auto_vec<gimple *> &dependency_stmts_1,",
+          "\t\t      hash_map<tree, tree> &dependency_hash,",
+          "\t\t      hash_map<tree, tree> &dependency_hash_1)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (dump_enabled_p ())",
+          "    {",
+          "      dump_printf (MSG_NOTE, \"x is var decl, delete loop_%d\\n\", lp->num);",
+          "    }",
+          "  edge preheader_e = loop_preheader_edge (lp);"
+        ]
+      },
+      {
+        "b": [
+          "  basic_block cond_bb = split_edge (preheader_e);",
+          "  control_loop_check (cond_bb, lp, info_ivs, dependency_stmts_1,",
+          "\t\t      dependency_hash_1);"
+        ]
+      },
+      {
+        "ab": [
+          "  edge exit_e = single_exit (lp);"
+        ]
+      },
+      {
+        "a": [
+          "  insert_formula (exit_e->dest, x, t, old_x, info_ivs);"
+        ],
+        "b": [
+          "  basic_block insert_bb = split_edge (exit_e);",
+          "  insert_formula (insert_bb, x, t, old_x, info_ivs, dependency_stmts,",
+          "\t\t  dependency_hash);"
+        ]
+      },
+      {
+        "ab": [
+          "  mark_virtual_phi_remove (lp->header);"
+        ]
+      },
+      {
+        "b": [
+          "  preheader_e = loop_preheader_edge (lp);"
+        ]
+      },
+      {
+        "ab": [
+          "  edge new_e = redirect_edge_and_branch (preheader_e, exit_e->dest);",
+          "  if (can_remove_branch_p (exit_e))",
+          "    remove_branch (exit_e);"
+        ]
+      },
+      {
+        "a": [
+          "  cancel_loop_tree (lp);",
+          "  free_dominance_info (CDI_DOMINATORS);"
+        ]
+      },
+      {
+        "ab": [
+          "  delete_unreachable_blocks ();"
+        ]
+      },
+      {
+        "b": [
+          "  free_dominance_info (CDI_DOMINATORS);",
+          "  calculate_dominance_info (CDI_DOMINATORS);",
+          "}",
+          "",
+          "static class loop *",
+          "check_remove_range (class loop *outer_most_loop, class loop *loop,",
+          "\t\t    auto_vec<iv_info *> &info_ivs,",
+          "\t\t    auto_vec<gimple *> &dependency_stmts,",
+          "\t\t    auto_vec<gimple *> &dependency_stmts_1,",
+          "\t\t    hash_map<tree, tree> &dependency_hash,",
+          "\t\t    hash_map<tree, tree> &dependency_hash_1)",
+          "{",
+          "  class loop *l = loop;",
+          "  class loop *removed_loop = NULL;",
+          "  for (; l != loop_outer (outer_most_loop); l = loop_outer (l))",
+          "    {",
+          "      if (l != loop && !loop_is_single_inner_pure (l))",
+          "\t{",
+          "\t  if (dump_enabled_p ())",
+          "\t    {",
+          "\t      dump_printf (MSG_NOTE, \"Analysis failed: loop contains \"",
+          "\t\t\t\t     \"non-target computations.\\n\");",
+          "\t    }",
+          "\t  break;",
+          "\t}",
+          "      tree iv_step = get_iv_step (l);",
+          "      tree iv_ub = get_iv_ub (l);",
+          "      tree iv_base = get_iv_base (l);",
+          "      tree_code iv_code = get_iv_cond_code (l);",
+          "      class loop *inner_l",
+          "\t= most_inner_loop (l, iv_step, iv_ub, dependency_stmts,",
+          "\t\t\t   dependency_stmts, dependency_hash,",
+          "\t\t\t   dependency_hash_1);",
+          "      if (!inner_l)",
+          "\t{",
+          "\t  removed_loop = NULL;",
+          "\t  break;",
+          "\t}",
+          "      int depth_outer_most_l = loop_depth (outer_most_loop);",
+          "      int depth_inner_l = loop_depth (inner_l);",
+          "      outer_most_loop",
+          "\t= depth_outer_most_l > depth_inner_l ? outer_most_loop : inner_l;",
+          "      if (TREE_CODE (iv_base) != SSA_NAME)",
+          "\t{",
+          "\t  break;",
+          "\t}",
+          "      iv_info *info = new iv_info (iv_base, iv_step, iv_ub, iv_code);",
+          "      info_ivs.safe_push (info);",
+          "      removed_loop = l;",
+          "    }",
+          "  return removed_loop;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static unsigned",
+          "loop_to_pow (function *fun)",
+          "{",
+          "  unsigned ret = 0;",
+          "  if (!dom_info_available_p (CDI_DOMINATORS))",
+          "    calculate_dominance_info (CDI_DOMINATORS);",
+          "  loop_optimizer_init (LOOPS_NORMAL | LOOPS_HAVE_RECORDED_EXITS);",
+          "",
+          "  for (auto loop : loops_list (fun, LI_ONLY_INNERMOST))",
+          "    {",
+          "      if (dump_enabled_p ())",
+          "\t{",
+          "\t  dump_printf (MSG_NOTE, \"Process loop num: loop_%d\\n\", loop->num);",
+          "\t}",
+          "",
+          "      basic_block body = loop->latch;"
+        ]
+      },
+      {
+        "b": [
+          "      if (empty_block_p (body))",
+          "\tbody = loop->header;"
+        ]
+      },
+      {
+        "ab": [
+          "      tree denom_t, iv_x, iv_phi_name = NULL_TREE;",
+          "      tree iv_update = get_iv_update (loop);"
+        ]
+      },
+      {
+        "b": [
+          "      tree iv_step = get_iv_step (loop);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      if (!check_math_formula (body, iv_x, denom_t, iv_update))"
+        ],
+        "b": [
+          "      gimple *loop_exit_cond = get_loop_exit_condition (loop);",
+          "",
+          "      if (!check_math_formula (body, iv_x, denom_t, iv_update, iv_step,",
+          "\t\t\t       loop_exit_cond))"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  if (dump_enabled_p ())",
+          "\t    {",
+          "\t      dump_printf (MSG_NOTE, \"Analysis failed: target loop contains \"",
+          "\t\t\t\t     \"non-iterative statements.\\n\");",
+          "\t    }",
+          "\t  continue;",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ],
+        "b": [
+          "      auto_vec<gimple *> dependency_stmts;",
+          "      hash_map<tree, tree> dependency_hash;",
+          "      auto_vec<gimple *> dependency_stmts_1;",
+          "      hash_map<tree, tree> dependency_hash_1;"
+        ]
+      },
+      {
+        "ab": [
+          "      class loop *outer_most_loop"
+        ]
+      },
+      {
+        "a": [
+          "\t= outermost_invariant_loop_for_expr (loop, denom_t);"
+        ],
+        "b": [
+          "\t= outermost_invariant_loop_for_expr_recursion (loop, denom_t,",
+          "\t\t\t\t\t\t       dependency_stmts,",
+          "\t\t\t\t\t\t       dependency_stmts_1,",
+          "\t\t\t\t\t\t       dependency_hash,",
+          "\t\t\t\t\t\t       dependency_hash_1);"
+        ]
+      },
+      {
+        "ab": [
+          "      if (!outer_most_loop)",
+          "\t{",
+          "\t  if (dump_enabled_p ())",
+          "\t    {",
+          "\t      dump_printf (",
+          "\t\tMSG_NOTE,",
+          "\t\t\"Analysis failed: formula contains loop-carried variable(s)\\n\");",
+          "\t    }"
+        ]
+      },
+      {
+        "b": [
+          "\t  dependency_hash.empty ();",
+          "\t  dependency_stmts.release ();",
+          "\t  dependency_hash_1.empty ();",
+          "\t  dependency_stmts_1.release ();"
+        ]
+      },
+      {
+        "ab": [
+          "\t  continue;",
+          "\t}",
+          "",
+          "      auto_vec<iv_info *> info_ivs;"
+        ]
+      },
+      {
+        "a": [
+          "      class loop *removed_loop = loop;",
+          "      class loop *l = loop;",
+          "      for (; l != loop_outer (outer_most_loop); l = loop_outer (l))"
+        ],
+        "b": [
+          "",
+          "      class loop *removed_loop",
+          "\t= check_remove_range (outer_most_loop, loop, info_ivs, dependency_stmts,",
+          "\t\t\t      dependency_stmts_1, dependency_hash,",
+          "\t\t\t      dependency_hash_1);",
+          "      if (!removed_loop)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (l != loop && !loop_is_single_inner_pure (l))",
+          "\t    {",
+          "\t      if (dump_enabled_p ())",
+          "\t\t{",
+          "\t\t  dump_printf (MSG_NOTE, \"Analysis failed: loop contains \"",
+          "\t\t\t\t\t \"non-target computations.\\n\");",
+          "\t\t}",
+          "\t      break;",
+          "\t    }",
+          "\t  tree iv_step = get_iv_step (l);",
+          "\t  tree iv_ub = get_iv_ub (l);",
+          "\t  tree iv_base = get_iv_base (l);",
+          "\t  class loop *inner_l = most_inner_loop (l, iv_step, iv_ub);",
+          "\t  int depth_outer_most_l = loop_depth (outer_most_loop);",
+          "\t  int depth_inner_l = loop_depth (inner_l);",
+          "\t  outer_most_loop",
+          "\t    = depth_outer_most_l > depth_inner_l ? outer_most_loop : inner_l;",
+          "\t  if (TREE_CODE (iv_base) != SSA_NAME)",
+          "\t    break;",
+          "\t  gimple *iv_base_def = SSA_NAME_DEF_STMT (iv_base);",
+          "\t  if (!gimple_rhs_is_integer_cst_like (iv_base_def))",
+          "\t    break;",
+          "\t  iv_info *info = new iv_info (iv_base, iv_step, iv_ub);",
+          "\t  info_ivs.safe_push (info);",
+          "\t  removed_loop = l;"
+        ],
+        "b": [
+          "\t  for (iv_info *ptr : info_ivs)",
+          "\t    delete ptr;",
+          "\t  dependency_hash.empty ();",
+          "\t  dependency_stmts.release ();",
+          "\t  dependency_hash_1.empty ();",
+          "\t  dependency_stmts_1.release ();",
+          "\t  continue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t}",
+          "",
+          "      if (TREE_CODE (iv_x) == SSA_NAME)",
+          "\t{",
+          "\t  gphi *phi = get_first_non_iv_phi (removed_loop);",
+          "\t  edge pre_e = loop_preheader_edge (removed_loop);"
+        ]
+      },
+      {
+        "b": [
+          "\t  if (!empty_block_p (loop->latch))",
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t  iv_x = PHI_ARG_DEF_FROM_EDGE (phi, pre_e);",
+          "\t  iv_phi_name = gimple_phi_result (phi);",
+          "\t  if (!iv_x || !iv_phi_name)",
+          "\t    {",
+          "\t      if (dump_enabled_p ())",
+          "\t\t{"
+        ],
+        "b": [
+          "\t      iv_x = PHI_ARG_DEF_FROM_EDGE (phi, pre_e);",
+          "\t      iv_phi_name = gimple_phi_result (phi);",
+          "\t      if (!iv_x || !iv_phi_name)",
+          "\t\t{",
+          "\t\t  if (dump_enabled_p ())",
+          "\t\t    {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t  dump_printf (MSG_NOTE, \"Analysis failed: unable to obtain \""
+        ],
+        "b": [
+          "\t\t      dump_printf (MSG_NOTE,",
+          "\t\t\t\t   \"Analysis failed: unable to obtain \""
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t\t \"non-IV variable in loop.\\n\");",
+          "\t\t}"
+        ],
+        "b": [
+          "\t\t\t\t   \"non-IV variable in loop.\\n\");",
+          "\t\t    }"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t\t  dependency_hash.empty ();",
+          "\t\t  dependency_stmts.release ();",
+          "\t\t  dependency_hash_1.empty ();",
+          "\t\t  dependency_stmts_1.release ();"
+        ]
+      },
+      {
+        "a": [
+          "\t      continue;",
+          "\t    }",
+          "\t}"
+        ],
+        "b": [
+          "\t\t  continue;",
+          "\t\t}",
+          "\t    }"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t  else",
+          "\t    {",
+          "\t      iv_phi_name = iv_x;",
+          "\t      iv_x = PHI_ARG_DEF_FROM_EDGE (phi, pre_e);",
+          "\t    }",
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      math_formula_replace (removed_loop, iv_x, denom_t, iv_phi_name, info_ivs);"
+        ],
+        "b": [
+          "      math_formula_replace (removed_loop, iv_x, denom_t, iv_phi_name, info_ivs,",
+          "\t\t\t    dependency_stmts, dependency_stmts_1,",
+          "\t\t\t    dependency_hash, dependency_hash_1);"
+        ]
+      },
+      {
+        "ab": [
+          "      ret |= TODO_cleanup_cfg | TODO_update_ssa;",
+          "",
+          "      if (dump_enabled_p ())",
+          "\t{",
+          "\t  dump_printf (MSG_NOTE, \"Success replace loop to math formula.\\n\");",
+          "\t}",
+          "      /* release info_ivs */",
+          "      for (iv_info *ptr : info_ivs)",
+          "\tdelete ptr;",
+          "    }",
+          "",
+          "  loop_optimizer_finalize ();",
+          "  free_dominance_info (CDI_DOMINATORS);",
+          "",
+          "  return ret;",
+          "}",
+          "",
+          "namespace {",
+          "",
+          "const pass_data pass_data_tree_loop_distribute_math_patterns = {",
+          "  GIMPLE_PASS,\t       /* type */",
+          "  \"ldist-math\",\t       /* name */",
+          "  OPTGROUP_NONE,       /* optinfo_flags */",
+          "  TV_NONE,\t       /* tv_id */",
+          "  PROP_cfg | PROP_ssa, /* properties_required */",
+          "  0,\t\t       /* properties_provided */",
+          "  0,\t\t       /* properties_destroyed */",
+          "  0,\t\t       /* todo_flags_start */",
+          "  0\t\t       /* todo_flags_finish */",
+          "};",
+          "",
+          "} /* anonymous namespace */",
+          "",
+          "pass_tree_loop_distribute_math_patterns::",
+          "  pass_tree_loop_distribute_math_patterns (gcc::context *ctxt)",
+          "  : gimple_opt_pass (pass_data_tree_loop_distribute_math_patterns, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_tree_loop_distribute_math_patterns::gate (function *fun)",
+          "{",
+          "  return optimize >= 3 && flag_associative_math;",
+          "}",
+          "",
+          "unsigned int",
+          "pass_tree_loop_distribute_math_patterns::execute (function *fun)",
+          "{",
+          "  return loop_to_pow (fun);",
+          "}",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_tree_loop_distribute_math_patterns (gcc::context *ctxt)",
+          "{",
+          "  return new pass_tree_loop_distribute_math_patterns (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/hcc1/tree-loop-distribute-math-patterns.cc b/plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "index 0f8074e..0830b47 100644",
+      "--- a/plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "+++ b/plugin/hcc1/tree-loop-distribute-math-patterns.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 875,
+      "name": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=59684b5d62da00d057cfbd97f6217c3374748d8b;f=plugin%2Fhcc1%2Ftree-loop-distribute-math-patterns.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/59684b5d62da00d057cfbd97f6217c3374748d8b/plugin/hcc1/tree-loop-distribute-math-patterns.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 1295,
+      "name": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F84%2F60584%2F3;f=plugin%2Fhcc1%2Ftree-loop-distribute-math-patterns.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/84/60584/3/plugin/hcc1/tree-loop-distribute-math-patterns.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "8233e71c68e66b8a73cbe0d5ce8bb2acad827236db030586df1f5880948e4227",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "1b49386d_ec494e08",
+        "054b334c_bc58652a"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "1b49386d_ec494e08",
+          "line": 664,
+          "message": "注释",
+          "message_digest": "508bf3307053298f697c510b8a115c02ad1bc6d0860c4aa7dafc2d877df0e610",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "054b334c_bc58652a",
+          "in_reply_to": "1b49386d_ec494e08",
+          "line": 664,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 664,
+      "message_digests": {
+        "054b334c_bc58652a": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "1b49386d_ec494e08": "508bf3307053298f697c510b8a115c02ad1bc6d0860c4aa7dafc2d877df0e610"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "1b49386d_ec494e08",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "27382bb8_eb9c23a3",
+        "02758961_8245ed3d"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "27382bb8_eb9c23a3",
+          "line": 98,
+          "message": "为这些新函数添加注释",
+          "message_digest": "12a761035c8069bd831a5f5f664e29020099b6b11bfb0c9050853595ac58f3e4",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "02758961_8245ed3d",
+          "in_reply_to": "27382bb8_eb9c23a3",
+          "line": 98,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 98,
+      "message_digests": {
+        "02758961_8245ed3d": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "27382bb8_eb9c23a3": "12a761035c8069bd831a5f5f664e29020099b6b11bfb0c9050853595ac58f3e4"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "27382bb8_eb9c23a3",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5594fd55_0cda5aed",
+        "677cd920_407ac3aa"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "5594fd55_0cda5aed",
+          "line": 757,
+          "message": "typo? convert?",
+          "message_digest": "0c650f591f3e261f6ac5fdb5ed4fbe8a0a5618789606a2744798ede1182dc541",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "677cd920_407ac3aa",
+          "in_reply_to": "5594fd55_0cda5aed",
+          "line": 757,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 757,
+      "message_digests": {
+        "5594fd55_0cda5aed": "0c650f591f3e261f6ac5fdb5ed4fbe8a0a5618789606a2744798ede1182dc541",
+        "677cd920_407ac3aa": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "5594fd55_0cda5aed",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9c685fcf_670b5718",
+        "ca5aaa91_faa8736c"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "9c685fcf_670b5718",
+          "line": 977,
+          "message": "ditto.",
+          "message_digest": "7caccacba8452bfb479f5545f492f4f7bce74c18b3512e72d720b071e88afd28",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "ca5aaa91_faa8736c",
+          "in_reply_to": "9c685fcf_670b5718",
+          "line": 977,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 977,
+      "message_digests": {
+        "9c685fcf_670b5718": "7caccacba8452bfb479f5545f492f4f7bce74c18b3512e72d720b071e88afd28",
+        "ca5aaa91_faa8736c": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "9c685fcf_670b5718",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a6cf434d_62a2a789",
+        "62827de2_e4fa3287"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "a6cf434d_62a2a789",
+          "line": 782,
+          "message": "ditto on type, 注释pls",
+          "message_digest": "03de6f026d1abcb9cb2fdca1ab0df41f2a3b15b76b08984c2772d8db87b98167",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "62827de2_e4fa3287",
+          "in_reply_to": "a6cf434d_62a2a789",
+          "line": 782,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 782,
+      "message_digests": {
+        "62827de2_e4fa3287": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "a6cf434d_62a2a789": "03de6f026d1abcb9cb2fdca1ab0df41f2a3b15b76b08984c2772d8db87b98167"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "a6cf434d_62a2a789",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b7eaf166_318a6282",
+        "bfc1a91e_4d1effa1"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "b7eaf166_318a6282",
+          "line": 718,
+          "message": "Nit: 这两个depend有更好的名字选择么？",
+          "message_digest": "6dcc1049cf647d439f3db4ad2de9254cdafcf2820548b8d8a12b16c2b7e5b216",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "bfc1a91e_4d1effa1",
+          "in_reply_to": "b7eaf166_318a6282",
+          "line": 718,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 718,
+      "message_digests": {
+        "b7eaf166_318a6282": "6dcc1049cf647d439f3db4ad2de9254cdafcf2820548b8d8a12b16c2b7e5b216",
+        "bfc1a91e_4d1effa1": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "b7eaf166_318a6282",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "c4027554_f174e209",
+        "f43fe89a_abd9508e"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "c4027554_f174e209",
+          "line": 104,
+          "message": "ditto with last_stmt.",
+          "message_digest": "f2bf5d7a0babeded9bfca9616b75f6f40b681909ad5408b0ab2f2f2687f6fd21",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "f43fe89a_abd9508e",
+          "in_reply_to": "c4027554_f174e209",
+          "line": 104,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 104,
+      "message_digests": {
+        "c4027554_f174e209": "f2bf5d7a0babeded9bfca9616b75f6f40b681909ad5408b0ab2f2f2687f6fd21",
+        "f43fe89a_abd9508e": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "c4027554_f174e209",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "cc626d9d_e6c8a90e",
+        "b9c0b679_d4419e23"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "cc626d9d_e6c8a90e",
+          "line": 288,
+          "message": "注释解释下这个处理，建议把这些判断outline成宏或者static inline，后续也在用",
+          "message_digest": "ee87a6acf6d69dd1b5d9c4bd0af95122c11bf5ed892c74c0f2ad4150c9bb4987",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "b9c0b679_d4419e23",
+          "in_reply_to": "cc626d9d_e6c8a90e",
+          "line": 288,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 288,
+      "message_digests": {
+        "b9c0b679_d4419e23": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "cc626d9d_e6c8a90e": "ee87a6acf6d69dd1b5d9c4bd0af95122c11bf5ed892c74c0f2ad4150c9bb4987"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "cc626d9d_e6c8a90e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "d281d7ec_63f9fe5d",
+        "6f037dec_f68ebee6"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "d281d7ec_63f9fe5d",
+          "line": 1082,
+          "message": "ditto",
+          "message_digest": "426bd089d92ad0b1a7f80e0a36ab5c4e66ccb74fa7690292797dadd0509c1f88",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "6f037dec_f68ebee6",
+          "in_reply_to": "d281d7ec_63f9fe5d",
+          "line": 1082,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 1082,
+      "message_digests": {
+        "6f037dec_f68ebee6": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "d281d7ec_63f9fe5d": "426bd089d92ad0b1a7f80e0a36ab5c4e66ccb74fa7690292797dadd0509c1f88"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "d281d7ec_63f9fe5d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "e0cddeaa_125010da",
+        "43d4b759_80223fc3"
+      ],
+      "comments": [
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "e0cddeaa_125010da",
+          "line": 340,
+          "message": "formatting nit: 单行无需{} 其他地方类似",
+          "message_digest": "73e0925413b78086fcc8c6b8be2b878f09d795edcecc93a9c1c8a3461ee77c02",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-11-20 07:26:36.000000000"
+        },
+        {
+          "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+          "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+          "id": "43d4b759_80223fc3",
+          "in_reply_to": "e0cddeaa_125010da",
+          "line": 340,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-21 02:46:32.000000000"
+        }
+      ],
+      "commit_id": "55b082f22c1c5fcd4d078bab3bdb9f82bfae2bf7",
+      "file": "plugin/hcc1/tree-loop-distribute-math-patterns.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-21 02:46:32.000000000",
+      "line": 340,
+      "message_digests": {
+        "43d4b759_80223fc3": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "e0cddeaa_125010da": "73e0925413b78086fcc8c6b8be2b878f09d795edcecc93a9c1c8a3461ee77c02"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "e0cddeaa_125010da",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-20 07:26:36.000000000"
+    }
+  ]
+}

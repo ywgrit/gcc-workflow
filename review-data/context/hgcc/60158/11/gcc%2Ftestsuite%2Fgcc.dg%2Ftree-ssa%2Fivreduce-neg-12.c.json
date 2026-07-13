@@ -1,0 +1,196 @@
+{
+  "artifact_key": "hgcc:60158:11:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fivreduce-neg-12.c",
+  "change_context": {
+    "commit": "bd881a1d66048ddf149d994845adec21522447bc",
+    "comparison_base": {
+      "commit": "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8",
+      "kind": "parent",
+      "parent": 1
+    },
+    "parent_commits": [
+      "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[testsuite]Add testcases for ivreduce"
+  },
+  "change_number": 60158,
+  "diff_context": 50,
+  "endpoint": "/changes/60158/revisions/11/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fivreduce-neg-12.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/ivreduce-neg-12.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 11,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: Funtion Test",
+          " *- Feature Name: ivreduce",
+          " *- Case Name: ivreduce-neg-12.c",
+          " *- Description:",
+          " *  1. make case:",
+          " *    the index and offset of different array are used in loop",
+          " *  2. run case:",
+          " *    use \"dg-do run\" to run case",
+          " *  3. check case:",
+          " *    check \"Successfully iv reduce\" in \"ivreduce pass\"",
+          " *    check the correctness of running case",
+          " *- Note:",
+          " *      special negative case:",
+          " *          the array \"A\" is global and two-dimensional array",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fiv-reduce --param iv-max-considered-uses=0 -fdump-tree-ivreduce-details\" } */",
+          "",
+          "#include <assert.h>",
+          "#include <math.h>",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "",
+          "#define MAX1 200",
+          "#define MAX2 400",
+          "#define EPS 1e-6",
+          "typedef double DT;",
+          "",
+          "DT **A = NULL;",
+          "DT **B = NULL;",
+          "DT **a1 = NULL;",
+          "DT **a2 = NULL;",
+          "",
+          "__attribute__ ((noinline)) void",
+          "test_func (int t)",
+          "{",
+          "  DT sum = 0.0;",
+          "  a1 = A + t;",
+          "  a2 = B + t;",
+          "  for (int k = 0; k < 10; k++)",
+          "    {",
+          "      for (int j = 0; j < 10; j++)",
+          "        {",
+          "          for (int i = 0; i < 100; i++)",
+          "            {",
+          "              int index = i + j + k;",
+          "              DT s1 = a1[3][index];",
+          "              DT s2 = a2[3][index];",
+          "              sum += s1 + s2;",
+          "            }",
+          "        }",
+          "    }",
+          "  assert (fabs (sum - 536250.0) <= EPS);",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  A = (DT **)calloc (MAX1, sizeof (DT *));",
+          "  B = (DT **)calloc (MAX1, sizeof (DT *));",
+          "  for (int i = 0; i < MAX1; i++)",
+          "    {",
+          "      A[i] = (DT *)calloc (MAX2, sizeof (DT));",
+          "      B[i] = (DT *)calloc (MAX2, sizeof (DT));",
+          "    }",
+          "  for (int i = 0; i < MAX1; i++)",
+          "    {",
+          "      for (int j = 0; j < MAX2; j++)",
+          "        {",
+          "          A[i][j] = (DT)(i + j) / 2.0;",
+          "          B[i][j] = (DT)(i + j) / 4.0;",
+          "        }",
+          "    }",
+          "  test_func (10);",
+          "  for (int i = 0; i < MAX1; i++)",
+          "    {",
+          "      free (A[i]);",
+          "      free (B[i]);",
+          "    }",
+          "  free (A);",
+          "  free (B);",
+          "  return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump-not \"Successfully iv reduce\" \"ivreduce\"} } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/ivreduce-neg-12.c b/gcc/testsuite/gcc.dg/tree-ssa/ivreduce-neg-12.c",
+      "new file mode 100644",
+      "index 0000000..23d3a20",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/ivreduce-neg-12.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 88,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/ivreduce-neg-12.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F58%2F60158%2F11;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fivreduce-neg-12.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/58/60158/11/gcc/testsuite/gcc.dg/tree-ssa/ivreduce-neg-12.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "562dd57e1c6d007a9da44eb7cb770c1529a5d58166fe505d31e8c72ed105994f",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "db663af9_51f18f44",
+        "438efcde_0b7f8c4f"
+      ],
+      "comments": [
+        {
+          "commit_id": "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ivreduce-neg-12.c",
+          "id": "db663af9_51f18f44",
+          "message": "是否可以考虑再选择一个positive的转成-neg 来表明在默认有-fivopts且param默认值的情况下 有些case轮不到ivreduce发挥作用?",
+          "message_digest": "5126fae4be1bed0d37e626f0d4128048f1723bfd74d0432db58e8ee7c3aa312f",
+          "patch_set": 11,
+          "side": "PARENT",
+          "unresolved": true,
+          "updated": "2025-11-17 11:11:24.000000000"
+        },
+        {
+          "commit_id": "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ivreduce-neg-12.c",
+          "id": "438efcde_0b7f8c4f",
+          "in_reply_to": "db663af9_51f18f44",
+          "message": "1.新增ivreduce-neg-13.c，覆盖场景：ivopts默认触发，ivreduce就不能触发\n2.新增ivreduce-neg-14.c，覆盖场景：设置-param iv-max-considered-uses=10，使得ivopts在此范围内能触发，所以ivreduce不触发",
+          "message_digest": "615a0b7b1c13e9f8ee326ad0bf9fd49317cadbcf7b08fa461482fc23c2c3723e",
+          "patch_set": 11,
+          "side": "PARENT",
+          "unresolved": false,
+          "updated": "2025-11-20 08:23:25.000000000"
+        }
+      ],
+      "commit_id": "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/ivreduce-neg-12.c",
+      "last_patch_set": 11,
+      "last_updated": "2025-11-20 08:23:25.000000000",
+      "message_digests": {
+        "438efcde_0b7f8c4f": "615a0b7b1c13e9f8ee326ad0bf9fd49317cadbcf7b08fa461482fc23c2c3723e",
+        "db663af9_51f18f44": "5126fae4be1bed0d37e626f0d4128048f1723bfd74d0432db58e8ee7c3aa312f"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 11,
+      "resolved": true,
+      "root_id": "db663af9_51f18f44",
+      "side": "PARENT",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-17 11:11:24.000000000"
+    }
+  ]
+}

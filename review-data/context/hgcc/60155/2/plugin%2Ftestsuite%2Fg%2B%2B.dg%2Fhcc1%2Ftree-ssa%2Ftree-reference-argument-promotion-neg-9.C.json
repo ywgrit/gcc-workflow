@@ -1,0 +1,144 @@
+{
+  "artifact_key": "hgcc:60155:2:plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-neg-9.C",
+  "change_context": {
+    "commit": "a4605ed911958f1006757d3e96a9e1de5363acc8",
+    "comparison_base": null,
+    "parent_commits": [
+      "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[testsuite][plugin]: add reference-argument-promotion tets case"
+  },
+  "change_number": 60155,
+  "diff_context": 50,
+  "endpoint": "/changes/60155/revisions/2/files/plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-neg-9.C/diff?context=50",
+  "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-9.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: reference-argument-promotion",
+          " *- Case Name: tree-reference-argument-promotion-neg-9.C",
+          " *- Description: The test examines the impact of using global variable pointers",
+          " *- to record function parameter addresses within the called function on the",
+          " *- reference-argument-promotion pass.",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-tree-all-details -fplugin=libhcc1plugin\" } */",
+          "/* { dg-final { scan-tree-dump-not \"Perform replacement for\" \"rap\" { xfail *-*-* } } } */",
+          "",
+          "int *p;",
+          "",
+          "__attribute__ ((noinline)) void",
+          "bar (int *p2)",
+          "{",
+          "  (*p2)--;",
+          "}",
+          "",
+          "__attribute__ ((noinline)) void",
+          "foo (int &val)",
+          "{",
+          "  p = &val;",
+          "  val++;",
+          "",
+          "  bar (p);",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  int val = 10;",
+          "",
+          "  foo (val);",
+          "",
+          "  if (*p != 10)",
+          "    __builtin_abort ();",
+          "",
+          "  return 0;",
+          "}"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-9.C b/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-9.C",
+      "new file mode 100644",
+      "index 0000000..356aa9b",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-9.C"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 42,
+      "name": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-9.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F55%2F60155%2F2;f=plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-neg-9.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/55/60155/2/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-9.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "7e41c6e464803ce30ce495975d57119178d6c0281d8ecae832964c7f71d75a03",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "dec30437_2ee3d9ec"
+      ],
+      "comments": [
+        {
+          "commit_id": "a4605ed911958f1006757d3e96a9e1de5363acc8",
+          "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-9.C",
+          "id": "dec30437_2ee3d9ec",
+          "line": 36,
+          "message": "虽然foo中记录了参数地址，但由于main中不存在后续对val的使用，因此增加冗余赋值是合法的",
+          "message_digest": "acf0a7bfc92f66d48df6eeedcb5a9a1ed9cc47b459657b681e6f95ae171db090",
+          "patch_set": 2,
+          "range": {
+            "end_character": 11,
+            "end_line": 36,
+            "start_character": 2,
+            "start_line": 36
+          },
+          "unresolved": false,
+          "updated": "2025-10-30 08:47:13.000000000"
+        }
+      ],
+      "commit_id": "a4605ed911958f1006757d3e96a9e1de5363acc8",
+      "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-9.C",
+      "last_patch_set": 2,
+      "last_updated": "2025-10-30 08:47:13.000000000",
+      "line": 36,
+      "message_digests": {
+        "dec30437_2ee3d9ec": "acf0a7bfc92f66d48df6eeedcb5a9a1ed9cc47b459657b681e6f95ae171db090"
+      },
+      "outcome": "resolved_without_reply",
+      "patch_set": 2,
+      "range": {
+        "end_character": 11,
+        "end_line": 36,
+        "start_character": 2,
+        "start_line": 36
+      },
+      "resolved": true,
+      "root_id": "dec30437_2ee3d9ec",
+      "source_kind": "inline_root",
+      "unresolved": false,
+      "updated": "2025-10-30 08:47:13.000000000"
+    }
+  ]
+}

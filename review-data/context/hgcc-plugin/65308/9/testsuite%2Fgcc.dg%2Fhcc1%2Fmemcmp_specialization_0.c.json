@@ -1,0 +1,160 @@
+{
+  "artifact_key": "hgcc-plugin:65308:9:testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_0.c",
+  "change_context": {
+    "commit": "8715621d8b971572c93f728214f9430ac413f46a",
+    "comparison_base": null,
+    "parent_commits": [
+      "1f247af52a32bcaa761cc004f8c338038536b069"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite][gcc][plugin]: add testcase for memcpy/memset/memcmp specialization feature Assisted-by: none"
+  },
+  "change_number": 65308,
+  "diff_context": 50,
+  "endpoint": "/changes/65308/revisions/9/files/testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_0.c/diff?context=50",
+  "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_0.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 9,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-tree-all-details -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-specialize-mem\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "#include <string.h>",
+          "",
+          "#define ALIGN 32",
+          "",
+          "volatile int dummy;",
+          "",
+          "int builtin_memcmp(const char *s1, const char *s2, size_t n) {",
+          "    return memcmp(s1, s2, n);",
+          "}",
+          "",
+          "void test_memcmp_func(const char *src, const char *dst, size_t n, int expect, size_t repeat_times) {",
+          "    for (int i = 0; i < repeat_times; ++i) {",
+          "        int r = builtin_memcmp(src, dst, n);",
+          "        if ((r < 0 && expect >= 0) ||",
+          "            (r > 0 && expect <= 0) ||",
+          "            (r == 0 && expect != 0)) {",
+          "            fprintf(stderr, \"FAIL: n=%zu, got=%d, expect=%d\\n\", n, r, expect);",
+          "            exit(1);",
+          "        }",
+          "        dummy = r;",
+          "    }",
+          "}",
+          "",
+          "int main(void)",
+          "{",
+          "    size_t repeat1 = 10;",
+          "    size_t repeat2 = 9;",
+          "",
+          "    char *src = aligned_alloc(ALIGN, 1);",
+          "    char *dst = aligned_alloc(ALIGN, 1);",
+          "",
+          "    if (!src || !dst) {",
+          "        fprintf(stderr, \"alloc failed\\n\");",
+          "        return 1;",
+          "    }",
+          "",
+          "    for (size_t i = 0; i < 1; ++i) {",
+          "        src[i] = (char)((i + 1) * 2);",
+          "        dst[i] = (char)(i + 1);",
+          "    }",
+          "",
+          "    test_memcmp_func(src, dst, 0, 0, repeat1);",
+          "",
+          "    test_memcmp_func(dst, src, 0, 0, repeat2);",
+          "",
+          "    free(src);",
+          "    free(dst);",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump \"specialize-mem\" \"specialize-mem\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/gcc.dg/hcc1/memcmp_specialization_0.c b/testsuite/gcc.dg/hcc1/memcmp_specialization_0.c",
+      "new file mode 100644",
+      "index 0000000..97cd4f1",
+      "--- /dev/null",
+      "+++ b/testsuite/gcc.dg/hcc1/memcmp_specialization_0.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 56,
+      "name": "testsuite/gcc.dg/hcc1/memcmp_specialization_0.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F08%2F65308%2F9;f=testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_0.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/08/65308/9/testsuite/gcc.dg/hcc1/memcmp_specialization_0.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "3ed651d8d5edaaf775e0efa3e6ca16584c8cc485521cb83b6540f40c82df57b4",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "50ce51bd_3a7d71be",
+        "dfdff7ce_bd6a5e66"
+      ],
+      "comments": [
+        {
+          "commit_id": "8715621d8b971572c93f728214f9430ac413f46a",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_0.c",
+          "id": "50ce51bd_3a7d71be",
+          "line": 56,
+          "message": "Nit: scan-tree-dump只是检查是否出现 可以再检查得细一些 用scan-tree-dump-times 检查出现具体次数 这样多优化和少优化也能检查到 也适用于其他",
+          "message_digest": "c14b4457ffb87de79e2a6d881ee970d08bbf51ee79dbbb7105e0228f221aa555",
+          "patch_set": 9,
+          "unresolved": true,
+          "updated": "2026-05-28 09:16:16.000000000"
+        },
+        {
+          "commit_id": "8715621d8b971572c93f728214f9430ac413f46a",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_0.c",
+          "id": "dfdff7ce_bd6a5e66",
+          "in_reply_to": "50ce51bd_3a7d71be",
+          "line": 56,
+          "message": "跟刘鑫对齐，使用更为合理的检查方式：/* { dg-final { scan-tree-dump \"candidates=1 transformed=1 skipped=0\" \"specialize-mem\" } } */，检查的三个参数分别代表：识别到的memcpy/memset/memcmp次数，执行特化次数，未执行特化次数",
+          "message_digest": "bfbf84643790434776d9fc6aa2eabedfd2d0abb51ee98cbed8fdb471376e5c85",
+          "patch_set": 9,
+          "unresolved": false,
+          "updated": "2026-05-29 06:32:52.000000000"
+        }
+      ],
+      "commit_id": "8715621d8b971572c93f728214f9430ac413f46a",
+      "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_0.c",
+      "last_patch_set": 9,
+      "last_updated": "2026-05-29 06:32:52.000000000",
+      "line": 56,
+      "message_digests": {
+        "50ce51bd_3a7d71be": "c14b4457ffb87de79e2a6d881ee970d08bbf51ee79dbbb7105e0228f221aa555",
+        "dfdff7ce_bd6a5e66": "bfbf84643790434776d9fc6aa2eabedfd2d0abb51ee98cbed8fdb471376e5c85"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 9,
+      "resolved": true,
+      "root_id": "50ce51bd_3a7d71be",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-28 09:16:16.000000000"
+    }
+  ]
+}

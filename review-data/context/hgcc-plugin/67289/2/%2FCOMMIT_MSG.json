@@ -1,0 +1,122 @@
+{
+  "artifact_key": "hgcc-plugin:67289:2:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "662635d20fa62af3e5984e3deff3f56736021b7f",
+    "comparison_base": null,
+    "parent_commits": [
+      "940af27c32749b7ef9eaea954fbd8546199bb050"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix][awc] Fix enable-checking assertion on CHREC steps"
+  },
+  "change_number": 67289,
+  "diff_context": 50,
+  "endpoint": "/changes/67289/revisions/2/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     940af27c ([fix][aremap] Fix enable-checking assertions in helpers)",
+          "Author:     Dian He <hedian@hygon.cn>",
+          "AuthorDate: 2026-06-09 20:10:19 +0800",
+          "Commit:     Dian He <hedian@hygon.cn>",
+          "CommitDate: 2026-06-10 10:53:39 +0800",
+          "",
+          "[fix][awc] Fix enable-checking assertion on CHREC steps",
+          "",
+          "compute_affine_coeff_with_type_conv reads the step from a POLYNOMIAL_CHREC with TREE_INT_CST_LOW. That accessor is only valid for INTEGER_CST nodes, so an --enable-checking compiler can assert when scalar evolution returns a symbolic step.",
+          "",
+          "Only build a constant coefficient when the CHREC step is INTEGER_CST. Otherwise leave the value to the fallback affine analysis and reject unsupported forms normally.",
+          "",
+          "Change-Id: Iec33f5b522d9c65762a61197c2dcd34b125f28be",
+          "",
+          "Change-Id: I5e2f2988d1edb5732697fa3fc1f03a6495609cfe",
+          "Signed-off-by: Dian He <hedian@hygon.cn>",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 17,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "f585829f89cd987763031f4e0c1eb44aedb3649ea72e005b30f9a4216331dd91",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "77333396_6ca7079f",
+        "197d3b29_3d350358",
+        "4694192a_c00fa1da"
+      ],
+      "comments": [
+        {
+          "commit_id": "662635d20fa62af3e5984e3deff3f56736021b7f",
+          "file": "/COMMIT_MSG",
+          "id": "77333396_6ca7079f",
+          "line": 15,
+          "message": "Nit: 有点奇怪 这里有两个change-id\n\n另外missing ai trailer. otherwise LGTM",
+          "message_digest": "affd75b150bca175259102dcd68db3cb018a96d0c37802d55eb12cb29c3fab16",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-06-11 03:55:22.000000000"
+        },
+        {
+          "commit_id": "662635d20fa62af3e5984e3deff3f56736021b7f",
+          "file": "/COMMIT_MSG",
+          "id": "197d3b29_3d350358",
+          "in_reply_to": "77333396_6ca7079f",
+          "line": 15,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-06-11 05:09:09.000000000"
+        },
+        {
+          "commit_id": "662635d20fa62af3e5984e3deff3f56736021b7f",
+          "file": "/COMMIT_MSG",
+          "id": "4694192a_c00fa1da",
+          "in_reply_to": "197d3b29_3d350358",
+          "line": 15,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-06-11 05:47:54.000000000"
+        }
+      ],
+      "commit_id": "662635d20fa62af3e5984e3deff3f56736021b7f",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 2,
+      "last_updated": "2026-06-11 05:47:54.000000000",
+      "line": 15,
+      "message_digests": {
+        "197d3b29_3d350358": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "4694192a_c00fa1da": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "77333396_6ca7079f": "affd75b150bca175259102dcd68db3cb018a96d0c37802d55eb12cb29c3fab16"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "77333396_6ca7079f",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-06-11 03:55:22.000000000"
+    }
+  ]
+}

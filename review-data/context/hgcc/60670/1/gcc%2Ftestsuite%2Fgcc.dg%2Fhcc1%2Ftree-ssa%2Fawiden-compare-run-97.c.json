@@ -1,0 +1,176 @@
+{
+  "artifact_key": "hgcc:60670:1:gcc%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Fawiden-compare-run-97.c",
+  "change_context": {
+    "commit": "11b5ef076742c7a3abcd429385441e6986f4aca8",
+    "comparison_base": null,
+    "parent_commits": [
+      "c28682d00ef5d2d516c351dc56e9818515997a89"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] ICE in awc with PGO enabled on cases 527 & 557"
+  },
+  "change_number": 60670,
+  "diff_context": 50,
+  "endpoint": "/changes/60670/revisions/1/files/gcc%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Fawiden-compare-run-97.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/hcc1/tree-ssa/awiden-compare-run-97.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 1,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* Bug of jira COMPILER-1105.",
+          " * This test suite addresses the issue when loops containing global counter ",
+          " * variables awc will be skipped, as processing them would corrupt the global",
+          " * counter data.",
+          " *- Test Type: feature test",
+          " *- Feature Name: array widen compare",
+          " *- Case Name: awiden-compare-run-97.c",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: Pass",
+          " */",
+          "",
+          "/* { dg-do run { target {{ x86_64*-*-linux* } && lp64 } } } */",
+          "/* { dg-options \"-O3 -m64 -fplugin=libhcc1plugin -fdump-tree-all-details\" } */",
+          "",
+          "#include \"awiden-compare-run.h\"",
+          "",
+          "int count = 0;",
+          "",
+          "__attribute__ ((noinline)) uint32_t",
+          "func (uint32_t n0, uint32_t n1, const uint32_t limit, const uint8_t *const a,",
+          "      const uint8_t *const b)",
+          "{",
+          "  uint32_t n = my_min (n0, n1);",
+          "  for (; n != limit; ++n)",
+          "    if (a[n] != b[n]) {",
+          "      break;",
+          "    } else {",
+          "      count ++;",
+          "    }",
+          "  return n;",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  uint32_t n0 = 849;",
+          "  uint32_t n1 = 96;",
+          "  const uint32_t limit = COMMON_LIMIT;",
+          "  uint8_t a[ARRAY_LEN];",
+          "  uint8_t b[ARRAY_LEN];",
+          "  uint32_t arrlen = sizeof (a) / sizeof (a[0]);",
+          "  for (uint32_t i = 0; i < arrlen; i++)",
+          "    {",
+          "      a[i] = (i + 1) * 2;",
+          "      b[i] = a[i];",
+          "    }",
+          "  uint32_t result = func (n0, n1, limit, a, b);",
+          "  assert (count == COMMON_LIMIT - n1);",
+          "  return 0;",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/hcc1/tree-ssa/awiden-compare-run-97.c b/gcc/testsuite/gcc.dg/hcc1/tree-ssa/awiden-compare-run-97.c",
+      "new file mode 100644",
+      "index 0000000..4c8a3d5",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/hcc1/tree-ssa/awiden-compare-run-97.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 54,
+      "name": "gcc/testsuite/gcc.dg/hcc1/tree-ssa/awiden-compare-run-97.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F70%2F60670%2F1;f=gcc%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Fawiden-compare-run-97.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/70/60670/1/gcc/testsuite/gcc.dg/hcc1/tree-ssa/awiden-compare-run-97.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "77d94da1771625321a3f9a7643ed2b3240b83f2376c179743ff51844eed8e88b",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2daea931_7e2de2f9",
+        "7383d9c3_064810b0"
+      ],
+      "comments": [
+        {
+          "commit_id": "11b5ef076742c7a3abcd429385441e6986f4aca8",
+          "file": "gcc/testsuite/gcc.dg/hcc1/tree-ssa/awiden-compare-run-97.c",
+          "id": "2daea931_7e2de2f9",
+          "line": 2,
+          "message": "空格去掉",
+          "message_digest": "d85b0696c53c7d8d7468ff2da59deba77b543a89acb4b68612adc990da01f0da",
+          "patch_set": 1,
+          "range": {
+            "end_character": 76,
+            "end_line": 2,
+            "start_character": 75,
+            "start_line": 2
+          },
+          "unresolved": true,
+          "updated": "2025-11-17 03:18:52.000000000"
+        },
+        {
+          "commit_id": "11b5ef076742c7a3abcd429385441e6986f4aca8",
+          "file": "gcc/testsuite/gcc.dg/hcc1/tree-ssa/awiden-compare-run-97.c",
+          "id": "7383d9c3_064810b0",
+          "in_reply_to": "2daea931_7e2de2f9",
+          "line": 2,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "range": {
+            "end_character": 76,
+            "end_line": 2,
+            "start_character": 75,
+            "start_line": 2
+          },
+          "unresolved": false,
+          "updated": "2025-11-19 05:52:51.000000000"
+        }
+      ],
+      "commit_id": "11b5ef076742c7a3abcd429385441e6986f4aca8",
+      "file": "gcc/testsuite/gcc.dg/hcc1/tree-ssa/awiden-compare-run-97.c",
+      "last_patch_set": 1,
+      "last_updated": "2025-11-19 05:52:51.000000000",
+      "line": 2,
+      "message_digests": {
+        "2daea931_7e2de2f9": "d85b0696c53c7d8d7468ff2da59deba77b543a89acb4b68612adc990da01f0da",
+        "7383d9c3_064810b0": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "range": {
+        "end_character": 76,
+        "end_line": 2,
+        "start_character": 75,
+        "start_line": 2
+      },
+      "resolved": true,
+      "root_id": "2daea931_7e2de2f9",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-17 03:18:52.000000000"
+    }
+  ]
+}

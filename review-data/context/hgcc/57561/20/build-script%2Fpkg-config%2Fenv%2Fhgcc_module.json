@@ -1,0 +1,116 @@
+{
+  "artifact_key": "hgcc:57561:20:build-script%2Fpkg-config%2Fenv%2Fhgcc_module",
+  "change_context": {
+    "commit": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+    "comparison_base": null,
+    "parent_commits": [
+      "8f77ef87d447e218bc5305803b1e6e569267709f"
+    ],
+    "patch_set_description": null,
+    "subject": "Optimize the hgcc repository."
+  },
+  "change_number": 57561,
+  "diff_context": 50,
+  "endpoint": "/changes/57561/revisions/20/files/build-script%2Fpkg-config%2Fenv%2Fhgcc_module/diff?context=50",
+  "file": "build-script/pkg-config/env/hgcc_module",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 20,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "#%Module load hgcc",
+          "#",
+          "# gcc-x86_64 module for use with 'environment-modules' package:",
+          "#",
+          "set hgcc_home hgcc_path",
+          "prepend-path           PATH             $hgcc_home/bin",
+          "prepend-path           LIBRARY_PATH     $hgcc_home/lib:$hgcc_home/lib64",
+          "prepend-path           LD_LIBRARY_PATH  $hgcc_home/lib:$hgcc_home/lib64",
+          "prepend-path           INCLUDE_DIR      $hgcc_home/include",
+          "prepend-path           INCLUDE_DIR      $hgcc_home/include/c++/12.3.0",
+          "prepend-path           PYTHONPATH       $hgcc_home/share/gcc-12.3.0/python/libstdcxx",
+          "prepend-path           MANPATH          $hgcc_home/share/gcc-12.3.0/man"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/pkg-config/env/hgcc_module b/build-script/pkg-config/env/hgcc_module",
+      "new file mode 100644",
+      "index 0000000..2554bae",
+      "--- /dev/null",
+      "+++ b/build-script/pkg-config/env/hgcc_module"
+    ],
+    "meta_b": {
+      "content_type": "application/octet-stream",
+      "lines": 12,
+      "name": "build-script/pkg-config/env/hgcc_module",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F61%2F57561%2F20;f=build-script%2Fpkg-config%2Fenv%2Fhgcc_module"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/61/57561/20/build-script/pkg-config/env/hgcc_module"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "ceb64580b69df1d6152abcc28e1fe1741d902925af549037aafb97a0d03f2340",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "41f4a6a2_01949813",
+        "3b880456_5a636635"
+      ],
+      "comments": [
+        {
+          "commit_id": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+          "file": "build-script/pkg-config/env/hgcc_module",
+          "id": "41f4a6a2_01949813",
+          "line": 1,
+          "message": "这个文件没有install到安装路径中，请检查一下",
+          "message_digest": "642926bd3c5406026522843523a75ee8405546b189e46c87c5304e76c22e2307",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2025-09-23 02:57:09.000000000"
+        },
+        {
+          "commit_id": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+          "file": "build-script/pkg-config/env/hgcc_module",
+          "id": "3b880456_5a636635",
+          "in_reply_to": "41f4a6a2_01949813",
+          "line": 1,
+          "message": "这是个模板文件，打包后使用会替换为实际路径，并放在打包好的安装中",
+          "message_digest": "69d4bb96ad87a44207fdd555d6651139626a80364f954d54d2cb2c2b724e0dd6",
+          "patch_set": 20,
+          "unresolved": false,
+          "updated": "2025-09-23 06:45:26.000000000"
+        }
+      ],
+      "commit_id": "bae65bef4ba42dc0238ba6c21e0da93bb4cebd4b",
+      "file": "build-script/pkg-config/env/hgcc_module",
+      "last_patch_set": 20,
+      "last_updated": "2025-09-23 06:45:26.000000000",
+      "line": 1,
+      "message_digests": {
+        "3b880456_5a636635": "69d4bb96ad87a44207fdd555d6651139626a80364f954d54d2cb2c2b724e0dd6",
+        "41f4a6a2_01949813": "642926bd3c5406026522843523a75ee8405546b189e46c87c5304e76c22e2307"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 20,
+      "resolved": true,
+      "root_id": "41f4a6a2_01949813",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-09-23 02:57:09.000000000"
+    }
+  ]
+}

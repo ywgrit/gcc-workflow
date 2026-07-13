@@ -1,0 +1,249 @@
+{
+  "artifact_key": "hgcc:61427:1:plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-llopt-63.C",
+  "change_context": {
+    "commit": "a116695262ac112de03dd8075780139eaf6380d3",
+    "comparison_base": null,
+    "parent_commits": [
+      "25ba7897b1eef31a93e89234dfd6824cc6db27b9"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] fix up the bug of COMPILER-1212"
+  },
+  "change_number": 61427,
+  "diff_context": 50,
+  "endpoint": "/changes/61427/revisions/1/files/plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-llopt-63.C/diff?context=50",
+  "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-llopt-63.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 1,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: linked list optimization",
+          " *- Description:",
+          " *    1. Bug of COMPILER-1212.",
+          " *    2. This bug shows a case which the testsuite will fall into infinite",
+          " *       recursion in the function \"contains_pointer_p\". Now we add a new",
+          " *       parameter to store the type which we have visited to avoid infinite",
+          " *       recursion.",
+          " *",
+          " *- Expect: pass",
+          " */",
+          "/* { dg-do link } */",
+          "/* { dg-options \"-O3 -fwhole-program -flto-partition=one -fplugin=libhcc1plugin -fdump-ipa-all\" } */",
+          "",
+          "#include <cstdlib>",
+          "#include <iostream>",
+          "#include <vector>",
+          "#include <cstddef>",
+          "",
+          "#define ARR_SIZE 10",
+          "using namespace std;",
+          "",
+          "struct data_item",
+          "{",
+          "  vector<int> ap;",
+          "};",
+          "",
+          "struct linked_list_node",
+          "{",
+          "  struct data_item *dip;",
+          "  linked_list_node *prev;",
+          "  linked_list_node *next;",
+          "",
+          "  linked_list_node () : prev (NULL), next (NULL) {}",
+          "};",
+          "",
+          "static __attribute__ ((noinline)) linked_list_node *",
+          "alloc_lln ()",
+          "{",
+          "  return new linked_list_node ();",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  srand (42); // 固定随机种子以确保可重复性",
+          "",
+          "  long unsigned arr_size",
+          "    = (rand () % (ARR_SIZE - 1)) + 1; // 确保至少为1，避免越界",
+          "  const int num_nodes = 10;",
+          "",
+          "  linked_list_node *prev = NULL;",
+          "  linked_list_node *head = NULL;",
+          "",
+          "  // 构建链表，每个节点包含一个 vector<int>，大小为 arr_size",
+          "  for (int i = 0; i < num_nodes; ++i)",
+          "    {",
+          "      linked_list_node *lln = alloc_lln ();",
+          "      vector<int> ap (arr_size);",
+          "      // 初始化 vector 元素为 i * 10 + j",
+          "      for (size_t j = 0; j < arr_size; ++j)",
+          "\t{",
+          "\t  ap[j] = i * 10 + static_cast<int> (j);",
+          "\t}",
+          "",
+          "      lln->dip = new data_item ();",
+          "      lln->dip->ap = ap;",
+          "",
+          "      if (i == 0)",
+          "\t{",
+          "\t  head = lln;",
+          "\t}",
+          "      lln->prev = prev;",
+          "      if (prev)",
+          "\t{",
+          "\t  prev->next = lln;",
+          "\t}",
+          "      prev = lln;",
+          "    }",
+          "",
+          "  // 计算所有访问的 vector 元素总和",
+          "  long long sum = 0;",
+          "  for (linked_list_node *lln = head; lln; lln = lln->next)",
+          "    {",
+          "      if (lln->dip && !lln->dip->ap.empty ())",
+          "\t{",
+          "\t  size_t idx = arr_size - 1;",
+          "\t  sum += lln->dip->ap[idx]; // 安全访问最后一个元素",
+          "\t}",
+          "    }",
+          "",
+          "  // 输出 seed 值，基于计算结果",
+          "  cout << \"seed:\" << sum << endl;",
+          "",
+          "  // 清理内存（避免泄露）",
+          "  while (head)",
+          "    {",
+          "      linked_list_node *temp = head;",
+          "      delete temp->dip;",
+          "      head = head->next;",
+          "      delete temp;",
+          "    }",
+          "",
+          "  return 0;",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/g++.dg/hcc1/ipa/ipa-llopt-63.C b/plugin/testsuite/g++.dg/hcc1/ipa/ipa-llopt-63.C",
+      "new file mode 100644",
+      "index 0000000..b266f77",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/g++.dg/hcc1/ipa/ipa-llopt-63.C"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 107,
+      "name": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-llopt-63.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F27%2F61427%2F1;f=plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-llopt-63.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/27/61427/1/plugin/testsuite/g++.dg/hcc1/ipa/ipa-llopt-63.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "12ad6334a89fdc062dd30bf4399643c80fc011c4469ec65cf4377baea19be5e9",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "8f95f30f_20fb5baa",
+        "7820fa19_24d4ac3a",
+        "f68ebafb_1f32b83b"
+      ],
+      "comments": [
+        {
+          "commit_id": "a116695262ac112de03dd8075780139eaf6380d3",
+          "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-llopt-63.C",
+          "id": "8f95f30f_20fb5baa",
+          "line": 47,
+          "message": "注释需要转为英文吗？",
+          "message_digest": "cbc955e8311ea85501a126c6d913ba0f96b5add567b87457e8d45cebde642b3f",
+          "patch_set": 1,
+          "range": {
+            "end_character": 30,
+            "end_line": 47,
+            "start_character": 14,
+            "start_line": 47
+          },
+          "unresolved": true,
+          "updated": "2025-12-03 05:40:55.000000000"
+        },
+        {
+          "commit_id": "a116695262ac112de03dd8075780139eaf6380d3",
+          "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-llopt-63.C",
+          "id": "7820fa19_24d4ac3a",
+          "in_reply_to": "8f95f30f_20fb5baa",
+          "line": 47,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 1,
+          "range": {
+            "end_character": 30,
+            "end_line": 47,
+            "start_character": 14,
+            "start_line": 47
+          },
+          "unresolved": true,
+          "updated": "2025-12-03 06:18:13.000000000"
+        },
+        {
+          "commit_id": "a116695262ac112de03dd8075780139eaf6380d3",
+          "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-llopt-63.C",
+          "id": "f68ebafb_1f32b83b",
+          "in_reply_to": "7820fa19_24d4ac3a",
+          "line": 47,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "range": {
+            "end_character": 30,
+            "end_line": 47,
+            "start_character": 14,
+            "start_line": 47
+          },
+          "unresolved": false,
+          "updated": "2025-12-08 03:17:33.000000000"
+        }
+      ],
+      "commit_id": "a116695262ac112de03dd8075780139eaf6380d3",
+      "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-llopt-63.C",
+      "last_patch_set": 1,
+      "last_updated": "2025-12-08 03:17:33.000000000",
+      "line": 47,
+      "message_digests": {
+        "7820fa19_24d4ac3a": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "8f95f30f_20fb5baa": "cbc955e8311ea85501a126c6d913ba0f96b5add567b87457e8d45cebde642b3f",
+        "f68ebafb_1f32b83b": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "range": {
+        "end_character": 30,
+        "end_line": 47,
+        "start_character": 14,
+        "start_line": 47
+      },
+      "resolved": true,
+      "root_id": "8f95f30f_20fb5baa",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-12-03 05:40:55.000000000"
+    }
+  ]
+}

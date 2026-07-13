@@ -1,0 +1,127 @@
+{
+  "artifact_key": "hgcc:59976:11:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fjira-806-2.c",
+  "change_context": {
+    "commit": "c71c2b38b230bbb2bee6c5e7777a1c70f1d262c1",
+    "comparison_base": null,
+    "parent_commits": [
+      "20c5fa5e620251598c1b78b755d6b86e296777ce"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix]The enhancement for create variable declaration"
+  },
+  "change_number": 59976,
+  "diff_context": 50,
+  "endpoint": "/changes/59976/revisions/11/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fjira-806-2.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-806-2.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 11,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "",
+          "/* { dg-do compile } */",
+          "",
+          "struct d *e;",
+          "struct a {",
+          "  int b, c;",
+          "}; ",
+          "void f() {}",
+          "struct d {",
+          "  union {",
+          "    struct a g;",
+          "  } h;",
+          "};",
+          "void i() {",
+          "  struct d temp;",
+          "  e = &temp;",
+          "  struct a g;",
+          "  f(g);",
+          "  e->h.g = g;",
+          "}",
+          "void main() { i(); }",
+          "",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/struct/jira-806-2.c b/plugin/testsuite/gcc.dg/hcc1/struct/jira-806-2.c",
+      "new file mode 100644",
+      "index 0000000..594ffeb",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/struct/jira-806-2.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 23,
+      "name": "plugin/testsuite/gcc.dg/hcc1/struct/jira-806-2.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F76%2F59976%2F11;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fjira-806-2.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/76/59976/11/plugin/testsuite/gcc.dg/hcc1/struct/jira-806-2.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "9358f3ff9baffa82c53c77a027b9e6634f72c56bbe1898503314d0b20d8c5a79",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "ea996005_1050cf03",
+        "5ba6be4c_04eb3d20"
+      ],
+      "comments": [
+        {
+          "commit_id": "c71c2b38b230bbb2bee6c5e7777a1c70f1d262c1",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-806-2.c",
+          "id": "ea996005_1050cf03",
+          "line": 2,
+          "message": "Nit: 可以添加一个comment 表明下这个test case的目的 such as:\n\n/\\* Verify there is no ICE.  \\*/",
+          "message_digest": "6a88f34d45856a7b75edbb6eb0cb02d5ec5dacc5c34a6eb595b028e1b7afecc4",
+          "patch_set": 11,
+          "unresolved": true,
+          "updated": "2025-11-10 06:07:13.000000000"
+        },
+        {
+          "commit_id": "c71c2b38b230bbb2bee6c5e7777a1c70f1d262c1",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-806-2.c",
+          "id": "5ba6be4c_04eb3d20",
+          "in_reply_to": "ea996005_1050cf03",
+          "line": 2,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 11,
+          "unresolved": false,
+          "updated": "2025-11-10 12:40:53.000000000"
+        }
+      ],
+      "commit_id": "c71c2b38b230bbb2bee6c5e7777a1c70f1d262c1",
+      "file": "plugin/testsuite/gcc.dg/hcc1/struct/jira-806-2.c",
+      "last_patch_set": 11,
+      "last_updated": "2025-11-10 12:40:53.000000000",
+      "line": 2,
+      "message_digests": {
+        "5ba6be4c_04eb3d20": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "ea996005_1050cf03": "6a88f34d45856a7b75edbb6eb0cb02d5ec5dacc5c34a6eb595b028e1b7afecc4"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 11,
+      "resolved": true,
+      "root_id": "ea996005_1050cf03",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-10 06:07:13.000000000"
+    }
+  ]
+}

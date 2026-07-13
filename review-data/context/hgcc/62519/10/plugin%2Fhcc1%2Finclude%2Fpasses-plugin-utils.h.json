@@ -1,0 +1,253 @@
+{
+  "artifact_key": "hgcc:62519:10:plugin%2Fhcc1%2Finclude%2Fpasses-plugin-utils.h",
+  "change_context": {
+    "commit": "eb51e5a40a615bfe68a0e4111dd08934957a5c33",
+    "comparison_base": null,
+    "parent_commits": [
+      "f7da2be0fb7bf1fc6e81ac21a327b8c141a5a151"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]hclog initial commit"
+  },
+  "change_number": 62519,
+  "diff_context": 50,
+  "endpoint": "/changes/62519/revisions/10/files/plugin%2Fhcc1%2Finclude%2Fpasses-plugin-utils.h/diff?context=50",
+  "file": "plugin/hcc1/include/passes-plugin-utils.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 10,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Some information that the plugin pass needs.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "   Contributed by Fengguoce He <fengguoce@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it under",
+          "the terms of the GNU General Public License as published by the Free",
+          "Software Foundation; either version 3, or (at your option) any later",
+          "version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT ANY",
+          "WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#ifndef PASSES_PLUGIN_UTILS_H",
+          "#define PASSES_PLUGIN_UTILS_H",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"pass_manager.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"context.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"tree-core.h\"",
+          "#include \"stringpool.h\"",
+          "",
+          "namespace pass_plugin {",
+          "/* Linked list pass node structure. */",
+          "struct pass_num_node",
+          "{",
+          "  /* The stored Pass number. */",
+          "  int static_pass_number;",
+          "  struct pass_num_node *next;",
+          "  pass_num_node (int num, pass_num_node *nxt = NULL)",
+          "    : static_pass_number (num), next (nxt)",
+          "  {}",
+          "};",
+          "",
+          "/* plugin to get the relevant information structure of pass, used to dump the",
+          " * pass static number. */",
+          "class passes_info",
+          "{",
+          "  void process_pass (opt_pass *pass);",
+          "  void process_passes (opt_pass *pass);",
+          "  static const int BAD_STATIC_PASS_NUM = -2;",
+          "",
+          "public:",
+          "  void init_passes_info ();",
+          "  int get_static_pass_number (const char *name, int num);",
+          "  void dump_pass_number (bool order);",
+          "  void hide_dump ();",
+          "",
+          "public:",
+          "  gcc::pass_manager *passes;",
+          "  hash_map<nofree_string_hash, pass_num_node *> name_to_pass_instances_map;",
+          "  /* The root of the compilation pass tree  */",
+          "  opt_pass *all_passes;",
+          "  opt_pass *all_small_ipa_passes;",
+          "  opt_pass *all_lowering_passes;",
+          "  opt_pass *all_regular_ipa_passes;",
+          "  opt_pass *all_late_ipa_passes;",
+          "};",
+          "} // namespace pass_plugin",
+          "",
+          "/* This class is used to store the dump info of the associated hygon pass. */",
+          "struct hygon_passes_dump_info",
+          "{",
+          "  hash_set<int_hash<int, -1, -2> > *dump_flags;",
+          "  hash_set<nofree_string_hash> *function_name;",
+          "",
+          "  /* pass the state of a particular stream. */",
+          "  int pstate;",
+          "  /* pass specific dump flags that control the level of detail in the dump",
+          "   * output (such as TDF_DETAILS, TDF_STATS, etc.). */",
+          "  dump_flags_t pflags;",
+          "",
+          "  hygon_passes_dump_info ();",
+          "  ~hygon_passes_dump_info ();",
+          "};",
+          "",
+          "struct hygon_passes_pairs",
+          "{",
+          "  hash_map<nofree_string_hash, hygon_passes_dump_info *> *passes_pairs;",
+          "  hygon_passes_pairs ();",
+          "  ~hygon_passes_pairs ();",
+          "};",
+          "",
+          "extern hash_set<opt_pass *> hygon_passes_set;",
+          "extern hygon_passes_pairs hygon_passes_dump_flags;",
+          "",
+          "extern void",
+          "persist_sensitive_data (void *, void *);",
+          "extern void",
+          "plugin_pass_dump_file (void *, void *);",
+          "extern void",
+          "restore_pass_dump_pstate (void *, void *);",
+          "extern void",
+          "get_hygon_pass_dump_flags (int, plugin_argument *,",
+          "\t\t\t   hash_map<nofree_string_hash, const char *> &);"
+        ]
+      },
+      {
+        "b": [
+          "void",
+          "hclog_plugin_pass_call_back (void *, void *);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "#endif"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/hcc1/include/passes-plugin-utils.h b/plugin/hcc1/include/passes-plugin-utils.h",
+      "index 6f40d4a..a8c8e16 100644",
+      "--- a/plugin/hcc1/include/passes-plugin-utils.h",
+      "+++ b/plugin/hcc1/include/passes-plugin-utils.h"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 110,
+      "name": "plugin/hcc1/include/passes-plugin-utils.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=f7da2be0fb7bf1fc6e81ac21a327b8c141a5a151;f=plugin%2Fhcc1%2Finclude%2Fpasses-plugin-utils.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/f7da2be0fb7bf1fc6e81ac21a327b8c141a5a151/plugin/hcc1/include/passes-plugin-utils.h"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 112,
+      "name": "plugin/hcc1/include/passes-plugin-utils.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F19%2F62519%2F10;f=plugin%2Fhcc1%2Finclude%2Fpasses-plugin-utils.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/19/62519/10/plugin/hcc1/include/passes-plugin-utils.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "cd00cb7670c45d3935b5842cddf95b96e387f52501ab31ba148d7d27ca350f31",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "42f830f3_6a8dd4ab",
+        "b4c67c64_d164fef0",
+        "99d0ca64_e66f781a"
+      ],
+      "comments": [
+        {
+          "commit_id": "eb51e5a40a615bfe68a0e4111dd08934957a5c33",
+          "file": "plugin/hcc1/include/passes-plugin-utils.h",
+          "id": "42f830f3_6a8dd4ab",
+          "line": 109,
+          "message": "extern void?",
+          "message_digest": "47dbc229c56b6de9a42fdf575517fc82e6e894ea8e2bfecd751cf5585ffc2b6f",
+          "patch_set": 10,
+          "unresolved": true,
+          "updated": "2026-01-28 02:52:57.000000000"
+        },
+        {
+          "commit_id": "eb51e5a40a615bfe68a0e4111dd08934957a5c33",
+          "file": "plugin/hcc1/include/passes-plugin-utils.h",
+          "id": "b4c67c64_d164fef0",
+          "in_reply_to": "42f830f3_6a8dd4ab",
+          "line": 109,
+          "message": "这里有实现，因该是把前面的extern都去掉",
+          "message_digest": "c179d4133de0c3bc154e87e9ebf5c65920ec2fa244240a00fb9cc787ee61b170",
+          "patch_set": 10,
+          "unresolved": true,
+          "updated": "2026-01-28 09:54:03.000000000"
+        },
+        {
+          "commit_id": "eb51e5a40a615bfe68a0e4111dd08934957a5c33",
+          "file": "plugin/hcc1/include/passes-plugin-utils.h",
+          "id": "99d0ca64_e66f781a",
+          "in_reply_to": "b4c67c64_d164fef0",
+          "line": 109,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 10,
+          "unresolved": false,
+          "updated": "2026-03-03 03:28:10.000000000"
+        }
+      ],
+      "commit_id": "eb51e5a40a615bfe68a0e4111dd08934957a5c33",
+      "file": "plugin/hcc1/include/passes-plugin-utils.h",
+      "last_patch_set": 10,
+      "last_updated": "2026-03-03 03:28:10.000000000",
+      "line": 109,
+      "message_digests": {
+        "42f830f3_6a8dd4ab": "47dbc229c56b6de9a42fdf575517fc82e6e894ea8e2bfecd751cf5585ffc2b6f",
+        "99d0ca64_e66f781a": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "b4c67c64_d164fef0": "c179d4133de0c3bc154e87e9ebf5c65920ec2fa244240a00fb9cc787ee61b170"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 10,
+      "resolved": true,
+      "root_id": "42f830f3_6a8dd4ab",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-28 02:52:57.000000000"
+    }
+  ]
+}

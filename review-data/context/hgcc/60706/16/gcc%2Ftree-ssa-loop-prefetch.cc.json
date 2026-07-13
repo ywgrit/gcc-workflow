@@ -1,0 +1,4543 @@
+{
+  "artifact_key": "hgcc:60706:16:gcc%2Ftree-ssa-loop-prefetch.cc",
+  "change_context": {
+    "commit": "b6649c9bbc365ab07d1de5a3d3fa4724888aa69f",
+    "comparison_base": null,
+    "parent_commits": [
+      "55c940c4e7d41e2ff72ca460e0139dbc32035a7f"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]Productize recursive prefetch optimization"
+  },
+  "change_number": 60706,
+  "diff_context": 50,
+  "endpoint": "/changes/60706/revisions/16/files/gcc%2Ftree-ssa-loop-prefetch.cc/diff?context=50",
+  "file": "gcc/tree-ssa-loop-prefetch.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 16,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Array prefetching.",
+          "   Copyright (C) 2005-2022 Free Software Foundation, Inc.",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"target.h\"",
+          "#include \"rtl.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"predict.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"gimple-ssa.h\"",
+          "#include \"optabs-query.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"stor-layout.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"gimplify-me.h\"",
+          "#include \"tree-ssa-loop-ivopts.h\"",
+          "#include \"tree-ssa-loop-manip.h\"",
+          "#include \"tree-ssa-loop-niter.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"ssa.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"tree-scalar-evolution.h\"",
+          "#include \"langhooks.h\"",
+          "#include \"tree-inline.h\"",
+          "#include \"tree-data-ref.h\"",
+          "#include \"diagnostic-core.h\"",
+          "#include \"dbgcnt.h\"",
+          "#include \"cfghooks.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"cfganal.h\"",
+          "#include \"tree-parloops.h\""
+        ]
+      },
+      {
+        "a": [
+          ""
+        ],
+        "b": [
+          "#include \"tree-loop-tile.h\""
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "/* This pass inserts prefetch instructions to optimize cache usage during",
+          "   accesses to arrays in loops.  It processes loops sequentially and:",
+          "",
+          "   1) Gathers all memory references in the single loop.",
+          "   2) For each of the references it decides when it is profitable to prefetch",
+          "      it.  To do it, we evaluate the reuse among the accesses, and determines",
+          "      two values: PREFETCH_BEFORE (meaning that it only makes sense to do",
+          "      prefetching in the first PREFETCH_BEFORE iterations of the loop) and",
+          "      PREFETCH_MOD (meaning that it only makes sense to prefetch in the",
+          "      iterations of the loop that are zero modulo PREFETCH_MOD).  For example",
+          "      (assuming cache line size is 64 bytes, char has size 1 byte and there",
+          "      is no hardware sequential prefetch):",
+          "",
+          "      char *a;",
+          "      for (i = 0; i < max; i++)",
+          "\t{",
+          "\t  a[255] = ...;\t\t(0)",
+          "\t  a[i] = ...;\t\t(1)",
+          "\t  a[i + 64] = ...;\t(2)",
+          "\t  a[16*i] = ...;\t(3)",
+          "\t  a[187*i] = ...;\t(4)",
+          "\t  a[187*i + 50] = ...;\t(5)",
+          "\t}",
+          "",
+          "       (0) obviously has PREFETCH_BEFORE 1",
+          "       (1) has PREFETCH_BEFORE 64, since (2) accesses the same memory",
+          "           location 64 iterations before it, and PREFETCH_MOD 64 (since",
+          "\t   it hits the same cache line otherwise).",
+          "       (2) has PREFETCH_MOD 64",
+          "       (3) has PREFETCH_MOD 4",
+          "       (4) has PREFETCH_MOD 1.  We do not set PREFETCH_BEFORE here, since",
+          "           the cache line accessed by (5) is the same with probability only",
+          "\t   7/32.",
+          "       (5) has PREFETCH_MOD 1 as well.",
+          "",
+          "      Additionally, we use data dependence analysis to determine for each",
+          "      reference the distance till the first reuse; this information is used",
+          "      to determine the temporality of the issued prefetch instruction.",
+          "",
+          "   3) We determine how much ahead we need to prefetch.  The number of",
+          "      iterations needed is time to fetch / time spent in one iteration of",
+          "      the loop.  The problem is that we do not know either of these values,",
+          "      so we just make a heuristic guess based on a magic (possibly)",
+          "      target-specific constant and size of the loop.",
+          "",
+          "   4) Determine which of the references we prefetch.  We take into account",
+          "      that there is a maximum number of simultaneous prefetches (provided",
+          "      by machine description).  We prefetch as many prefetches as possible",
+          "      while still within this bound (starting with those with lowest",
+          "      prefetch_mod, since they are responsible for most of the cache",
+          "      misses).",
+          "",
+          "   5) We unroll and peel loops so that we are able to satisfy PREFETCH_MOD",
+          "      and PREFETCH_BEFORE requirements (within some bounds), and to avoid",
+          "      prefetching nonaccessed memory.",
+          "      TODO -- actually implement peeling.",
+          "",
+          "   6) We actually emit the prefetch instructions.  ??? Perhaps emit the",
+          "      prefetch instructions with guards in cases where 5) was not sufficient",
+          "      to satisfy the constraints?",
+          "",
+          "   A cost model is implemented to determine whether or not prefetching is",
+          "   profitable for a given loop.  The cost model has three heuristics:",
+          "",
+          "   1. Function trip_count_to_ahead_ratio_too_small_p implements a",
+          "      heuristic that determines whether or not the loop has too few",
+          "      iterations (compared to ahead).  Prefetching is not likely to be",
+          "      beneficial if the trip count to ahead ratio is below a certain",
+          "      minimum.",
+          "",
+          "   2. Function mem_ref_count_reasonable_p implements a heuristic that",
+          "      determines whether the given loop has enough CPU ops that can be",
+          "      overlapped with cache missing memory ops.  If not, the loop",
+          "      won't benefit from prefetching.  In the implementation,",
+          "      prefetching is not considered beneficial if the ratio between",
+          "      the instruction count and the mem ref count is below a certain",
+          "      minimum.",
+          "",
+          "   3. Function insn_to_prefetch_ratio_too_small_p implements a",
+          "      heuristic that disables prefetching in a loop if the prefetching",
+          "      cost is above a certain limit.  The relative prefetching cost is",
+          "      estimated by taking the ratio between the prefetch count and the",
+          "      total intruction count (this models the I-cache cost).",
+          "",
+          "   The limits used in these heuristics are defined as parameters with",
+          "   reasonable default values. Machine-specific default values will be",
+          "   added later.",
+          "",
+          "   Some other TODO:",
+          "      -- write and use more general reuse analysis (that could be also used",
+          "\t in other cache aimed loop optimizations)",
+          "      -- make it behave sanely together with the prefetches given by user",
+          "\t (now we just ignore them; at the very least we should avoid",
+          "\t optimizing loops in that user put his own prefetches)",
+          "      -- we assume cache line size alignment of arrays; this could be",
+          "\t improved.  */",
+          "",
+          "/* Magic constants follow.  These should be replaced by machine specific",
+          "   numbers.  */",
+          "",
+          "/* True if write can be prefetched by a read prefetch.  */",
+          "",
+          "#ifndef WRITE_CAN_USE_READ_PREFETCH",
+          "#define WRITE_CAN_USE_READ_PREFETCH 1",
+          "#endif",
+          "",
+          "/* True if read can be prefetched by a write prefetch. */",
+          "",
+          "#ifndef READ_CAN_USE_WRITE_PREFETCH",
+          "#define READ_CAN_USE_WRITE_PREFETCH 0",
+          "#endif",
+          "",
+          "/* The size of the block loaded by a single prefetch.  Usually, this is",
+          "   the same as cache line size (at the moment, we only consider one level",
+          "   of cache hierarchy).  */",
+          "",
+          "#ifndef PREFETCH_BLOCK",
+          "#define PREFETCH_BLOCK param_l1_cache_line_size",
+          "#endif",
+          "",
+          "/* Do we have a forward hardware sequential prefetching?  */",
+          "",
+          "#ifndef HAVE_FORWARD_PREFETCH",
+          "#define HAVE_FORWARD_PREFETCH 0",
+          "#endif",
+          "",
+          "/* Do we have a backward hardware sequential prefetching?  */",
+          "",
+          "#ifndef HAVE_BACKWARD_PREFETCH",
+          "#define HAVE_BACKWARD_PREFETCH 0",
+          "#endif",
+          "",
+          "/* In some cases we are only able to determine that there is a certain",
+          "   probability that the two accesses hit the same cache line.  In this",
+          "   case, we issue the prefetches for both of them if this probability",
+          "   is less then (1000 - ACCEPTABLE_MISS_RATE) per thousand.  */",
+          "",
+          "#ifndef ACCEPTABLE_MISS_RATE",
+          "#define ACCEPTABLE_MISS_RATE 50",
+          "#endif",
+          "",
+          "#define L1_CACHE_SIZE_BYTES ((unsigned) (param_l1_cache_size * 1024))",
+          "#define L2_CACHE_SIZE_BYTES ((unsigned) (param_l2_cache_size * 1024))",
+          "",
+          "/* We consider a memory access nontemporal if it is not reused sooner than",
+          "   after L2_CACHE_SIZE_BYTES of memory are accessed.  However, we ignore",
+          "   accesses closer than L1_CACHE_SIZE_BYTES / NONTEMPORAL_FRACTION,",
+          "   so that we use nontemporal prefetches e.g. if single memory location",
+          "   is accessed several times in a single iteration of the loop.  */",
+          "#define NONTEMPORAL_FRACTION 16",
+          "",
+          "/* In case we have to emit a memory fence instruction after the loop that",
+          "   uses nontemporal stores, this defines the builtin to use.  */",
+          "",
+          "#ifndef FENCE_FOLLOWING_MOVNT",
+          "#define FENCE_FOLLOWING_MOVNT NULL_TREE",
+          "#endif",
+          "",
+          "/* It is not profitable to prefetch when the trip count is not at",
+          "   least TRIP_COUNT_TO_AHEAD_RATIO times the prefetch ahead distance.",
+          "   For example, in a loop with a prefetch ahead distance of 10,",
+          "   supposing that TRIP_COUNT_TO_AHEAD_RATIO is equal to 4, it is",
+          "   profitable to prefetch when the trip count is greater or equal to",
+          "   40.  In that case, 30 out of the 40 iterations will benefit from",
+          "   prefetching.  */",
+          "",
+          "#ifndef TRIP_COUNT_TO_AHEAD_RATIO",
+          "#define TRIP_COUNT_TO_AHEAD_RATIO 4",
+          "#endif",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Is there a recursive function in a loop?  */",
+          "static bool recursive_flag;"
+        ],
+        "b": [
+          "/* Cost threshold for same-cacheline reference group prefetching. */",
+          "",
+          "#ifndef RECURSIVE_PREFETCH_COST",
+          "#define RECURSIVE_PREFETCH_COST 3",
+          "#endif"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "/* Store the index and time of the basic block.  */",
+          "static vec<std::pair<unsigned, unsigned>> *bb_pairs;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Prefetch latency in recursive functions. */",
+          "",
+          "#ifndef RECURSIVE_PREFETCH_LATENCY",
+          "#define RECURSIVE_PREFETCH_LATENCY 140",
+          "#endif",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "/* The group of references between that reuse may occur.  */",
+          "",
+          "struct mem_ref_group",
+          "{",
+          "  tree base;\t\t\t/* Base of the reference.  */",
+          "  tree step;\t\t\t/* Step of the reference.  */",
+          "  struct mem_ref *refs;\t\t/* References in the group.  */",
+          "  struct mem_ref_group *next;\t/* Next group of references.  */",
+          "  unsigned int uid;\t\t/* Group UID, used only for debugging.  */",
+          "};",
+          "",
+          "/* Assigned to PREFETCH_BEFORE when all iterations are to be prefetched.  */",
+          "",
+          "#define PREFETCH_ALL\t\tHOST_WIDE_INT_M1U",
+          "",
+          "/* Do not generate a prefetch if the unroll factor is significantly less",
+          "   than what is required by the prefetch.  This is to avoid redundant",
+          "   prefetches.  For example, when prefetch_mod is 16 and unroll_factor is",
+          "   2, prefetching requires unrolling the loop 16 times, but",
+          "   the loop is actually unrolled twice.  In this case (ratio = 8),",
+          "   prefetching is not likely to be beneficial.  */",
+          "",
+          "#ifndef PREFETCH_MOD_TO_UNROLL_FACTOR_RATIO",
+          "#define PREFETCH_MOD_TO_UNROLL_FACTOR_RATIO 4",
+          "#endif",
+          "",
+          "/* Some of the prefetch computations have quadratic complexity.  We want to",
+          "   avoid huge compile times and, therefore, want to limit the amount of",
+          "   memory references per loop where we consider prefetching.  */",
+          "",
+          "#ifndef PREFETCH_MAX_MEM_REFS_PER_LOOP",
+          "#define PREFETCH_MAX_MEM_REFS_PER_LOOP 200",
+          "#endif",
+          "",
+          "/* The memory reference.  */",
+          "",
+          "struct mem_ref",
+          "{",
+          "  gimple *stmt;\t\t\t/* Statement in that the reference appears.  */",
+          "  tree mem;\t\t\t/* The reference.  */",
+          "  HOST_WIDE_INT delta;\t\t/* Constant offset of the reference.  */",
+          "  struct mem_ref_group *group;\t/* The group of references it belongs to.  */",
+          "  unsigned HOST_WIDE_INT prefetch_mod;",
+          "\t\t\t\t/* Prefetch only each PREFETCH_MOD-th",
+          "\t\t\t\t   iteration.  */",
+          "  unsigned HOST_WIDE_INT prefetch_before;",
+          "\t\t\t\t/* Prefetch only first PREFETCH_BEFORE",
+          "\t\t\t\t   iterations.  */",
+          "  unsigned reuse_distance;\t/* The amount of data accessed before the first",
+          "\t\t\t\t   reuse of this value.  */",
+          "  struct mem_ref *next;\t\t/* The next reference in the group.  */",
+          "  unsigned int uid;\t\t/* Ref UID, used only for debugging.  */",
+          "  unsigned write_p : 1;\t\t/* Is it a write?  */",
+          "  unsigned independent_p : 1;\t/* True if the reference is independent on",
+          "\t\t\t\t   all other references inside the loop.  */",
+          "  unsigned issue_prefetch_p : 1;\t/* Should we really issue the prefetch?  */",
+          "  unsigned storent_p : 1;\t\t/* True if we changed the store to a",
+          "\t\t\t\t\t   nontemporal one.  */"
+        ]
+      },
+      {
+        "a": [
+          "  bool mem_flag = false; /* Is it in a recursive function in a loop. */"
+        ],
+        "b": [
+          "  unsigned recursive_ref_p : 1;\t\t/* Is it in a recursive function but",
+          "\t\t\t\t\t   is not inside any loop. */"
+        ]
+      },
+      {
+        "ab": [
+          "};",
+          "",
+          "/* Dumps information about memory reference */",
+          "static void",
+          "dump_mem_details (FILE *file, tree base, tree step, HOST_WIDE_INT delta,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  bool write_p)"
+        ],
+        "b": [
+          "\t\t  bool write_p, bool recursive_ref_p)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  fprintf (file, \"(base \");",
+          "  print_generic_expr (file, base, TDF_SLIM);",
+          "  fprintf (file, \", step \");",
+          "  if (cst_and_fits_in_hwi (step))",
+          "    fprintf (file, HOST_WIDE_INT_PRINT_DEC, int_cst_value (step));",
+          "  else",
+          "    print_generic_expr (file, step, TDF_SLIM);",
+          "  fprintf (file, \")\\n\");",
+          "  fprintf (file, \"  delta \" HOST_WIDE_INT_PRINT_DEC \"\\n\", delta);"
+        ]
+      },
+      {
+        "a": [
+          "  fprintf (file, \"  %s\\n\\n\", write_p ? \"write\" : \"read\");"
+        ],
+        "b": [
+          "  fprintf (file, \"  %s\\n\", write_p ? \"write\" : \"read\");",
+          "  if (recursive_ref_p)",
+          "    fprintf (file, \"  recursive prefetch\\n\");",
+          "  fprintf (file, \"\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Dumps information about reference REF to FILE.  */",
+          "",
+          "static void",
+          "dump_mem_ref (FILE *file, struct mem_ref *ref)",
+          "{",
+          "  fprintf (file, \"reference %u:%u (\", ref->group->uid, ref->uid);",
+          "  print_generic_expr (file, ref->mem, TDF_SLIM);",
+          "  fprintf (file, \")\\n\");",
+          "}",
+          "",
+          "/* Finds a group with BASE and STEP in GROUPS, or creates one if it does not",
+          "   exist.  */",
+          "",
+          "static struct mem_ref_group *",
+          "find_or_create_group (struct mem_ref_group **groups, tree base, tree step)",
+          "{",
+          "  /* Global count for setting struct mem_ref_group->uid.  */",
+          "  static unsigned int last_mem_ref_group_uid = 0;",
+          "",
+          "  struct mem_ref_group *group;",
+          "",
+          "  for (; *groups; groups = &(*groups)->next)",
+          "    {",
+          "      if (operand_equal_p ((*groups)->step, step, 0)",
+          "\t  && operand_equal_p ((*groups)->base, base, 0))",
+          "\treturn *groups;",
+          "",
+          "      /* If step is an integer constant, keep the list of groups sorted",
+          "         by decreasing step.  */",
+          "      if (cst_and_fits_in_hwi ((*groups)->step) && cst_and_fits_in_hwi (step)",
+          "\t  && int_cst_value ((*groups)->step) < int_cst_value (step))",
+          "\tbreak;",
+          "    }",
+          "",
+          "  group = XNEW (struct mem_ref_group);",
+          "  group->base = base;",
+          "  group->step = step;",
+          "  group->refs = NULL;",
+          "  group->uid = ++last_mem_ref_group_uid;",
+          "  group->next = *groups;",
+          "  *groups = group;",
+          "",
+          "  return group;",
+          "}",
+          "",
+          "/* Records a memory reference MEM in GROUP with offset DELTA and write status",
+          "   WRITE_P.  The reference occurs in statement STMT.  */",
+          "",
+          "static void",
+          "record_ref (struct mem_ref_group *group, gimple *stmt, tree mem,"
+        ]
+      },
+      {
+        "a": [
+          "\t    HOST_WIDE_INT delta, bool write_p, bool mem_flag)"
+        ],
+        "b": [
+          "\t    HOST_WIDE_INT delta, bool write_p, bool recursive_ref_p)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  unsigned int last_mem_ref_uid = 0;",
+          "  struct mem_ref **aref;",
+          "",
+          "  /* Do not record the same address twice.  */",
+          "  for (aref = &group->refs; *aref; aref = &(*aref)->next)",
+          "    {",
+          "      last_mem_ref_uid = (*aref)->uid;",
+          "",
+          "      /* It does not have to be possible for write reference to reuse the read",
+          "\t prefetch, or vice versa.  */",
+          "      if (!WRITE_CAN_USE_READ_PREFETCH",
+          "\t  && write_p",
+          "\t  && !(*aref)->write_p)",
+          "\tcontinue;",
+          "      if (!READ_CAN_USE_WRITE_PREFETCH",
+          "\t  && !write_p",
+          "\t  && (*aref)->write_p)",
+          "\tcontinue;",
+          "",
+          "      if ((*aref)->delta == delta)",
+          "\treturn;",
+          "    }",
+          "",
+          "  (*aref) = XNEW (struct mem_ref);",
+          "  (*aref)->stmt = stmt;",
+          "  (*aref)->mem = mem;",
+          "  (*aref)->delta = delta;",
+          "  (*aref)->write_p = write_p;",
+          "  (*aref)->prefetch_before = PREFETCH_ALL;",
+          "  (*aref)->prefetch_mod = 1;",
+          "  (*aref)->reuse_distance = 0;",
+          "  (*aref)->issue_prefetch_p = false;",
+          "  (*aref)->group = group;",
+          "  (*aref)->next = NULL;",
+          "  (*aref)->independent_p = false;",
+          "  (*aref)->storent_p = false;",
+          "  (*aref)->uid = last_mem_ref_uid + 1;"
+        ]
+      },
+      {
+        "a": [
+          "  (*aref)->mem_flag = mem_flag;"
+        ],
+        "b": [
+          "  (*aref)->recursive_ref_p = recursive_ref_p;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "    {",
+          "      dump_mem_ref (dump_file, *aref);",
+          "",
+          "      fprintf (dump_file, \"  group %u \", group->uid);",
+          "      dump_mem_details (dump_file, group->base, group->step, delta,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\twrite_p);"
+        ],
+        "b": [
+          "\t\t\twrite_p, recursive_ref_p);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "}",
+          "",
+          "/* Release memory references in GROUPS.  */",
+          "",
+          "static void",
+          "release_mem_refs (struct mem_ref_group *groups)",
+          "{",
+          "  struct mem_ref_group *next_g;",
+          "  struct mem_ref *ref, *next_r;",
+          "",
+          "  for (; groups; groups = next_g)",
+          "    {",
+          "      next_g = groups->next;",
+          "      for (ref = groups->refs; ref; ref = next_r)",
+          "\t{",
+          "\t  next_r = ref->next;",
+          "\t  free (ref);",
+          "\t}",
+          "      free (groups);",
+          "    }",
+          "}",
+          "",
+          "/* A structure used to pass arguments to idx_analyze_ref.  */",
+          "",
+          "struct ar_data",
+          "{",
+          "  class loop *loop;\t\t\t/* Loop of the reference.  */",
+          "  gimple *stmt;\t\t\t\t/* Statement of the reference.  */",
+          "  tree *step;\t\t\t\t/* Step of the memory reference.  */",
+          "  HOST_WIDE_INT *delta;\t\t\t/* Offset of the memory reference.  */"
+        ]
+      },
+      {
+        "b": [
+          "  bool recursive_ref_p;\t\t\t/* Ref appears in a recursive function",
+          "\t\t\t\t\t   but is not inside any loop. */"
+        ]
+      },
+      {
+        "ab": [
+          "};",
+          "",
+          "/* Analyzes a single INDEX of a memory reference to obtain information",
+          "   described at analyze_ref.  Callback for for_each_index.  */",
+          "",
+          "static bool",
+          "idx_analyze_ref (tree base, tree *index, void *data)",
+          "{",
+          "  struct ar_data *ar_data = (struct ar_data *) data;",
+          "  tree ibase, step, stepsize;",
+          "  HOST_WIDE_INT idelta = 0, imult = 1;",
+          "  affine_iv iv;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* The structure variables collected in the recursive function have",
+          "     nothing to do with the loop. Modify the step to the size of the",
+          "     structure.*/",
+          "  if (loop_depth (ar_data->loop) == 0 && TREE_CODE (*index) == SSA_NAME",
+          "      && TREE_CODE (base) != ARRAY_REF)"
+        ],
+        "b": [
+          "  /* For recursive prefetch, when the prefetch target is not in the loop,",
+          "     the default loop step is 1. */",
+          "  if (ar_data->recursive_ref_p)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      tree var = SSA_NAME_VAR (*index);",
+          "      if (var == NULL || TREE_CODE (var) != VAR_DECL)",
+          "\treturn false;",
+          "",
+          "      *ar_data->step = TYPE_SIZE_UNIT (TREE_TYPE (base));"
+        ],
+        "b": [
+          "      if (TREE_CODE (*index) != INTEGER_CST)"
+        ]
+      },
+      {
+        "a": [
+          "      return true;"
+        ],
+        "b": [
+          "\treturn true;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  if (!simple_iv (ar_data->loop, loop_containing_stmt (ar_data->stmt), *index,",
+          "\t\t  &iv, true))"
+        ],
+        "b": [
+          "      ibase = build_int_cst (TREE_TYPE (*index), int_cst_value (*index));",
+          "      step = build_int_cst (TREE_TYPE (*index), 1);",
+          "    }",
+          "  else",
+          "    {",
+          "      if (!simple_iv (ar_data->loop, loop_containing_stmt (ar_data->stmt),",
+          "\t\t      *index, &iv, true))"
+        ]
+      },
+      {
+        "a": [
+          "    return false;",
+          "  ibase = iv.base;",
+          "  step = iv.step;"
+        ],
+        "b": [
+          "\treturn false;",
+          "      ibase = iv.base;",
+          "      step = iv.step;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  if (TREE_CODE (ibase) == POINTER_PLUS_EXPR",
+          "      && cst_and_fits_in_hwi (TREE_OPERAND (ibase, 1)))",
+          "    {",
+          "      idelta = int_cst_value (TREE_OPERAND (ibase, 1));",
+          "      ibase = TREE_OPERAND (ibase, 0);",
+          "    }",
+          "  if (cst_and_fits_in_hwi (ibase))",
+          "    {",
+          "      idelta += int_cst_value (ibase);",
+          "      ibase = build_int_cst (TREE_TYPE (ibase), 0);",
+          "    }",
+          "",
+          "  if (TREE_CODE (base) == ARRAY_REF)",
+          "    {",
+          "      stepsize = array_ref_element_size (base);",
+          "      if (!cst_and_fits_in_hwi (stepsize))",
+          "\treturn false;",
+          "      imult = int_cst_value (stepsize);",
+          "      step = fold_build2 (MULT_EXPR, sizetype, fold_convert (sizetype, step),",
+          "\t\t\t  fold_convert (sizetype, stepsize));",
+          "      idelta *= imult;",
+          "    }",
+          "",
+          "  if (*ar_data->step == NULL_TREE)",
+          "    *ar_data->step = step;",
+          "  else",
+          "    *ar_data->step = fold_build2 (PLUS_EXPR, sizetype,",
+          "\t\t\t\t  fold_convert (sizetype, *ar_data->step),",
+          "\t\t\t\t  fold_convert (sizetype, step));",
+          "  *ar_data->delta += idelta;",
+          "  *index = ibase;",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "/* Calculate offset of structure member.  */",
+          "static HOST_WIDE_INT",
+          "calculate_structure_offset (tree ref)",
+          "{",
+          "  tree off;",
+          "  HOST_WIDE_INT bit_offset, offset;",
+          "",
+          "  off = DECL_FIELD_BIT_OFFSET (TREE_OPERAND (ref, 1));",
+          "  bit_offset = TREE_INT_CST_LOW (off);",
+          "  gcc_assert (bit_offset % BITS_PER_UNIT == 0);",
+          "  offset = bit_offset / BITS_PER_UNIT;",
+          "",
+          "  return offset;",
+          "}",
+          "",
+          "/* Tries to express REF_P in shape &BASE + STEP * iter + DELTA, where DELTA and",
+          "   STEP are integer constants and iter is number of iterations of LOOP.  The",
+          "   reference occurs in statement STMT.  Strips nonaddressable component",
+          "   references from REF_P.  */",
+          "",
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "analyze_ref (class loop *loop, tree *ref_p, tree *base,",
+          "\t     tree *step, HOST_WIDE_INT *delta,",
+          "\t     gimple *stmt)"
+        ],
+        "b": [
+          "analyze_ref (class loop *loop, tree *ref_p, tree *base, tree *step,",
+          "\t     HOST_WIDE_INT *delta, gimple *stmt,",
+          "\t     bool recursive_ref_p)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  struct ar_data ar_data;",
+          "  tree ref = *ref_p;",
+          "",
+          "  *step = NULL_TREE;",
+          "  *delta = 0;",
+          "",
+          "  /* First strip off the component references.  Ignore bitfields.",
+          "     Also strip off the real and imagine parts of a complex, so that",
+          "     they can have the same base.  */",
+          "  if (TREE_CODE (ref) == REALPART_EXPR",
+          "      || TREE_CODE (ref) == IMAGPART_EXPR",
+          "      || (TREE_CODE (ref) == COMPONENT_REF"
+        ]
+      },
+      {
+        "a": [
+          "          && DECL_NONADDRESSABLE_P (TREE_OPERAND (ref, 1))))"
+        ],
+        "b": [
+          "\t  && DECL_NONADDRESSABLE_P (TREE_OPERAND (ref, 1))))"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (TREE_CODE (ref) == IMAGPART_EXPR)"
+        ]
+      },
+      {
+        "a": [
+          "        *delta += int_size_in_bytes (TREE_TYPE (ref));"
+        ],
+        "b": [
+          "\t*delta += int_size_in_bytes (TREE_TYPE (ref));"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "      ref = TREE_OPERAND (ref, 0);",
+          "    }",
+          "",
+          "  *ref_p = ref;",
+          "",
+          "  for (; TREE_CODE (ref) == COMPONENT_REF; ref = TREE_OPERAND (ref, 0))",
+          "    *delta += calculate_structure_offset (ref);",
+          "",
+          "  *base = unshare_expr (ref);",
+          "  ar_data.loop = loop;",
+          "  ar_data.stmt = stmt;",
+          "  ar_data.step = step;",
+          "  ar_data.delta = delta;"
+        ]
+      },
+      {
+        "b": [
+          "  ar_data.recursive_ref_p = recursive_ref_p;"
+        ]
+      },
+      {
+        "ab": [
+          "  return for_each_index (base, idx_analyze_ref, &ar_data);",
+          "}",
+          "",
+          "/* Record a memory reference REF to the list REFS.  The reference occurs in",
+          "   LOOP in statement STMT and it is write if WRITE_P.  Returns true if the",
+          "   reference was recorded, false otherwise.  */",
+          "",
+          "static bool",
+          "gather_memory_references_ref (class loop *loop, struct mem_ref_group **refs,",
+          "\t\t\t      tree ref, bool write_p, gimple *stmt,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t      bool mem_flag)"
+        ],
+        "b": [
+          "\t\t\t      bool recursive_ref_p)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  tree base, step;",
+          "  HOST_WIDE_INT delta;",
+          "  struct mem_ref_group *agrp;",
+          "",
+          "  if (get_base_address (ref) == NULL)",
+          "    return false;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  if (!analyze_ref (loop, &ref, &base, &step, &delta, stmt))"
+        ],
+        "b": [
+          "  if (!analyze_ref (loop, &ref, &base, &step, &delta, stmt, recursive_ref_p))"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;",
+          "  /* If analyze_ref fails the default is a NULL_TREE.  We can stop here.  */",
+          "  if (step == NULL_TREE)",
+          "    return false;",
+          "",
+          "  /* Stop if the address of BASE could not be taken.  */",
+          "  if (may_be_nonaddressable_p (base))",
+          "    return false;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* Limit non-constant step prefetching only to the innermost loops and "
+        ],
+        "b": [
+          "  /* Limit non-constant step prefetching only to the innermost loops and"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "     only when the step is loop invariant in the entire loop nest. */",
+          "  if (!cst_and_fits_in_hwi (step))",
+          "    {",
+          "      if (loop->inner != NULL)"
+        ]
+      },
+      {
+        "a": [
+          "        {",
+          "          if (dump_file && (dump_flags & TDF_DETAILS))",
+          "            {"
+        ],
+        "b": [
+          "\t{",
+          "\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t    {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "              fprintf (dump_file, \"Memory expression %p\\n\",(void *) ref ); "
+        ],
+        "b": [
+          "\t      fprintf (dump_file, \"Memory expression %p\\n\", (void *) ref);"
+        ]
+      },
+      {
+        "ab": [
+          "\t      print_generic_expr (dump_file, ref, TDF_SLIM);"
+        ]
+      },
+      {
+        "a": [
+          "\t      fprintf (dump_file,\":\");",
+          "              dump_mem_details (dump_file, base, step, delta, write_p);"
+        ],
+        "b": [
+          "\t      fprintf (dump_file, \":\");",
+          "\t      dump_mem_details (dump_file, base, step, delta,",
+          "\t                        write_p, recursive_ref_p);"
+        ]
+      },
+      {
+        "a": [
+          "              fprintf (dump_file, ",
+          "                       \"Ignoring %p, non-constant step prefetching is \"",
+          "                       \"limited to inner most loops \\n\", ",
+          "                       (void *) ref);",
+          "            }",
+          "            return false;    ",
+          "         }"
+        ],
+        "b": [
+          "\t      fprintf (dump_file,",
+          "\t\t       \"Ignoring %p, non-constant step prefetching is \"",
+          "\t\t       \"limited to inner most loops \\n\",",
+          "\t\t       (void *) ref);",
+          "\t    }",
+          "\t  return false;",
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "      else"
+        ]
+      },
+      {
+        "a": [
+          "        {",
+          "          if (!expr_invariant_in_loop_p (loop_outermost (loop), step))",
+          "          {",
+          "            if (dump_file && (dump_flags & TDF_DETAILS))",
+          "              {"
+        ],
+        "b": [
+          "\t{",
+          "\t  if (!expr_invariant_in_loop_p (loop_outermost (loop), step))",
+          "\t    {",
+          "\t      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t{"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "                fprintf (dump_file, \"Memory expression %p\\n\",(void *) ref );"
+        ],
+        "b": [
+          "\t\t  fprintf (dump_file, \"Memory expression %p\\n\", (void *) ref);"
+        ]
+      },
+      {
+        "a": [
+          "\t\tprint_generic_expr (dump_file, ref, TDF_SLIM);"
+        ],
+        "b": [
+          "\t\t  print_generic_expr (dump_file, ref, TDF_SLIM);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "                fprintf (dump_file,\":\");",
+          "                dump_mem_details (dump_file, base, step, delta, write_p);"
+        ],
+        "b": [
+          "\t\t  fprintf (dump_file, \":\");",
+          "\t\t  dump_mem_details (dump_file, base, step, delta,",
+          "\t\t                    write_p, recursive_ref_p);"
+        ]
+      },
+      {
+        "a": [
+          "                fprintf (dump_file, ",
+          "                         \"Not prefetching, ignoring %p due to \"",
+          "                         \"loop variant step\\n\",",
+          "                         (void *) ref);",
+          "              }",
+          "              return false;                 ",
+          "            }",
+          "        }"
+        ],
+        "b": [
+          "\t\t  fprintf (dump_file,",
+          "\t\t\t   \"Not prefetching, ignoring %p due to \"",
+          "\t\t\t   \"loop variant step\\n\",",
+          "\t\t\t   (void *) ref);",
+          "\t\t}",
+          "\t      return false;",
+          "\t    }",
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "    }",
+          "",
+          "  /* Now we know that REF = &BASE + STEP * iter + DELTA, where DELTA and STEP",
+          "     are integer constants.  */",
+          "  agrp = find_or_create_group (refs, base, step);"
+        ]
+      },
+      {
+        "a": [
+          "  record_ref (agrp, stmt, ref, delta, write_p, mem_flag);"
+        ],
+        "b": [
+          "  record_ref (agrp, stmt, ref, delta, write_p, recursive_ref_p);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  return true;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Determine whether it is gimple_vuse, excluding non-assignment statements and",
+          "   i non-constant function calls.  */"
+        ],
+        "b": [
+          "/* Check whether a stmt has memory references or side effects",
+          "   that may affect further analysis.",
+          "",
+          "   For non-assignment statements:",
+          "     - If the stmt has a virtual use, or is a non-const call (has side effects),",
+          "       set *no_other_refs = false.",
+          "     - Return true to skip this stmt during prefetch analysis.",
+          "",
+          "   For assignment statements:",
+          "     - Return true if the statement has no memory reference, false otherwise. */"
+        ]
+      },
+      {
+        "ab": [
+          "bool"
+        ]
+      },
+      {
+        "a": [
+          "CheckStmt (gimple *stmt, bool *no_other_refs)"
+        ],
+        "b": [
+          "stmt_has_side_effects_p (gimple *stmt, bool *no_other_refs)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (gimple_code (stmt) != GIMPLE_ASSIGN)",
+          "    {",
+          "      if (gimple_vuse (stmt)",
+          "\t  || (is_gimple_call (stmt) && !(gimple_call_flags (stmt) & ECF_CONST)))",
+          "\t*no_other_refs = false;",
+          "      return true;",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  if (!gimple_vuse (stmt))",
+          "    return true;"
+        ],
+        "b": [
+          "  return !gimple_vuse (stmt);",
+          "}"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  return false;"
+        ],
+        "b": [
+          "/* Record the suitable memory references in BB. */",
+          "static unsigned",
+          "gather_memory_references_in_bb (basic_block bb, struct mem_ref_group **refs,",
+          "\t\t\t\tbool *no_other_refs, class loop *loop,",
+          "\t\t\t\tunsigned *ref_count, bool check_recursive_calls,",
+          "\t\t\t\tbool &recursive_func_p,",
+          "\t\t\t\tbool recursive_ref_p)",
+          "{",
+          "  gimple_stmt_iterator bsi;",
+          "  gimple *stmt;",
+          "  tree lhs, rhs;",
+          "  unsigned bb_time = 0;",
+          "  for (bsi = gsi_start_bb (bb); !gsi_end_p (bsi); gsi_next (&bsi))",
+          "    {",
+          "      stmt = gsi_stmt (bsi);",
+          "      bb_time += estimate_num_insns (stmt, &eni_time_weights);",
+          "",
+          "      /* Determine whether there is a recursive function in a large loop. */",
+          "      if (check_recursive_calls && is_gimple_call (stmt)",
+          "\t  && gimple_call_fndecl (stmt) == current_function_decl)",
+          "\trecursive_func_p = true;",
+          "",
+          "      if (stmt_has_side_effects_p (stmt, no_other_refs))",
+          "\tcontinue;",
+          "",
+          "      lhs = gimple_assign_lhs (stmt);",
+          "      rhs = gimple_assign_rhs1 (stmt);",
+          "",
+          "      if (REFERENCE_CLASS_P (rhs))",
+          "\t{",
+          "\t  /* Refs found in the recursive-function bb do not affect",
+          "\t     no_other_refs or ref_count in the loop. */",
+          "\t  if (loop->num != 0)",
+          "\t    {",
+          "\t      *no_other_refs",
+          "\t\t&= gather_memory_references_ref (loop, refs, rhs, false, stmt,",
+          "\t\t                                 recursive_ref_p);",
+          "\t      *ref_count += 1;",
+          "\t    }",
+          "\t  else",
+          "\t    gather_memory_references_ref (loop, refs, rhs, false, stmt,",
+          "\t                                  recursive_ref_p);",
+          "\t}",
+          "",
+          "      if (REFERENCE_CLASS_P (lhs))",
+          "\t{",
+          "\t  /* Refs found in the recursive-function bb do not affect",
+          "\t     no_other_refs or ref_count in the loop. */",
+          "\t  if (loop->num != 0)",
+          "\t    {",
+          "\t      *no_other_refs",
+          "\t\t&= gather_memory_references_ref (loop, refs, lhs, true, stmt,",
+          "\t\t                                 recursive_ref_p);",
+          "\t      *ref_count += 1;",
+          "\t    }",
+          "\t  else",
+          "\t    gather_memory_references_ref (loop, refs, lhs, true, stmt,",
+          "\t                                  recursive_ref_p);",
+          "\t}",
+          "    }",
+          "  return bb_time;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Record the suitable memory references in LOOP.  NO_OTHER_REFS is set to",
+          "   true if there are no other memory references inside the loop.  */",
+          "",
+          "static struct mem_ref_group *",
+          "gather_memory_references (class loop *loop, bool *no_other_refs,",
+          "\t\t\t  unsigned *ref_count, unsigned time)",
+          "{",
+          "  basic_block *body = get_loop_body_in_dom_order (loop);",
+          "  basic_block bb;"
+        ]
+      },
+      {
+        "a": [
+          "  unsigned i, bb_time, recursive_time = 0;",
+          "  gimple_stmt_iterator bsi;"
+        ]
+      },
+      {
+        "ab": [
+          "  gimple *stmt;"
+        ]
+      },
+      {
+        "a": [
+          "  tree lhs, rhs;"
+        ],
+        "b": [
+          "  gimple_stmt_iterator bsi;",
+          "  unsigned i, bb_time = 0, recursive_time = 0;"
+        ]
+      },
+      {
+        "ab": [
+          "  struct mem_ref_group *refs = NULL;"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  *no_other_refs = true;",
+          "  *ref_count = 0;"
+        ]
+      },
+      {
+        "a": [
+          "  bb_pairs = new vec<std::pair<unsigned, unsigned>>();"
+        ],
+        "b": [
+          "  bool check_recursive_calls = false, recursive_func_p = false;",
+          "  bb_pairs = new vec<std::pair<unsigned, unsigned>> ();",
+          "",
+          "  /* Consider recursive prefetching when the loop is sufficiently large. */",
+          "  if (flag_recursive_prefetch && time > (unsigned) param_prefetch_latency)",
+          "    check_recursive_calls = true;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  /* Scan the loop body in order, so that the former references precede the",
+          "     later ones.  */",
+          "  for (i = 0; i < loop->num_nodes; i++)",
+          "    {",
+          "      bb = body[i];",
+          "      if (bb->loop_father != loop)",
+          "\tcontinue;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "    bb_time = 0;",
+          "    for (bsi = gsi_start_bb (bb); !gsi_end_p (bsi); gsi_next (&bsi))",
+          "\t{",
+          "\t  stmt = gsi_stmt (bsi);",
+          "\t  bb_time += estimate_num_insns (stmt, &eni_time_weights);",
+          "\t  /* Determine whether there is a recursive function in a large loop. */",
+          "\t  if (flag_recursive_prefetch",
+          "\t      && time > (unsigned) param_prefetch_latency",
+          "\t      && is_gimple_call (stmt)",
+          "\t      && gimple_call_fndecl (stmt) == current_function_decl)",
+          "\t    recursive_flag = true;",
+          "",
+          "\t  if (CheckStmt (stmt, no_other_refs))",
+          "\t    continue;",
+          "",
+          "\t  lhs = gimple_assign_lhs (stmt);",
+          "\t  rhs = gimple_assign_rhs1 (stmt);",
+          "",
+          "\t  if (REFERENCE_CLASS_P (rhs))",
+          "\t    {",
+          "\t      *no_other_refs",
+          "\t\t&= gather_memory_references_ref (loop, &refs, rhs, false, stmt,",
+          "\t\t\t\t\t\t false);",
+          "\t      *ref_count += 1;",
+          "\t    }",
+          "\t  if (REFERENCE_CLASS_P (lhs))",
+          "\t    {",
+          "\t      *no_other_refs",
+          "\t\t&= gather_memory_references_ref (loop, &refs, lhs, true, stmt,",
+          "\t\t\t\t\t\t false);",
+          "\t      *ref_count += 1;",
+          "\t    }",
+          "\t}",
+          "",
+          "    if (!recursive_flag)"
+        ],
+        "b": [
+          "      bb_time",
+          "\t= gather_memory_references_in_bb (bb, &refs, no_other_refs, loop,",
+          "\t\t\t\t\t  ref_count, check_recursive_calls,",
+          "\t\t\t\t\t  recursive_func_p, false);",
+          "      if (check_recursive_calls && !recursive_func_p)"
+        ]
+      },
+      {
+        "ab": [
+          "\tbb_pairs->safe_push (std::make_pair (bb->index, bb_time));",
+          "    }",
+          "  free (body);",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  if (!recursive_flag)"
+        ],
+        "b": [
+          "  if (!recursive_func_p)"
+        ]
+      },
+      {
+        "ab": [
+          "    return refs;",
+          "",
+          "  /* Collect references outside of loops in recursive functions.  */"
+        ]
+      },
+      {
+        "b": [
+          "  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "    {",
+          "      fprintf (dump_file, \"Start gather memory references \"",
+          "\t\t\t  \"for recursive function. \\n\");",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  FOR_EACH_BB_FN (bb, cfun)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "    if (loop_depth (bb->loop_father) != 0)"
+        ],
+        "b": [
+          "      if (loop_depth (bb->loop_father) != 0)"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\tcontinue;",
+          "",
+          "    bb_time = 0;"
+        ],
+        "b": [
+          "\t{",
+          "\t  /* Although references inside the loop are ignored, the recursive",
+          "\t     time still needs to be considered. */"
+        ]
+      },
+      {
+        "a": [
+          "    for (bsi = gsi_start_bb (bb); !gsi_end_p (bsi); gsi_next (&bsi))",
+          "\t{",
+          "\t  stmt = gsi_stmt (bsi);",
+          "\t  bb_time += estimate_num_insns (stmt, &eni_time_weights);"
+        ],
+        "b": [
+          "\t  for (bsi = gsi_start_bb (bb); !gsi_end_p (bsi); gsi_next (&bsi))",
+          "\t    {",
+          "\t      stmt = gsi_stmt (bsi);",
+          "\t      bb_time += estimate_num_insns (stmt, &eni_time_weights);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "",
+          "\t  if (CheckStmt (stmt, no_other_refs))",
+          "\t    continue;",
+          "",
+          "\t  lhs = gimple_assign_lhs (stmt);",
+          "\t  rhs = gimple_assign_rhs1 (stmt);",
+          "",
+          "\t  if (REFERENCE_CLASS_P (rhs))",
+          "\t    *no_other_refs",
+          "\t      &= gather_memory_references_ref (bb->loop_father, &refs, rhs,",
+          "\t\t\t\t\t       false, stmt, true);",
+          "\t  if (REFERENCE_CLASS_P (lhs))",
+          "\t    *no_other_refs",
+          "\t      &= gather_memory_references_ref (bb->loop_father, &refs, lhs,",
+          "\t\t\t\t\t       true, stmt, true);"
+        ]
+      },
+      {
+        "a": [
+          "\t}"
+        ],
+        "b": [
+          "\t    }"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "    recursive_time += bb_time;"
+        ],
+        "b": [
+          "\t  recursive_time += bb_time;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t  bb_pairs->safe_push (std::make_pair (bb->index, bb_time));",
+          "\t  continue;",
+          "\t}",
+          "",
+          "      /* In recursive-function bbs, stop searching for further references",
+          "\t once the estimated traversal time exceeds the param_prefetch_latency. */"
+        ]
+      },
+      {
+        "a": [
+          "    if (recursive_time > (unsigned) param_prefetch_latency)"
+        ],
+        "b": [
+          "      if (recursive_time > (unsigned) param_prefetch_latency)"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "\tbreak;",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "      bb_time = gather_memory_references_in_bb (bb, &refs, no_other_refs,",
+          "\t\t\t\t\t\tbb->loop_father, ref_count,",
+          "\t\t\t\t\t\tfalse, recursive_func_p, true);",
+          "",
+          "      recursive_time += bb_time;"
+        ]
+      },
+      {
+        "a": [
+          "    bb_pairs->safe_push (std::make_pair (bb->index, bb_time));"
+        ],
+        "b": [
+          "      bb_pairs->safe_push (std::make_pair (bb->index, bb_time));"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "    }",
+          "",
+          "  return refs;",
+          "}",
+          "",
+          "/* Prune the prefetch candidate REF using the self-reuse.  */",
+          "",
+          "static void",
+          "prune_ref_by_self_reuse (struct mem_ref *ref)",
+          "{",
+          "  HOST_WIDE_INT step;",
+          "  bool backward;",
+          "",
+          "  /* If the step size is non constant, we cannot calculate prefetch_mod.  */",
+          "  if (!cst_and_fits_in_hwi (ref->group->step))",
+          "    return;",
+          "",
+          "  step = int_cst_value (ref->group->step);",
+          "",
+          "  backward = step < 0;",
+          "",
+          "  if (step == 0)",
+          "    {",
+          "      /* Prefetch references to invariant address just once.  */",
+          "      ref->prefetch_before = 1;",
+          "      return;",
+          "    }",
+          "",
+          "  if (backward)",
+          "    step = -step;",
+          "",
+          "  if (step > PREFETCH_BLOCK)",
+          "    return;",
+          "",
+          "  if ((backward && HAVE_BACKWARD_PREFETCH)",
+          "      || (!backward && HAVE_FORWARD_PREFETCH))",
+          "    {",
+          "      ref->prefetch_before = 1;",
+          "      return;",
+          "    }",
+          "",
+          "  ref->prefetch_mod = PREFETCH_BLOCK / step;",
+          "}",
+          "",
+          "/* Divides X by BY, rounding down.  */",
+          "",
+          "static HOST_WIDE_INT",
+          "ddown (HOST_WIDE_INT x, unsigned HOST_WIDE_INT by)",
+          "{",
+          "  gcc_assert (by > 0);",
+          "",
+          "  if (x >= 0)",
+          "    return x / (HOST_WIDE_INT) by;",
+          "  else",
+          "    return (x + (HOST_WIDE_INT) by - 1) / (HOST_WIDE_INT) by;",
+          "}",
+          "",
+          "/* Given a CACHE_LINE_SIZE and two inductive memory references",
+          "   with a common STEP greater than CACHE_LINE_SIZE and an address",
+          "   difference DELTA, compute the probability that they will fall",
+          "   in different cache lines.  Return true if the computed miss rate",
+          "   is not greater than the ACCEPTABLE_MISS_RATE.  DISTINCT_ITERS is the",
+          "   number of distinct iterations after which the pattern repeats itself.",
+          "   ALIGN_UNIT is the unit of alignment in bytes.  */",
+          "",
+          "static bool",
+          "is_miss_rate_acceptable (unsigned HOST_WIDE_INT cache_line_size,",
+          "\t\t   HOST_WIDE_INT step, HOST_WIDE_INT delta,",
+          "\t\t   unsigned HOST_WIDE_INT distinct_iters,",
+          "\t\t   int align_unit)",
+          "{",
+          "  unsigned align, iter;",
+          "  int total_positions, miss_positions, max_allowed_miss_positions;",
+          "  int address1, address2, cache_line1, cache_line2;",
+          "",
+          "  /* It always misses if delta is greater than or equal to the cache",
+          "     line size.  */",
+          "  if (delta >= (HOST_WIDE_INT) cache_line_size)",
+          "    return false;",
+          "",
+          "  miss_positions = 0;",
+          "  total_positions = (cache_line_size / align_unit) * distinct_iters;",
+          "  max_allowed_miss_positions = (ACCEPTABLE_MISS_RATE * total_positions) / 1000;",
+          "",
+          "  /* Iterate through all possible alignments of the first",
+          "     memory reference within its cache line.  */",
+          "  for (align = 0; align < cache_line_size; align += align_unit)",
+          "",
+          "    /* Iterate through all distinct iterations.  */",
+          "    for (iter = 0; iter < distinct_iters; iter++)",
+          "      {",
+          "\taddress1 = align + step * iter;",
+          "\taddress2 = address1 + delta;",
+          "\tcache_line1 = address1 / cache_line_size;",
+          "\tcache_line2 = address2 / cache_line_size;",
+          "\tif (cache_line1 != cache_line2)",
+          "\t  {",
+          "\t    miss_positions += 1;",
+          "            if (miss_positions > max_allowed_miss_positions)",
+          "\t      return false;",
+          "          }",
+          "      }",
+          "  return true;",
+          "}",
+          "",
+          "/* Prune the prefetch candidate REF using the reuse with BY.",
+          "   If BY_IS_BEFORE is true, BY is before REF in the loop.  */",
+          "",
+          "static void",
+          "prune_ref_by_group_reuse (struct mem_ref *ref, struct mem_ref *by,",
+          "\t\t\t  bool by_is_before)",
+          "{",
+          "  HOST_WIDE_INT step;",
+          "  bool backward;",
+          "  HOST_WIDE_INT delta_r = ref->delta, delta_b = by->delta;",
+          "  HOST_WIDE_INT delta = delta_b - delta_r;",
+          "  HOST_WIDE_INT hit_from;",
+          "  unsigned HOST_WIDE_INT prefetch_before, prefetch_block;",
+          "  HOST_WIDE_INT reduced_step;",
+          "  unsigned HOST_WIDE_INT reduced_prefetch_block;",
+          "  tree ref_type;",
+          "  int align_unit;",
+          "",
+          "  /* If the step is non constant we cannot calculate prefetch_before.  */",
+          "  if (!cst_and_fits_in_hwi (ref->group->step)) {",
+          "    return;",
+          "  }",
+          "",
+          "  step = int_cst_value (ref->group->step);",
+          "",
+          "  backward = step < 0;",
+          "",
+          "",
+          "  if (delta == 0)",
+          "    {",
+          "      /* If the references has the same address, only prefetch the",
+          "\t former.  */",
+          "      if (by_is_before)",
+          "\tref->prefetch_before = 0;",
+          "",
+          "      return;",
+          "    }",
+          "",
+          "  if (!step)",
+          "    {",
+          "      /* If the reference addresses are invariant and fall into the",
+          "\t same cache line, prefetch just the first one.  */",
+          "      if (!by_is_before)",
+          "\treturn;",
+          "",
+          "      if (ddown (ref->delta, PREFETCH_BLOCK)",
+          "\t  != ddown (by->delta, PREFETCH_BLOCK))",
+          "\treturn;",
+          "",
+          "      ref->prefetch_before = 0;",
+          "      return;",
+          "    }",
+          "",
+          "  /* Only prune the reference that is behind in the array.  */",
+          "  if (backward)",
+          "    {",
+          "      if (delta > 0)",
+          "\treturn;",
+          "",
+          "      /* Transform the data so that we may assume that the accesses",
+          "\t are forward.  */",
+          "      delta = - delta;",
+          "      step = -step;",
+          "      delta_r = PREFETCH_BLOCK - 1 - delta_r;",
+          "      delta_b = PREFETCH_BLOCK - 1 - delta_b;",
+          "    }",
+          "  else",
+          "    {",
+          "      if (delta < 0)",
+          "\treturn;",
+          "    }",
+          "",
+          "  /* Check whether the two references are likely to hit the same cache",
+          "     line, and how distant the iterations in that it occurs are from",
+          "     each other.  */",
+          "",
+          "  if (step <= PREFETCH_BLOCK)",
+          "    {",
+          "      /* The accesses are sure to meet.  Let us check when.  */",
+          "      hit_from = ddown (delta_b, PREFETCH_BLOCK) * PREFETCH_BLOCK;",
+          "      prefetch_before = (hit_from - delta_r + step - 1) / step;",
+          "",
+          "      /* Do not reduce prefetch_before if we meet beyond cache size.  */",
+          "      if (prefetch_before > absu_hwi (L2_CACHE_SIZE_BYTES / step))",
+          "        prefetch_before = PREFETCH_ALL;",
+          "      if (prefetch_before < ref->prefetch_before)",
+          "\tref->prefetch_before = prefetch_before;",
+          "",
+          "      return;",
+          "    }",
+          "",
+          "  /* A more complicated case with step > prefetch_block.  First reduce",
+          "     the ratio between the step and the cache line size to its simplest",
+          "     terms.  The resulting denominator will then represent the number of",
+          "     distinct iterations after which each address will go back to its",
+          "     initial location within the cache line.  This computation assumes",
+          "     that PREFETCH_BLOCK is a power of two.  */",
+          "  prefetch_block = PREFETCH_BLOCK;",
+          "  reduced_prefetch_block = prefetch_block;",
+          "  reduced_step = step;",
+          "  while ((reduced_step & 1) == 0",
+          "\t && reduced_prefetch_block > 1)",
+          "    {",
+          "      reduced_step >>= 1;",
+          "      reduced_prefetch_block >>= 1;",
+          "    }",
+          "",
+          "  prefetch_before = delta / step;",
+          "  delta %= step;",
+          "  ref_type = TREE_TYPE (ref->mem);",
+          "  align_unit = TYPE_ALIGN (ref_type) / 8;",
+          "  if (is_miss_rate_acceptable (prefetch_block, step, delta,",
+          "\t\t\t       reduced_prefetch_block, align_unit))",
+          "    {",
+          "      /* Do not reduce prefetch_before if we meet beyond cache size.  */",
+          "      if (prefetch_before > L2_CACHE_SIZE_BYTES / PREFETCH_BLOCK)"
+        ]
+      },
+      {
+        "a": [
+          "        prefetch_before = PREFETCH_ALL;"
+        ],
+        "b": [
+          "\tprefetch_before = PREFETCH_ALL;"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "      if (prefetch_before < ref->prefetch_before)",
+          "\tref->prefetch_before = prefetch_before;",
+          "",
+          "      return;",
+          "    }",
+          "",
+          "  /* Try also the following iteration.  */",
+          "  prefetch_before++;",
+          "  delta = step - delta;",
+          "  if (is_miss_rate_acceptable (prefetch_block, step, delta,",
+          "\t\t\t       reduced_prefetch_block, align_unit))",
+          "    {",
+          "      if (prefetch_before < ref->prefetch_before)",
+          "\tref->prefetch_before = prefetch_before;",
+          "",
+          "      return;",
+          "    }",
+          "",
+          "  /* The ref probably does not reuse by.  */",
+          "  return;",
+          "}",
+          "",
+          "/* Prune the prefetch candidate REF using the reuses with other references",
+          "   in REFS.  */",
+          "",
+          "static void",
+          "prune_ref_by_reuse (struct mem_ref *ref, struct mem_ref *refs)",
+          "{",
+          "  struct mem_ref *prune_by;",
+          "  bool before = true;",
+          "",
+          "  prune_ref_by_self_reuse (ref);",
+          "",
+          "  for (prune_by = refs; prune_by; prune_by = prune_by->next)",
+          "    {",
+          "      if (prune_by == ref)",
+          "\t{",
+          "\t  before = false;",
+          "\t  continue;",
+          "\t}",
+          "",
+          "      if (!WRITE_CAN_USE_READ_PREFETCH",
+          "\t  && ref->write_p",
+          "\t  && !prune_by->write_p)",
+          "\tcontinue;",
+          "      if (!READ_CAN_USE_WRITE_PREFETCH",
+          "\t  && !ref->write_p",
+          "\t  && prune_by->write_p)",
+          "\tcontinue;",
+          "",
+          "      prune_ref_by_group_reuse (ref, prune_by, before);",
+          "    }",
+          "}",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "/* Check whether all memory references in the group reside within the same",
+          "   cache line.  This is used to determine whether the references exhibit",
+          "   spatial locality and can therefore be treated as a single cache-line",
+          "   access for prefetching and reuse analysis.  */",
+          "",
+          "static bool",
+          "hit_the_same_cacheline_p (struct mem_ref *ref, struct mem_ref *by)",
+          "{",
+          "  /* If the step is non constant. */",
+          "  if (!cst_and_fits_in_hwi (ref->group->step))",
+          "    return false;",
+          "",
+          "  HOST_WIDE_INT step = int_cst_value (ref->group->step);",
+          "  HOST_WIDE_INT delta_r = ref->delta, delta_b = by->delta;",
+          "",
+          "  if (step > PREFETCH_BLOCK)",
+          "    return false;",
+          "",
+          "  /* Ensure prefetch profitability. */",
+          "  if (!dominated_by_p (CDI_DOMINATORS, gimple_bb (by->stmt),",
+          "\t\t       gimple_bb (ref->stmt)))",
+          "    return false;",
+          "",
+          "  HOST_WIDE_INT delta = abs (delta_r - delta_b);",
+          "  if (delta / PREFETCH_BLOCK == 0)",
+          "    return true;",
+          "",
+          "  return false;",
+          "}",
+          "",
+          "/* Traverse recursive prefetch refs in the same group.",
+          "   If the benefit is large enough, set prefetch_mod of the first ref to 1,",
+          "   indicating it should be prefetched in each loop iteration, and mark",
+          "   other refs' prefetch_before as 0 to disable their prefetching.",
+          "   Otherwise, disable prefetching for the current ref by setting prefetch_before to 0. */",
+          "",
+          "static void",
+          "prune_ref_by_reuse_recursive (struct mem_ref *ref, struct mem_ref *refs)",
+          "{",
+          "  struct mem_ref *prune_by;",
+          "  HOST_WIDE_INT cost = 0;",
+          "",
+          "  for (prune_by = refs; prune_by; prune_by = prune_by->next)",
+          "    {",
+          "      if (!prune_by->recursive_ref_p || (prune_by == ref))",
+          "\tcontinue;",
+          "",
+          "      if (!WRITE_CAN_USE_READ_PREFETCH && ref->write_p && !prune_by->write_p)",
+          "\tcontinue;",
+          "      if (!READ_CAN_USE_WRITE_PREFETCH && !ref->write_p && prune_by->write_p)",
+          "\tcontinue;",
+          "",
+          "      if (hit_the_same_cacheline_p (ref, prune_by))",
+          "\t{",
+          "\t  prune_by->prefetch_before = 0;",
+          "\t  cost++;",
+          "\t}",
+          "    }",
+          "  if (cost >= RECURSIVE_PREFETCH_COST)",
+          "    ref->prefetch_mod = 1;",
+          "  else",
+          "    ref->prefetch_before = 0;",
+          "  return;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "/* Prune the prefetch candidates in GROUP using the reuse analysis.  */",
+          "",
+          "static void",
+          "prune_group_by_reuse (struct mem_ref_group *group)",
+          "{",
+          "  struct mem_ref *ref_pruned;",
+          "",
+          "  for (ref_pruned = group->refs; ref_pruned; ref_pruned = ref_pruned->next)",
+          "    {"
+        ]
+      },
+      {
+        "b": [
+          "      if (ref_pruned->recursive_ref_p",
+          "\t  && ref_pruned->prefetch_before == PREFETCH_ALL)",
+          "\tprune_ref_by_reuse_recursive (ref_pruned, group->refs);",
+          "      else"
+        ]
+      },
+      {
+        "a": [
+          "      prune_ref_by_reuse (ref_pruned, group->refs);"
+        ],
+        "b": [
+          "\tprune_ref_by_reuse (ref_pruned, group->refs);"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t{",
+          "\t  dump_mem_ref (dump_file, ref_pruned);",
+          "",
+          "\t  if (ref_pruned->prefetch_before == PREFETCH_ALL",
+          "\t      && ref_pruned->prefetch_mod == 1)",
+          "\t    fprintf (dump_file, \" no restrictions\");",
+          "\t  else if (ref_pruned->prefetch_before == 0)",
+          "\t    fprintf (dump_file, \" do not prefetch\");",
+          "\t  else if (ref_pruned->prefetch_before <= ref_pruned->prefetch_mod)",
+          "\t    fprintf (dump_file, \" prefetch once\");",
+          "\t  else",
+          "\t    {",
+          "\t      if (ref_pruned->prefetch_before != PREFETCH_ALL)",
+          "\t\t{",
+          "\t\t  fprintf (dump_file, \" prefetch before \");",
+          "\t\t  fprintf (dump_file, HOST_WIDE_INT_PRINT_DEC,",
+          "\t\t\t   ref_pruned->prefetch_before);",
+          "\t\t}",
+          "\t      if (ref_pruned->prefetch_mod != 1)",
+          "\t\t{",
+          "\t\t  fprintf (dump_file, \" prefetch mod \");",
+          "\t\t  fprintf (dump_file, HOST_WIDE_INT_PRINT_DEC,",
+          "\t\t\t   ref_pruned->prefetch_mod);",
+          "\t\t}",
+          "\t    }",
+          "\t  fprintf (dump_file, \"\\n\");",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "/* Prune the list of prefetch candidates GROUPS using the reuse analysis.  */",
+          "",
+          "static void",
+          "prune_by_reuse (struct mem_ref_group *groups)",
+          "{",
+          "  for (; groups; groups = groups->next)",
+          "    prune_group_by_reuse (groups);",
+          "}",
+          "",
+          "/* Returns true if we should issue prefetch for REF.  */",
+          "",
+          "static bool",
+          "should_issue_prefetch_p (struct mem_ref *ref)",
+          "{",
+          "  /* Do we want to issue prefetches for non-constant strides?  */",
+          "  if (!cst_and_fits_in_hwi (ref->group->step)",
+          "      && param_prefetch_dynamic_strides == 0)",
+          "    {",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\tfprintf (dump_file,",
+          "\t\t \"Skipping non-constant step for reference %u:%u\\n\",",
+          "\t\t ref->group->uid, ref->uid);",
+          "      return false;",
+          "    }",
+          "",
+          "  /* Some processors may have a hardware prefetcher that may conflict with",
+          "     prefetch hints for a range of strides.  Make sure we don't issue",
+          "     prefetches for such cases if the stride is within this particular",
+          "     range.  */",
+          "  if (cst_and_fits_in_hwi (ref->group->step)",
+          "      && abs_hwi (int_cst_value (ref->group->step))",
+          "\t  < (HOST_WIDE_INT) param_prefetch_minimum_stride)",
+          "    {",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\tfprintf (dump_file,",
+          "\t\t \"Step for reference %u:%u (\" HOST_WIDE_INT_PRINT_DEC",
+          "\t\t \") is less than the mininum required stride of %d\\n\",",
+          "\t\t ref->group->uid, ref->uid, int_cst_value (ref->group->step),",
+          "\t\t param_prefetch_minimum_stride);",
+          "      return false;",
+          "    }",
+          "",
+          "  /* For now do not issue prefetches for only first few of the",
+          "     iterations.  */",
+          "  if (ref->prefetch_before != PREFETCH_ALL)",
+          "    {",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "        fprintf (dump_file, \"Ignoring reference %u:%u due to prefetch_before\\n\",",
+          "\t\t ref->group->uid, ref->uid);",
+          "      return false;",
+          "    }",
+          "",
+          "  /* Do not prefetch nontemporal stores.  */",
+          "  if (ref->storent_p)",
+          "    {",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "        fprintf (dump_file, \"Ignoring nontemporal store reference %u:%u\\n\", ref->group->uid, ref->uid);",
+          "      return false;",
+          "    }",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "/* Decide which of the prefetch candidates in GROUPS to prefetch.",
+          "   AHEAD is the number of iterations to prefetch ahead (which corresponds",
+          "   to the number of simultaneous instances of one prefetch running at a",
+          "   time).  UNROLL_FACTOR is the factor by that the loop is going to be",
+          "   unrolled.  Returns true if there is anything to prefetch.  */",
+          "",
+          "static bool",
+          "schedule_prefetches (struct mem_ref_group *groups, unsigned unroll_factor,",
+          "\t\t     unsigned ahead)",
+          "{",
+          "  unsigned remaining_prefetch_slots, n_prefetches, prefetch_slots;",
+          "  unsigned slots_per_prefetch;",
+          "  struct mem_ref *ref;",
+          "  bool any = false;",
+          "",
+          "  /* At most param_simultaneous_prefetches should be running",
+          "     at the same time.  */",
+          "  remaining_prefetch_slots = param_simultaneous_prefetches;",
+          "",
+          "  /* The prefetch will run for AHEAD iterations of the original loop, i.e.,",
+          "     AHEAD / UNROLL_FACTOR iterations of the unrolled loop.  In each iteration,",
+          "     it will need a prefetch slot.  */",
+          "  slots_per_prefetch = (ahead + unroll_factor / 2) / unroll_factor;",
+          "  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "    fprintf (dump_file, \"Each prefetch instruction takes %u prefetch slots.\\n\",",
+          "\t     slots_per_prefetch);",
+          "",
+          "  /* For now we just take memory references one by one and issue",
+          "     prefetches for as many as possible.  The groups are sorted",
+          "     starting with the largest step, since the references with",
+          "     large step are more likely to cause many cache misses.  */",
+          "",
+          "  for (; groups; groups = groups->next)",
+          "    for (ref = groups->refs; ref; ref = ref->next)",
+          "      {",
+          "\tif (!should_issue_prefetch_p (ref))",
+          "\t  continue;",
+          "",
+          "        /* The loop is far from being sufficiently unrolled for this",
+          "           prefetch.  Do not generate prefetch to avoid many redudant",
+          "           prefetches.  */",
+          "        if (ref->prefetch_mod / unroll_factor > PREFETCH_MOD_TO_UNROLL_FACTOR_RATIO)",
+          "          continue;",
+          "",
+          "\t/* If we need to prefetch the reference each PREFETCH_MOD iterations,",
+          "\t   and we unroll the loop UNROLL_FACTOR times, we need to insert",
+          "\t   ceil (UNROLL_FACTOR / PREFETCH_MOD) instructions in each",
+          "\t   iteration.  */",
+          "\tn_prefetches = ((unroll_factor + ref->prefetch_mod - 1)",
+          "\t\t\t/ ref->prefetch_mod);",
+          "\tprefetch_slots = n_prefetches * slots_per_prefetch;",
+          "",
+          "\t/* If more than half of the prefetches would be lost anyway, do not",
+          "\t   issue the prefetch.  */",
+          "\tif (2 * remaining_prefetch_slots < prefetch_slots)",
+          "\t  continue;",
+          "",
+          "\t/* Stop prefetching if debug counter is activated.  */",
+          "\tif (!dbg_cnt (prefetch))",
+          "\t  continue;",
+          "",
+          "\tref->issue_prefetch_p = true;",
+          "\tif (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t  fprintf (dump_file, \"Decided to issue prefetch for reference %u:%u\\n\",",
+          "\t\t   ref->group->uid, ref->uid);",
+          "",
+          "\tif (remaining_prefetch_slots <= prefetch_slots)",
+          "\t  return true;",
+          "\tremaining_prefetch_slots -= prefetch_slots;",
+          "\tany = true;",
+          "      }",
+          "",
+          "  return any;",
+          "}",
+          "",
+          "/* Return TRUE if no prefetch is going to be generated in the given",
+          "   GROUPS.  */",
+          "",
+          "static bool",
+          "nothing_to_prefetch_p (struct mem_ref_group *groups)",
+          "{",
+          "  struct mem_ref *ref;",
+          "",
+          "  for (; groups; groups = groups->next)",
+          "    for (ref = groups->refs; ref; ref = ref->next)",
+          "      if (should_issue_prefetch_p (ref))",
+          "\treturn false;",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "/* Estimate the number of prefetches in the given GROUPS.",
+          "   UNROLL_FACTOR is the factor by which LOOP was unrolled.  */",
+          "",
+          "static int",
+          "estimate_prefetch_count (struct mem_ref_group *groups, unsigned unroll_factor)",
+          "{",
+          "  struct mem_ref *ref;",
+          "  unsigned n_prefetches;",
+          "  int prefetch_count = 0;",
+          "",
+          "  for (; groups; groups = groups->next)",
+          "    for (ref = groups->refs; ref; ref = ref->next)",
+          "      if (should_issue_prefetch_p (ref))",
+          "\t{",
+          "\t  n_prefetches = ((unroll_factor + ref->prefetch_mod - 1)",
+          "\t\t\t  / ref->prefetch_mod);",
+          "\t  prefetch_count += n_prefetches;",
+          "\t}",
+          "",
+          "  return prefetch_count;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Rebuild the calculation process of the prefetch address.  */"
+        ],
+        "b": [
+          "/* Search for STMT in STMTS and return true if found.",
+          "   If REMOVE_P is true, remove STMT from STMTS when it is found.",
+          "   Return false if STMT is not present in the STMTS. */",
+          "",
+          "static bool",
+          "find_and_remove_stmt (auto_vec<gimple *> &stmts, gimple *stmt, bool remove_p)",
+          "{",
+          "  for (unsigned i = 0; i < stmts.length (); i++)",
+          "    {",
+          "      if (stmt == stmts[i])",
+          "\t{",
+          "\t  if (remove_p)",
+          "\t    stmts.ordered_remove (i);",
+          "\t  return true;",
+          "\t}",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "/* Search forward from START for a basic block whose copy exists.",
+          "   The search is breadth-first to ensure the closest such block is found.",
+          "   Return the first block whose copy is non-NULL, or NULL if none exists. */",
+          "",
+          "static basic_block",
+          "find_first_bb_with_copy (basic_block start)",
+          "{",
+          "  auto_vec<basic_block> q;",
+          "  hash_set<basic_block> visited;",
+          "  visited.add (start);",
+          "  q.safe_push (start);",
+          "",
+          "  while (!q.is_empty ())",
+          "    {",
+          "      basic_block cur = q.pop ();",
+          "      /* Found a block with an existing copy.  */",
+          "      basic_block copy = get_bb_copy (cur);",
+          "      if (copy)",
+          "\treturn copy;",
+          "",
+          "      edge e;",
+          "      edge_iterator ei;",
+          "      FOR_EACH_EDGE (e, ei, cur->succs)",
+          "\t{",
+          "\t  basic_block next = e->dest;",
+          "\t  if (!visited.contains (next))",
+          "\t    {",
+          "\t      visited.add (next);",
+          "\t      q.safe_push (next);",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  return NULL;",
+          "}",
+          "",
+          "/* Rebuild the calculation process of the prefetch address.",
+          "   CONNECT_E specifies the insertion point.",
+          "   STMTS contains the statements involved in the computation.",
+          "   BBS contains the basic blocks involved in the computation.",
+          "   NEW_BBS contains copies of the basic blocks from BBS. */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "static tree"
+        ]
+      },
+      {
+        "a": [
+          "rebuild_calculation_process (tree var, basic_block bb, basic_block bb_cond,",
+          "\t\t\t     gimple_stmt_iterator gsi, tree phi_arg)"
+        ],
+        "b": [
+          "rebuild_calculation_process (edge connect_e, auto_vec<gimple *> &stmts,",
+          "\t\t\t     auto_vec<basic_block> &new_bbs,",
+          "\t\t\t     hash_set<basic_block> &bbs)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  tree new_lhs, ssa_var;",
+          "  tree op1 = NULL, op2 = NULL;",
+          "  gimple *new_stmt = NULL, *def_stmt;",
+          "  gphi *new_phi;",
+          "  enum tree_code code;",
+          "  gimple_stmt_iterator gsi1;",
+          "  edge e;"
+        ],
+        "b": [
+          "  basic_block copy_bb, new_bb;",
+          "  class loop *loop = connect_e->dest->loop_father;",
+          "  gimple *stmt;",
+          "  gphi_iterator psi1, psi2;",
+          "  gimple_stmt_iterator gsi1, gsi2;",
+          "  edge e, copy_e;",
+          "  edge_iterator ei;",
+          "  gphi *phi, *copy_phi;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* Create new ssa for variables. */",
+          "  ssa_var = SSA_NAME_VAR (var);",
+          "  if (ssa_var == NULL)",
+          "    new_lhs = make_ssa_name (TREE_TYPE (var), NULL);",
+          "  else",
+          "    new_lhs = make_ssa_name (TREE_TYPE (ssa_var), NULL);",
+          "",
+          "  def_stmt = SSA_NAME_DEF_STMT (var);",
+          "",
+          "  /* Handle phi arg. */",
+          "  if (var == phi_arg)"
+        ],
+        "b": [
+          "  /* Adjust the CFG edges for the copied basic block. */",
+          "  for (unsigned i = 0; i < new_bbs.length (); i++)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      e = make_edge (bb_cond, bb, EDGE_FALSE_VALUE);",
+          "      e->probability = profile_probability::even ();",
+          "      gphi_iterator si = gsi_start_phis (bb);",
+          "      add_phi_arg (si.phi (), new_lhs, e, UNKNOWN_LOCATION);",
+          "    }"
+        ],
+        "b": [
+          "      new_bb = new_bbs[i];"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* Handle phi. */",
+          "  if (gimple_code (def_stmt) == GIMPLE_PHI)"
+        ],
+        "b": [
+          "      /* Adjust bb loop_father. */",
+          "      new_bb->loop_father = NULL;",
+          "      add_bb_to_loop (new_bb, loop);",
+          "",
+          "      if (i == 0)"
+        ]
+      },
+      {
+        "a": [
+          "    {"
+        ],
+        "b": [
+          "\t{"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "      basic_block pred_bb = single_pred (bb);",
+          "      basic_block bb_cond = create_empty_bb (pred_bb);",
+          "      bb_cond->flags |= (BB_REACHABLE | BB_VISITED);",
+          "      basic_block bb_true = create_empty_bb (bb_cond);",
+          "      bb_true->flags |= (BB_REACHABLE | BB_VISITED);",
+          "",
+          "      bb_cond->count = bb->count;",
+          "",
+          "      class loop *loop = bb->loop_father;",
+          "      add_bb_to_loop (bb_cond, loop);",
+          "      add_bb_to_loop (bb_true, loop);",
+          "",
+          "      /* Modify the edge of pred_bb to bb_cond. */",
+          "      e = find_edge (pred_bb, bb);",
+          "      redirect_edge_and_branch (e, bb_cond);",
+          "",
+          "      e = make_single_succ_edge (bb_true, bb, EDGE_FALLTHRU);",
+          "",
+          "      /* Create phi.  */",
+          "      new_phi = create_phi_node (new_lhs, bb);",
+          "      tree phi_arg0 = gimple_phi_arg_def (def_stmt, 0);",
+          "      tree phi_arg1 = gimple_phi_arg_def (def_stmt, 1);",
+          "      gsi = gsi_after_labels (bb_true);",
+          "      add_phi_arg (new_phi,",
+          "\t\t   rebuild_calculation_process (phi_arg0, bb, bb_cond, gsi,",
+          "\t\t\t\t\t\tphi_arg1),",
+          "\t\t   e, UNKNOWN_LOCATION);",
+          "",
+          "      /* Build cond gimple. */",
+          "      gphi *phi_stmt = as_a<gphi *> (def_stmt);",
+          "      e = gimple_phi_arg_edge (phi_stmt, 1);",
+          "      gimple *stmt = gsi_stmt (gsi_last_bb (e->src));",
+          "",
+          "      gcond *cond_stmt;",
+          "      code = gimple_cond_code (stmt);",
+          "",
+          "      op1 = gimple_cond_lhs (stmt);",
+          "      op2 = gimple_cond_rhs (stmt);",
+          "      gsi = gsi_start_bb (bb_cond);",
+          "",
+          "      if (TREE_CODE (op2) != SSA_NAME)",
+          "\tcond_stmt",
+          "\t  = gimple_build_cond (code,",
+          "\t\t\t       rebuild_calculation_process (op1, NULL, bb_cond,",
+          "\t\t\t\t\t\t\t    gsi, NULL),",
+          "\t\t\t       op2, NULL_TREE, NULL_TREE);",
+          "      else",
+          "\tcond_stmt = gimple_build_cond (",
+          "\t  code, rebuild_calculation_process (op1, NULL, bb_cond, gsi, NULL),",
+          "\t  rebuild_calculation_process (op2, NULL, bb_cond, gsi, NULL),",
+          "\t  NULL_TREE, NULL_TREE);",
+          "",
+          "      gsi = gsi_last_bb (bb_cond);",
+          "      gsi_insert_after (&gsi, cond_stmt, GSI_NEW_STMT);",
+          "",
+          "      e = make_edge (bb_cond, bb_true, EDGE_TRUE_VALUE);",
+          "      e->probability = profile_probability::even ();",
+          "      bb_true->count",
+          "\t= bb_cond->count.apply_probability (profile_probability::even ());",
+          "      return new_lhs;",
+          "    }",
+          "",
+          "  if (last_and_only_stmt (gimple_bb (def_stmt)) == def_stmt)",
+          "    gsi1 = gsi_start_bb (bb_cond);",
+          "  else",
+          "    gsi1 = gsi;",
+          "",
+          "  /* Build new_stmt according to equation type.  */",
+          "  if (gassign *ass = dyn_cast<gassign *> (def_stmt))"
+        ],
+        "b": [
+          "\t  while (EDGE_COUNT (new_bb->succs) > 0)"
+        ]
+      },
+      {
+        "a": [
+          "    {"
+        ],
+        "b": [
+          "\t    {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "      op1 = gimple_assign_rhs1 (ass);",
+          "      switch (gimple_assign_rhs_class (ass))"
+        ],
+        "b": [
+          "\t      e = EDGE_SUCC (new_bb, 0);",
+          "\t      remove_edge (e);",
+          "\t    }",
+          "",
+          "\t  make_edge (new_bb, connect_e->dest, EDGE_FALLTHRU);",
+          "\t  continue;",
+          "\t}",
+          "",
+          "      FOR_EACH_EDGE (e, ei, new_bb->succs)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  case GIMPLE_UNARY_RHS: {",
+          "\t    code = gimple_assign_rhs_code (def_stmt);",
+          "\t    new_stmt = gimple_build_assign (",
+          "\t      new_lhs, code,",
+          "\t      rebuild_calculation_process (op1, bb, bb_cond, gsi1, phi_arg));",
+          "\t    break;",
+          "\t  }",
+          "\t  case GIMPLE_SINGLE_RHS: {",
+          "\t    new_stmt = gimple_build_assign (new_lhs, op1);",
+          "\t    break;",
+          "\t  }",
+          "\t  case GIMPLE_BINARY_RHS: {",
+          "\t    op2 = gimple_assign_rhs2 (ass);",
+          "\t    code = gimple_assign_rhs_code (def_stmt);",
+          "\t    if (TREE_CODE (op2) != SSA_NAME)",
+          "\t      new_stmt = gimple_build_assign (",
+          "\t\tnew_lhs, code,",
+          "\t\trebuild_calculation_process (op1, bb, bb_cond, gsi1, phi_arg),",
+          "\t\top2);",
+          "\t    else",
+          "\t      new_stmt = gimple_build_assign (",
+          "\t\tnew_lhs, code,",
+          "\t\trebuild_calculation_process (op1, bb, bb_cond, gsi1, phi_arg),",
+          "\t\trebuild_calculation_process (op2, bb, bb_cond, gsi1, phi_arg));",
+          "\t    break;"
+        ],
+        "b": [
+          "\t  copy_bb = find_first_bb_with_copy (e->dest);",
+          "\t  gcc_assert (copy_bb);",
+          "\t  redirect_edge_and_branch_force (e, copy_bb);"
+        ]
+      },
+      {
+        "a": [
+          "\t  }"
+        ],
+        "b": [
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\tdefault:",
+          "\t  gcc_assert (false && \"Unexpected RHS class.\");",
+          "\t  break;"
+        ],
+        "b": [
+          "      if (i == (new_bbs.length () - 1))",
+          "\tmake_edge (connect_e->src, new_bb, EDGE_FALLTHRU);",
+          "    }",
+          "",
+          "  /* Add the corresponding phi arguments for the cloned basic block. */",
+          "  for (basic_block bb : bbs)",
+          "    {",
+          "      copy_bb = get_bb_copy (bb);",
+          "      for (psi1 = gsi_start_phis (bb), psi2 = gsi_start_phis (copy_bb);",
+          "\t   !gsi_end_p (psi1) && !gsi_end_p (psi2);",
+          "\t   gsi_next (&psi1), gsi_next (&psi2))",
+          "\t{",
+          "\t  phi = psi1.phi ();",
+          "\t  copy_phi = psi2.phi ();",
+          "\t  if (virtual_operand_p (PHI_RESULT (phi)))",
+          "\t    {",
+          "\t      mark_virtual_phi_result_for_renaming (copy_phi);",
+          "\t      continue;",
+          "\t    }",
+          "\t  /* Only handle PHIs involved in the calculation process. */",
+          "\t  if (!find_and_remove_stmt (stmts, phi, false))",
+          "\t    continue;",
+          "",
+          "\t  for (unsigned i = 0; i < gimple_phi_num_args (phi); i++)",
+          "\t    {",
+          "\t      tree arg = gimple_phi_arg_def (phi, i);",
+          "\t      edge e = gimple_phi_arg_edge (phi, i);",
+          "\t      copy_e = gimple_phi_arg_edge (copy_phi, i);",
+          "\t      add_phi_arg (copy_phi, arg, copy_e,",
+          "\t\t\t   gimple_phi_arg_location_from_edge (phi, e));",
+          "\t    }"
+        ]
+      },
+      {
+        "ab": [
+          "\t}",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  gsi_insert_before (&gsi, new_stmt, GSI_NEW_STMT);",
+          "  return new_lhs;"
+        ],
+        "b": [
+          "  /* Remove stmts in the copy_bb that are irrelevant to the prefetch",
+          "     address calculation. */",
+          "  for (basic_block bb : bbs)",
+          "    {",
+          "      copy_bb = get_bb_copy (bb);",
+          "      for (psi1 = gsi_start_phis (bb), psi2 = gsi_start_phis (copy_bb);",
+          "\t   !gsi_end_p (psi1) && !gsi_end_p (psi2);)",
+          "\t{",
+          "\t  stmt = gsi_stmt (psi1);",
+          "\t  if (!find_and_remove_stmt (stmts, stmt, true))",
+          "\t    {",
+          "\t      gsi_remove (&psi2, true);",
+          "\t      gsi_next (&psi1);",
+          "\t      continue;",
+          "\t    }",
+          "\t  gsi_next (&psi1);",
+          "\t  gsi_next (&psi2);",
+          "\t}",
+          "",
+          "      for (gsi1 = gsi_start_bb (bb), gsi2 = gsi_start_bb (copy_bb);",
+          "\t   !gsi_end_p (gsi1) && !gsi_end_p (gsi2);)",
+          "\t{",
+          "\t  stmt = gsi_stmt (gsi1);",
+          "\t  if (!find_and_remove_stmt (stmts, stmt, true))",
+          "\t    {",
+          "\t      gsi_remove (&gsi2, true);",
+          "\t      gsi_next (&gsi1);",
+          "\t      continue;",
+          "\t    }",
+          "\t  gsi_next (&gsi1);",
+          "\t  gsi_next (&gsi2);",
+          "\t}",
+          "    }",
+          "",
+          "  stmt = last_stmt (new_bbs[0]);",
+          "  return gimple_assign_lhs (stmt);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Insert the calculation process of the prefetch address. */"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "static tree"
+        ]
+      },
+      {
+        "a": [
+          "insert_calculation_process (tree op, basic_block bb)"
+        ],
+        "b": [
+          "insert_calculation_process (gimple_stmt_iterator gsi, auto_vec<gimple *> &defs)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  gimple_stmt_iterator gsi = gsi_after_labels (bb);",
+          "  tree new_base = rebuild_calculation_process (op, bb, NULL, gsi, NULL);"
+        ],
+        "b": [
+          "  auto_vec<basic_block> new_bbs;",
+          "  hash_set<basic_block> bbs;",
+          "  basic_block bb, copy_bb;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "b": [
+          "  /* Duplicate the basic blocks involved in the calculation process. */",
+          "  for (unsigned i = 0; i < defs.length (); i++)",
+          "    {",
+          "      bb = gimple_bb (defs[i]);",
+          "      if (bbs.contains (bb))",
+          "\tcontinue;",
+          "",
+          "      bbs.add (bb);",
+          "      if (!can_duplicate_block_p (bb))",
+          "\treturn NULL;",
+          "",
+          "      copy_bb = duplicate_block (bb, 0, 0);",
+          "      new_bbs.safe_push (copy_bb);",
+          "    }",
+          "",
+          "  gimple *stmt = gsi_stmt (gsi);",
+          "  bb = gimple_bb (stmt);",
+          "  edge e = split_block (bb, stmt);",
+          "",
+          "  tree new_base = rebuild_calculation_process (e, defs, new_bbs, bbs);",
+          "  remove_edge (e);",
+          "",
+          "  if (dump_file)",
+          "    dump_function_to_file (cfun->decl, dump_file, dump_flags);"
+        ]
+      },
+      {
+        "ab": [
+          "  /* Fixup the function dominator tree.  */"
+        ]
+      },
+      {
+        "a": [
+          "  basic_block bb1;",
+          "  auto_vec<basic_block> all_blocks_for_fn;",
+          "  FOR_EACH_BB_FN (bb1, cfun)",
+          "    all_blocks_for_fn.safe_push (bb1);",
+          "  iterate_fix_dominators (CDI_DOMINATORS, all_blocks_for_fn, false);",
+          ""
+        ],
+        "b": [
+          "  fixup_cfun_dominators (CDI_DOMINATORS);"
+        ]
+      },
+      {
+        "ab": [
+          "  update_ssa (TODO_update_ssa);"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "  loops_state_set (LOOPS_NEED_FIXUP);",
+          "  fix_loop_structure (NULL);"
+        ]
+      },
+      {
+        "ab": [
+          "  return new_base;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Analyze whether the insertion calculation process is too complex.  */",
+          "static bool",
+          "analyze_calculation_process (tree base, unsigned &num_phi)",
+          "{",
+          "  gimple *def_stmt;",
+          "  tree rhs, lhs;"
+        ],
+        "b": [
+          "/* Check whether PARM is present in VARS or may alias with any variable",
+          "   in VARS. Returns true if PARM is found or may alias with a variable",
+          "   in the set, false otherwise. */"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* Determine whether the calculation process is related to function",
+          "   * parameters. */",
+          "  switch (TREE_CODE (base))"
+        ],
+        "b": [
+          "static bool",
+          "parm_may_alias_in_set_p (tree parm, hash_set<tree> &vars)",
+          "{",
+          "  for (tree var : vars)",
+          "    {",
+          "      if (var == parm || refs_may_alias_p (var, parm))",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "/* Scan BB to find the last statement that modifies any variable in VARS.",
+          "   If found, update TARGET_BSI to point to that statement. */",
+          "",
+          "static void",
+          "find_last_var_modification_in_bb (basic_block bb, hash_set<tree> &vars,",
+          "\t\t\t\t  gimple_stmt_iterator &target_bsi,",
+          "\t\t\t\t  bool has_global_var)",
+          "{",
+          "  for (gimple_stmt_iterator bsi = gsi_start_bb (bb); !gsi_end_p (bsi);",
+          "       gsi_next (&bsi))",
+          "    {",
+          "      gimple *stmt = gsi_stmt (bsi);",
+          "      if (is_gimple_call (stmt))",
+          "\t{",
+          "\t  if (has_global_var)",
+          "\t    {",
+          "\t      if (!(gimple_call_flags (stmt) & ECF_PURE))",
+          "\t\ttarget_bsi = bsi;",
+          "\t    }",
+          "\t  else if (gimple_vdef (stmt))",
+          "\t    {",
+          "\t      for (unsigned i = 0; i < gimple_call_num_args (stmt); i++)",
+          "\t\t{",
+          "\t\t  tree parm = gimple_call_arg (stmt, i);",
+          "\t\t  if (parm_may_alias_in_set_p (parm, vars))",
+          "\t\t    target_bsi = bsi;",
+          "\t\t}",
+          "\t    }",
+          "\t  continue;",
+          "\t}",
+          "",
+          "      if (!is_gimple_assign (stmt))",
+          "\tcontinue;",
+          "",
+          "      tree lhs = gimple_assign_lhs (stmt);",
+          "      if (vars.contains (lhs))",
+          "\ttarget_bsi = bsi;",
+          "    }",
+          "}",
+          "",
+          "/* Search for a suitable prefetch insertion point within the loop.",
+          "   The insertion point must ensure that no global variables involved",
+          "   in the prefetch object's calculation are modified on the path",
+          "   from the insertion point to the prefetch object.",
+          "   Return true if such a point is found, otherwise return false. */",
+          "",
+          "static bool",
+          "find_prefetch_insertion_bb (int start, int end, hash_set<tree> &vars,",
+          "\t\t\t    gimple_stmt_iterator &target_bsi)",
+          "{",
+          "  bool has_global_var = false;",
+          "  basic_block bb;",
+          "",
+          "  /* Check whether the computation involves any global variables.",
+          "     Note that global variables may be modified during function calls. */",
+          "  for (tree var : vars)",
+          "    {",
+          "      if (is_global_var (var))",
+          "\thas_global_var = true;",
+          "    }",
+          "",
+          "  while (start != end)",
+          "    {",
+          "      bb = BASIC_BLOCK_FOR_FN (cfun, (*bb_pairs)[start].first);",
+          "      find_last_var_modification_in_bb (bb, vars, target_bsi, has_global_var);",
+          "      start++;",
+          "    }",
+          "",
+          "  /* Ensure the insertion point is inside the loop. */",
+          "  return gimple_bb (gsi_stmt (target_bsi))->loop_father->num != 0;",
+          "}",
+          "",
+          "static void",
+          "add_var_if_needed (hash_set<tree> &vars, tree var)",
+          "{",
+          "  if (!var || vars.contains (var))",
+          "    return;",
+          "",
+          "  vars.add (var);",
+          "}",
+          "",
+          "static bool",
+          "visited_def_p (gimple *def, auto_vec<gimple *> &defs)",
+          "{",
+          "  for (unsigned i = 0; i < defs.length (); i++)",
+          "    {",
+          "      if (def == defs[i])",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "/* Analyze whether the computation of OP can be safely hoisted for prefetching,",
+          "   and collect the variables and defining statements involved. */",
+          "",
+          "static bool",
+          "collect_vars_in_computation (tree op, hash_set<tree> &vars,",
+          "\t\t\t     auto_vec<gimple *> &defs)",
+          "{",
+          "  gimple *def, *stmt, *arg_def;",
+          "  tree var, arg;",
+          "",
+          "  switch (TREE_CODE (op))"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "    case SSA_NAME:",
+          "      break;",
+          "",
+          "    case INTEGER_CST:"
+        ]
+      },
+      {
+        "a": [
+          "    case VAR_DECL:"
+        ]
+      },
+      {
+        "ab": [
+          "      return true;",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "    case VAR_DECL:"
+        ]
+      },
+      {
+        "ab": [
+          "    case COMPONENT_REF:"
+        ]
+      },
+      {
+        "a": [
+          "      rhs = TREE_OPERAND (base, 0);",
+          "      if (TREE_CODE (rhs) == MEM_REF)",
+          "\treturn false;",
+          "      return analyze_calculation_process (rhs, num_phi);"
+        ],
+        "b": [
+          "      {",
+          "\tadd_var_if_needed (vars, op);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "b": [
+          "\tif (TREE_CODE (op) == COMPONENT_REF)",
+          "\t  add_var_if_needed (vars, TREE_OPERAND (op, 0));",
+          "",
+          "\treturn true;",
+          "      }",
+          "    /* TODO: Extend for more cases. */"
+        ]
+      },
+      {
+        "ab": [
+          "    default:",
+          "      return false;",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* Ensure that inserted calculation instructions are simple. */",
+          "  def_stmt = SSA_NAME_DEF_STMT (base);",
+          "  switch (gimple_code (def_stmt))"
+        ],
+        "b": [
+          "  if (!(def = SSA_NAME_DEF_STMT (op)))",
+          "    return false;",
+          "",
+          "  if (visited_def_p (def, defs))",
+          "    return true;",
+          "",
+          "  defs.safe_push (def);",
+          "  if (gimple_code (def) == GIMPLE_PHI)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      case GIMPLE_PHI: {",
+          "\tif (gimple_phi_num_args (def_stmt) > 2)"
+        ],
+        "b": [
+          "      /* Currently only supports simple computations, with PHI nodes having",
+          "\t at most 2 arguments. */",
+          "      if (gimple_phi_num_args (def) > 2)"
+        ]
+      },
+      {
+        "a": [
+          "\t  return false;"
+        ],
+        "b": [
+          "\treturn false;"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\tnum_phi++;",
+          "\tif (num_phi > 1)",
+          "\t  return false;",
+          ""
+        ],
+        "b": [
+          "      gphi *phi = as_a<gphi *> (def);"
+        ]
+      },
+      {
+        "a": [
+          "\tfor (unsigned i = 0; i < 2; ++i)",
+          "\t  {"
+        ],
+        "b": [
+          "      for (unsigned i = 0; i < 2; ++i)",
+          "\t{"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t    rhs = gimple_phi_arg_def (def_stmt, i);",
+          "\t    if (!analyze_calculation_process (rhs, num_phi))"
+        ],
+        "b": [
+          "\t  if (!collect_vars_in_computation (gimple_phi_arg_def (phi, i), vars,",
+          "\t\t\t\t\t    defs))"
+        ]
+      },
+      {
+        "a": [
+          "\t      return false;"
+        ],
+        "b": [
+          "\t    return false;"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\t    gphi *phi_stmt = as_a<gphi *> (def_stmt);",
+          "\t    edge e = gimple_phi_arg_edge (phi_stmt, i);",
+          "\t    gimple *stmt = gsi_stmt (gsi_last_bb (e->src));"
+        ],
+        "b": [
+          "\t  /* Def of 'arg' may not reside in arg_edge's src;",
+          "\t     Locate BB via the def instead. */",
+          "\t  arg = gimple_phi_arg_def (phi, i);",
+          "\t  if (!(arg_def = SSA_NAME_DEF_STMT (arg)))",
+          "\t    return false;",
+          "",
+          "\t  stmt = last_stmt (gimple_bb (arg_def));"
+        ]
+      },
+      {
+        "a": [
+          "\t    if (gimple_code (stmt) == GIMPLE_COND)",
+          "\t      {"
+        ],
+        "b": [
+          "\t  if (gimple_code (stmt) == GIMPLE_COND)",
+          "\t    {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\tlhs = gimple_cond_lhs (stmt);",
+          "\t\trhs = gimple_cond_rhs (stmt);",
+          "\t\tif (!analyze_calculation_process (lhs, num_phi)",
+          "\t\t    || !analyze_calculation_process (rhs, num_phi))"
+        ],
+        "b": [
+          "\t      defs.safe_push (stmt);",
+          "\t      if (!collect_vars_in_computation (gimple_cond_lhs (stmt), vars,",
+          "\t\t\t\t\t\tdefs)",
+          "\t\t  || !collect_vars_in_computation (gimple_cond_lhs (stmt), vars,",
+          "\t\t\t\t\t\t   defs))"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  return false;",
+          "\t      }",
+          "\t  }",
+          "\treturn true;",
+          "      }"
+        ],
+        "b": [
+          "\t\treturn false;",
+          "\t    }",
+          "\t}",
+          "      return true;",
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "",
+          "      case GIMPLE_ASSIGN: {",
+          "\t/* Don't consider ternary operations.  */",
+          "\tif (gimple_num_ops (def_stmt) > 3)",
+          "\t  return false;",
+          "",
+          "\tfor (unsigned i = 1; i < gimple_num_ops (def_stmt); ++i)"
+        ],
+        "b": [
+          "  else if (gimple_code (def) == GIMPLE_ASSIGN)"
+        ]
+      },
+      {
+        "a": [
+          "\t  {"
+        ],
+        "b": [
+          "    {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t    rhs = gimple_op (def_stmt, i);",
+          "\t    if (!analyze_calculation_process (rhs, num_phi))"
+        ],
+        "b": [
+          "      for (unsigned i = 1; i < gimple_num_ops (def); ++i)",
+          "\t{",
+          "\t  var = gimple_op (def, i);",
+          "\t  if (!collect_vars_in_computation (var, vars, defs))"
+        ]
+      },
+      {
+        "a": [
+          "\t      return false;",
+          "\t  }",
+          "\treturn true;",
+          "      }"
+        ],
+        "b": [
+          "\t    return false;",
+          "\t}",
+          "      return true;",
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "",
+          "    default:"
+        ],
+        "b": [
+          "  else"
+        ]
+      },
+      {
+        "a": [
+          "      return false;"
+        ],
+        "b": [
+          "    return false;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Issue prefetches for the reference REF into loop as decided before.",
+          "   HEAD is the number of iterations to prefetch ahead.  UNROLL_FACTOR",
+          "   is the factor by which LOOP was unrolled.  */",
+          "",
+          "static void",
+          "issue_prefetch_ref (struct mem_ref *ref, unsigned unroll_factor, unsigned ahead)",
+          "{",
+          "  HOST_WIDE_INT delta = 0, idelta = 0;",
+          "  tree addr, addr_base, write_p, local, forward;",
+          "  gcall *prefetch;",
+          "  gimple_stmt_iterator bsi;",
+          "  unsigned n_prefetches, ap;",
+          "  bool nontemporal = ref->reuse_distance >= L2_CACHE_SIZE_BYTES;",
+          "",
+          "  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "    fprintf (dump_file, \"Issued%s prefetch for reference %u:%u.\\n\",",
+          "\t     nontemporal ? \" nontemporal\" : \"\",",
+          "\t     ref->group->uid, ref->uid);",
+          "",
+          "  bsi = gsi_for_stmt (ref->stmt);",
+          "",
+          "  n_prefetches = ((unroll_factor + ref->prefetch_mod - 1)",
+          "\t\t  / ref->prefetch_mod);",
+          "  addr_base = build_fold_addr_expr_with_type (ref->mem, ptr_type_node);",
+          "  addr_base = force_gimple_operand_gsi (&bsi, unshare_expr (addr_base),",
+          "\t\t\t\t\ttrue, NULL, true, GSI_SAME_STMT);",
+          "  write_p = ref->write_p ? integer_one_node : integer_zero_node;",
+          "  local = nontemporal ? integer_zero_node : integer_three_node;",
+          "",
+          "  /* Prefetching objects in recursive functions. */"
+        ]
+      },
+      {
+        "a": [
+          "  if (ref->mem_flag && ahead == 1 && unroll_factor == 1)"
+        ],
+        "b": [
+          "  if (ref->recursive_ref_p && ahead == 1 && unroll_factor == 1)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      unsigned accumulated_time = 0;"
+        ]
+      },
+      {
+        "a": [
+          "      unsigned prefetch_bb_index, num_phi = 0;",
+          "      bool target_bb_found = false;"
+        ],
+        "b": [
+          "      unsigned prefetch_bb_index = 0;",
+          "      bool prefetch_bb_find_p = false;"
+        ]
+      },
+      {
+        "ab": [
+          "      basic_block bb;",
+          "      tree base;"
+        ]
+      },
+      {
+        "b": [
+          "      int i, end = 0;",
+          "      hash_set<tree> vars;",
+          "      auto_vec<gimple *> defs;",
+          "      hash_set<gimple *> visited;",
+          "      gimple_stmt_iterator target_bsi;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "      base = ref->group->base;"
+        ]
+      },
+      {
+        "b": [
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\tfprintf (dump_file, \"Start analyzing whether recursive \"",
+          "\t\t\t    \"prefetching is possible.\\n\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "      /* Calculate the offset between base and memory address. */"
+        ]
+      },
+      {
+        "a": [
+          "      while (TREE_CODE (base) != SSA_NAME)"
+        ],
+        "b": [
+          "      while (TREE_CODE (base) != SSA_NAME && TREE_OPERAND_LENGTH (base) > 0)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  base = TREE_OPERAND (base, 0);",
+          "\t  if (TREE_CODE (base) == COMPONENT_REF)",
+          "\t    idelta = calculate_structure_offset (base);",
+          "\t}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      if (!analyze_calculation_process (base, num_phi))"
+        ],
+        "b": [
+          "      /* Unable to precisely track modifications across function boundaries.  */",
+          "      if (TREE_CODE (base) != SSA_NAME)",
+          "\treturn;",
+          "",
+          "      prefetch_bb_index = gimple_bb (ref->stmt)->index;",
+          "      /* Find the basic block that prefetch should insert. */",
+          "      for (i = bb_pairs->length () - 1; i >= 0; --i)",
+          "\t{",
+          "\t  if ((*bb_pairs)[i].first == prefetch_bb_index)",
+          "\t    {",
+          "\t      prefetch_bb_find_p = true;",
+          "\t      end = i;",
+          "\t      continue;",
+          "\t    }",
+          "",
+          "\t  if (!prefetch_bb_find_p)",
+          "\t    continue;",
+          "",
+          "\t  accumulated_time += (*bb_pairs)[i].second;",
+          "\t  if (accumulated_time < (unsigned) param_prefetch_latency)",
+          "\t    continue;",
+          "",
+          "\t  break;",
+          "\t}",
+          "",
+          "      if ((i < 0) || !collect_vars_in_computation (base, vars, defs))"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t    {",
+          "\t      fprintf (dump_file, \"base:\");",
+          "\t      print_generic_expr (dump_file, base, TDF_SLIM);",
+          "\t      fprintf (dump_file, \" calculation process analysis failed\\n\");",
+          "\t    }",
+          "\t  return;",
+          "\t}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      prefetch_bb_index = gimple_bb (ref->stmt)->index;",
+          "      /* Find the basic block that prefetch should insert.   */",
+          "      for (int i = bb_pairs->length () - 1; i >= 0; --i)",
+          "\t{",
+          "\t  if ((*bb_pairs)[i].first == prefetch_bb_index)",
+          "\t    {",
+          "\t      target_bb_found = true;",
+          "\t      continue;",
+          "\t    }",
+          "",
+          "\t  if (!target_bb_found)",
+          "\t    continue;",
+          "",
+          "\t  accumulated_time += (*bb_pairs)[i].second;",
+          "\t  if (accumulated_time < RECURSIVE_PREFETCH_LATENCY)",
+          "\t    continue;",
+          ""
+        ],
+        "b": [
+          "      /* By default, the prefetch is inserted based on recursive prefetch",
+          "\t latency. Note that this may yield no performance benefit or even",
+          "\t degrade performance. */"
+        ]
+      },
+      {
+        "a": [
+          "\t  bb = BASIC_BLOCK_FOR_FN (cfun, (*bb_pairs)[i].first);"
+        ],
+        "b": [
+          "      bb = BASIC_BLOCK_FOR_FN (cfun, (*bb_pairs)[i].first);"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "      target_bsi = gsi_last_bb (bb);",
+          "      if (gimple_code (gsi_stmt (target_bsi)) == GIMPLE_COND)",
+          "\tgsi_prev (&target_bsi);",
+          "      bsi = target_bsi;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\t  while (EDGE_COUNT (bb->preds) != 1)"
+        ],
+        "b": [
+          "      /* No suitable prefetch insertion point was found because stmts between",
+          "\t the candidate insertion location and the prefetch target may modify",
+          "\t variables involved in computing the prefetch address, making the",
+          "\t prefetch unsafe. */",
+          "      if (!find_prefetch_insertion_bb (i, end, vars, bsi))"
+        ]
+      },
+      {
+        "a": [
+          "\t    {"
+        ],
+        "b": [
+          "\t{"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      /* Don't find a suitable bb. */",
+          "\t      if (i == 0)"
+        ],
+        "b": [
+          "\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t    {",
+          "\t      fprintf (dump_file,",
+          "\t\t       \"No suitable prefetch insertion point found.\\n\");",
+          "\t      fprintf (dump_file, \"Select the default prefetch instruction \"",
+          "\t\t\t\t  \"insertion point.\\n\\n\");",
+          "\t    }",
+          "\t}",
+          "      else",
+          "\ttarget_bsi = bsi;",
+          "",
+          "      tree new_base = insert_calculation_process (target_bsi, defs);",
+          "      if (!new_base)",
+          "      {",
+          "\tif (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t  fprintf (dump_file, \"Insert calculation failed.\\n\");"
+        ]
+      },
+      {
+        "a": [
+          "\t\treturn;"
+        ],
+        "b": [
+          "\treturn;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "",
+          "\t      i = i - 1;",
+          "\t      bb = BASIC_BLOCK_FOR_FN (cfun, (*bb_pairs)[i].first);"
+        ]
+      },
+      {
+        "a": [
+          "\t    }"
+        ],
+        "b": [
+          "      }"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\t  tree new_base = insert_calculation_process (base, bb);"
+        ]
+      },
+      {
+        "a": [
+          "\t  addr = fold_build_pointer_plus_hwi (new_base, idelta);"
+        ],
+        "b": [
+          "      addr = fold_build_pointer_plus_hwi (new_base, idelta);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t  prefetch",
+          "\t    = gimple_build_call (builtin_decl_explicit (BUILT_IN_PREFETCH), 3,",
+          "\t\t\t\t addr, write_p, local);"
+        ],
+        "b": [
+          "      prefetch = gimple_build_call (builtin_decl_explicit (BUILT_IN_PREFETCH),",
+          "\t\t\t\t    3, addr, write_p, local);"
+        ]
+      },
+      {
+        "a": [
+          "\t  bsi = gsi_for_stmt (SSA_NAME_DEF_STMT (new_base));",
+          "\t  gsi_insert_after (&bsi, prefetch, GSI_SAME_STMT);"
+        ],
+        "b": [
+          "      bsi = gsi_for_stmt (SSA_NAME_DEF_STMT (new_base));",
+          "      gsi_insert_after (&bsi, prefetch, GSI_SAME_STMT);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t  return;",
+          "\t}"
+        ],
+        "b": [
+          "",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\tfprintf (dump_file, \"Recursive prefetch insert successful.\\n\");",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "      return;",
+          "    }",
+          "",
+          "  for (ap = 0; ap < n_prefetches; ap++)",
+          "    {",
+          "      if (cst_and_fits_in_hwi (ref->group->step))",
+          "        {",
+          "          /* Determine the address to prefetch.  */",
+          "          delta = (ahead + ap * ref->prefetch_mod) *",
+          "\t\t   int_cst_value (ref->group->step);",
+          "          addr = fold_build_pointer_plus_hwi (addr_base, delta);",
+          "          addr = force_gimple_operand_gsi (&bsi, unshare_expr (addr), true,",
+          "\t\t\t\t\t   NULL, true, GSI_SAME_STMT);",
+          "        }",
+          "      else",
+          "        {",
+          "          /* The step size is non-constant but loop-invariant.  We use the",
+          "             heuristic to simply prefetch ahead iterations ahead.  */",
+          "          forward = fold_build2 (MULT_EXPR, sizetype,",
+          "                                 fold_convert (sizetype, ref->group->step),",
+          "                                 fold_convert (sizetype, size_int (ahead)));",
+          "          addr = fold_build_pointer_plus (addr_base, forward);",
+          "          addr = force_gimple_operand_gsi (&bsi, unshare_expr (addr), true,",
+          "\t\t\t\t\t   NULL, true, GSI_SAME_STMT);",
+          "      }",
+          "",
+          "      if (addr_base != addr",
+          "\t  && TREE_CODE (addr_base) == SSA_NAME",
+          "\t  && TREE_CODE (addr) == SSA_NAME)",
+          "\t{",
+          "\t  duplicate_ssa_name_ptr_info (addr, SSA_NAME_PTR_INFO (addr_base));",
+          "\t  /* As this isn't a plain copy we have to reset alignment",
+          "\t     information.  */",
+          "\t  if (SSA_NAME_PTR_INFO (addr))",
+          "\t    mark_ptr_info_alignment_unknown (SSA_NAME_PTR_INFO (addr));",
+          "\t}",
+          "",
+          "    /* Create the prefetch instruction.  */",
+          "    prefetch = gimple_build_call (builtin_decl_explicit (BUILT_IN_PREFETCH),",
+          "                                  3, addr, write_p, local);",
+          "    gsi_insert_before (&bsi, prefetch, GSI_SAME_STMT);",
+          "  }",
+          "}",
+          "",
+          "/* Issue prefetches for the references in GROUPS into loop as decided before.",
+          "   HEAD is the number of iterations to prefetch ahead.  UNROLL_FACTOR is the",
+          "   factor by that LOOP was unrolled.  */",
+          "",
+          "static void",
+          "issue_prefetches (struct mem_ref_group *groups,",
+          "\t\t  unsigned unroll_factor, unsigned ahead)",
+          "{",
+          "  struct mem_ref *ref;",
+          "",
+          "  for (; groups; groups = groups->next)",
+          "    for (ref = groups->refs; ref; ref = ref->next)",
+          "      if (ref->issue_prefetch_p)",
+          "\tissue_prefetch_ref (ref, unroll_factor, ahead);",
+          "}",
+          "",
+          "/* Returns true if REF is a memory write for that a nontemporal store insn",
+          "   can be used.  */",
+          "",
+          "static bool",
+          "nontemporal_store_p (struct mem_ref *ref, bool nontemporal_store_analysis_p)",
+          "{",
+          "  machine_mode mode;",
+          "  enum insn_code code;",
+          "",
+          "  /* REF must be a write that is not reused.  We require it to be independent",
+          "     on all other memory references in the loop, as the nontemporal stores may",
+          "     be reordered with respect to other memory references.  */",
+          "  if (!ref->write_p",
+          "      || !ref->independent_p",
+          "      || ref->reuse_distance < L2_CACHE_SIZE_BYTES)",
+          "    return false;",
+          "",
+          "  /* Check that we have the storent instruction for the mode.  */",
+          "  mode = TYPE_MODE (TREE_TYPE (ref->mem));",
+          "  if (mode == BLKmode)",
+          "    return false;",
+          "",
+          "  code = optab_handler (storent_optab, mode);",
+          "",
+          "  /* If there is no nontemporal store instruction for the current scalar mode,",
+          "     then try to get the preferred SIMD (vector) mode for this scalar type",
+          "     and check if there is a corresponding nontemporal store instruction. */",
+          "  if (nontemporal_store_analysis_p && code == CODE_FOR_nothing",
+          "      && is_a<scalar_mode> (mode))",
+          "    {",
+          "      scalar_mode smode = as_a<scalar_mode> (mode);",
+          "      machine_mode simd_mode = targetm.vectorize.preferred_simd_mode (smode);",
+          "",
+          "      if (VECTOR_MODE_P (simd_mode))",
+          "\tcode = optab_handler (storent_optab, simd_mode);",
+          "    }",
+          "",
+          "  return code != CODE_FOR_nothing;",
+          "}",
+          "",
+          "/* If REF is a nontemporal store, we mark the corresponding modify statement",
+          "   and return true.  Otherwise, we return false.  */",
+          "",
+          "static bool",
+          "mark_nontemporal_store (struct mem_ref *ref, bool nontemporal_store_analysis_p)",
+          "{",
+          "  if (!nontemporal_store_p (ref, nontemporal_store_analysis_p))",
+          "    return false;",
+          "",
+          "  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "    fprintf (dump_file, \"Marked reference %u:%u as a nontemporal store.\\n\",",
+          "\t     ref->group->uid, ref->uid);",
+          "",
+          "  gimple_assign_set_nontemporal_move (ref->stmt, true);",
+          "  ref->storent_p = true;",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "/* Issue a memory fence instruction after LOOP.  */",
+          "",
+          "static void",
+          "emit_mfence_after_loop (class loop *loop)",
+          "{",
+          "  auto_vec<edge> exits = get_loop_exit_edges (loop);",
+          "  edge exit;",
+          "  gcall *call;",
+          "  gimple_stmt_iterator bsi;",
+          "  unsigned i;",
+          "",
+          "  FOR_EACH_VEC_ELT (exits, i, exit)",
+          "    {",
+          "      call = gimple_build_call (FENCE_FOLLOWING_MOVNT, 0);",
+          "",
+          "      if (!single_pred_p (exit->dest)",
+          "\t  /* If possible, we prefer not to insert the fence on other paths",
+          "\t     in cfg.  */",
+          "\t  && !(exit->flags & EDGE_ABNORMAL))",
+          "\tsplit_loop_exit_edge (exit);",
+          "      bsi = gsi_after_labels (exit->dest);",
+          "",
+          "      gsi_insert_before (&bsi, call, GSI_NEW_STMT);",
+          "    }",
+          "",
+          "  update_ssa (TODO_update_ssa_only_virtuals);",
+          "}",
+          "",
+          "/* Returns true if we can use storent in loop, false otherwise.  */",
+          "",
+          "static bool",
+          "may_use_storent_in_loop_p (class loop *loop)",
+          "{",
+          "  bool ret = true;",
+          "",
+          "  if (loop->inner != NULL)",
+          "    return false;",
+          "",
+          "  /* If we must issue a mfence insn after using storent, check that there",
+          "     is a suitable place for it at each of the loop exits.  */",
+          "  if (FENCE_FOLLOWING_MOVNT != NULL_TREE)",
+          "    {",
+          "      auto_vec<edge> exits = get_loop_exit_edges (loop);",
+          "      unsigned i;",
+          "      edge exit;",
+          "",
+          "      FOR_EACH_VEC_ELT (exits, i, exit)",
+          "\tif ((exit->flags & EDGE_ABNORMAL)",
+          "\t    && exit->dest == EXIT_BLOCK_PTR_FOR_FN (cfun))",
+          "\t  ret = false;",
+          "    }",
+          "",
+          "  return ret;",
+          "}",
+          "",
+          "/* Marks nontemporal stores in LOOP.  GROUPS contains the description of memory",
+          "   references in the loop.  */",
+          "",
+          "static void",
+          "mark_nontemporal_stores (class loop *loop, struct mem_ref_group *groups,",
+          "\t\t\t bool nontemporal_store_analysis_p)",
+          "{",
+          "  struct mem_ref *ref;",
+          "  bool any = false;",
+          "",
+          "  if (!may_use_storent_in_loop_p (loop))",
+          "    return;",
+          "",
+          "  for (; groups; groups = groups->next)",
+          "    for (ref = groups->refs; ref; ref = ref->next)",
+          "      any |= mark_nontemporal_store (ref, nontemporal_store_analysis_p);",
+          "",
+          "  /* Avoid inserting excessive fence instructions, insert only in the aprefetch2",
+          "     pass. */",
+          "  if (!nontemporal_store_analysis_p && any",
+          "      && FENCE_FOLLOWING_MOVNT != NULL_TREE)",
+          "    emit_mfence_after_loop (loop);",
+          "}",
+          "",
+          "/* Determines whether we can profitably unroll LOOP FACTOR times, and if",
+          "   this is the case, fill in DESC by the description of number of",
+          "   iterations.  */",
+          "",
+          "static bool",
+          "should_unroll_loop_p (class loop *loop, class tree_niter_desc *desc,",
+          "\t\t      unsigned factor)",
+          "{",
+          "  if (!can_unroll_loop_p (loop, factor, desc))",
+          "    return false;",
+          "",
+          "  /* We only consider loops without control flow for unrolling.  This is not",
+          "     a hard restriction -- tree_unroll_loop works with arbitrary loops",
+          "     as well; but the unrolling/prefetching is usually more profitable for",
+          "     loops consisting of a single basic block, and we want to limit the",
+          "     code growth.  */",
+          "  if (loop->num_nodes > 2)",
+          "    return false;",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "/* Determine the coefficient by that unroll LOOP, from the information",
+          "   contained in the list of memory references REFS.  Description of",
+          "   number of iterations of LOOP is stored to DESC.  NINSNS is the number of",
+          "   insns of the LOOP.  EST_NITER is the estimated number of iterations of",
+          "   the loop, or -1 if no estimate is available.  */",
+          "",
+          "static unsigned",
+          "determine_unroll_factor (class loop *loop, struct mem_ref_group *refs,",
+          "\t\t\t unsigned ninsns, class tree_niter_desc *desc,",
+          "\t\t\t HOST_WIDE_INT est_niter)",
+          "{",
+          "  unsigned upper_bound;",
+          "  unsigned nfactor, factor, mod_constraint;",
+          "  struct mem_ref_group *agp;",
+          "  struct mem_ref *ref;",
+          "",
+          "  /* First check whether the loop is not too large to unroll.  We ignore",
+          "     PARAM_MAX_UNROLL_TIMES, because for small loops, it prevented us",
+          "     from unrolling them enough to make exactly one cache line covered by each",
+          "     iteration.  Also, the goal of PARAM_MAX_UNROLL_TIMES is to prevent",
+          "     us from unrolling the loops too many times in cases where we only expect",
+          "     gains from better scheduling and decreasing loop overhead, which is not",
+          "     the case here.  */",
+          "  upper_bound = param_max_unrolled_insns / ninsns;",
+          "",
+          "  /* If we unrolled the loop more times than it iterates, the unrolled version",
+          "     of the loop would be never entered.  */",
+          "  if (est_niter >= 0 && est_niter < (HOST_WIDE_INT) upper_bound)",
+          "    upper_bound = est_niter;",
+          "",
+          "  if (upper_bound <= 1)",
+          "    return 1;",
+          "",
+          "  /* Choose the factor so that we may prefetch each cache just once,",
+          "     but bound the unrolling by UPPER_BOUND.  */",
+          "  factor = 1;",
+          "  for (agp = refs; agp; agp = agp->next)",
+          "    for (ref = agp->refs; ref; ref = ref->next)",
+          "      if (should_issue_prefetch_p (ref))",
+          "\t{",
+          "\t  mod_constraint = ref->prefetch_mod;",
+          "\t  nfactor = least_common_multiple (mod_constraint, factor);",
+          "\t  if (nfactor <= upper_bound)",
+          "\t    factor = nfactor;",
+          "\t}",
+          "",
+          "  if (!should_unroll_loop_p (loop, desc, factor))",
+          "    return 1;",
+          "",
+          "  return factor;",
+          "}",
+          "",
+          "/* Returns the total volume of the memory references REFS, taking into account",
+          "   reuses in the innermost loop and cache line size.  TODO -- we should also",
+          "   take into account reuses across the iterations of the loops in the loop",
+          "   nest.  */",
+          "",
+          "static unsigned",
+          "volume_of_references (struct mem_ref_group *refs)",
+          "{",
+          "  unsigned volume = 0;",
+          "  struct mem_ref_group *gr;",
+          "  struct mem_ref *ref;",
+          "",
+          "  for (gr = refs; gr; gr = gr->next)",
+          "    for (ref = gr->refs; ref; ref = ref->next)",
+          "      {",
+          "\t/* Almost always reuses another value?  */",
+          "\tif (ref->prefetch_before != PREFETCH_ALL)",
+          "\t  continue;",
+          "",
+          "\t/* If several iterations access the same cache line, use the size of",
+          "\t   the line divided by this number.  Otherwise, a cache line is",
+          "\t   accessed in each iteration.  TODO -- in the latter case, we should",
+          "\t   take the size of the reference into account, rounding it up on cache",
+          "\t   line size multiple.  */",
+          "\tvolume += param_l1_cache_line_size / ref->prefetch_mod;",
+          "      }",
+          "  return volume;",
+          "}",
+          "",
+          "/* Returns the volume of memory references accessed across VEC iterations of",
+          "   loops, whose sizes are described in the LOOP_SIZES array.  N is the number",
+          "   of the loops in the nest (length of VEC and LOOP_SIZES vectors).  */",
+          "",
+          "static unsigned",
+          "volume_of_dist_vector (lambda_vector vec, unsigned *loop_sizes, unsigned n)",
+          "{",
+          "  unsigned i;",
+          "",
+          "  for (i = 0; i < n; i++)",
+          "    if (vec[i] != 0)",
+          "      break;",
+          "",
+          "  if (i == n)",
+          "    return 0;",
+          "",
+          "  gcc_assert (vec[i] > 0);",
+          "",
+          "  /* We ignore the parts of the distance vector in subloops, since usually",
+          "     the numbers of iterations are much smaller.  */",
+          "  return loop_sizes[i] * vec[i];",
+          "}",
+          "",
+          "/* Add the steps of ACCESS_FN multiplied by STRIDE to the array STRIDE",
+          "   at the position corresponding to the loop of the step.  N is the depth",
+          "   of the considered loop nest, and, LOOP is its innermost loop.  */",
+          "",
+          "static void",
+          "add_subscript_strides (tree access_fn, unsigned stride,",
+          "\t\t       HOST_WIDE_INT *strides, unsigned n, class loop *loop)",
+          "{",
+          "  class loop *aloop;",
+          "  tree step;",
+          "  HOST_WIDE_INT astep;",
+          "  unsigned min_depth = loop_depth (loop) - n;",
+          "",
+          "  while (TREE_CODE (access_fn) == POLYNOMIAL_CHREC)",
+          "    {",
+          "      aloop = get_chrec_loop (access_fn);",
+          "      step = CHREC_RIGHT (access_fn);",
+          "      access_fn = CHREC_LEFT (access_fn);",
+          "",
+          "      if ((unsigned) loop_depth (aloop) <= min_depth)",
+          "\tcontinue;",
+          "",
+          "      if (tree_fits_shwi_p (step))",
+          "\tastep = tree_to_shwi (step);",
+          "      else",
+          "\tastep = param_l1_cache_line_size;",
+          "",
+          "      strides[n - 1 - loop_depth (loop) + loop_depth (aloop)] += astep * stride;",
+          "",
+          "    }",
+          "}",
+          "",
+          "/* Returns the volume of memory references accessed between two consecutive",
+          "   self-reuses of the reference DR.  We consider the subscripts of DR in N",
+          "   loops, and LOOP_SIZES contains the volumes of accesses in each of the",
+          "   loops.  LOOP is the innermost loop of the current loop nest.  */",
+          "",
+          "static unsigned",
+          "self_reuse_distance (data_reference_p dr, unsigned *loop_sizes, unsigned n,",
+          "\t\t     class loop *loop)",
+          "{",
+          "  tree stride, access_fn;",
+          "  HOST_WIDE_INT *strides, astride;",
+          "  vec<tree> access_fns;",
+          "  tree ref = DR_REF (dr);",
+          "  unsigned i, ret = ~0u;",
+          "",
+          "  /* In the following example:",
+          "",
+          "     for (i = 0; i < N; i++)",
+          "       for (j = 0; j < N; j++)",
+          "         use (a[j][i]);",
+          "     the same cache line is accessed each N steps (except if the change from",
+          "     i to i + 1 crosses the boundary of the cache line).  Thus, for self-reuse,",
+          "     we cannot rely purely on the results of the data dependence analysis.",
+          "",
+          "     Instead, we compute the stride of the reference in each loop, and consider",
+          "     the innermost loop in that the stride is less than cache size.  */",
+          "",
+          "  strides = XCNEWVEC (HOST_WIDE_INT, n);",
+          "  access_fns = DR_ACCESS_FNS (dr);",
+          "",
+          "  FOR_EACH_VEC_ELT (access_fns, i, access_fn)",
+          "    {",
+          "      /* Keep track of the reference corresponding to the subscript, so that we",
+          "\t know its stride.  */",
+          "      while (handled_component_p (ref) && TREE_CODE (ref) != ARRAY_REF)",
+          "\tref = TREE_OPERAND (ref, 0);",
+          "",
+          "      if (TREE_CODE (ref) == ARRAY_REF)",
+          "\t{",
+          "\t  stride = TYPE_SIZE_UNIT (TREE_TYPE (ref));",
+          "\t  if (tree_fits_uhwi_p (stride))",
+          "\t    astride = tree_to_uhwi (stride);",
+          "\t  else",
+          "\t    astride = param_l1_cache_line_size;",
+          "",
+          "\t  ref = TREE_OPERAND (ref, 0);",
+          "\t}",
+          "      else",
+          "\tastride = 1;",
+          "",
+          "      add_subscript_strides (access_fn, astride, strides, n, loop);",
+          "    }",
+          "",
+          "  for (i = n; i-- > 0; )",
+          "    {",
+          "      unsigned HOST_WIDE_INT s;",
+          "",
+          "      s = strides[i] < 0 ?  -strides[i] : strides[i];",
+          "",
+          "      if (s < (unsigned) param_l1_cache_line_size",
+          "\t  && (loop_sizes[i]",
+          "\t      > (unsigned) (L1_CACHE_SIZE_BYTES / NONTEMPORAL_FRACTION)))",
+          "\t{",
+          "\t  ret = loop_sizes[i];",
+          "\t  break;",
+          "\t}",
+          "    }",
+          "",
+          "  free (strides);",
+          "  return ret;",
+          "}",
+          "",
+          "/* Determines the distance till the first reuse of each reference in REFS",
+          "   in the loop nest of LOOP.  NO_OTHER_REFS is true if there are no other",
+          "   memory references in the loop.  Return false if the analysis fails.  */",
+          "",
+          "static bool",
+          "determine_loop_nest_reuse (class loop *loop, struct mem_ref_group *refs,",
+          "\t\t\t   bool no_other_refs)",
+          "{",
+          "  class loop *nest, *aloop;",
+          "  vec<data_reference_p> datarefs = vNULL;",
+          "  vec<ddr_p> dependences = vNULL;",
+          "  struct mem_ref_group *gr;",
+          "  struct mem_ref *ref, *refb;",
+          "  auto_vec<loop_p> vloops;",
+          "  unsigned *loop_data_size;",
+          "  unsigned i, j, n;",
+          "  unsigned volume, dist, adist;",
+          "  HOST_WIDE_INT vol;",
+          "  data_reference_p dr;",
+          "  ddr_p dep;",
+          "",
+          "  if (loop->inner)",
+          "    return true;",
+          "",
+          "  /* Find the outermost loop of the loop nest of loop (we require that",
+          "     there are no sibling loops inside the nest).  */",
+          "  nest = loop;",
+          "  while (1)",
+          "    {",
+          "      aloop = loop_outer (nest);",
+          "",
+          "      if (aloop == current_loops->tree_root",
+          "\t  || aloop->inner->next)",
+          "\tbreak;",
+          "",
+          "      nest = aloop;",
+          "    }",
+          "",
+          "  /* For each loop, determine the amount of data accessed in each iteration.",
+          "     We use this to estimate whether the reference is evicted from the",
+          "     cache before its reuse.  */",
+          "  find_loop_nest (nest, &vloops);",
+          "  n = vloops.length ();",
+          "  loop_data_size = XNEWVEC (unsigned, n);",
+          "  volume = volume_of_references (refs);",
+          "  i = n;",
+          "  while (i-- != 0)",
+          "    {",
+          "      loop_data_size[i] = volume;",
+          "      /* Bound the volume by the L2 cache size, since above this bound,",
+          "\t all dependence distances are equivalent.  */",
+          "      if (volume > L2_CACHE_SIZE_BYTES)",
+          "\tcontinue;",
+          "",
+          "      aloop = vloops[i];",
+          "      vol = estimated_stmt_executions_int (aloop);",
+          "",
+          "      if (vol == -1 && flag_openmp && parallelized_function_p (cfun->decl))",
+          "\tvol = get_const_niters_from_omp_outlined (aloop);",
+          "",
+          "      if (vol == -1)",
+          "\tvol = expected_loop_iterations (aloop);",
+          "      volume *= vol;",
+          "    }",
+          "",
+          "  /* Prepare the references in the form suitable for data dependence",
+          "     analysis.  We ignore unanalyzable data references (the results",
+          "     are used just as a heuristics to estimate temporality of the",
+          "     references, hence we do not need to worry about correctness).  */",
+          "  for (gr = refs; gr; gr = gr->next)",
+          "    for (ref = gr->refs; ref; ref = ref->next)",
+          "      {",
+          "\tdr = create_data_ref (loop_preheader_edge (nest),",
+          "\t\t\t      loop_containing_stmt (ref->stmt),",
+          "\t\t\t      ref->mem, ref->stmt, !ref->write_p, false);",
+          "",
+          "\tif (dr)",
+          "\t  {",
+          "\t    ref->reuse_distance = volume;",
+          "\t    dr->aux = ref;",
+          "\t    datarefs.safe_push (dr);",
+          "\t  }",
+          "\telse",
+          "\t  no_other_refs = false;",
+          "      }",
+          "",
+          "  FOR_EACH_VEC_ELT (datarefs, i, dr)",
+          "    {",
+          "      dist = self_reuse_distance (dr, loop_data_size, n, loop);",
+          "      ref = (struct mem_ref *) dr->aux;",
+          "      if (ref->reuse_distance > dist)",
+          "\tref->reuse_distance = dist;",
+          "",
+          "      if (no_other_refs)",
+          "\tref->independent_p = true;",
+          "    }",
+          "",
+          "  if (!compute_all_dependences (datarefs, &dependences, vloops, true))",
+          "    return false;",
+          "",
+          "  FOR_EACH_VEC_ELT (dependences, i, dep)",
+          "    {",
+          "      if (DDR_ARE_DEPENDENT (dep) == chrec_known)",
+          "\tcontinue;",
+          "",
+          "      ref = (struct mem_ref *) DDR_A (dep)->aux;",
+          "      refb = (struct mem_ref *) DDR_B (dep)->aux;",
+          "",
+          "      if (DDR_ARE_DEPENDENT (dep) == chrec_dont_know",
+          "\t  || DDR_COULD_BE_INDEPENDENT_P (dep)",
+          "\t  || DDR_NUM_DIST_VECTS (dep) == 0)",
+          "\t{",
+          "\t  /* If the dependence cannot be analyzed, assume that there might be",
+          "\t     a reuse.  */",
+          "\t  dist = 0;",
+          "",
+          "\t  ref->independent_p = false;",
+          "\t  refb->independent_p = false;",
+          "\t}",
+          "      else",
+          "\t{",
+          "\t  /* The distance vectors are normalized to be always lexicographically",
+          "\t     positive, hence we cannot tell just from them whether DDR_A comes",
+          "\t     before DDR_B or vice versa.  However, it is not important,",
+          "\t     anyway -- if DDR_A is close to DDR_B, then it is either reused in",
+          "\t     DDR_B (and it is not nontemporal), or it reuses the value of DDR_B",
+          "\t     in cache (and marking it as nontemporal would not affect",
+          "\t     anything).  */",
+          "",
+          "\t  dist = volume;",
+          "\t  for (j = 0; j < DDR_NUM_DIST_VECTS (dep); j++)",
+          "\t    {",
+          "\t      adist = volume_of_dist_vector (DDR_DIST_VECT (dep, j),",
+          "\t\t\t\t\t     loop_data_size, n);",
+          "",
+          "\t      /* If this is a dependence in the innermost loop (i.e., the",
+          "\t\t distances in all superloops are zero) and it is not",
+          "\t\t the trivial self-dependence with distance zero, record that",
+          "\t\t the references are not completely independent.  */",
+          "\t      if (lambda_vector_zerop (DDR_DIST_VECT (dep, j), n - 1)",
+          "\t\t  && (ref != refb",
+          "\t\t      || DDR_DIST_VECT (dep, j)[n-1] != 0))",
+          "\t\t{",
+          "\t\t  ref->independent_p = false;",
+          "\t\t  refb->independent_p = false;",
+          "\t\t}",
+          "",
+          "\t      /* Ignore accesses closer than",
+          "\t\t L1_CACHE_SIZE_BYTES / NONTEMPORAL_FRACTION,",
+          "\t      \t so that we use nontemporal prefetches e.g. if single memory",
+          "\t\t location is accessed several times in a single iteration of",
+          "\t\t the loop.  */",
+          "\t      if (adist < L1_CACHE_SIZE_BYTES / NONTEMPORAL_FRACTION)",
+          "\t\tcontinue;",
+          "",
+          "\t      if (adist < dist)",
+          "\t\tdist = adist;",
+          "\t    }",
+          "\t}",
+          "",
+          "      if (ref->reuse_distance > dist)",
+          "\tref->reuse_distance = dist;",
+          "      if (refb->reuse_distance > dist)",
+          "\trefb->reuse_distance = dist;",
+          "    }",
+          "",
+          "  free_dependence_relations (dependences);",
+          "  free_data_refs (datarefs);",
+          "  free (loop_data_size);",
+          "",
+          "  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "    {",
+          "      fprintf (dump_file, \"Reuse distances:\\n\");",
+          "      for (gr = refs; gr; gr = gr->next)",
+          "\tfor (ref = gr->refs; ref; ref = ref->next)",
+          "\t  fprintf (dump_file, \" reference %u:%u distance %u\\n\",",
+          "\t\t   ref->group->uid, ref->uid, ref->reuse_distance);",
+          "    }",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "/* Determine whether or not the trip count to ahead ratio is too small based",
+          "   on prefitablility consideration.",
+          "   AHEAD: the iteration ahead distance,",
+          "   EST_NITER: the estimated trip count.  */",
+          "",
+          "static bool",
+          "trip_count_to_ahead_ratio_too_small_p (unsigned ahead, HOST_WIDE_INT est_niter)",
+          "{",
+          "  /* Assume trip count to ahead ratio is big enough if the trip count could not",
+          "     be estimated at compile time.  */",
+          "  if (est_niter < 0)",
+          "    return false;",
+          "",
+          "  if (est_niter < (HOST_WIDE_INT) (TRIP_COUNT_TO_AHEAD_RATIO * ahead))",
+          "    {",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\tfprintf (dump_file,",
+          "\t\t \"Not prefetching -- loop estimated to roll only %d times\\n\",",
+          "\t\t (int) est_niter);",
+          "      return true;",
+          "    }",
+          "",
+          "  return false;",
+          "}",
+          "",
+          "/* Determine whether or not the number of memory references in the loop is",
+          "   reasonable based on the profitablity and compilation time considerations.",
+          "   NINSNS: estimated number of instructions in the loop,",
+          "   MEM_REF_COUNT: total number of memory references in the loop.  */",
+          "",
+          "static bool",
+          "mem_ref_count_reasonable_p (unsigned ninsns, unsigned mem_ref_count)",
+          "{",
+          "  int insn_to_mem_ratio;",
+          "",
+          "  if (mem_ref_count == 0)",
+          "    return false;",
+          "",
+          "  /* Miss rate computation (is_miss_rate_acceptable) and dependence analysis",
+          "     (compute_all_dependences) have high costs based on quadratic complexity.",
+          "     To avoid huge compilation time, we give up prefetching if mem_ref_count",
+          "     is too large.  */",
+          "  if (mem_ref_count > PREFETCH_MAX_MEM_REFS_PER_LOOP)",
+          "    return false;",
+          "",
+          "  /* Prefetching improves performance by overlapping cache missing",
+          "     memory accesses with CPU operations.  If the loop does not have",
+          "     enough CPU operations to overlap with memory operations, prefetching",
+          "     won't give a significant benefit.  One approximate way of checking",
+          "     this is to require the ratio of instructions to memory references to",
+          "     be above a certain limit.  This approximation works well in practice.",
+          "     TODO: Implement a more precise computation by estimating the time",
+          "     for each CPU or memory op in the loop. Time estimates for memory ops",
+          "     should account for cache misses.  */",
+          "  insn_to_mem_ratio = ninsns / mem_ref_count;",
+          "",
+          "  if (insn_to_mem_ratio < param_prefetch_min_insn_to_mem_ratio)",
+          "    {",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\tfprintf (dump_file,",
+          "\t\t \"Not prefetching -- instruction to memory reference ratio (%d) too small\\n\",",
+          "\t\t insn_to_mem_ratio);",
+          "      return false;",
+          "    }",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "/* Determine whether or not the instruction to prefetch ratio in the loop is",
+          "   too small based on the profitablity consideration.",
+          "   NINSNS: estimated number of instructions in the loop,",
+          "   PREFETCH_COUNT: an estimate of the number of prefetches,",
+          "   UNROLL_FACTOR:  the factor to unroll the loop if prefetching.  */",
+          "",
+          "static bool",
+          "insn_to_prefetch_ratio_too_small_p (unsigned ninsns, unsigned prefetch_count,",
+          "                                     unsigned unroll_factor)",
+          "{",
+          "  int insn_to_prefetch_ratio;",
+          "",
+          "  /* Prefetching most likely causes performance degradation when the instruction",
+          "     to prefetch ratio is too small.  Too many prefetch instructions in a loop",
+          "     may reduce the I-cache performance.",
+          "     (unroll_factor * ninsns) is used to estimate the number of instructions in",
+          "     the unrolled loop.  This implementation is a bit simplistic -- the number",
+          "     of issued prefetch instructions is also affected by unrolling.  So,",
+          "     prefetch_mod and the unroll factor should be taken into account when",
+          "     determining prefetch_count.  Also, the number of insns of the unrolled",
+          "     loop will usually be significantly smaller than the number of insns of the",
+          "     original loop * unroll_factor (at least the induction variable increases",
+          "     and the exit branches will get eliminated), so it might be better to use",
+          "     tree_estimate_loop_size + estimated_unrolled_size.  */",
+          "  insn_to_prefetch_ratio = (unroll_factor * ninsns) / prefetch_count;",
+          "  if (insn_to_prefetch_ratio < param_min_insn_to_prefetch_ratio)",
+          "    {",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "        fprintf (dump_file,",
+          "\t\t \"Not prefetching -- instruction to prefetch ratio (%d) too small\\n\",",
+          "\t\t insn_to_prefetch_ratio);",
+          "      return true;",
+          "    }",
+          "",
+          "  return false;",
+          "}",
+          "",
+          "",
+          "/* Issue prefetch instructions for array references in LOOP.  Returns",
+          "   true if the LOOP was unrolled.  */",
+          "",
+          "static bool",
+          "loop_prefetch_arrays (class loop *loop, bool nontemporal_store_analysis_p)",
+          "{",
+          "  struct mem_ref_group *refs;",
+          "  unsigned ahead, ninsns, time, unroll_factor;",
+          "  HOST_WIDE_INT est_niter;",
+          "  class tree_niter_desc desc;",
+          "  bool unrolled = false, no_other_refs;",
+          "  unsigned prefetch_count;",
+          "  unsigned mem_ref_count;"
+        ]
+      },
+      {
+        "a": [
+          "  recursive_flag = false;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  if (optimize_loop_nest_for_size_p (loop))",
+          "    {",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\tfprintf (dump_file, \"  ignored (cold area)\\n\");",
+          "      return false;",
+          "    }",
+          "",
+          "  /* FIXME: the time should be weighted by the probabilities of the blocks in",
+          "     the loop body.  */",
+          "  time = tree_num_loop_insns (loop, &eni_time_weights);",
+          "  if (time == 0)",
+          "    return false;",
+          "",
+          "  ahead = (param_prefetch_latency + time - 1) / time;",
+          "  est_niter = estimated_stmt_executions_int (loop);",
+          "  if (est_niter == -1)",
+          "    est_niter = likely_max_stmt_executions_int (loop);",
+          "",
+          "  /* Prefetching is not likely to be profitable if the trip count to ahead",
+          "     ratio is too small.  */",
+          "  if (trip_count_to_ahead_ratio_too_small_p (ahead, est_niter))",
+          "    return false;",
+          "",
+          "  ninsns = tree_num_loop_insns (loop, &eni_size_weights);",
+          "",
+          "  /* Step 1: gather the memory references.  */",
+          "  refs = gather_memory_references (loop, &no_other_refs, &mem_ref_count, time);",
+          "",
+          "  /* Give up prefetching if the number of memory references in the",
+          "     loop is not reasonable based on profitablity and compilation time",
+          "     considerations.  */",
+          "  if (!nontemporal_store_analysis_p",
+          "      && !mem_ref_count_reasonable_p (ninsns, mem_ref_count))",
+          "    goto fail;",
+          "",
+          "  /* Step 2: estimate the reuse effects.  */",
+          "  prune_by_reuse (refs);",
+          "",
+          "  if (nothing_to_prefetch_p (refs))",
+          "    goto fail;",
+          "",
+          "  if (!determine_loop_nest_reuse (loop, refs, no_other_refs))",
+          "    goto fail;",
+          "",
+          "  /* Step 3: determine unroll factor.  */",
+          "  unroll_factor = determine_unroll_factor (loop, refs, ninsns, &desc,",
+          "\t\t\t\t\t   est_niter);",
+          "",
+          "  /* Estimate prefetch count for the unrolled loop.  */",
+          "  prefetch_count = estimate_prefetch_count (refs, unroll_factor);",
+          "  if (prefetch_count == 0)",
+          "    goto fail;",
+          "",
+          "  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "    fprintf (dump_file, \"Ahead %d, unroll factor %d, trip count \"",
+          "\t     HOST_WIDE_INT_PRINT_DEC \"\\n\"",
+          "\t     \"insn count %d, mem ref count %d, prefetch count %d\\n\",",
+          "\t     ahead, unroll_factor, est_niter,",
+          "\t     ninsns, mem_ref_count, prefetch_count);",
+          "",
+          "  /* Prefetching is not likely to be profitable if the instruction to prefetch",
+          "     ratio is too small.  */",
+          "  if (!nontemporal_store_analysis_p &&",
+          "      insn_to_prefetch_ratio_too_small_p (ninsns, prefetch_count,",
+          "\t\t\t\t\t  unroll_factor))",
+          "    goto fail;",
+          "",
+          "  mark_nontemporal_stores (loop, refs, nontemporal_store_analysis_p);",
+          "",
+          "  /* With nontemporal store optimization enabled, only the analysis phase is",
+          "     performed during the aprefetch1 pass. */",
+          "  if (nontemporal_store_analysis_p)",
+          "    goto fail;",
+          "",
+          "  /* Step 4: what to prefetch?  */",
+          "  if (!schedule_prefetches (refs, unroll_factor, ahead))",
+          "    goto fail;",
+          "",
+          "  /* Step 5: unroll the loop.  TODO -- peeling of first and last few",
+          "     iterations so that we do not issue superfluous prefetches.  */",
+          "  if (unroll_factor != 1)",
+          "    {",
+          "      tree_unroll_loop (loop, unroll_factor, &desc);",
+          "      unrolled = true;",
+          "    }",
+          "",
+          "  /* Step 6: issue the prefetches.  */",
+          "  issue_prefetches (refs, unroll_factor, ahead);",
+          "",
+          "fail:",
+          "  release_mem_refs (refs);",
+          "  delete bb_pairs;",
+          "  return unrolled;",
+          "}",
+          "",
+          "/* Cancel the nontemporal store marked in aprefetch1 pass. */",
+          "void",
+          "unset_nontemporal_move (void)",
+          "{",
+          "  basic_block bb;",
+          "  gimple_stmt_iterator bsi;",
+          "  gimple *stmt;",
+          "  FOR_EACH_BB_FN (bb, cfun)",
+          "    {",
+          "      for (bsi = gsi_start_bb (bb); !gsi_end_p (bsi); gsi_next (&bsi))",
+          "\t{",
+          "\t  stmt = gsi_stmt (bsi);",
+          "\t  if (!is_gimple_assign (stmt))",
+          "\t    continue;",
+          "",
+          "\t  gassign *assign_stmt = as_a<gassign *> (stmt);",
+          "\t  if (gimple_assign_nontemporal_move_p (assign_stmt))",
+          "\t    gimple_assign_set_nontemporal_move (assign_stmt, false);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "/* Issue prefetch instructions for array references in loops.  */",
+          "",
+          "unsigned int",
+          "tree_ssa_prefetch_arrays (bool nontemporal_store_analysis_p)",
+          "{",
+          "  bool unrolled = false;",
+          "  int todo_flags = 0;",
+          "",
+          "  if (!targetm.have_prefetch ()",
+          "      /* It is possible to ask compiler for say -mtune=i486 -march=pentium4.",
+          "\t -mtune=i486 causes us having PREFETCH_BLOCK 0, since this is part",
+          "\t of processor costs and i486 does not have prefetch, but",
+          "\t -march=pentium4 causes targetm.have_prefetch to be true.  Ugh.  */",
+          "      || PREFETCH_BLOCK == 0)",
+          "    return 0;",
+          "",
+          "  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "    {",
+          "      fprintf (dump_file, \"Prefetching parameters:\\n\");",
+          "      fprintf (dump_file, \"    simultaneous prefetches: %d\\n\",",
+          "\t       param_simultaneous_prefetches);",
+          "      fprintf (dump_file, \"    prefetch latency: %d\\n\", param_prefetch_latency);",
+          "      fprintf (dump_file, \"    prefetch block size: %d\\n\", PREFETCH_BLOCK);",
+          "      fprintf (dump_file, \"    L1 cache size: %d lines, %d kB\\n\",",
+          "\t       L1_CACHE_SIZE_BYTES / param_l1_cache_line_size,",
+          "\t       param_l1_cache_size);",
+          "      fprintf (dump_file, \"    L1 cache line size: %d\\n\",",
+          "\t       param_l1_cache_line_size);",
+          "      fprintf (dump_file, \"    L2 cache size: %d kB\\n\", param_l2_cache_size);",
+          "      fprintf (dump_file, \"    min insn-to-prefetch ratio: %d \\n\",",
+          "\t       param_min_insn_to_prefetch_ratio);",
+          "      fprintf (dump_file, \"    min insn-to-mem ratio: %d \\n\",",
+          "\t       param_prefetch_min_insn_to_mem_ratio);",
+          "      fprintf (dump_file, \"\\n\");",
+          "    }",
+          "",
+          "  initialize_original_copy_tables ();",
+          "",
+          "  if (!builtin_decl_explicit_p (BUILT_IN_PREFETCH))",
+          "    {",
+          "      tree type = build_function_type_list (void_type_node,",
+          "\t\t\t\t\t    const_ptr_type_node, NULL_TREE);",
+          "      tree decl\t= add_builtin_function (\"__builtin_prefetch\", type,",
+          "\t\t\t\t\tBUILT_IN_PREFETCH, BUILT_IN_NORMAL,",
+          "\t\t\t\t\tNULL, NULL_TREE);",
+          "      DECL_IS_NOVOPS (decl) = true;",
+          "      set_builtin_decl (BUILT_IN_PREFETCH, decl, false);",
+          "    }",
+          "",
+          "  /* In the aprefetch1 pass, stmts that are successfully analyzed are marked",
+          "     with nontemporal store, but no fence is inserted. The main purpose is",
+          "     to complete alignment operations in the vect pass. In the aprefetch2",
+          "     pass, the nontemporal store flag is removed, and the stmts are",
+          "     re-analyzed under the condition of alignment. */",
+          "  if (!nontemporal_store_analysis_p)",
+          "    unset_nontemporal_move ();",
+          "",
+          "  for (auto loop : loops_list (cfun, LI_FROM_INNERMOST))",
+          "    {",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\tfprintf (dump_file, \"Processing loop %d:\\n\", loop->num);",
+          "",
+          "      unrolled |= loop_prefetch_arrays (loop, nontemporal_store_analysis_p);",
+          "",
+          "      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\tfprintf (dump_file, \"\\n\\n\");",
+          "    }",
+          "",
+          "  if (unrolled)",
+          "    {",
+          "      scev_reset ();",
+          "      todo_flags |= TODO_cleanup_cfg;",
+          "    }",
+          "",
+          "  free_original_copy_tables ();",
+          "  return todo_flags;",
+          "}",
+          "",
+          "/* Prefetching.  */",
+          "",
+          "namespace {",
+          "",
+          "const pass_data pass_data_loop_prefetch =",
+          "{",
+          "  GIMPLE_PASS, /* type */",
+          "  \"aprefetch\", /* name */",
+          "  OPTGROUP_LOOP, /* optinfo_flags */",
+          "  TV_TREE_PREFETCH, /* tv_id */",
+          "  ( PROP_cfg | PROP_ssa ), /* properties_required */",
+          "  0, /* properties_provided */",
+          "  0, /* properties_destroyed */",
+          "  0, /* todo_flags_start */",
+          "  0, /* todo_flags_finish */",
+          "};",
+          "",
+          "class pass_loop_prefetch : public gimple_opt_pass",
+          "{",
+          "public:",
+          "  pass_loop_prefetch (gcc::context *ctxt)",
+          "    : gimple_opt_pass (pass_data_loop_prefetch, ctxt),",
+          "      nontemporal_store_analysis_p (false)",
+          "  {}",
+          "",
+          "  /* opt_pass methods: */",
+          "  opt_pass *clone () { return new pass_loop_prefetch (m_ctxt); }",
+          "  virtual bool gate (function *)",
+          "  {",
+          "    if (nontemporal_store_analysis_p)",
+          "      return optimize >= 3 && flag_non_temporal_store",
+          "\t     && (flag_tree_loop_vectorize || cfun->has_force_vectorize_loops);",
+          "    else",
+          "      return flag_prefetch_loop_arrays > 0",
+          "\t     || (optimize >= 3",
+          "\t\t && (flag_non_temporal_store || flag_recursive_prefetch));",
+          "  }",
+          "  virtual unsigned int execute (function *);",
+          "  void set_pass_param (unsigned int n, bool param)",
+          "  {",
+          "    gcc_assert (n == 0);",
+          "    nontemporal_store_analysis_p = param;",
+          "  }",
+          "",
+          "private:",
+          "  bool nontemporal_store_analysis_p;",
+          "",
+          "}; // class pass_loop_prefetch",
+          "",
+          "unsigned int",
+          "pass_loop_prefetch::execute (function *fun)",
+          "{",
+          "  if (number_of_loops (fun) <= 1)",
+          "    return 0;",
+          "",
+          "  if ((PREFETCH_BLOCK & (PREFETCH_BLOCK - 1)) != 0)",
+          "    {",
+          "      static bool warned = false;",
+          "",
+          "      if (!warned)",
+          "\t{",
+          "\t  warning (OPT_Wdisabled_optimization,",
+          "\t\t   \"%<l1-cache-size%> parameter is not a power of two %d\",",
+          "\t\t   PREFETCH_BLOCK);",
+          "\t  warned = true;",
+          "\t}",
+          "      return 0;",
+          "    }",
+          "",
+          "  return tree_ssa_prefetch_arrays (nontemporal_store_analysis_p);",
+          "}",
+          "",
+          "} // anon namespace",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_loop_prefetch (gcc::context *ctxt)",
+          "{",
+          "  return new pass_loop_prefetch (ctxt);",
+          "}",
+          "",
+          "",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/tree-ssa-loop-prefetch.cc b/gcc/tree-ssa-loop-prefetch.cc",
+      "index 0b590b1..2ee1139 100644",
+      "--- a/gcc/tree-ssa-loop-prefetch.cc",
+      "+++ b/gcc/tree-ssa-loop-prefetch.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 2606,
+      "name": "gcc/tree-ssa-loop-prefetch.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=55c940c4e7d41e2ff72ca460e0139dbc32035a7f;f=gcc%2Ftree-ssa-loop-prefetch.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/55c940c4e7d41e2ff72ca460e0139dbc32035a7f/gcc/tree-ssa-loop-prefetch.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 2926,
+      "name": "gcc/tree-ssa-loop-prefetch.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F06%2F60706%2F16;f=gcc%2Ftree-ssa-loop-prefetch.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/06/60706/16/gcc/tree-ssa-loop-prefetch.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "2f9dce45eeba605f93958a45d862378517921689c78c2f0f96bc3a286e6fa2dd",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "46864988_0ef60087",
+        "10f39899_3e2edea4",
+        "d42aafc3_4d72b912"
+      ],
+      "comments": [
+        {
+          "commit_id": "b6649c9bbc365ab07d1de5a3d3fa4724888aa69f",
+          "file": "gcc/tree-ssa-loop-prefetch.cc",
+          "id": "46864988_0ef60087",
+          "line": 1905,
+          "message": "formatting nit.",
+          "message_digest": "72b295b3346fda6f0c0eaa39a435d7afdc9c8c027ebd5da320ac5d1ce0fe0bab",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2025-12-03 07:18:57.000000000"
+        },
+        {
+          "commit_id": "b6649c9bbc365ab07d1de5a3d3fa4724888aa69f",
+          "file": "gcc/tree-ssa-loop-prefetch.cc",
+          "id": "10f39899_3e2edea4",
+          "in_reply_to": "46864988_0ef60087",
+          "line": 1905,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2025-12-03 12:38:12.000000000"
+        },
+        {
+          "commit_id": "b6649c9bbc365ab07d1de5a3d3fa4724888aa69f",
+          "file": "gcc/tree-ssa-loop-prefetch.cc",
+          "id": "d42aafc3_4d72b912",
+          "in_reply_to": "10f39899_3e2edea4",
+          "line": 1905,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2025-12-08 06:13:36.000000000"
+        }
+      ],
+      "commit_id": "b6649c9bbc365ab07d1de5a3d3fa4724888aa69f",
+      "file": "gcc/tree-ssa-loop-prefetch.cc",
+      "last_patch_set": 16,
+      "last_updated": "2025-12-08 06:13:36.000000000",
+      "line": 1905,
+      "message_digests": {
+        "10f39899_3e2edea4": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "46864988_0ef60087": "72b295b3346fda6f0c0eaa39a435d7afdc9c8c027ebd5da320ac5d1ce0fe0bab",
+        "d42aafc3_4d72b912": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "46864988_0ef60087",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-12-03 07:18:57.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "de73917c_4db333f8",
+        "a5f1500c_bb9ce055",
+        "f202c6c1_7108ccda"
+      ],
+      "comments": [
+        {
+          "commit_id": "b6649c9bbc365ab07d1de5a3d3fa4724888aa69f",
+          "file": "gcc/tree-ssa-loop-prefetch.cc",
+          "id": "de73917c_4db333f8",
+          "line": 1122,
+          "message": "formatting nit.",
+          "message_digest": "72b295b3346fda6f0c0eaa39a435d7afdc9c8c027ebd5da320ac5d1ce0fe0bab",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2025-12-03 07:18:57.000000000"
+        },
+        {
+          "commit_id": "b6649c9bbc365ab07d1de5a3d3fa4724888aa69f",
+          "file": "gcc/tree-ssa-loop-prefetch.cc",
+          "id": "a5f1500c_bb9ce055",
+          "in_reply_to": "de73917c_4db333f8",
+          "line": 1122,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2025-12-03 12:38:12.000000000"
+        },
+        {
+          "commit_id": "b6649c9bbc365ab07d1de5a3d3fa4724888aa69f",
+          "file": "gcc/tree-ssa-loop-prefetch.cc",
+          "id": "f202c6c1_7108ccda",
+          "in_reply_to": "a5f1500c_bb9ce055",
+          "line": 1122,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2025-12-08 06:13:36.000000000"
+        }
+      ],
+      "commit_id": "b6649c9bbc365ab07d1de5a3d3fa4724888aa69f",
+      "file": "gcc/tree-ssa-loop-prefetch.cc",
+      "last_patch_set": 16,
+      "last_updated": "2025-12-08 06:13:36.000000000",
+      "line": 1122,
+      "message_digests": {
+        "a5f1500c_bb9ce055": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "de73917c_4db333f8": "72b295b3346fda6f0c0eaa39a435d7afdc9c8c027ebd5da320ac5d1ce0fe0bab",
+        "f202c6c1_7108ccda": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "de73917c_4db333f8",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-12-03 07:18:57.000000000"
+    }
+  ]
+}

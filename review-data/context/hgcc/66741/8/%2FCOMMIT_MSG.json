@@ -1,0 +1,167 @@
+{
+  "artifact_key": "hgcc:66741:8:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "d35b1e2dc79759373d3bee442a0502e711280fb5",
+    "comparison_base": null,
+    "parent_commits": [
+      "41e3a0768e4a952edb2cedf57b61d1aae2b1faf4"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat][chengdu] Add c86-4g-m8 processor support"
+  },
+  "change_number": 66741,
+  "diff_context": 50,
+  "endpoint": "/changes/66741/revisions/8/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 8,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     41e3a076 ([feat]:  suzhou arch)",
+          "Author:     liulxx <liulxx@hygon.cn>",
+          "AuthorDate: 2026-05-26 21:23:22 +0800",
+          "Commit:     liulxx <liulxx@hygon.cn>",
+          "CommitDate: 2026-06-03 19:27:52 +0800",
+          "",
+          "[feat][chengdu] Add c86-4g-m8 processor support",
+          "",
+          "Add c86-4g-m8 as a new Hygon C86-4G processor target. Wire the new",
+          "processor through the i386 backend by adding the processor enum,",
+          "processor name, -march/-mtune alias, CPU subtype, march=native,",
+          "host CPU detection, target configuration defaults, cost table entry,",
+          "and tune masks.",
+          "",
+          "Extend the c86-4g-m7 scheduler description for the m7/m8 scheduling",
+          "model by renaming it to c86-4g-m7m8.md and including it from i386.md.",
+          "Keep shared M7/M8 instruction reservations under c86_4g_m7m8 names,",
+          "while allowing M7-only and M8-only reservation rules where their",
+          "scheduling behavior differs.  Add grouped FPU reservation aliases for",
+          "common FPU unit combinations.",
+          "",
+          "Update the m7 scheduling model with the latest c86-4g-m7 instruction",
+          "data. Also fix FPU alternative-unit modeling for instructions that can",
+          "issue on either fp1 and fp2 with occupancy N: model the occupied cycles as",
+          "\"fp1*k,fp2*(N-k)\", instead of incorrectly modeling the reservation as",
+          "\"fp1*N,fp2*N\".",
+          "",
+          "Add grouped FPU reservation aliases for common FPU unit combinations and",
+          "update builtin CPU handling and related tests for Hygon CPU detection,",
+          "including c86-4g-m8 CPU subtype detection.",
+          "",
+          "Change-Id: I549ea14ef701ba8d07ef269667bd2015e7d54d99",
+          "Assisted-by: codex:gpt-5.5",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 34,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "aad3fd5141645f1b91f80899d4ff3a7bbcc847ec975ca14f16c28b22011010d4",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "469aec44_3042d319",
+        "06c22f9a_d4a4010a",
+        "5bb23639_46fc9659",
+        "b98407b4_20afc7bb",
+        "11642559_04dfe2cc"
+      ],
+      "comments": [
+        {
+          "commit_id": "d35b1e2dc79759373d3bee442a0502e711280fb5",
+          "file": "/COMMIT_MSG",
+          "id": "469aec44_3042d319",
+          "line": 30,
+          "message": "公版有gcc/testsuite/g++.target/i386/mv33.C hgcc的仓库也添加一个?",
+          "message_digest": "87a472cf64e1a6a1162e18fc8fa1cb02da5dfe134346c1217acb74680a56ece1",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2026-06-04 03:33:55.000000000"
+        },
+        {
+          "commit_id": "d35b1e2dc79759373d3bee442a0502e711280fb5",
+          "file": "/COMMIT_MSG",
+          "id": "06c22f9a_d4a4010a",
+          "in_reply_to": "469aec44_3042d319",
+          "line": 30,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 8,
+          "unresolved": false,
+          "updated": "2026-06-05 06:45:45.000000000"
+        },
+        {
+          "commit_id": "d35b1e2dc79759373d3bee442a0502e711280fb5",
+          "file": "/COMMIT_MSG",
+          "id": "5bb23639_46fc9659",
+          "in_reply_to": "469aec44_3042d319",
+          "line": 30,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 8,
+          "unresolved": false,
+          "updated": "2026-06-05 06:46:46.000000000"
+        },
+        {
+          "commit_id": "d35b1e2dc79759373d3bee442a0502e711280fb5",
+          "file": "/COMMIT_MSG",
+          "id": "b98407b4_20afc7bb",
+          "in_reply_to": "5bb23639_46fc9659",
+          "line": 30,
+          "message": "没看到最新的patch里面有?",
+          "message_digest": "4c120d5ddba169db9b74ce1139c6d0c4295ab67ee85c8b53bd515d8672de281e",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2026-06-05 07:15:04.000000000"
+        },
+        {
+          "commit_id": "d35b1e2dc79759373d3bee442a0502e711280fb5",
+          "file": "/COMMIT_MSG",
+          "id": "11642559_04dfe2cc",
+          "in_reply_to": "b98407b4_20afc7bb",
+          "line": 30,
+          "message": "已重新提交",
+          "message_digest": "5773d93ad835537769547e2bca0718b162658cc7cee7fcdeb6868ddd3fcd72ab",
+          "patch_set": 8,
+          "unresolved": false,
+          "updated": "2026-06-05 07:31:09.000000000"
+        }
+      ],
+      "commit_id": "d35b1e2dc79759373d3bee442a0502e711280fb5",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 8,
+      "last_updated": "2026-06-05 07:31:09.000000000",
+      "line": 30,
+      "message_digests": {
+        "06c22f9a_d4a4010a": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "11642559_04dfe2cc": "5773d93ad835537769547e2bca0718b162658cc7cee7fcdeb6868ddd3fcd72ab",
+        "469aec44_3042d319": "87a472cf64e1a6a1162e18fc8fa1cb02da5dfe134346c1217acb74680a56ece1",
+        "5bb23639_46fc9659": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "b98407b4_20afc7bb": "4c120d5ddba169db9b74ce1139c6d0c4295ab67ee85c8b53bd515d8672de281e"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 8,
+      "resolved": true,
+      "root_id": "469aec44_3042d319",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-06-04 03:33:55.000000000"
+    }
+  ]
+}

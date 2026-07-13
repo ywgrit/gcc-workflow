@@ -1,0 +1,187 @@
+{
+  "artifact_key": "hgcc-plugin:64215:1:testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-20.C",
+  "change_context": {
+    "commit": "4306e137363b7bfb18e1453a48be21951b44b6e9",
+    "comparison_base": null,
+    "parent_commits": [
+      "8c7c1cbddb6add0ef902e87a3ed15ed08ebab8e7"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix][plugin]Fix ipa-ifcombine transform safety for int_gcc"
+  },
+  "change_number": 64215,
+  "diff_context": 50,
+  "endpoint": "/changes/64215/revisions/1/files/testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-20.C/diff?context=50",
+  "file": "testsuite/g++.dg/hcc1/ipa/ipa-if-combine-20.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 1,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "/* { dg-require-effective-target lto } */",
+          "/* { dg-options \"-O3 -flto -fplugin=libhcc1plugin\" } */",
+          "/* { dg-additional-options \"-fplugin-arg-libhcc1plugin-enable-ipa-ifcombine\" } */",
+          "",
+          "#include <stdlib.h>",
+          "",
+          "/* Exercise bit-test combining:",
+          "   if ((x & b1) && (x & b2)) ...  */",
+          "static int __attribute__ ((noinline))",
+          "bit_and_chain (unsigned x)",
+          "{",
+          "  int out;",
+          "",
+          "  if (x & (1u << 3))",
+          "    if (x & (1u << 5))",
+          "      out = 1;",
+          "    else",
+          "      out = 0;",
+          "  else",
+          "    out = 0;",
+          "",
+          "  return out;",
+          "}",
+          "",
+          "/* Keep a guarded memory access shape.  A null input must not trap.  */",
+          "static int __attribute__ ((noinline))",
+          "guarded_deref (int *p)",
+          "{",
+          "  int out;",
+          "",
+          "  if (p != 0)",
+          "    if (*p > 3)",
+          "      out = 7;",
+          "    else",
+          "      out = 0;",
+          "  else",
+          "    out = 0;",
+          "",
+          "  return out;",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  if (bit_and_chain (0u) != 0)",
+          "    abort ();",
+          "  if (bit_and_chain (1u << 3) != 0)",
+          "    abort ();",
+          "  if (bit_and_chain (1u << 5) != 0)",
+          "    abort ();",
+          "  if (bit_and_chain ((1u << 3) | (1u << 5)) != 1)",
+          "    abort ();",
+          "",
+          "  if (guarded_deref (0) != 0)",
+          "    abort ();",
+          "",
+          "  {",
+          "    int v1 = 2;",
+          "    int v2 = 8;",
+          "    if (guarded_deref (&v1) != 0)",
+          "      abort ();",
+          "    if (guarded_deref (&v2) != 7)",
+          "      abort ();",
+          "  }",
+          "",
+          "  return 0;",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-20.C b/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-20.C",
+      "new file mode 100644",
+      "index 0000000..79c73a6",
+      "--- /dev/null",
+      "+++ b/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-20.C"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 69,
+      "name": "testsuite/g++.dg/hcc1/ipa/ipa-if-combine-20.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F15%2F64215%2F1;f=testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-20.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/15/64215/1/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-20.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "80a0f8275399cb38f8e608b38f3adadc4002060bd36c3c599294895e4e8e450d",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "12d9bf1f_49af5f79",
+        "1cec7c68_0fc7ee55",
+        "1475413e_83ccf3aa"
+      ],
+      "comments": [
+        {
+          "commit_id": "4306e137363b7bfb18e1453a48be21951b44b6e9",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-if-combine-20.C",
+          "id": "12d9bf1f_49af5f79",
+          "line": 5,
+          "message": "Nit: 这个用例可以反映对应jira的问题么 如果可以，添加一个注释提一下对应的jira",
+          "message_digest": "6da7985eb0a8a8efe911f875b983df22727179af276673756d6e81acde9257ac",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-04-01 05:37:32.000000000"
+        },
+        {
+          "commit_id": "4306e137363b7bfb18e1453a48be21951b44b6e9",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-if-combine-20.C",
+          "id": "1cec7c68_0fc7ee55",
+          "in_reply_to": "12d9bf1f_49af5f79",
+          "line": 5,
+          "message": "目前不行的。和登全讨论过，jira的问题在于WPA合法性分析后，在transform前，cfg被其他pass改过了。因此transform时，已经不满足条件了，这一现象难以提取出来。目前加的这两个用例只能够做安全性检测和代码覆盖",
+          "message_digest": "1c56480439ce1cca147aded798201ab5324dbe5e16deace56c4ca4480c9c3b42",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-04-01 09:07:38.000000000"
+        },
+        {
+          "commit_id": "4306e137363b7bfb18e1453a48be21951b44b6e9",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-if-combine-20.C",
+          "id": "1475413e_83ccf3aa",
+          "in_reply_to": "1cec7c68_0fc7ee55",
+          "line": 5,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-04-07 03:16:59.000000000"
+        }
+      ],
+      "commit_id": "4306e137363b7bfb18e1453a48be21951b44b6e9",
+      "file": "testsuite/g++.dg/hcc1/ipa/ipa-if-combine-20.C",
+      "last_patch_set": 1,
+      "last_updated": "2026-04-07 03:16:59.000000000",
+      "line": 5,
+      "message_digests": {
+        "12d9bf1f_49af5f79": "6da7985eb0a8a8efe911f875b983df22727179af276673756d6e81acde9257ac",
+        "1475413e_83ccf3aa": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "1cec7c68_0fc7ee55": "1c56480439ce1cca147aded798201ab5324dbe5e16deace56c4ca4480c9c3b42"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "12d9bf1f_49af5f79",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-01 05:37:32.000000000"
+    }
+  ]
+}

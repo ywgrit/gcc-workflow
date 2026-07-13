@@ -1,0 +1,87 @@
+{
+  "artifact_key": "hgcc-plugin:65757:17:%2FPATCHSET_LEVEL",
+  "change_context": {
+    "commit": "31f06111fa3bcbf0da0c50e1271d921e41a7c1e5",
+    "comparison_base": null,
+    "parent_commits": [
+      "681c1d23117c2978257172abc44fb70f74de6ad1"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat][chengdu]improve fold-branch for deflate"
+  },
+  "change_number": 65757,
+  "endpoint": "/changes/65757/revisions/17/files",
+  "file": "/PATCHSET_LEVEL",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "patchset",
+  "patch_set": 17,
+  "payload": {
+    "/COMMIT_MSG": {
+      "lines_inserted": 17,
+      "size": 652,
+      "size_delta": 652,
+      "status": "A"
+    },
+    "hcc1/include/tree-fold-branch.h": {
+      "lines_deleted": 1,
+      "lines_inserted": 2,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 459,
+      "size_delta": 39
+    },
+    "hcc1/plugin-with-passes.cc": {
+      "lines_deleted": 1,
+      "lines_inserted": 28,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 25277,
+      "size_delta": 1044
+    },
+    "hcc1/tree-fold-branch.cc": {
+      "lines_deleted": 123,
+      "lines_inserted": 587,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 39779,
+      "size_delta": 14649
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "2b55a4c6231971d6ea033953b7ae07f18add94f2464b7eb6848e68ef83b43734",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "7ec2a3a5_81f6b1c2"
+      ],
+      "comments": [
+        {
+          "commit_id": "31f06111fa3bcbf0da0c50e1271d921e41a7c1e5",
+          "file": "/PATCHSET_LEVEL",
+          "id": "7ec2a3a5_81f6b1c2",
+          "message": "另外修复precheckin增加以下内容：为了触发deflate，放宽了对phi arg的def stmt的检查，def stmt是PHI的时候不再跳过。多了很多意外触发bug。增加了一些判断加强合法性分析\n\n增加excluded_synthetic_tree_p，阻止标量折叠时把编译器自动生成的 synthetic/profile 值当成普通用户值折叠（538会触发这个问题）\n\n增加ssa_name_available_before_stmt_p和tree_expr_available_before_stmt_p，检查新插入点之前值/表达式是否已定义，避免分支内部定义的值/地址如果被提前搬出使用，生成 use-before-def 的错误IR（521会触发这个问题）",
+          "message_digest": "2f05b235a3722e9b00d9ae4187d5c11eb4d66c87d071591400071b8314232bb4",
+          "patch_set": 17,
+          "unresolved": false,
+          "updated": "2026-06-02 06:52:02.000000000"
+        }
+      ],
+      "commit_id": "31f06111fa3bcbf0da0c50e1271d921e41a7c1e5",
+      "file": "/PATCHSET_LEVEL",
+      "last_patch_set": 17,
+      "last_updated": "2026-06-02 06:52:02.000000000",
+      "message_digests": {
+        "7ec2a3a5_81f6b1c2": "2f05b235a3722e9b00d9ae4187d5c11eb4d66c87d071591400071b8314232bb4"
+      },
+      "outcome": "resolved_without_reply",
+      "patch_set": 17,
+      "resolved": true,
+      "root_id": "7ec2a3a5_81f6b1c2",
+      "source_kind": "patch_set_root",
+      "unresolved": false,
+      "updated": "2026-06-02 06:52:02.000000000"
+    }
+  ]
+}

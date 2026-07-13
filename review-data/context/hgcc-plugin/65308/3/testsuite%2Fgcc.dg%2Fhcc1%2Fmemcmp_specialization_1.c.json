@@ -1,0 +1,195 @@
+{
+  "artifact_key": "hgcc-plugin:65308:3:testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_1.c",
+  "change_context": {
+    "commit": "34b4a980ef10b32883c797e2085ba8eb45b68563",
+    "comparison_base": null,
+    "parent_commits": [
+      "1f247af52a32bcaa761cc004f8c338038536b069"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite][gcc][plugin]: add testcase for memcpy/memset/memcmp specialization feature"
+  },
+  "change_number": 65308,
+  "diff_context": 50,
+  "endpoint": "/changes/65308/revisions/3/files/testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_1.c/diff?context=50",
+  "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_1.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-tree-all-details -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-specialize-mem\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "#include <string.h>",
+          "",
+          "#define REPEAT_TIMES 10",
+          "#define ALIGN 32",
+          "",
+          "volatile int dummy;",
+          "",
+          "int builtin_memcmp(const char *s1, const char *s2, size_t n) {",
+          "    return memcmp(s1, s2, n);",
+          "}",
+          "",
+          "void test_memcmp_func(const char *src, const char *dst, size_t n, int expect) {",
+          "    for (int i = 0; i < REPEAT_TIMES; ++i) {",
+          "        int r = builtin_memcmp(src, dst, n);",
+          "        if ((r < 0 && expect >= 0) ||",
+          "            (r > 0 && expect <= 0) ||",
+          "            (r == 0 && expect != 0)) {",
+          "            fprintf(stderr, \"FAIL: n=%zu, got=%d, expect=%d\\n\", n, r, expect);",
+          "            exit(1);",
+          "        }",
+          "        dummy = r;",
+          "    }",
+          "}",
+          "",
+          "int main(void)",
+          "{",
+          "    size_t sizes[] = {1, 2, 4, 5, 7, 10, 12, 16, 29, 30, 32, 64, 80, 96, 128, 150, 200, 256, 280, 1000};",
+          "    size_t num_sizes = sizeof(sizes) / sizeof(sizes[0]);",
+          "",
+          "    for (int s = 0; s < num_sizes; ++s) {",
+          "        size_t n = sizes[s];",
+          "",
+          "        char *src = aligned_alloc(ALIGN, n);",
+          "        char *dst = aligned_alloc(ALIGN, n);",
+          "",
+          "        if (!src || !dst) {",
+          "            fprintf(stderr, \"alloc failed\\n\");",
+          "            return 1;",
+          "        }",
+          "",
+          "        for (size_t i = 0; i < n; ++i) {",
+          "            src[i] = (char)((i + 1) * 2);",
+          "            dst[i] = (char)(i + 1);",
+          "        }",
+          "",
+          "        /* data1 > data2 */",
+          "        test_memcmp_func(src, dst, n, 1);",
+          "",
+          "        /* data1 < data2 */",
+          "        test_memcmp_func(dst, src, n, -1);",
+          "",
+          "        free(src);",
+          "        free(dst);",
+          "    }",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump \"bb\" \"specialize-mem\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/gcc.dg/hcc1/memcmp_specialization_1.c b/testsuite/gcc.dg/hcc1/memcmp_specialization_1.c",
+      "new file mode 100644",
+      "index 0000000..1843d5e",
+      "--- /dev/null",
+      "+++ b/testsuite/gcc.dg/hcc1/memcmp_specialization_1.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 63,
+      "name": "testsuite/gcc.dg/hcc1/memcmp_specialization_1.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F08%2F65308%2F3;f=testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_1.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/08/65308/3/testsuite/gcc.dg/hcc1/memcmp_specialization_1.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "ded4b21e3707dc2ce32803ed0c59038797a50e4fa11083c4412ccc9f184b2207",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "ac93301d_3412bff3",
+        "ad8ee549_66e000af",
+        "96385f8c_2cefd8b8",
+        "a6bbb623_5464d429"
+      ],
+      "comments": [
+        {
+          "commit_id": "34b4a980ef10b32883c797e2085ba8eb45b68563",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_1.c",
+          "id": "ac93301d_3412bff3",
+          "line": 63,
+          "message": "这个check \"bb\" 主要是为了? 看起来这个测试点不是很明确",
+          "message_digest": "9d5bed4b5068210d6c383c16dcc8db5cfe1743c4f87171eb8b291e568e41ee83",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-05-20 08:34:54.000000000"
+        },
+        {
+          "commit_id": "34b4a980ef10b32883c797e2085ba8eb45b68563",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_1.c",
+          "id": "ad8ee549_66e000af",
+          "in_reply_to": "ac93301d_3412bff3",
+          "line": 63,
+          "message": "1、该测试点主要是想验证是否正常触发了场景且生成了对应的pass，而不关注dump文件中的具体内容。\n2、在GCC官方的dg-final指令集里，没有直接“只检查dump文件是否存在而不扫描内容”的专用命令。因此间接使用扫描dump文件中字段的方式来验证。\n3、bb是确认在该场景下一定会生成的字段，也可以改为/* { dg-final { scan-tree-dump \".*\" \"specialize-mem\" } } */这种写法。\n\n科文老师觉得哪种写法更合适？",
+          "message_digest": "18d573e18e0ad2251cfef1d7a0f868757b91206125de10fba1d9eaf9706160f6",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-05-20 08:52:43.000000000"
+        },
+        {
+          "commit_id": "34b4a980ef10b32883c797e2085ba8eb45b68563",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_1.c",
+          "id": "96385f8c_2cefd8b8",
+          "in_reply_to": "ad8ee549_66e000af",
+          "line": 63,
+          "message": "一个更普遍的办法是在优化pass里面添加对应的优化打印信息，才注意到之前这个优化没有添加此类dump信息，也许 @liulxx@hygon.cn 刘鑫可以提供一个对应的小patch，合并到这个测试patch中",
+          "message_digest": "b6a9833ff188db6a80a5086b2e0ecc31bb62d81b42f38e6ddda1519bc065c668",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-05-21 06:56:18.000000000"
+        },
+        {
+          "commit_id": "34b4a980ef10b32883c797e2085ba8eb45b68563",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_1.c",
+          "id": "a6bbb623_5464d429",
+          "in_reply_to": "96385f8c_2cefd8b8",
+          "line": 63,
+          "message": "刘鑫已新增dump信息，当前校验场景触发的check方式为：/* { dg-final { scan-tree-dump \"specialize-mem\" \"specialize-mem\" } } */",
+          "message_digest": "59d460d10ee1fa84660e79325fc68aa8f08d445e122f08fb513af3829aa0c1c0",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2026-05-27 11:40:28.000000000"
+        }
+      ],
+      "commit_id": "34b4a980ef10b32883c797e2085ba8eb45b68563",
+      "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_1.c",
+      "last_patch_set": 3,
+      "last_updated": "2026-05-27 11:40:28.000000000",
+      "line": 63,
+      "message_digests": {
+        "96385f8c_2cefd8b8": "b6a9833ff188db6a80a5086b2e0ecc31bb62d81b42f38e6ddda1519bc065c668",
+        "a6bbb623_5464d429": "59d460d10ee1fa84660e79325fc68aa8f08d445e122f08fb513af3829aa0c1c0",
+        "ac93301d_3412bff3": "9d5bed4b5068210d6c383c16dcc8db5cfe1743c4f87171eb8b291e568e41ee83",
+        "ad8ee549_66e000af": "18d573e18e0ad2251cfef1d7a0f868757b91206125de10fba1d9eaf9706160f6"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "ac93301d_3412bff3",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-20 08:34:54.000000000"
+    }
+  ]
+}

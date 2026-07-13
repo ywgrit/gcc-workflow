@@ -1,0 +1,252 @@
+{
+  "artifact_key": "hgcc:63074:27:gcc%2Ftree-loop-group-tile.h",
+  "change_context": {
+    "commit": "55830cc508c11a06ad289402b4d1fd1e4f13c945",
+    "comparison_base": null,
+    "parent_commits": [
+      "c0ac6b6c2ae5b1a1c817f802857560187af74ce2"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]Enhance legality analysis for loop tiling and fusion"
+  },
+  "change_number": 63074,
+  "diff_context": 50,
+  "endpoint": "/changes/63074/revisions/27/files/gcc%2Ftree-loop-group-tile.h/diff?context=50",
+  "file": "gcc/tree-loop-group-tile.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 27,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Header file for loop group tile.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it under",
+          "the terms of the GNU General Public License as published by the Free",
+          "Software Foundation; either version 3, or (at your option) any later",
+          "version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT ANY",
+          "WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          " for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#ifndef GCC_LOOP_GROUP_TILE_H",
+          "#define GCC_LOOP_GROUP_TILE_H",
+          "",
+          "#include \"tree-data-ref.h\"",
+          "",
+          "struct loop_nest_info",
+          "{",
+          "  /* Loop hierarchy (outer to inner). */",
+          "  vec<loop_p> loop_nest;",
+          "  vec<loop_p> loop_tile;",
+          "  /* Lower bounds for each loop. */",
+          "  vec<tree> lbounds;",
+          "  /* Upper bounds for each loop. */",
+          "  vec<tree> ubounds;",
+          "  /* Step values for each loop. */",
+          "  vec<tree> steps;",
+          "  vec<tree> ivs;",
+          "  vec<tree> arrays;",
+          "",
+          "  vec<data_reference_p> datarefs;",
+          "  /* DR of 3D Arrays. */",
+          "  vec<data_reference_p> useful_dr;",
+          "  vec<ddr_p> ddrs;",
+          "",
+          "  /* Default constructor.  */",
+          "  loop_nest_info ()",
+          "    : loop_nest (vNULL), loop_tile (vNULL), lbounds (vNULL), ubounds (vNULL),",
+          "      steps (vNULL), ivs (vNULL), arrays (vNULL), datarefs (vNULL),",
+          "      useful_dr (vNULL), ddrs (vNULL)",
+          "  {}",
+          "",
+          "  /* Default destructor.  */",
+          "  ~loop_nest_info ()",
+          "  {",
+          "    loop_nest.release ();",
+          "    loop_tile.release ();",
+          "    lbounds.release ();",
+          "    ubounds.release ();",
+          "    steps.release ();",
+          "    ivs.release ();",
+          "    arrays.release ();",
+          "    free_data_refs (datarefs);",
+          "    useful_dr.release ();",
+          "    free_dependence_relations (ddrs);",
+          "  }",
+          "};",
+          "",
+          "typedef struct loop_nest_info *loop_nest_info_p;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "#define MAX_PHI_DEF_RECURSION 4"
+        ]
+      },
+      {
+        "ab": [
+          "extern bool",
+          "indirect_array_access (tree ref);",
+          "extern tree",
+          "get_loop_header_single_nonvirtual_phi (loop_p loop);",
+          "extern tree",
+          "get_iv_base (tree iv);",
+          "extern tree",
+          "get_iv_update (tree iv);",
+          "extern tree",
+          "get_single_exit_loop_iv_ub (tree iv);",
+          "extern tree",
+          "get_iv_ub_from_stmt (gimple *g, tree iv);",
+          "extern bool"
+        ]
+      },
+      {
+        "a": [
+          "is_loop_invariant_p (const_tree, unsigned depth = 0,",
+          "\t\t     loop_nest_info_p info = NULL);"
+        ],
+        "b": [
+          "is_loop_invariant_p (const_tree, hash_set<const_tree> &visited,",
+          "\t\t     loop_nest_info_p loop= NULL);"
+        ]
+      },
+      {
+        "ab": [
+          "extern tree",
+          "get_iv_step (tree iv);"
+        ]
+      },
+      {
+        "b": [
+          "extern tree",
+          "get_ssa_initial_value (tree t, bool follow_phi_p = true);",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "#endif /* GCC_LOOP_GROUP_TILE_H */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/tree-loop-group-tile.h b/gcc/tree-loop-group-tile.h",
+      "index a6fa526..b430e31 100644",
+      "--- a/gcc/tree-loop-group-tile.h",
+      "+++ b/gcc/tree-loop-group-tile.h"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 88,
+      "name": "gcc/tree-loop-group-tile.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=c0ac6b6c2ae5b1a1c817f802857560187af74ce2;f=gcc%2Ftree-loop-group-tile.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/c0ac6b6c2ae5b1a1c817f802857560187af74ce2/gcc/tree-loop-group-tile.h"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 90,
+      "name": "gcc/tree-loop-group-tile.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F74%2F63074%2F27;f=gcc%2Ftree-loop-group-tile.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/74/63074/27/gcc/tree-loop-group-tile.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "1a101ab72b1e48b67afea94a3fd90e4d4a0234e472f2801302c51eb0373a4594",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b0ca7deb_c7d756ba",
+        "4d3e2933_9893be48",
+        "0485a130_ca13910e"
+      ],
+      "comments": [
+        {
+          "commit_id": "55830cc508c11a06ad289402b4d1fd1e4f13c945",
+          "file": "gcc/tree-loop-group-tile.h",
+          "id": "b0ca7deb_c7d756ba",
+          "line": 82,
+          "message": "可以把这个函数改名成is_loop_invariant_p_1()，原函数写成下面，就不用改接口\n\n```\nbool is_loop_invariant_p (...)\n{\n  hash_set<const_tree> visited;\n  \n  return is_loop_invariant_p_1 (op, visited, info);  \n}\n```",
+          "message_digest": "52447ca0bd72fe324e33924990987dbbb667f4243830138111c0a3e9f824e98b",
+          "patch_set": 27,
+          "unresolved": true,
+          "updated": "2026-04-16 09:04:21.000000000"
+        },
+        {
+          "commit_id": "55830cc508c11a06ad289402b4d1fd1e4f13c945",
+          "file": "gcc/tree-loop-group-tile.h",
+          "id": "4d3e2933_9893be48",
+          "in_reply_to": "b0ca7deb_c7d756ba",
+          "line": 82,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 27,
+          "unresolved": true,
+          "updated": "2026-04-20 01:41:30.000000000"
+        },
+        {
+          "commit_id": "55830cc508c11a06ad289402b4d1fd1e4f13c945",
+          "file": "gcc/tree-loop-group-tile.h",
+          "id": "0485a130_ca13910e",
+          "in_reply_to": "4d3e2933_9893be48",
+          "line": 82,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 27,
+          "unresolved": false,
+          "updated": "2026-04-22 10:53:22.000000000"
+        }
+      ],
+      "commit_id": "55830cc508c11a06ad289402b4d1fd1e4f13c945",
+      "file": "gcc/tree-loop-group-tile.h",
+      "last_patch_set": 27,
+      "last_updated": "2026-04-22 10:53:22.000000000",
+      "line": 82,
+      "message_digests": {
+        "0485a130_ca13910e": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "4d3e2933_9893be48": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "b0ca7deb_c7d756ba": "52447ca0bd72fe324e33924990987dbbb667f4243830138111c0a3e9f824e98b"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 27,
+      "resolved": true,
+      "root_id": "b0ca7deb_c7d756ba",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-16 09:04:21.000000000"
+    }
+  ]
+}

@@ -1,0 +1,2367 @@
+{
+  "artifact_key": "hgcc-plugin:63292:6:hcc1%2Ftree-ssa-loop-array-widen-compare.cc",
+  "change_context": {
+    "commit": "e3793cd72362a974bd56f5783f9e6ebf0e9539b6",
+    "comparison_base": null,
+    "parent_commits": [
+      "b42050caf53b374765a2a65e1f3cdbe05c827ed4"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat] hclog array-widen-compare pass"
+  },
+  "change_number": 63292,
+  "diff_context": 50,
+  "endpoint": "/changes/63292/revisions/6/files/hcc1%2Ftree-ssa-loop-array-widen-compare.cc/diff?context=50",
+  "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 6,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Array widen compare optimization code.",
+          "   Copyright (C) 2023-2025 Free Software Foundation, Inc.",
+          "   Contributed by Dian He <hedian@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "/* This file implements an optimization to widen the array elements like",
+          " * loop vectorization, */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"target.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"gimple-ssa.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"gimplify-me.h\"",
+          "#include \"tree-ssa-loop-manip.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"ssa.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"cfganal.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"cgraph.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"cfghooks.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include \"context.h\"",
+          "#include \"tree-cfgcleanup.h\"",
+          "#include \"tree-chrec.h\"",
+          "#include \"tree-scalar-evolution.h\"",
+          "#include \"math.h\"",
+          "#include \"tree-ssa-loop-array-widen-compare.h\"",
+          "#include \"awc-utils.h\"",
+          "#include \"coverage.h\""
+        ]
+      },
+      {
+        "b": [
+          "#include \"hygon-logger-gcc.h\""
+        ]
+      },
+      {
+        "ab": [
+          "#include \"lsm-utils.h\"",
+          "",
+          "/* This pass handles scenarios similar to the following:",
+          "",
+          "   uint32_t",
+          "   func (uint32_t len0, uint32_t len1, const uint32_t len_limit,",
+          "\t const uint8_t *const pb, const uint8_t *const cur)",
+          "   {",
+          "     uint32_t len = my_min (len0, len1);",
+          "     while (++len != len_limit)",
+          "       if (pb[len] != cur[len])",
+          "\t break;",
+          "     return len;",
+          "   }",
+          "",
+          "   Features of this type of loop:",
+          "     1) the loop has two exits;",
+          "     2) One of the exits comes from the comparison result of the array;",
+          "",
+          "   From the source code point of view, the pass completes the conversion of the",
+          "   above scenario into:",
+          "",
+          "   uint32_t",
+          "   func (uint32_t len0, uint32_t len1, const uint32_t len_limit,",
+          "\t const uint8_t *const pb, const uint8_t *const cur)",
+          "   {",
+          "     uint32_t len = my_min (len0, len1);",
+          "     // align_loop",
+          "     for (++len; len + sizeof (uint64_t) <= len_limit; len += sizeof",
+          "   (uint64_t))",
+          "     {",
+          "       uint64_t a = *((uint64_t*)(cur+len));",
+          "       uint64_t b = *((uint64_t*)(pb+len));",
+          "       if (a != b)",
+          "       {",
+          "\t int lz = __builtin_ctzll (a ^ b);",
+          "\t len += lz / 8;",
+          "\t return len;",
+          "       }",
+          "     }",
+          "     // epilogue_loop",
+          "     for (;len != len_limit; ++len)",
+          "       if (pb[len] != cur[len])",
+          "\t break;",
+          "     return len;",
+          "   }",
+          "",
+          "   This pass is to complete the conversion of such scenarios from the internal",
+          "   perspective of the compiler:",
+          "     1) determine_loop_form: The function completes the screening of such",
+          "\t\t\t     scenarios;",
+          "     2) awc_transform : The function completes the conversion of",
+          "\t\t\tori_loop to new loops, and removes ori_loop;",
+          "     3) ori_loop_info: The structure is used to record important information",
+          "\t\t       of ori_loop: such as loop exit, growth iv_step",
+          "   size of loop induction variable, initial value of induction variable, etc; */",
+          "",
+          "enum loop_form",
+          "{",
+          "  PENDING_FORM = -1,",
+          "  EXPECTED_FORM,",
+          "  WHILE_PRE_PLUS_FORM,",
+          "  WHILE_POST_PLUS_FORM,",
+          "  DO_WHILE_PRE_PLUS_FORM,",
+          "  DO_WHILE_POST_PLUS_FORM,",
+          "};",
+          "",
+          "const char *loop_form_names[] = {",
+          "  \"expected_form, ie: 'for(;n!=limit;++n){}'\",",
+          "  \"while_pre_plus_form, ie: 'while(++n!=limit){}'\",",
+          "  \"while_post_plus_form, ie: 'while(n++!=limit){}'\",",
+          "  \"do_while_pre_plus_form, ie: 'do{}while(++n!=limit);'\",",
+          "  \"do_while_post_plus_form, ie: 'do{}while(n++!=limit);'\",",
+          "};",
+          "",
+          "/* The useful information of origin loop.  */",
+          "struct ori_loop_info",
+          "{",
+          "  tree iv;",
+          "  tree iv_base; /* The initial index of the array in the old loop.  */",
+          "  tree iv_ub;\t/* The iv_ub index of the array in the old loop.  */",
+          "  tree iv_update;",
+          "  tree iv_op_in_iv_cond_stmt; /* The tree related to IV in IV compare stmt",
+          "\t\t\t\t  which have the same SSA_NAME_VAR to IV */",
+          "  HOST_WIDE_INT num_iv_step;",
+          "  HOST_WIDE_INT",
+          "  num_arr_ele_idx_step; /* Indicate the array element change direction */",
+          "  auto_vec<tree>",
+          "    arr_inits; /* Array 1 and array 2 init addr in the old loop. Arr_inits[0]",
+          "\t     is the gcond lhs array element's array init addr */",
+          "  auto_vec<tree>",
+          "    arr_ele_addrs; /*Array 1 and array 2  element address in the old loop.",
+          "\t\t      arr_ele_addrs[0] is the address of array element of",
+          "\t\t      gimple_cond_lhs(array compare stmt)*/",
+          "  auto_vec<tree>",
+          "    arr_eles; /*Array 1 and array 2  element in the old loop. Arr_eles[0] is the",
+          "\t\t of array element of gimple_cond_lhs(array compare stmt)*/",
+          "  auto_vec<edge> exit_edges; /* Exit_edges[0] means the exit edge with iv",
+          "\t\t\t\tcondition; exit_edges[1] means the exit edge",
+          "\t\t\t\twith array element condition */",
+          "  unsigned HOST_WIDE_INT widen_factor;",
+          "  loop_form form;",
+          "  tree arr_ele_type;",
+          "  unsigned HOST_WIDE_INT num_arr_ele_size;",
+          "  tree arr_ele_ptr_type;",
+          "  auto_vec<tree> arr_ele_indexes;",
+          "  tree iv_type;",
+          "  tree widen_arr_ele_type_node;",
+          "};",
+          "",
+          "static ori_loop_info oli;",
+          "/* Number of optimization loop */"
+        ]
+      },
+      {
+        "a": [
+          "static uint64_t num_awc_loops = 0;"
+        ],
+        "b": [
+          "static int num_awc_loops = 0;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "static void",
+          "reset_ori_loop_struct ()",
+          "{",
+          "  oli.iv = NULL_TREE;",
+          "  oli.iv_base = NULL_TREE;",
+          "  oli.iv_ub = NULL_TREE;",
+          "  oli.iv_update = NULL_TREE;",
+          "  oli.iv_op_in_iv_cond_stmt = NULL_TREE;",
+          "  oli.num_iv_step = 0;",
+          "  oli.num_arr_ele_idx_step = 0;",
+          "  oli.arr_inits.release ();",
+          "  oli.exit_edges.release ();",
+          "  oli.widen_factor = 0;",
+          "  oli.form = PENDING_FORM;",
+          "  oli.arr_eles.release ();",
+          "  oli.arr_ele_addrs.release ();",
+          "  oli.arr_ele_type = NULL_TREE;",
+          "  oli.num_arr_ele_size = 0;",
+          "  oli.arr_ele_ptr_type = NULL_TREE;",
+          "  oli.arr_ele_indexes.release ();",
+          "  oli.iv_type = NULL_TREE;",
+          "  oli.widen_arr_ele_type_node = NULL_TREE;",
+          "}",
+          "",
+          "/* Judge whether all loops have been processed, once all processed, recover",
+          " * field 'loop->aux' */",
+          "static bool",
+          "all_loops_done ()",
+          "{",
+          "  for (auto loop : loops_list (cfun, LI_ONLY_INNERMOST))",
+          "    {",
+          "      if ((long) loop->aux != -1)",
+          "\treturn false;",
+          "    }",
+          "  for (auto loop : loops_list (cfun, LI_ONLY_INNERMOST))",
+          "    {",
+          "      loop->aux = (void *) 0;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "/* This function checks whether the stmt is a PGO-inserted gcov stmt. */",
+          "static bool",
+          "is_gcov_counters (gimple *g)",
+          "{",
+          "  if (!g)",
+          "    return false;",
+          "  /* Handle the three assignment statements inserted in non-atomic mode:",
+          "   *   stmt1: temp1 = counter_ref",
+          "   *   stmt2: temp2 = temp1 + 1",
+          "   *   stmt3: counter_ref = temp2",
+          "   * These statements have rhs types of gcov_type",
+          "   */",
+          "  if (gimple_code (g) == GIMPLE_ASSIGN",
+          "      && TREE_TYPE (gimple_assign_rhs1 (g)) == get_gcov_type ())",
+          "    return true;",
+          "  /* Handle atomic operation calls inserted in atomic update mode:",
+          "   *   __atomic_fetch_add_4/8(&counter, 1, MEMMODEL_RELAXED)",
+          "   */",
+          "  else if (flag_profile_update == PROFILE_UPDATE_ATOMIC",
+          "\t   && gimple_code (g) == GIMPLE_CALL)",
+          "    {",
+          "      tree fndecl = gimple_call_fndecl (g);",
+          "      if (fndecl && DECL_BUILT_IN_CLASS (fndecl) == BUILT_IN_NORMAL",
+          "\t  && (DECL_FUNCTION_CODE (fndecl) == BUILT_IN_ATOMIC_FETCH_ADD_4",
+          "\t      || DECL_FUNCTION_CODE (fndecl) == BUILT_IN_ATOMIC_FETCH_ADD_8))",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    fprintf (",
+          "\t      dump_file,",
+          "\t      \"Here we assume that only PGO uses BUILT_IN_ATOMIC_FETCH_ADD_4/8 \"",
+          "\t      \"as the fndecl of the call.\\n\");",
+          "\t  return true;",
+          "\t}",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "/* This function checks whether the assign gimple is a reference */",
+          "static bool",
+          "is_assign_reference (gimple *g)",
+          "{",
+          "  if (!g || !is_gimple_assign (g))",
+          "    return false;",
+          "  tree op1 = gimple_assign_rhs1 (g);",
+          "  tree base;",
+          "  if (DECL_P (op1)",
+          "      || (REFERENCE_CLASS_P (op1) && (base = get_base_address (op1))",
+          "\t  && TREE_CODE (base) != SSA_NAME && !is_gimple_min_invariant (base)))",
+          "    return true;",
+          "  return false;",
+          "}",
+          "",
+          "/* This function is used to limit the format of pattern */",
+          "static bool",
+          "loop_stmt_satisfies_p (loop_p loop)",
+          "{",
+          "  auto bbs = get_loop_body_in_bfs_order (loop);",
+          "  int ref_count = 0;",
+          "  auto i = loop->num_nodes;",
+          "  for (i = 0; i < loop->num_nodes; ++i)",
+          "    {",
+          "      auto bb = bbs[i];",
+          "      for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next_nondebug (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  /* Allow array widen compare when the GIMPLE_CALL was inserted by PGO",
+          "\t   */",
+          "\t  if (is_gcov_counters (g))",
+          "\t    continue;",
+          "",
+          "\t  auto gcode = gimple_code (g);",
+          "\t  if (gcode == GIMPLE_ASSIGN && is_assign_reference (g))",
+          "\t    ref_count++;",
+          "\t  if (ref_count > 2 || (gcode != GIMPLE_ASSIGN && gcode != GIMPLE_COND))",
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "/*Judge whether this gimple is the gcond of IV */",
+          "static bool",
+          "iv_cond_stmt_p (gimple *g, tree iv)",
+          "{",
+          "  if (!g || !iv || gimple_code (g) != GIMPLE_COND)",
+          "    return false;",
+          "  auto cond_lhs = gimple_cond_lhs (g);",
+          "  auto cond_rhs = gimple_cond_rhs (g);",
+          "  if (TREE_CODE (cond_lhs) != SSA_NAME && TREE_CODE (cond_rhs) != SSA_NAME)",
+          "    return false;",
+          "  /* Gcond must have just 1 SSA_NAME related to IV */",
+          "  auto iv_update = get_iv_update (iv);",
+          "  auto iv_ub = get_iv_ub_from_stmt (iv, g);",
+          "  auto oldest_cond_lhs = get_oldest_ssa_with_type_conv (cond_lhs);",
+          "  auto oldest_cond_rhs = get_oldest_ssa_with_type_conv (cond_rhs);",
+          "  if (((iv_update == oldest_cond_lhs || iv == oldest_cond_lhs)",
+          "       && iv_ub == cond_rhs)",
+          "      || ((iv_update == oldest_cond_rhs || iv == oldest_cond_rhs)",
+          "\t  && iv_ub == cond_lhs))",
+          "    return true;",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "arr_cond_stmt_p (gimple *g, tree iv)",
+          "{",
+          "  if (!g || !iv || gimple_code (g) != GIMPLE_COND)",
+          "    return false;",
+          "  auto cond_lhs = gimple_cond_lhs (g);",
+          "  auto cond_rhs = gimple_cond_rhs (g);",
+          "  if (TREE_CODE (cond_lhs) != SSA_NAME && TREE_CODE (cond_rhs) != SSA_NAME)",
+          "    return false;",
+          "  auto iv_update = get_iv_update (iv);",
+          "  auto iv_ub = get_single_exit_loop_iv_ub (iv);",
+          "  auto oldest_cond_lhs = get_oldest_ssa_with_type_conv (cond_lhs);",
+          "  auto oldest_cond_rhs = get_oldest_ssa_with_type_conv (cond_rhs);",
+          "  /* Gcond must have 0 SSA_NAME related to induction variable */",
+          "  if (same_ssa_name_var_p (cond_lhs, iv) || same_ssa_name_var_p (cond_rhs, iv))",
+          "    return false;",
+          "  if (((iv_update == oldest_cond_lhs || iv == oldest_cond_lhs)",
+          "       && iv_ub == oldest_cond_rhs)",
+          "      || ((iv_update == oldest_cond_rhs || iv == oldest_cond_rhs)",
+          "\t  && iv_ub == oldest_cond_lhs))",
+          "    return false;",
+          "  return true;",
+          "}",
+          "",
+          "/* Record the exit information in the original loop including exit edge,",
+          "   exit bb block, exit condition stmt,",
+          "   eg: exit_eX origin_exit_bbX cond_stmtX.  */",
+          "static bool",
+          "record_loop_exit_info (loop_p loop)",
+          "{",
+          "  if (!oli.exit_edges.is_empty ())"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"The original loop info contains non-cleared exit_edges.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  auto_vec<edge> exit_edges = get_loop_exit_edges (loop);",
+          "  auto n = exit_edges.length ();",
+          "  if (n != 2)"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"The number of loop exit edges is not 2.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  edge iv_cond_exit_edge = NULL;",
+          "  edge arr_cond_exit_edge = NULL;",
+          "  auto i = n;",
+          "  for (i = 0; i < n; ++i)",
+          "    {",
+          "      auto exit_edge = exit_edges[i];",
+          "      auto exiting_bb = exit_edge->src;",
+          "      auto gc = last_stmt (exiting_bb);",
+          "      auto iv = get_loop_header_single_nonvirtual_phi (loop);",
+          "      if (iv_cond_stmt_p (gc, iv))",
+          "\t{",
+          "\t  iv_cond_exit_edge = exit_edge;",
+          "\t}",
+          "      else if (arr_cond_stmt_p (gc, iv))",
+          "\t{",
+          "\t  arr_cond_exit_edge = exit_edge;",
+          "\t}",
+          "    }",
+          "",
+          "  if (!iv_cond_exit_edge || !arr_cond_exit_edge)"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"Neither of the two loop exit conditions is an iv cond or an arr cond.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  oli.exit_edges.safe_push (iv_cond_exit_edge);",
+          "  oli.exit_edges.safe_push (arr_cond_exit_edge);",
+          "  return true;",
+          "}",
+          "",
+          "static tree",
+          "check_arr_cond_bb_pointer_plus (gimple *g)",
+          "{",
+          "  if (!g || !is_gimple_assign (g)",
+          "      || gimple_assign_rhs_code (g) != POINTER_PLUS_EXPR)"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (g, \"The defining statement must be a pointer-plus assignment.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return NULL_TREE;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  auto rhs1 = gimple_assign_rhs1 (g);",
+          "  auto rhs2 = gimple_assign_rhs2 (g);",
+          "  if (oli.arr_inits.length () < 2)",
+          "    oli.arr_inits.safe_push (rhs1);",
+          "  else"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO(g, \"Collect at most two array base (init) addresses from the array condition, bail out if more are encountered.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return NULL_TREE;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  return rhs2;",
+          "}",
+          "",
+          "static tree",
+          "check_arr_cond_bb_mem_ref (gimple *g)",
+          "{",
+          "  if (!g || !is_gimple_assign (g) || gimple_assign_rhs_code (g) != MEM_REF)",
+          "    return NULL_TREE;",
+          "  auto mem_ref = gimple_assign_rhs1 (g);",
+          "  auto arg0 = TREE_OPERAND (mem_ref, 0);",
+          "  auto arg1 = TREE_OPERAND (mem_ref, 1);",
+          "  auto arg0_type = TREE_TYPE (arg0);",
+          "  if (TREE_CODE (arg0_type) != POINTER_TYPE || TREE_CODE (arg0) != SSA_NAME",
+          "      || TREE_CODE (arg1) != INTEGER_CST || TREE_INT_CST_LOW (arg1) != 0)"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO(g, \"Accept only MEM_REFs that are a direct dereference of an SSA pointer with zero offset.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return NULL_TREE;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  auto arr_ele_addr_stmt = SSA_NAME_DEF_STMT (arg0);",
+          "  if (gimple_bb (arr_ele_addr_stmt) != gimple_bb (g))"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO(g, \"The base pointer must be defined in the same basic block as the use.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return NULL_TREE;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  if (oli.arr_ele_addrs.length () < 2)",
+          "    oli.arr_ele_addrs.safe_push (arg0);"
+        ]
+      },
+      {
+        "a": [
+          "  else"
+        ],
+        "b": [
+          "  else {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO(g, \"Collect at most two array element addresses from the array condition, bail out if more are encountered.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return NULL_TREE;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  auto arr_ele_type = TREE_TYPE (mem_ref);",
+          "  if (!oli.arr_ele_type)",
+          "    oli.arr_ele_type = arr_ele_type;"
+        ]
+      },
+      {
+        "a": [
+          "  else if (oli.arr_ele_type != arr_ele_type)"
+        ],
+        "b": [
+          "  else if (oli.arr_ele_type != arr_ele_type) {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO(g, \"The array element type in the original loop info does not match the MEM_REF type.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return NULL_TREE;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  oli.arr_ele_ptr_type = build_pointer_type (arr_ele_type);",
+          "",
+          "  return check_arr_cond_bb_pointer_plus (SSA_NAME_DEF_STMT (arg0));",
+          "}",
+          "",
+          "static tree",
+          "check_arr_cond_bb_array_ref (gimple *g)",
+          "{",
+          "  if (!g || !is_gimple_assign (g) || gimple_assign_rhs_code (g) != ARRAY_REF)",
+          "    return NULL_TREE;",
+          "  auto array_ref = gimple_assign_rhs1 (g);",
+          "  oli.arr_ele_type = TREE_TYPE (array_ref);",
+          "  oli.arr_ele_ptr_type = build_pointer_type (oli.arr_ele_type);",
+          "  auto op0 = TREE_OPERAND (array_ref, 0);",
+          "  auto op1 = TREE_OPERAND (array_ref, 1);",
+          "  oli.arr_ele_addrs.safe_push (NULL);",
+          "  if (oli.arr_inits.length () < 2)",
+          "    oli.arr_inits.safe_push (op0);",
+          "  else",
+          "    return NULL_TREE;",
+          "  return op1;",
+          "}",
+          "",
+          "static tree",
+          "check_arr_cond_bb_index (gimple *g)",
+          "{",
+          "  auto arr_cond_bb = oli.exit_edges[1]->src;",
+          "  if (!g || !is_gimple_assign (g) || gimple_bb (g) != arr_cond_bb)"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (g, \"The GIMPLE form of the array condition is invalid.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return NULL_TREE;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  auto rhs_code = gimple_assign_rhs_code (g);",
+          "  if (rhs_code != MEM_REF && rhs_code != ARRAY_REF)"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (g, \"The RHS of the array condition is not a MEM_REF or an ARRAY_REF.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return NULL_TREE;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  auto index = check_arr_cond_bb_array_ref (g);",
+          "  if (index)",
+          "    return index;",
+          "  index = check_arr_cond_bb_mem_ref (g);",
+          "  if (index)",
+          "    return index;",
+          "  return NULL_TREE;",
+          "}",
+          "",
+          "static bool",
+          "record_loop_arr_cond_bb_info (loop_p loop)",
+          "{",
+          "  if (!oli.arr_inits.is_empty () || !oli.arr_ele_indexes.is_empty ()",
+          "      || oli.num_arr_ele_idx_step)"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"The original loop info contains non-cleared arr info.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  auto arr_cond_bb = oli.exit_edges[1]->src;",
+          "  auto arr_cond_stmt = last_stmt (arr_cond_bb);",
+          "  auto cond_lhs = gimple_cond_lhs (arr_cond_stmt);",
+          "  auto cond_rhs = gimple_cond_rhs (arr_cond_stmt);",
+          "  auto cond_code = gimple_cond_code (arr_cond_stmt);",
+          "  auto arr_cond_exit_on_true = oli.exit_edges[1]->flags & EDGE_TRUE_VALUE;",
+          "  auto iv_update_stmt = SSA_NAME_DEF_STMT (oli.iv_update);",
+          "",
+          "  /* We only work on the condition when exit on array element != */",
+          "  if (cond_code != EQ_EXPR && cond_code != NE_EXPR)"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"Only equality and inequality conditions are supported.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  if ((cond_code == NE_EXPR && !arr_cond_exit_on_true)",
+          "      || (cond_code == EQ_EXPR && arr_cond_exit_on_true))"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"Only loops exiting with iv == bound condition are supported.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  if (TREE_CODE (TREE_TYPE (cond_lhs)) != INTEGER_TYPE",
+          "      || TREE_CODE (TREE_TYPE (cond_rhs)) != INTEGER_TYPE)"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"Non-integral condition is not supported.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  oli.arr_eles.safe_push (cond_lhs);",
+          "  oli.arr_eles.safe_push (cond_rhs);",
+          "  auto i = oli.arr_eles.length ();",
+          "  for (i = 0; i < oli.arr_eles.length (); ++i)",
+          "    {",
+          "      auto op = oli.arr_eles[i];",
+          "      if (TREE_CODE (op) != SSA_NAME)",
+          "\tcontinue;",
+          "      auto g = SSA_NAME_DEF_STMT (op);",
+          "      auto index = check_arr_cond_bb_index (g);",
+          "      if (!index)",
+          "\treturn false;",
+          "      auto coeff = compute_affine_coeff_with_type_conv (loop, index);",
+          "      if (!coeff || TREE_CODE (coeff) != INTEGER_CST)",
+          "\treturn false;",
+          "      auto num_coeff = (HOST_WIDE_INT) TREE_INT_CST_LOW (coeff);",
+          "      /* While the array element is MEM_REF, the index step should be the array",
+          "       * element type size unit, and the index should be consecutive(-1 or +1)",
+          "       * while the array element is ARRAY_REF*/",
+          "      if (!oli.arr_ele_addrs[i] && (num_coeff != 1 && num_coeff != -1))",
+          "\treturn false;",
+          "",
+          "      auto num_arr_ele_type_size",
+          "\t= int_cst_value (TYPE_SIZE_UNIT (oli.arr_ele_type));",
+          "      auto abs_num_coeff = num_coeff < 0 ? -num_coeff : num_coeff;",
+          "      if (oli.arr_ele_addrs[i] && abs_num_coeff != num_arr_ele_type_size)",
+          "\treturn false;",
+          "",
+          "      auto num_arr_ele_idx_step = num_coeff;",
+          "      if (!oli.num_arr_ele_idx_step)",
+          "\toli.num_arr_ele_idx_step = num_arr_ele_idx_step;",
+          "      else if (oli.num_arr_ele_idx_step != num_arr_ele_idx_step)",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    fprintf (dump_file,",
+          "\t\t     \"two array index step is different, cannot optimize\\n\");",
+          "\t  return false;",
+          "\t}",
+          "      oli.arr_ele_indexes.safe_push (index);",
+          "    }",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"array element index step is %ld\\n\",",
+          "\t     oli.num_arr_ele_idx_step);",
+          "",
+          "  if (oli.arr_inits.length () != 2 || oli.arr_ele_indexes.length () != 2)",
+          "    return false;",
+          "  auto oldest_index0 = get_oldest_affine_ssa (oli.arr_ele_indexes[0], oli.iv);",
+          "  auto oldest_index1 = get_oldest_affine_ssa (oli.arr_ele_indexes[1], oli.iv);",
+          "  if ((oldest_index0 == oli.iv && oldest_index1 == oli.iv_update)",
+          "      || (oldest_index0 == oli.iv_update && oldest_index1 == oli.iv))",
+          "    {",
+          "      /* Unify the array element condtion bb to use iv_update instead of iv */",
+          "      auto new_iv_expr",
+          "\t= build2 (PLUS_EXPR, TREE_TYPE (oli.iv_update), oli.iv_update,",
+          "\t\t  build_int_cst (TREE_TYPE (oli.iv_update), -oli.num_iv_step));",
+          "      auto gsi = gsi_for_stmt (iv_update_stmt);",
+          "      auto new_iv = force_gimple_operand_gsi (&gsi, new_iv_expr, true,",
+          "\t\t\t\t\t      NULL_TREE, false, GSI_NEW_STMT);",
+          "      replace_op_in_bb (oli.iv, new_iv, arr_cond_bb);",
+          "      return true;",
+          "    }",
+          "  return (oldest_index0 == oldest_index1);",
+          "}",
+          "",
+          "static bool",
+          "if_iv_ub_related_to_iv_base (tree iv_base, tree iv_ub, int depth)",
+          "{",
+          "  if (depth <= 0 || !iv_ub || !iv_base || TREE_CODE (iv_ub) != SSA_NAME",
+          "      || TREE_CODE (iv_base) != SSA_NAME)",
+          "    return false;",
+          "  auto g1 = SSA_NAME_DEF_STMT (iv_ub);",
+          "  if (!g1)",
+          "    return false;",
+          "  auto rhs1 = gimple_assign_rhs1 (g1);",
+          "  auto rhs2 = gimple_assign_rhs2 (g1);",
+          "  if (rhs1 == iv_base || rhs2 == iv_base)",
+          "    return true;",
+          "  --depth;",
+          "  return (if_iv_ub_related_to_iv_base (iv_base, rhs1, depth)",
+          "\t  || if_iv_ub_related_to_iv_base (iv_base, rhs2, depth));",
+          "}",
+          "",
+          "static bool",
+          "check_ori_loop_info ()",
+          "{",
+          "  auto iv_cond_stmt = last_stmt (oli.exit_edges[0]->src);",
+          "  auto cond_code = gimple_cond_code (iv_cond_stmt);",
+          "  auto iv_cond_exit_on_true = oli.exit_edges[0]->flags & EDGE_TRUE_VALUE;",
+          "  switch (cond_code)",
+          "    {",
+          "    case GT_EXPR:",
+          "    case GE_EXPR:",
+          "      if (oli.num_iv_step > 0 && !iv_cond_exit_on_true)",
+          "\treturn false;",
+          "      if (oli.num_iv_step < 0 && iv_cond_exit_on_true)",
+          "\treturn false;",
+          "      break;",
+          "    case NE_EXPR:",
+          "      if (iv_cond_exit_on_true)",
+          "\treturn false;",
+          "      break;",
+          "    case EQ_EXPR:",
+          "      if (!iv_cond_exit_on_true)",
+          "\treturn false;",
+          "      break;",
+          "    case LE_EXPR:",
+          "    case LT_EXPR:",
+          "      if (oli.num_iv_step > 0 && iv_cond_exit_on_true)",
+          "\treturn false;",
+          "      if (oli.num_iv_step < 0 && !iv_cond_exit_on_true)",
+          "\treturn false;",
+          "      break;",
+          "    default:",
+          "      return false;",
+          "    }",
+          "",
+          "  auto max_niters = get_loop_max_niters_with_iv (oli.iv, iv_cond_stmt);",
+          "  auto i = oli.arr_inits.length ();",
+          "  for (i = 0; i < oli.arr_inits.length (); ++i)",
+          "    {",
+          "      auto arr = oli.arr_inits[i];",
+          "      auto arr_type = TREE_TYPE (arr);",
+          "      if (!((TREE_CODE (arr_type) == POINTER_TYPE",
+          "\t     && TREE_CODE (arr_type) == POINTER_TYPE)",
+          "\t    || (TREE_CODE (arr_type) == ARRAY_TYPE",
+          "\t\t&& TREE_CODE (arr_type) == ARRAY_TYPE)))",
+          "\treturn false;",
+          "      auto arr_ele_type = TREE_TYPE (arr_type);",
+          "      if (TREE_CODE (arr_ele_type) != INTEGER_TYPE)",
+          "\treturn false;",
+          "      auto num_arr_ele_size = (unsigned HOST_WIDE_INT) TREE_INT_CST_LOW (",
+          "\tTYPE_SIZE_UNIT (arr_ele_type));",
+          "      if (!oli.num_arr_ele_size)",
+          "\toli.num_arr_ele_size = num_arr_ele_size;",
+          "      else if (oli.num_arr_ele_size != num_arr_ele_size)",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    fprintf (",
+          "\t      dump_file,",
+          "\t      \"two array element's size is different, cannot optimize\\n\");",
+          "\t  return false;",
+          "\t}",
+          "",
+          "      auto max_widen_arr_ele_size",
+          "\t= TREE_INT_CST_LOW (TYPE_SIZE_UNIT (long_unsigned_type_node));",
+          "      unsigned HOST_WIDE_INT max_widen_factor",
+          "\t= max_widen_arr_ele_size / num_arr_ele_size;",
+          "      if (max_widen_factor <= 1)",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    fprintf (dump_file,",
+          "\t\t     \"max widen factor is smaller than 1, cannot optimize\\n\");",
+          "\t  return false;",
+          "\t}",
+          "",
+          "      /* We think the widen factor is the max widen factor by default, but if",
+          "       * the loop's execution number is INTEGER_CST, we should set the widen",
+          "       * factor more precisely */",
+          "      auto widen_factor = max_widen_factor;",
+          "      auto widen_arr_ele_size = max_widen_arr_ele_size;",
+          "      if (max_niters && TREE_CODE (max_niters) == INTEGER_CST)",
+          "\t{",
+          "\t  auto num_max_niters = (HOST_WIDE_INT) TREE_INT_CST_LOW (max_niters);",
+          "\t  auto virtual_widen_arr_ele_size = num_max_niters * num_arr_ele_size;",
+          "\t  if (virtual_widen_arr_ele_size < max_widen_arr_ele_size)",
+          "\t    {",
+          "\t      if (virtual_widen_arr_ele_size >= 8)",
+          "\t\twiden_arr_ele_size = 8;",
+          "\t      else if (virtual_widen_arr_ele_size >= 4)",
+          "\t\twiden_arr_ele_size = 4;",
+          "\t      else if (virtual_widen_arr_ele_size >= 2)",
+          "\t\twiden_arr_ele_size = 2;",
+          "\t      else",
+          "\t\treturn false;",
+          "\t      widen_factor = widen_arr_ele_size / num_arr_ele_size;",
+          "\t    }",
+          "\t}",
+          "",
+          "      if (!oli.widen_factor)",
+          "\toli.widen_factor = widen_factor;",
+          "      else if (oli.widen_factor != widen_factor)",
+          "\treturn false;",
+          "",
+          "      switch (widen_arr_ele_size)",
+          "\t{",
+          "\tcase 2:",
+          "\t  oli.widen_arr_ele_type_node = short_unsigned_type_node;",
+          "\t  break;",
+          "\tcase 4:",
+          "\t  oli.widen_arr_ele_type_node = unsigned_type_node;",
+          "\t  break;",
+          "\tcase 8:",
+          "\t  oli.widen_arr_ele_type_node = long_unsigned_type_node;",
+          "\t  break;",
+          "\tdefault:",
+          "\t  return false;",
+          "\t}",
+          "    }",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"origin array elemnt size is %lu, choose the widen factor %lu and \"",
+          "\t     \"widen array element size is %lu\\n\",",
+          "\t     oli.num_arr_ele_size, oli.widen_factor,",
+          "\t     oli.num_arr_ele_size * oli.widen_factor);",
+          "  return true;",
+          "}",
+          "",
+          "static bool",
+          "record_loop_iv_info (loop_p loop)",
+          "{",
+          "  if (oli.iv || oli.iv_base || oli.iv_ub || oli.iv_update || oli.num_iv_step",
+          "      || oli.iv_op_in_iv_cond_stmt || oli.iv_type)"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"The original loop info contains non-cleared IV info.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  auto iv = get_loop_header_single_nonvirtual_phi (loop);",
+          "  auto iv_base = get_iv_base (iv);",
+          "  auto iv_update = get_iv_update (iv);",
+          "  auto iv_step = get_iv_step (iv);",
+          "  auto iv_cond_stmt = dyn_cast<gcond *> (last_stmt (oli.exit_edges[0]->src));",
+          "  auto iv_ub = get_iv_ub_from_stmt (iv, iv_cond_stmt);",
+          "  if (!iv || !iv_base || !iv_update || !iv_step || !iv_ub",
+          "      || TREE_CODE (iv_step) != INTEGER_CST)"
+        ]
+      },
+      {
+        "b": [
+          "  {",
+          "    HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"The loop's shape is not supported.\");"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  }"
+        ]
+      },
+      {
+        "ab": [
+          "  auto iv_type = TREE_TYPE (iv);",
+          "",
+          "  /* We must keep the step is consecutive */",
+          "  auto num_iv_step = (HOST_WIDE_INT) TREE_INT_CST_LOW (iv_step);",
+          "  if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "    fprintf (dump_file, \"iv step is %ld\\n\", num_iv_step);"
+        ],
+        "b": [
+          "    fprintf (dump_file, \"iv step is %ld.\\n\", num_iv_step);"
+        ]
+      },
+      {
+        "ab": [
+          "  if (num_iv_step != 1 && num_iv_step != -1)",
+          "    {",
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\tfprintf (dump_file, \"only support iv step of +1 and -1\\n\");"
+        ],
+        "b": [
+          "\tfprintf (dump_file, \"Only support iv step of +1 and -1.\\n\");",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"Only support iv step of +1 and -1.\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return false;",
+          "    }",
+          "  /* When align loop iv reduce by its step, the iv may cannot compare with 0",
+          "   * when type is unsigned, so we dont support it */",
+          "  if (num_iv_step == -1 && TYPE_UNSIGNED (iv_type))",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (",
+          "\t  dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "\t  \"iv step is negative and iv type is unsigned, cannot optimize\\n\");"
+        ],
+        "b": [
+          "\t  \"The iv step is negative and iv type is unsigned, cannot optimize.\\n\");",
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"The iv step is negative and iv type is unsigned, cannot optimize.\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return false;",
+          "    }",
+          "",
+          "  auto cond_lhs = gimple_cond_lhs (iv_cond_stmt);",
+          "  auto cond_rhs = gimple_cond_rhs (iv_cond_stmt);",
+          "  auto iv_op_in_iv_cond_stmt = iv_ub == cond_lhs ? cond_rhs : cond_lhs;",
+          "  if (iv_ub == cond_lhs)",
+          "    swap_cond_stmt (iv_cond_stmt);",
+          "",
+          "  /* We fixup the gcond if the iv upper bound in the gcond rhs */",
+          "  oli.iv = iv;",
+          "  oli.iv_base = iv_base;",
+          "  oli.iv_update = iv_update;",
+          "  oli.iv_ub = iv_ub;",
+          "  oli.num_iv_step = num_iv_step;",
+          "  oli.iv_op_in_iv_cond_stmt = iv_op_in_iv_cond_stmt;",
+          "  oli.iv_type = iv_type;",
+          "  return true;",
+          "}",
+          "",
+          "static loop_form",
+          "check_loop_form (loop_p loop)",
+          "{",
+          "  if (!loop_stmt_satisfies_p (loop))"
+        ]
+      },
+      {
+        "a": [
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (",
+          "\t  dump_file,",
+          "\t  \"loop have gimple except the gassign and gcond, cannot optimize\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return PENDING_FORM;"
+        ]
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  auto iv_cond_bb = oli.exit_edges[0]->src;",
+          "  auto oldest_iv_op_in_iv_cond_stmt",
+          "    = get_oldest_ssa_with_type_conv (oli.iv_op_in_iv_cond_stmt);",
+          "  auto body = single_pred (loop->latch);",
+          "  auto oldest_index = get_oldest_affine_ssa (oli.arr_ele_indexes[0], oli.iv);",
+          "",
+          "  if (iv_cond_bb == loop->header)",
+          "    {",
+          "      if (oldest_iv_op_in_iv_cond_stmt == oli.iv)",
+          "\t{",
+          "\t  if (oldest_index == oli.iv)",
+          "\t    return EXPECTED_FORM;",
+          "\t  else if (oldest_index == oli.iv_update)",
+          "\t    return WHILE_POST_PLUS_FORM;",
+          "\t}",
+          "      else if (oldest_iv_op_in_iv_cond_stmt == oli.iv_update)",
+          "\treturn WHILE_PRE_PLUS_FORM;",
+          "    }",
+          "  else if (iv_cond_bb == body)",
+          "    {",
+          "      if (oldest_iv_op_in_iv_cond_stmt == oli.iv)",
+          "\treturn DO_WHILE_POST_PLUS_FORM;",
+          "      else if (oldest_iv_op_in_iv_cond_stmt == oli.iv_update)",
+          "\treturn DO_WHILE_PRE_PLUS_FORM;",
+          "    }",
+          "  return PENDING_FORM;",
+          "}",
+          "",
+          "static void",
+          "fixup_iv_base (loop_p loop)",
+          "{",
+          "  auto iv_update_stmt = SSA_NAME_DEF_STMT (oli.iv_update);",
+          "  auto iv_step = build_int_cst (TREE_TYPE (oli.iv), oli.num_iv_step);",
+          "  auto iv_update_code = gimple_assign_rhs_code (iv_update_stmt);",
+          "  auto new_iv_base",
+          "    = fold_build2 (iv_update_code, oli.iv_type, oli.iv_base, iv_step);",
+          "  gimple_seq stmts = NULL;",
+          "  new_iv_base = force_gimple_operand (new_iv_base, &stmts, true, NULL_TREE);",
+          "  auto entry_edge = loop_preheader_edge (loop);",
+          "  auto preheader = entry_edge->src;",
+          "  auto bb = gsi_insert_seq_on_edge_immediate (entry_edge, stmts);",
+          "  if (bb)",
+          "    add_bb_to_loop (bb, loop_outer (loop));",
+          "  else",
+          "    bb = preheader;",
+          "  entry_edge = find_edge (bb, loop->header);",
+          "  auto new_iv_base_stmt",
+          "    = TREE_CODE (new_iv_base) == SSA_NAME ? SSA_NAME_DEF_STMT (new_iv_base) : 0;",
+          "  auto loc",
+          "    = new_iv_base_stmt ? gimple_location (new_iv_base_stmt) : UNKNOWN_LOCATION;",
+          "  auto iv_stmt = dyn_cast<gphi *> (SSA_NAME_DEF_STMT (oli.iv));",
+          "  add_phi_arg (iv_stmt, new_iv_base, entry_edge, loc);",
+          "}",
+          "",
+          "static void",
+          "fixup_ori_loop_iv_update_to_iv (loop_p loop)",
+          "{",
+          "  auto iv_stmt = dyn_cast<gphi *> (SSA_NAME_DEF_STMT (oli.iv));",
+          "  gimple *gu;",
+          "  imm_use_iterator imm_iter;",
+          "  use_operand_p use_p;",
+          "  FOR_EACH_IMM_USE_STMT (gu, imm_iter, oli.iv_update)",
+          "    {",
+          "      auto user_bb = gimple_bb (gu);",
+          "      if (gu == iv_stmt || !user_bb || user_bb->loop_father != loop)",
+          "\tcontinue;",
+          "      FOR_EACH_IMM_USE_ON_STMT (use_p, imm_iter)",
+          "\tSET_USE (use_p, oli.iv);",
+          "      update_stmt (gu);",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "fixup_exit_bb_iv_update_to_iv (loop_p loop)",
+          "{",
+          "  gimple *gu;",
+          "  imm_use_iterator imm_iter;",
+          "  use_operand_p use_p;",
+          "  FOR_EACH_IMM_USE_STMT (gu, imm_iter, oli.iv_update)",
+          "    {",
+          "      auto user_bb = gimple_bb (gu);",
+          "      if (user_bb && user_bb->loop_father != loop)",
+          "\t{",
+          "\t  FOR_EACH_IMM_USE_ON_STMT (use_p, imm_iter)",
+          "\t    SET_USE (use_p, oli.iv);",
+          "\t  update_stmt (gu);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "move_iv_update_stmt_to_latch (loop_p loop)",
+          "{",
+          "  auto iv_update_stmt = SSA_NAME_DEF_STMT (oli.iv_update);",
+          "  auto bb = gimple_bb (iv_update_stmt);",
+          "  if (bb == loop->latch)",
+          "    return;",
+          "  auto gsi = gsi_last_bb (loop->latch);",
+          "  auto iv_update_stmt_gsi = gsi_for_stmt (iv_update_stmt);",
+          "  gsi_move_after (&iv_update_stmt_gsi, &gsi);",
+          "}",
+          "",
+          "static void",
+          "fixup_index_to_next_iter (loop_p loop)",
+          "{",
+          "  auto iv_step = build_int_cst (TREE_TYPE (oli.iv), oli.num_iv_step);",
+          "  auto new_body_iv",
+          "    = fold_build2 (PLUS_EXPR, TREE_TYPE (oli.iv), oli.iv, iv_step);",
+          "  auto body = single_pred (loop->latch);",
+          "  auto gsi = gsi_start_bb (body);",
+          "  new_body_iv = force_gimple_operand_gsi (&gsi, new_body_iv, true, NULL_TREE,",
+          "\t\t\t\t\t  true, GSI_NEW_STMT);",
+          "  auto new_body_iv_stmt = SSA_NAME_DEF_STMT (new_body_iv);",
+          "  def_operand_p def_p;",
+          "  ssa_op_iter op_iter;",
+          "  auto bb = gimple_bb (new_body_iv_stmt);",
+          "  FOR_EACH_SSA_DEF_OPERAND (def_p, new_body_iv_stmt, op_iter, SSA_OP_ALL_DEFS)",
+          "    {",
+          "      auto def = DEF_FROM_PTR (def_p);",
+          "      auto ndef = create_new_def_for (def, new_body_iv_stmt, def_p);",
+          "      gimple *gu;",
+          "      imm_use_iterator iter;",
+          "      use_operand_p use_p;",
+          "      FOR_EACH_IMM_USE_STMT (gu, iter, oli.iv)",
+          "\t{",
+          "\t  auto use_bb = gimple_bb (gu);",
+          "\t  if (use_bb != bb || gu == new_body_iv_stmt)",
+          "\t    continue;",
+          "\t  FOR_EACH_IMM_USE_ON_STMT (use_p, iter)",
+          "\t    SET_USE (use_p, ndef);",
+          "\t  update_stmt (gu);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "fixup_exit_bb_iv (edge exit_edge)",
+          "{",
+          "  if (!exit_edge)",
+          "    return;",
+          "  auto exit_bb = exit_edge->dest;",
+          "  auto exit_bb_iv_stmt = gsi_stmt (gsi_start_nonvirtual_phis (exit_bb));",
+          "  if (!exit_bb_iv_stmt)",
+          "    return;",
+          "  auto exit_bb_iv_phi = dyn_cast<gphi *> (exit_bb_iv_stmt);",
+          "  auto iv_arg = PHI_ARG_DEF_FROM_EDGE (exit_bb_iv_phi, exit_edge);",
+          "  if (iv_arg != oli.iv_update)",
+          "    return;",
+          "  auto iv_update_stmt = SSA_NAME_DEF_STMT (oli.iv_update);",
+          "  auto exit_bb_iv_update_stmt = gimple_copy (iv_update_stmt);",
+          "  gimple_assign_set_lhs (exit_bb_iv_update_stmt,",
+          "\t\t\t make_ssa_name (TREE_TYPE (oli.iv)));",
+          "  auto new_exit_bb",
+          "    = gsi_insert_on_edge_immediate (exit_edge, exit_bb_iv_update_stmt);",
+          "  update_stmt (exit_bb_iv_update_stmt);",
+          "  auto exit_bb_iv_update = gimple_get_lhs (exit_bb_iv_update_stmt);",
+          "  auto e = find_edge (new_exit_bb, exit_bb);",
+          "  auto loc = gimple_location (exit_bb_iv_update_stmt);",
+          "  add_phi_arg (exit_bb_iv_phi, exit_bb_iv_update, e, loc);",
+          "}",
+          "",
+          "static void",
+          "trans_while_pre_plus_form (loop_p loop)",
+          "{",
+          "  fixup_iv_base (loop);",
+          "  fixup_ori_loop_iv_update_to_iv (loop);",
+          "  move_iv_update_stmt_to_latch (loop);",
+          "  fixup_exit_bb_iv_update_to_iv (loop);",
+          "}",
+          "",
+          "static void",
+          "trans_while_post_plus_form (loop_p loop)",
+          "{",
+          "  fixup_ori_loop_iv_update_to_iv (loop);",
+          "  move_iv_update_stmt_to_latch (loop);",
+          "  fixup_index_to_next_iter (loop);",
+          "  fixup_exit_bb_iv (oli.exit_edges[0]);",
+          "  fixup_exit_bb_iv (oli.exit_edges[1]);",
+          "}",
+          "",
+          "static void",
+          "fixup_ori_loop_body_exit_bb_phis (edge exit_edge,",
+          "\t\t\t\t  hash_map<tree, tree> *old2new_defs = NULL)",
+          "{",
+          "  auto exiting_bb = exit_edge->src;",
+          "  auto exit_bb = exit_edge->dest;",
+          "  auto loop = exiting_bb->loop_father;",
+          "  auto outer_loop = exit_bb->loop_father;",
+          "  if (loop == outer_loop)",
+          "    return;",
+          "  for (auto gsi = gsi_start_nonvirtual_phis (exit_bb); !gsi_end_p (gsi);",
+          "       gsi_next_nonvirtual_phi (&gsi))",
+          "    {",
+          "      auto g = dyn_cast<gphi *> (gsi_stmt (gsi));",
+          "      auto old_def = PHI_ARG_DEF_FROM_EDGE (g, exit_edge);",
+          "      auto new_def = old_def;",
+          "      auto oldest_old_def = get_oldest_ssa_with_type_conv (old_def);",
+          "      if (oldest_old_def && old2new_defs && old2new_defs->get (oldest_old_def))",
+          "\t{",
+          "\t  new_def = *old2new_defs->get (oldest_old_def);",
+          "\t  /* The IV lcssa phi's arg may not be IV or IV_update directly, it may",
+          "\t   * be a type conversion of IV or IV_update. */",
+          "\t  auto new_def1 = fold_build1 (NOP_EXPR, TREE_TYPE (old_def), new_def);",
+          "\t  if (TREE_CODE (new_def) == SSA_NAME && SSA_NAME_DEF_STMT (new_def)",
+          "\t      && gimple_bb (SSA_NAME_DEF_STMT (new_def)))",
+          "\t    {",
+          "\t      auto new_def_stmt = SSA_NAME_DEF_STMT (new_def);",
+          "\t      auto new_def_stmt_gsi = gsi_for_stmt (new_def_stmt);",
+          "\t      new_def = force_gimple_operand_gsi (&new_def_stmt_gsi, new_def1,",
+          "\t\t\t\t\t\t  true, NULL_TREE, false,",
+          "\t\t\t\t\t\t  GSI_CONTINUE_LINKING);",
+          "\t    }",
+          "\t}",
+          "      auto loc = TREE_CODE (new_def) == SSA_NAME",
+          "\t\t   ? gimple_location (SSA_NAME_DEF_STMT (new_def))",
+          "\t\t   : UNKNOWN_LOCATION;",
+          "      edge e;",
+          "      edge_iterator ei;",
+          "      FOR_EACH_EDGE (e, ei, exit_bb->preds)",
+          "\t{",
+          "\t  auto def = PHI_ARG_DEF_FROM_EDGE (g, e);",
+          "\t  if (!def)",
+          "\t    add_phi_arg (g, new_def, e, loc);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "/* Peel the do_while form first iteration to front the loop */",
+          "static basic_block",
+          "peel_loop_first_iteration (loop_p loop)",
+          "{",
+          "  /* Peel the first iteration loop body before the loop */",
+          "  auto arr_cond_bb = oli.exit_edges[1]->src;",
+          "  auto arr_cond_exit_bb = oli.exit_edges[1]->dest;",
+          "  auto first_iter_bb = gimple_cfg_hooks.duplicate_block (arr_cond_bb, NULL);",
+          "  for (auto gsi = gsi_start_nonvirtual_phis (first_iter_bb); !gsi_end_p (gsi);)",
+          "    gsi_remove (&gsi, true);",
+          "  auto new_preheader = create_empty_bb (loop->header);",
+          "  add_bb_to_loop (first_iter_bb, loop_outer (loop));",
+          "  add_bb_to_loop (new_preheader, loop_outer (loop));",
+          "  auto entry_edge = loop_preheader_edge (loop);",
+          "  auto arr_cond_exit_on_true = oli.exit_edges[1]->flags & EDGE_TRUE_VALUE;",
+          "",
+          "  /* Insert the first_iter_bb and new_preheader into entry_edge */",
+          "  make_edge (first_iter_bb, new_preheader,",
+          "\t     arr_cond_exit_on_true ? EDGE_FALSE_VALUE : EDGE_TRUE_VALUE);",
+          "  auto new_entry_edge = make_edge (new_preheader, loop->header, EDGE_FALLTHRU);",
+          "  redirect_edge_and_branch (entry_edge, first_iter_bb);",
+          "  auto iv_stmt = dyn_cast<gphi *> (SSA_NAME_DEF_STMT (oli.iv));",
+          "  /* When the iv_base is INTEGER_CST, make_edge() and redirect_edge_and_branch()",
+          "   * cannot add the iv_base phi arg automatically, we must add it manually */",
+          "  if (!PHI_ARG_DEF_FROM_EDGE (iv_stmt, new_entry_edge))",
+          "    add_phi_arg (iv_stmt, oli.iv_base, new_entry_edge, UNKNOWN_LOCATION);",
+          "",
+          "  /* Link the first iteration bb to the origin loop array compare bb and fixup",
+          "   * the later bb phis */",
+          "  make_edge (first_iter_bb, arr_cond_exit_bb,",
+          "\t     arr_cond_exit_on_true ? EDGE_TRUE_VALUE : EDGE_FALSE_VALUE);",
+          "  hash_map<tree, tree> old2new_defs;",
+          "  old2new_defs.put (oli.iv, oli.iv_base);",
+          "  collect_defs_map (arr_cond_exit_bb, first_iter_bb, old2new_defs);",
+          "  old2new_defs.put (oli.iv, oli.iv_base);",
+          "  fixup_ori_loop_body_exit_bb_phis (oli.exit_edges[1], &old2new_defs);",
+          "",
+          "  return first_iter_bb;",
+          "}",
+          "",
+          "static void",
+          "swap_body_and_header (loop_p loop)",
+          "{",
+          "  auto saved_header_phi_nodes = phi_nodes (loop->header);",
+          "  set_phi_nodes (loop->header, NULL);",
+          "  auto entry_edge = loop_preheader_edge (loop);",
+          "  auto back_edge = single_succ_edge (loop->latch);",
+          "  auto e0 = get_exiting_bb_nonexit_edge (loop->header);",
+          "  auto body = e0->dest;",
+          "  /* We should first redirect the edge of header's input edge and body's input",
+          "   * edge to prepare the later new edge order */",
+          "  auto e1 = get_exiting_bb_nonexit_edge (body);",
+          "  redirect_edge_and_branch (e0, loop->latch);",
+          "  redirect_edge_and_branch (e1, loop->header);",
+          "",
+          "  redirect_edge_and_branch (entry_edge->dest_idx == 0 ? entry_edge : back_edge,",
+          "\t\t\t    body);",
+          "  redirect_edge_and_branch (entry_edge->dest_idx == 0 ? back_edge : entry_edge,",
+          "\t\t\t    body);",
+          "  loop->header = body;",
+          "  set_phi_nodes (loop->header, saved_header_phi_nodes);",
+          "}",
+          "",
+          "static void",
+          "fixup_first_iteration_bb_iv (loop_p loop, basic_block bb)",
+          "{",
+          "  gimple *gu;",
+          "  imm_use_iterator imm_iter;",
+          "  use_operand_p use_p;",
+          "  FOR_EACH_IMM_USE_STMT (gu, imm_iter, oli.iv)",
+          "    {",
+          "      auto use_bb = gimple_bb (gu);",
+          "      if (use_bb == bb)",
+          "\t{",
+          "\t  FOR_EACH_IMM_USE_ON_STMT (use_p, imm_iter)",
+          "\t    {",
+          "\t      SET_USE (use_p, oli.iv_base);",
+          "\t    }",
+          "\t  update_stmt (gu);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "trans_do_while_pre_plus_form (loop_p loop)",
+          "{",
+          "  auto bb = peel_loop_first_iteration (loop);",
+          "  fixup_iv_base (loop);",
+          "  swap_body_and_header (loop);",
+          "  move_iv_update_stmt_to_latch (loop);",
+          "  fixup_first_iteration_bb_iv (loop, bb);",
+          "  fixup_ori_loop_iv_update_to_iv (loop);",
+          "  fixup_exit_bb_iv_update_to_iv (loop);",
+          "}",
+          "",
+          "static void",
+          "trans_do_while_post_plus_form (loop_p loop)",
+          "{",
+          "  auto bb = peel_loop_first_iteration (loop);",
+          "  fixup_first_iteration_bb_iv (loop, bb);",
+          "  swap_body_and_header (loop);",
+          "  fixup_index_to_next_iter (loop);",
+          "  move_iv_update_stmt_to_latch (loop);",
+          "  fixup_exit_bb_iv (oli.exit_edges[0]);",
+          "  fixup_exit_bb_iv (oli.exit_edges[1]);",
+          "}",
+          "",
+          "static void",
+          "trans_loop_to_expected_form (loop_p loop, loop_form lf)",
+          "{",
+          "  switch (lf)",
+          "    {",
+          "    default:",
+          "      break;",
+          "    case WHILE_PRE_PLUS_FORM:",
+          "      trans_while_pre_plus_form (loop);",
+          "      break;",
+          "    case WHILE_POST_PLUS_FORM:",
+          "      trans_while_post_plus_form (loop);",
+          "      break;",
+          "    case DO_WHILE_PRE_PLUS_FORM:",
+          "      trans_do_while_pre_plus_form (loop);",
+          "      break;",
+          "    case DO_WHILE_POST_PLUS_FORM:",
+          "      trans_do_while_post_plus_form (loop);",
+          "      break;",
+          "    }",
+          "}",
+          "",
+          "static bool",
+          "check_record_loop_form (loop_p loop)",
+          "{",
+          "  /* Now we only support the simple pattern of 3 basic blocks in loop, TODO:",
+          "   * maybe we can support pattern like this: for(...) {if(a[i]!=b[i] ||",
+          "   * a[i]!=c[i]) break; } */",
+          "  if (loop->num_nodes != 3)",
+          "    {"
+        ]
+      },
+      {
+        "b": [
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"Loop's number of basic blocks != 3\");"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\tfprintf (dump_file, \"loop's number of basic blocks != 3\\n\");"
+        ],
+        "b": [
+          "\tfprintf (dump_file, \"Loop's number of basic blocks != 3\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return false;",
+          "    }",
+          "",
+          "  if (!record_loop_exit_info (loop))",
+          "    {"
+        ]
+      },
+      {
+        "b": [
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (loop, \"Failed to record_loop_exit_info\");"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\t{",
+          "\t  fprintf (dump_file, \"failed to record_loop_exit_info\\n\");",
+          "\t}"
+        ],
+        "b": [
+          "\t  fprintf (dump_file, \"Failed to record_loop_exit_info\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return false;",
+          "    }",
+          "",
+          "  if (!record_loop_iv_info (loop))",
+          "    {"
+        ]
+      },
+      {
+        "b": [
+          "      HCLOG_MISS_LOC_NEAR_AUTO (loop, \"Failed to record_loop_iv_info.\");"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\t{",
+          "\t  fprintf (dump_file, \"failed to record_loop_iv_info\\n\");",
+          "\t}"
+        ],
+        "b": [
+          "\t  fprintf (dump_file, \"Failed to record_loop_iv_info\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return false;",
+          "    }",
+          "",
+          "  if (!record_loop_arr_cond_bb_info (loop))",
+          "    {"
+        ]
+      },
+      {
+        "b": [
+          "      HCLOG_MISS_LOC_NEAR_AUTO (loop, \"Failed to record_loop_arr_cond_bb_info.\");"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\t{",
+          "\t  fprintf (dump_file, \"failed to record_loop_arr_cond_bb_info\\n\");",
+          "\t}"
+        ],
+        "b": [
+          "\t  fprintf (dump_file, \"Failed to record_loop_arr_cond_bb_info\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return false;",
+          "    }",
+          "",
+          "  if (!check_ori_loop_info ())",
+          "    {"
+        ]
+      },
+      {
+        "b": [
+          "      HCLOG_MISS_LOC_NEAR_AUTO (loop, \"Failed to check_ori_loop_info.\");"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\t{",
+          "\t  fprintf (dump_file, \"failed to check_ori_loop_info\\n\");",
+          "\t}"
+        ],
+        "b": [
+          "\t  fprintf (dump_file, \"Failed to check_ori_loop_info\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return false;",
+          "    }",
+          "",
+          "  auto lf = check_loop_form (loop);",
+          "  switch (lf)",
+          "    {",
+          "    case PENDING_FORM:"
+        ]
+      },
+      {
+        "b": [
+          "      HCLOG_MISS_LOC_NEAR_AUTO (loop, \"Failed to check_loop_form of loop_%d.\", loop->num);"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\tfprintf (dump_file, \"failed to check_loop_form of loop_%d\\n\","
+        ],
+        "b": [
+          "\tfprintf (dump_file, \"Failed to check_loop_form of loop_%d\\n\","
+        ]
+      },
+      {
+        "ab": [
+          "\t\t loop->num);",
+          "      return false;",
+          "    case EXPECTED_FORM:",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"loop_%d is expected form\\n\", loop->num);",
+          "      return true;",
+          "    case WHILE_PRE_PLUS_FORM:",
+          "    case WHILE_POST_PLUS_FORM:",
+          "    case DO_WHILE_PRE_PLUS_FORM:",
+          "    case DO_WHILE_POST_PLUS_FORM:",
+          "      /* Make this loop revisited as it has been transformed to expected form.",
+          "       */",
+          "      loop->aux = (void *) 0;",
+          "      trans_loop_to_expected_form (loop, lf);",
+          "      recalculate_dominance_info (CDI_DOMINATORS);",
+          "      if (need_ssa_update_p (cfun))",
+          "\t{",
+          "\t  mark_virtual_operands_for_renaming (cfun);",
+          "\t  update_ssa (TODO_update_ssa);",
+          "\t}",
+          "      cleanup_tree_cfg ();",
+          "      if (dump_file)",
+          "\tfprintf (dump_file,",
+          "\t\t \"loop_%d form is %s, successfully transform it to %s\\n\",",
+          "\t\t loop->num, loop_form_names[lf],",
+          "\t\t loop_form_names[EXPECTED_FORM]);",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "/* The main entry for judging whether the loop meets some conditions.  */",
+          "static bool",
+          "determine_loop_form (loop_p loop)",
+          "{",
+          "  reset_ori_loop_struct ();",
+          "  if (!check_record_loop_form (loop))",
+          "    return false;",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "/* Create necessary exit BB for align_loop.",
+          "   eg: <bb 12>",
+          "       _27 = _23 ^ _25;",
+          "       _28 = __builtin_ctzll (_27);",
+          "       _29 = _28 >> 3;",
+          "       len_30 = _29 + len_17;",
+          "",
+          "   The IR of bb is as above.  */",
+          "",
+          "/* Modifify the origin loop to be align loop_p */",
+          "static basic_block",
+          "create_align_loop_body_exit_bb (basic_block after_bb, loop_p outer)",
+          "{",
+          "  auto align_loop_body_exit_bb = create_empty_bb (after_bb);",
+          "  add_bb_to_loop (align_loop_body_exit_bb, outer);",
+          "  auto gsi = gsi_last_bb (align_loop_body_exit_bb);",
+          "  auto cond_stmt = gsi_stmt (gsi_last_bb (after_bb));",
+          "  auto cond_lhs = gimple_cond_lhs (cond_stmt);",
+          "  auto cond_rhs = gimple_cond_rhs (cond_stmt);",
+          "  auto xor_res",
+          "    = fold_build2 (BIT_XOR_EXPR, TREE_TYPE (cond_lhs), cond_lhs, cond_rhs);",
+          "  auto cz_call_fndecl = builtin_decl_explicit (",
+          "    oli.num_arr_ele_idx_step > 0 ? BUILT_IN_CTZLL : BUILT_IN_CLZLL);",
+          "  auto num_iv_off_zeros = build_call_expr (cz_call_fndecl, 1, xor_res);",
+          "  auto num_rshift_bit",
+          "    = (unsigned HOST_WIDE_INT) (log2 (oli.num_arr_ele_size) + 3);",
+          "  auto rshift_bit",
+          "    = build_int_cst (TREE_TYPE (num_iv_off_zeros), num_rshift_bit);",
+          "  auto iv_off = fold_build2 (RSHIFT_EXPR, TREE_TYPE (num_iv_off_zeros),",
+          "\t\t\t     num_iv_off_zeros, rshift_bit);",
+          "  iv_off = fold_build1 (NOP_EXPR, oli.iv_type, iv_off);",
+          "  auto real_iv = fold_build2 (oli.num_iv_step > 0 ? PLUS_EXPR : MINUS_EXPR,",
+          "\t\t\t      oli.iv_type, oli.iv, iv_off);",
+          "  real_iv = force_gimple_operand_gsi (&gsi, real_iv, true, NULL_TREE, false,",
+          "\t\t\t\t      GSI_CONTINUE_LINKING);",
+          "  return align_loop_body_exit_bb;",
+          "}",
+          "",
+          "static void",
+          "fixup_align_loop_header (loop_p loop)",
+          "{",
+          "  auto type = TREE_TYPE (oli.iv_op_in_iv_cond_stmt);",
+          "  auto new_iv_op_in_iv_cond_stmt",
+          "    = fold_build2 (PLUS_EXPR, type, oli.iv_op_in_iv_cond_stmt,",
+          "\t\t   build_int_cst (type, oli.widen_factor * oli.num_iv_step));",
+          "  auto gsi = gsi_last_bb (loop->header);",
+          "  new_iv_op_in_iv_cond_stmt",
+          "    = force_gimple_operand_gsi (&gsi, new_iv_op_in_iv_cond_stmt, true, NULL,",
+          "\t\t\t\ttrue, GSI_CONTINUE_LINKING);",
+          "  auto gc = dyn_cast<gcond *> (last_stmt (oli.exit_edges[0]->src));",
+          "  auto old_cond_code = gimple_cond_code (gc);",
+          "  auto cond_lhs = gimple_cond_lhs (gc);",
+          "  auto cond_rhs = gimple_cond_rhs (gc);",
+          "  auto new_cond_code = old_cond_code;",
+          "  auto new_iv_ub = oli.iv_ub;",
+          "  switch (old_cond_code)",
+          "    {",
+          "    default:",
+          "      break;",
+          "    case NE_EXPR:",
+          "    case EQ_EXPR:",
+          "      new_cond_code = oli.num_iv_step > 0 ? LE_EXPR : GE_EXPR;",
+          "      break;",
+          "    case LT_EXPR:",
+          "      new_cond_code = LE_EXPR;",
+          "      break;",
+          "    case GT_EXPR:",
+          "      new_cond_code = GE_EXPR;",
+          "      break;",
+          "    case LE_EXPR:",
+          "    case GE_EXPR:",
+          "      auto type = TREE_TYPE (oli.iv_ub);",
+          "      auto iv_ub_off = build_int_cst (type, oli.num_iv_step);",
+          "      new_iv_ub = fold_build2 (PLUS_EXPR, type, oli.iv_ub, iv_ub_off);",
+          "      auto preheader = loop_preheader_edge (loop)->src;",
+          "      auto gsi = gsi_last_bb (preheader);",
+          "      new_iv_ub = force_gimple_operand_gsi (&gsi, new_iv_ub, true, NULL, false,",
+          "\t\t\t\t\t    GSI_CONTINUE_LINKING);",
+          "      break;",
+          "    }",
+          "  gimple_cond_set_code (gc, new_cond_code);",
+          "  gimple_cond_set_lhs (gc, oli.iv_ub == cond_lhs ? new_iv_ub",
+          "\t\t\t\t\t\t : new_iv_op_in_iv_cond_stmt);",
+          "  gimple_cond_set_rhs (gc, oli.iv_ub == cond_rhs ? new_iv_ub",
+          "\t\t\t\t\t\t : new_iv_op_in_iv_cond_stmt);",
+          "  update_stmt (gc);",
+          "}",
+          "",
+          "static void",
+          "fixup_align_loop_body ()",
+          "{",
+          "  auto arr_cond_stmt = dyn_cast<gcond *> (last_stmt (oli.exit_edges[1]->src));",
+          "  auto body = gimple_bb (arr_cond_stmt);",
+          "  auto widen_arr_ele_ptr_type",
+          "    = build_pointer_type (oli.widen_arr_ele_type_node);",
+          "  auto widen_arr_ele_ptr_zero_node = build_int_cst (widen_arr_ele_ptr_type, 0);",
+          "",
+          "  for (auto i = 0; i < 2; ++i)",
+          "    {",
+          "      auto arr_ele = i == 0 ? gimple_cond_lhs (arr_cond_stmt)",
+          "\t\t\t    : gimple_cond_rhs (arr_cond_stmt);",
+          "      /* Delete the origin array element stmt */",
+          "      auto arr_ele_stmt = SSA_NAME_DEF_STMT (arr_ele);",
+          "      auto gsi = gsi_for_stmt (arr_ele_stmt);",
+          "      unlink_stmt_vdef (arr_ele_stmt);",
+          "      gsi_remove (&gsi, true);",
+          "      release_defs (arr_ele_stmt);",
+          "",
+          "      /* Build the new array element stmt */",
+          "      auto arr_ele_addr = oli.arr_ele_addrs[i];",
+          "      if (!arr_ele_addr)",
+          "\tarr_ele_addr = build_fold_addr_expr (",
+          "\t  build4 (ARRAY_REF, oli.arr_ele_type, oli.arr_inits[i],",
+          "\t\t  oli.arr_ele_indexes[i], NULL_TREE, NULL_TREE));",
+          "      auto new_arr_ele",
+          "\t= fold_build2 (MEM_REF, oli.widen_arr_ele_type_node, arr_ele_addr,",
+          "\t\t       widen_arr_ele_ptr_zero_node);",
+          "      gsi = gsi_last_bb (body);",
+          "      new_arr_ele",
+          "\t= force_gimple_operand_gsi (&gsi, new_arr_ele, true, NULL_TREE, true,",
+          "\t\t\t\t    GSI_CONTINUE_LINKING);",
+          "      if (i == 0)",
+          "\tgimple_cond_set_lhs (arr_cond_stmt, new_arr_ele);",
+          "      else if (i == 1)",
+          "\tgimple_cond_set_rhs (arr_cond_stmt, new_arr_ele);",
+          "      update_stmt (arr_cond_stmt);",
+          "    }",
+          "",
+          "  /* Fixup the body iv */",
+          "  if (oli.num_arr_ele_idx_step < 0)",
+          "    {",
+          "      auto iv_type = TREE_TYPE (oli.iv);",
+          "      auto new_body_iv",
+          "\t= fold_build2 (PLUS_EXPR, iv_type, oli.iv_op_in_iv_cond_stmt,",
+          "\t\t       build_int_cst (iv_type, (oli.widen_factor - 1)",
+          "\t\t\t\t\t\t * oli.num_iv_step));",
+          "      auto gsi = gsi_start_bb (body);",
+          "      new_body_iv = force_gimple_operand_gsi (&gsi, new_body_iv, true, NULL,",
+          "\t\t\t\t\t      true, GSI_CONTINUE_LINKING);",
+          "      replace_op_in_bb (oli.iv, new_body_iv, body);",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "fixup_align_loop_latch ()",
+          "{",
+          "  /* Modify the new iv step*/",
+          "  auto iv_update_stmt = SSA_NAME_DEF_STMT (oli.iv_update);",
+          "  auto iv_step = gimple_assign_rhs2 (iv_update_stmt);",
+          "  auto new_iv_step",
+          "    = build_int_cst (TREE_TYPE (iv_step), oli.widen_factor * oli.num_iv_step);",
+          "  gimple_assign_set_rhs2 (iv_update_stmt, new_iv_step);",
+          "  update_stmt (iv_update_stmt);",
+          "}",
+          "",
+          "static void",
+          "fixup_ori_loop_to_align_loop (loop_p loop)",
+          "{",
+          "  fixup_align_loop_header (loop);",
+          "  fixup_align_loop_body ();",
+          "  fixup_align_loop_latch ();",
+          "}",
+          "",
+          "/* Remove GCOV counter statements from basic block BB. */",
+          "void",
+          "remove_gcov_counters (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return;",
+          "",
+          "  for (gimple_stmt_iterator gsi = gsi_start_bb (bb); !gsi_end_p (gsi);)",
+          "    {",
+          "      gimple *g = gsi_stmt (gsi);",
+          "      if (is_gcov_counters (g))",
+          "\t{",
+          "\t  gsi_remove (&gsi, true);",
+          "\t}",
+          "      else",
+          "\t{",
+          "\t  gsi_next (&gsi);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "/* Awc_transform",
+          "   |\t       |",
+          "   |\t       |",
+          "   |\t       | entry_edge",
+          "   |    ______     |",
+          "   |  /       V    V",
+          "   | |       -----ori_loop_header---",
+          "   | |      |\t\t\t  |",
+          "   | |       -------------------------\\",
+          "   | |\t|\t\t\t\\",
+          "   | |\tV\t\t\t \\___ ___ ___ ___ ___ ___ ___",
+          "   | |       -----ori_loop_body-----\t\t\t     |",
+          "   | |      |\t\t\t  |\t\t\t    |",
+          "   | |       -------------------------\\\t\t\t     |",
+          "   | |\t|\t\t\t\\___ ___ ___ ___\t     |",
+          "   | |\tV\t\t\t\t\tV\t    V",
+          "   | |       -----ori_loop_latch----\t      -----exit_bb------",
+          "   | |      |\t\t\t  |\t    |\t\t  |",
+          "   | |      /--------------------------\t      ------------------",
+          "   |  \\ __ /",
+          "   |",
+          "   |\t\t\t |",
+          "   |  ====>\t\t  |entry_edge",
+          "   |\t\t\t V",
+          "   |\t\t      -------align_loop_preheader-----",
+          "   |\t\t     |\t\t     |",
+          "   |\t\t      ---------------------",
+          "   |\t\t\t |",
+          "   |\t\t\t V",
+          "   |\t\t      -----align_loop_header----",
+          "   | /-----------------> |\t\t\t  |",
+          "   |/\t\t     --------------------------",
+          "   ||\t\t\t/\t\t   \\",
+          "   ||\t\t       V\t\t     V",
+          "   ||     ---align_loop_body---\t\t---epilogue_loop_header--",
+          "   ||    |\t\t     |       -------|\t\t\t |<---|",
+          "   ||     --------------------\\       /\t-------------------------     |",
+          "   ||\t      |\t   \\____  |\t\t   |\t\t  |",
+          "   ||\t      V\t\t| |\t\t   V\t\t  |",
+          "   ||     ---align_loop_latch---    | |\t---epilogue_loop_body----     |",
+          "   ||    |\t\t      |   | |   ----|\t\t\t |    |",
+          "   ||     ----------------------    | |  /     -------------------------     |",
+          "   ||\t      /     __________/  |  |\t\t|\t\t  |",
+          "   ||\t     /     |\t     |  |\t\tV\t\t  |",
+          "   | \\ __________/      |\t     |  |     ---epilogue_loop_latch---     |",
+          "   |\t\t    |\t     |  |    |\t\t\t |    |",
+          "   |\t\t    |\t     |  |     -------------------------    /",
+          "   |\t\t    V\t     |  |\t\t|\t\t/",
+          "   |\t-align_loop_body_exit_bb-      |  |\t\t \\______________/",
+          "   |       |\t\t    |     |  |",
+          "   |\t--------------------      |  |",
+          "   |\t\t|\t\t |  |",
+          "   |\t\t|\t\t V  V",
+          "   |\t\t|      -----exit_bb------",
+          "   |\t\t|---->|\t\t  |",
+          "   |\t\t       ------------------",
+          "",
+          "   The ori_loop conversion process starts from entry_edge and ends at",
+          "   exit_bb; The execution logic of ori_loop is completely replaced by",
+          "   align_loop + epilogue_loop:",
+          "     1) align_loop mainly implements the idea of using wide-type",
+          "   dereference and comparison on array elements, so as to achieve the effect of",
+          "\tacceleration; For the corresponding source code understanding, please",
+          "\trefer to the description of the pass at the beginning;",
+          "     2) epilogue_loop processes the previous loop remaining array element",
+          "\tcomparison.  */",
+          "",
+          "static bool",
+          "awc_transform (loop_p loop)",
+          "{",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"======start to transform\\n\");",
+          "  auto entry_edge = loop_preheader_edge (loop);",
+          "  auto ori_loop_preheader = entry_edge->src;",
+          "  auto ori_loop_body_exit_bb = oli.exit_edges[1]->dest;",
+          "  auto outer = ori_loop_preheader->loop_father;",
+          "",
+          "  /* Copy the origin loop to the epilogue loop later */",
+          "  initialize_original_copy_tables ();",
+          "  auto epilogue_loop = loop_copy (loop);",
+          "  if (!epilogue_loop)",
+          "    {"
+        ]
+      },
+      {
+        "b": [
+          "      HCLOG_MISS_LOC_NEAR_AUTO (loop, \"Failed to copy the origin loop to be epilogue loop.\");"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)",
+          "\tfprintf (dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t \"failed to copy the origin loop to be epilogue loop\");"
+        ],
+        "b": [
+          "\t\t \"failed to copy the origin loop to be epilogue loop.\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return false;",
+          "    }",
+          "  free_original_copy_tables ();",
+          "  epilogue_loop->aux = (void *) -1;",
+          "  auto epilogue_loop_body = single_pred (epilogue_loop->latch);",
+          "",
+          "  fixup_ori_loop_to_align_loop (loop);",
+          "  auto align_loop_body = oli.exit_edges[1]->src;",
+          "  auto align_loop_body_exit_bb",
+          "    = create_align_loop_body_exit_bb (align_loop_body, outer);",
+          "  auto align_loop_iv_cond_exit_edge = oli.exit_edges[0];",
+          "  auto align_loop_body_exit_edge = oli.exit_edges[1];",
+          "  auto align_loop_iv = oli.iv;",
+          "  auto align_loop_iv_stmt = SSA_NAME_DEF_STMT (align_loop_iv);",
+          "",
+          "  /* Fixup the cfg of align loop and epilogue loop_p */",
+          "  auto body_exit_edge_flags = align_loop_body_exit_edge->flags & EDGE_TRUE_VALUE",
+          "\t\t\t\t? EDGE_TRUE_VALUE",
+          "\t\t\t\t: EDGE_FALSE_VALUE;",
+          "",
+          "  make_edge (align_loop_body, align_loop_body_exit_bb, body_exit_edge_flags);",
+          "  redirect_edge_and_branch (align_loop_iv_cond_exit_edge,",
+          "\t\t\t    epilogue_loop->header);",
+          "  auto epilogue_loop_iv = get_loop_header_single_nonvirtual_phi (epilogue_loop);",
+          "  auto epilogue_loop_iv_stmt",
+          "    = dyn_cast<gphi *> (SSA_NAME_DEF_STMT (epilogue_loop_iv));",
+          "  add_phi_arg (epilogue_loop_iv_stmt, oli.iv, align_loop_iv_cond_exit_edge,",
+          "\t       gimple_location (align_loop_iv_stmt));",
+          "  /* We should use update_ssa() to prepare the align loop and epilgoue loop defs",
+          "   * which will be used later , but we cannot put this operation after link the",
+          "   * align_loop_body_exit_bb and ori_loop_body_exit_bb, because to the phi",
+          "   * result tree without SSA_NAME_VAR, it may segfault */",
+          "  recalculate_dominance_info (CDI_DOMINATORS);",
+          "  if (need_ssa_update_p (cfun))",
+          "    {",
+          "      mark_virtual_operands_for_renaming (cfun);",
+          "      update_ssa (TODO_update_ssa);",
+          "    }",
+          "",
+          "  redirect_edge_and_branch (align_loop_body_exit_edge, align_loop_body_exit_bb);",
+          "  auto e",
+          "    = make_edge (align_loop_body_exit_bb, ori_loop_body_exit_bb, EDGE_FALLTHRU);",
+          "  auto align_loop_body_exit_bb_iv_stmt = last_stmt (align_loop_body_exit_bb);",
+          "  auto align_loop_body_exit_bb_iv",
+          "    = gimple_get_lhs (align_loop_body_exit_bb_iv_stmt);",
+          "  imm_use_iterator imm_iter;",
+          "  gimple *gu;",
+          "  use_operand_p use_p;",
+          "  FOR_EACH_IMM_USE_STMT (gu, imm_iter, oli.iv)",
+          "    {",
+          "      auto use_bb = gimple_bb (gu);",
+          "      if (use_bb != ori_loop_body_exit_bb || gimple_code (gu) != GIMPLE_PHI)",
+          "\tcontinue;",
+          "      FOR_EACH_IMM_USE_ON_STMT (use_p, imm_iter)",
+          "\tSET_USE (use_p, NULL_TREE);",
+          "    }",
+          "  /* New_bb is used to place the array element ptrs and array element values in",
+          "   * the align loop body exit bb, they may be used in the origin loop exit bb */",
+          "  auto new_bb = gimple_cfg_hooks.duplicate_block (epilogue_loop_body, NULL);",
+          "  remove_gcov_counters (new_bb);",
+          "",
+          "  add_bb_to_loop (new_bb, outer);",
+          "  hash_map<tree, tree> old2new_defs;",
+          "  old2new_defs.put (epilogue_loop_iv, align_loop_body_exit_bb_iv);",
+          "  collect_defs_map (epilogue_loop_body, new_bb, old2new_defs);",
+          "  make_edge (new_bb, ori_loop_body_exit_bb, EDGE_FALLTHRU);",
+          "  redirect_edge_and_branch (e, new_bb);",
+          "  epilogue_loop_iv = get_loop_header_single_nonvirtual_phi (epilogue_loop);",
+          "  auto gsi = gsi_last_bb (new_bb);",
+          "  gsi_remove (&gsi, true);",
+          "  replace_op_in_bb (epilogue_loop_iv, align_loop_body_exit_bb_iv, new_bb);",
+          "  auto epilgoue_loop_body",
+          "    = get_exiting_bb_nonexit_edge (epilogue_loop->header)->dest;",
+          "  auto epilgoue_loop_body_exit_edge",
+          "    = find_edge (epilgoue_loop_body, ori_loop_body_exit_bb);",
+          "  fixup_ori_loop_body_exit_bb_phis (epilgoue_loop_body_exit_edge,",
+          "\t\t\t\t    &old2new_defs);",
+          "  recalculate_dominance_info (CDI_DOMINATORS);",
+          "  if (need_ssa_update_p (cfun))",
+          "    {",
+          "      mark_virtual_operands_for_renaming (cfun);",
+          "      update_ssa (TODO_update_ssa);",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "const pass_data pass_data_tree_array_widen_compare",
+          "  = {GIMPLE_PASS, \"awc\", OPTGROUP_LOOP, TV_NONE, (PROP_cfg | PROP_ssa), 0, 0,",
+          "     0,\t\t  0};",
+          "",
+          "pass_array_widen_compare::pass_array_widen_compare (gcc::context *ctxt)",
+          "  : gimple_opt_pass (pass_data_tree_array_widen_compare, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_array_widen_compare::gate (function *)",
+          "{",
+          "  return optimize >= 3;",
+          "}",
+          "",
+          "unsigned int",
+          "pass_array_widen_compare::execute (function *fun)",
+          "{",
+          "  auto n = cgraph_node::get (current_function_decl);",
+          "",
+          "  if (number_of_loops (fun) <= 1)",
+          "    return 0;",
+          "",
+          "  /* Only supports LP64 data mode.  */",
+          "  if (TYPE_PRECISION (long_integer_type_node) != 64 || POINTER_SIZE != 64",
+          "      || TYPE_PRECISION (integer_type_node) != 32)",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"The current data mode is not supported,\"",
+          "\t\t\t    \"only the LP64 date mode is supported.\\n\");"
+        ]
+      },
+      {
+        "b": [
+          "      HCLOG_MISS_LOC_DISTANT_AUTO (fun, \"The current data mode is not supported,\"",
+          "\t\t\t    \"only the LP64 date mode is supported.\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return 0;",
+          "    }",
+          "",
+          "  /* Classify the loop form to be which we expected */",
+          "  if (!loops_state_satisfies_p (cfun, LOOPS_NORMAL | LOOP_CLOSED_SSA",
+          "\t\t\t\t\t| LOOPS_NEED_FIXUP))",
+          "    loop_optimizer_init (LOOPS_NORMAL | LOOP_CLOSED_SSA | LOOPS_NEED_FIXUP);",
+          "  rewrite_into_loop_closed_ssa (NULL, TODO_update_ssa);",
+          "",
+          "  if (!scev_initialized_p ())",
+          "    scev_initialize ();",
+          "  scev_reset ();",
+          "",
+          "  while (!all_loops_done ())",
+          "    {",
+          "      for (auto loop : loops_list (cfun, LI_ONLY_INNERMOST))",
+          "\t{",
+          "\t  if (loop->aux == (void *) -1)",
+          "\t    continue;",
+          "\t  if (dump_file)",
+          "\t    fprintf (dump_file,",
+          "\t\t     \"\\n\\n\\n===============================start to process \"",
+          "\t\t     \"loop_%d\\n\",",
+          "\t\t     loop->num);",
+          "\t  loop->aux = (void *) -1;",
+          "\t  if (!determine_loop_form (loop))",
+          "\t    continue;",
+          "\t  auto success_to_awc = awc_transform (loop);",
+          "\t  if (success_to_awc)"
+        ]
+      },
+      {
+        "b": [
+          "\t  {"
+        ]
+      },
+      {
+        "ab": [
+          "\t    ++num_awc_loops;"
+        ]
+      },
+      {
+        "b": [
+          "\t    HCLOG_LOC_AUTO (loop, LOG_LEVEL_OPT, \"Successfully do array-widen-compare of %dth loop_%d in function %s(%s)\", num_awc_loops, loop->num, current_function_name (), n->asm_name ());",
+          "\t  } else {",
+          "\t    HCLOG_MISS_LOC_NEAR_AUTO (loop, \"Failed to do array-widen-compare of %dth loop_%d in function %s(%s)\", num_awc_loops, loop->num, current_function_name (), n->asm_name ());",
+          "\t  }"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t       \"%s do array-widen-compare of %luth loop_%d in \""
+        ],
+        "b": [
+          "\t\t       \"%s do array-widen-compare of %dth loop_%d in \""
+        ]
+      },
+      {
+        "ab": [
+          "\t\t       \"funciton %s(%s)\\n\",",
+          "\t\t       success_to_awc ? \"successfully\" : \"failed to\",",
+          "\t\t       num_awc_loops, loop->num, current_function_name (),",
+          "\t\t       n->asm_name ());",
+          "\t    }",
+          "\t}",
+          "    }",
+          "",
+          "  /* Last clean work */",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"\\n\\n\\n\");",
+          "  scev_finalize ();",
+          "  loop_optimizer_finalize ();",
+          "  mark_virtual_operands_for_renaming (cfun);",
+          "  update_ssa (TODO_update_ssa);",
+          "  cleanup_tree_cfg ();",
+          "  return TODO_verify_all;",
+          "}",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_array_widen_compare (gcc::context *ctxt)",
+          "{",
+          "  return new pass_array_widen_compare (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/tree-ssa-loop-array-widen-compare.cc b/hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "index 5f6cf37..4c218a9 100644",
+      "--- a/hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "+++ b/hcc1/tree-ssa-loop-array-widen-compare.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 1654,
+      "name": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=b42050caf53b374765a2a65e1f3cdbe05c827ed4;f=hcc1%2Ftree-ssa-loop-array-widen-compare.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/b42050caf53b374765a2a65e1f3cdbe05c827ed4/hcc1/tree-ssa-loop-array-widen-compare.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 1706,
+      "name": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F92%2F63292%2F6;f=hcc1%2Ftree-ssa-loop-array-widen-compare.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/92/63292/6/hcc1/tree-ssa-loop-array-widen-compare.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "094082583ddc88475a83cc6ea2489f065af04600983820c2159684c0be735173",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9794c047_4989734c",
+        "01182038_f5e5065b",
+        "b9828360_f4187e7c"
+      ],
+      "comments": [
+        {
+          "commit_id": "e3793cd72362a974bd56f5783f9e6ebf0e9539b6",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "9794c047_4989734c",
+          "line": 350,
+          "message": "Nit: 新版本的更新 整体格式需要刷新一下",
+          "message_digest": "11f4d46e0cc1038b7676b6ef4dc867d643979b68c787bc46772df97f60ffe69e",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-04-02 08:01:48.000000000"
+        },
+        {
+          "commit_id": "e3793cd72362a974bd56f5783f9e6ebf0e9539b6",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "01182038_f5e5065b",
+          "in_reply_to": "9794c047_4989734c",
+          "line": 350,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-04-07 02:20:57.000000000"
+        },
+        {
+          "commit_id": "e3793cd72362a974bd56f5783f9e6ebf0e9539b6",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "b9828360_f4187e7c",
+          "in_reply_to": "01182038_f5e5065b",
+          "line": 350,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-04-08 01:42:47.000000000"
+        }
+      ],
+      "commit_id": "e3793cd72362a974bd56f5783f9e6ebf0e9539b6",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-04-08 01:42:47.000000000",
+      "line": 350,
+      "message_digests": {
+        "01182038_f5e5065b": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "9794c047_4989734c": "11f4d46e0cc1038b7676b6ef4dc867d643979b68c787bc46772df97f60ffe69e",
+        "b9828360_f4187e7c": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "9794c047_4989734c",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-02 08:01:48.000000000"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "artifact_key": "hgcc-plugin:66042:10:%2FPATCHSET_LEVEL",
+  "change_context": {
+    "commit": "84b8f215f016af35c16684f2bab070f11cc495b9",
+    "comparison_base": null,
+    "parent_commits": [
+      "681c1d23117c2978257172abc44fb70f74de6ad1"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[bugfix][chengdu]fixup bug of COMPILER-1467"
+  },
+  "change_number": 66042,
+  "endpoint": "/changes/66042/revisions/10/files",
+  "file": "/PATCHSET_LEVEL",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "patchset",
+  "patch_set": 10,
+  "payload": {
+    "/COMMIT_MSG": {
+      "lines_inserted": 13,
+      "size": 437,
+      "size_delta": 437,
+      "status": "A"
+    },
+    "hcc1/tree-loop-type-promotion.cc": {
+      "lines_deleted": 41,
+      "lines_inserted": 111,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 37582,
+      "size_delta": 1820
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "2ad65d5613713cf40a0cd340d68e44ec9b629e15148ab26178615cbee817acf7",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "fa305a85_91c29402"
+      ],
+      "comments": [
+        {
+          "commit_id": "84b8f215f016af35c16684f2bab070f11cc495b9",
+          "file": "/PATCHSET_LEVEL",
+          "id": "fa305a85_91c29402",
+          "message": "增强关于 “准备外提的 load 和 loop 里所有 store 是否可能alias” 的分析\n之前只用dr_may_alias_p和refs_may_alias_p两层判断太弱，在lbm课题中，去掉lsm优化时分析不出来是否有alias，ltp优化不触发。\n\n新方案：\n1、第一层：原 dr_may_alias_p(load_dr, store_dr, loop)\n  如果觉得可能冲突，进入下一层\n2、第二层：原 refs_may_alias_p(DR_REF(load), DR_REF(store), true)\n  如果觉得可能冲突，进入下一层\n3、第三层：新增 prove_disjoint_rw_roles()判断所有读和所有写是否相交\n  尝试从 data-ref 的 base address 里抽出一个 loop 外定义的“根对象/根指针”。典型例子：\n  srcGrid[i]    // read role = srcGrid\n  dstGrid[i]    // write role = dstGrid\n  如果 loop 里读的 base 都来自 srcGrid，写的 base 都来自 dstGrid，那么认为两集合不相交，函数返回 true。\n\n其他修复：测试发现的几个细节，顺便调整了合法性分析的部分顺序",
+          "message_digest": "966fe3e57c0a640762008553b0580ec791fb6336adb486320f76c45dbb3e3084",
+          "patch_set": 10,
+          "unresolved": false,
+          "updated": "2026-05-21 03:50:04.000000000"
+        }
+      ],
+      "commit_id": "84b8f215f016af35c16684f2bab070f11cc495b9",
+      "file": "/PATCHSET_LEVEL",
+      "last_patch_set": 10,
+      "last_updated": "2026-05-21 03:50:04.000000000",
+      "message_digests": {
+        "fa305a85_91c29402": "966fe3e57c0a640762008553b0580ec791fb6336adb486320f76c45dbb3e3084"
+      },
+      "outcome": "resolved_without_reply",
+      "patch_set": 10,
+      "resolved": true,
+      "root_id": "fa305a85_91c29402",
+      "source_kind": "patch_set_root",
+      "unresolved": false,
+      "updated": "2026-05-21 03:50:04.000000000"
+    }
+  ]
+}

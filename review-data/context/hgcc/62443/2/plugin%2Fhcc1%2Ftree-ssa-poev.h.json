@@ -1,0 +1,389 @@
+{
+  "artifact_key": "hgcc:62443:2:plugin%2Fhcc1%2Ftree-ssa-poev.h",
+  "change_context": {
+    "commit": "509d93e8b3d3c46378757a78bcfbdb8da62480ab",
+    "comparison_base": null,
+    "parent_commits": [
+      "39c106662fbb530d05d45ba1d1c1031eea7c4cc6"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat][fix]Fix the assertion for MAX_POEV_ELTS."
+  },
+  "change_number": 62443,
+  "diff_context": 50,
+  "endpoint": "/changes/62443/revisions/2/files/plugin%2Fhcc1%2Ftree-ssa-poev.h/diff?context=50",
+  "file": "plugin/hcc1/tree-ssa-poev.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Operations with polynomial evolution.",
+          "   Copyright (C) 2023-2025 Free Software Foundation, Inc.",
+          "   Contributed by Zhaoling Bao <baozhaoling@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#ifndef GCC_TREE_SSA_POEV_H",
+          "#define GCC_TREE_SSA_POEV_H",
+          "",
+          "#define MAX_POEV_ELTS 150",
+          "#include <functional>",
+          "class poev_comb_elt",
+          "{",
+          "public:",
+          "  /* The value of the element.  */",
+          "  tree val;",
+          "",
+          "  /* Its coefficient in the combination.  */",
+          "  tree coef;"
+        ]
+      },
+      {
+        "a": [
+          "",
+          "  /* Whether val is a high_order expression */",
+          "  bool high_order;"
+        ]
+      },
+      {
+        "ab": [
+          "};",
+          "",
+          "class poev_tree",
+          "{",
+          "public:",
+          "  /* Type of the result of the combination.  */",
+          "  tree type;",
+          "",
+          "  /* Constant offset.  */",
+          "  tree offset;",
+          "",
+          "  /* Number of elements of the combination.  */",
+          "  unsigned n;",
+          "",
+          "  /* Elements and their coefficients.  Type of elements may be different from",
+          "     TYPE, but their sizes must be the same (STRIP_NOPS is applied to the",
+          "     elements).",
+          "",
+          "     The coefficients are always sign extended from the precision of TYPE",
+          "     (regardless of signedness of TYPE).  */",
+          "  class poev_comb_elt elts[MAX_POEV_ELTS];",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* Whether val is a high_order expression */",
+          "  bool high_order;"
+        ],
+        "b": [
+          "  /* Remainder of the expression.  Usually NULL, used only if there are more",
+          "     than MAX_POEV_ELTS elements.  Type of REST will be either sizetype for",
+          "     TYPE of POINTER_TYPEs or TYPE.  */",
+          "  tree rest;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  /* Allow transfering convert expr into subtree. */",
+          "  static bool aggressive_convert;",
+          "};",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "extern void",
+          "poev_zero (poev_tree *, tree);",
+          "extern void",
+          "poev_cst (poev_tree *, tree, tree);",
+          "extern void",
+          "poev_elt (poev_tree *, tree, tree);",
+          "extern void",
+          "poev_scale (poev_tree *, tree);",
+          "extern void",
+          "poev_mult (poev_tree *, poev_tree *, poev_tree *);",
+          "extern void",
+          "poev_add (poev_tree *, poev_tree *);",
+          "extern void",
+          "poev_add_elt (poev_tree *, tree, tree);",
+          "extern void",
+          "poev_add_single_elt (poev_tree *, tree);",
+          "extern class poev_comb_elt *",
+          "poev_find_elt (poev_tree *, tree, unsigned *idx = NULL);",
+          "extern poev_tree *",
+          "tree_to_poev (tree, tree, poev_tree *);",
+          "extern tree",
+          "poev_to_tree (poev_tree *);",
+          "extern tree",
+          "generate_poev_for_gimple_assign_1 (gimple *, std::function<bool (tree *)>);"
+        ],
+        "b": [
+          "extern void poev_zero (poev_tree *, tree);",
+          "extern void poev_cst (poev_tree *, tree, tree);",
+          "extern void poev_elt (poev_tree *, tree, tree);",
+          "extern void poev_scale (poev_tree *, tree);",
+          "extern void poev_mult (poev_tree *, poev_tree *, poev_tree *);",
+          "extern void poev_add (poev_tree *, poev_tree *);",
+          "extern void poev_add_elt (poev_tree *, tree, tree);",
+          "extern void poev_add_single_elt (poev_tree *, tree);",
+          "extern class poev_comb_elt *poev_find_elt (poev_tree *, tree,",
+          "\t\t\t\t\t   unsigned *idx = NULL);",
+          "extern poev_tree *tree_to_poev (tree, tree, poev_tree *);",
+          "extern tree poev_to_tree (poev_tree *);",
+          "extern tree generate_poev_for_gimple_assign_1 (gimple *,",
+          "\t\t\t\t\t       std::function<bool (tree *)>);"
+        ]
+      },
+      {
+        "ab": [
+          "extern tree generate_poev_1 (tree, std::function<bool (tree *)>);",
+          "extern tree poev_instead (tree, tree, tree);",
+          "extern tree generate_poev (tree, tree);"
+        ]
+      },
+      {
+        "a": [
+          "extern tree",
+          "generate_poev_for_gimple_assign (gimple *);"
+        ],
+        "b": [
+          "extern tree generate_poev_for_gimple_assign (gimple *);"
+        ]
+      },
+      {
+        "ab": [
+          "extern tree generate_poev (tree);"
+        ]
+      },
+      {
+        "a": [
+          "extern void",
+          "poev_analyse_elts (tree, poev_tree *);"
+        ],
+        "b": [
+          "extern void poev_analyse_elts (tree, poev_tree *);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "/* Debugging functions.  */"
+        ]
+      },
+      {
+        "a": [
+          "extern void",
+          "debug_poev (poev_tree *);",
+          "extern void",
+          "debug (poev_tree *);"
+        ],
+        "b": [
+          "extern void debug_poev (poev_tree *);",
+          "extern void debug (poev_tree *);"
+        ]
+      },
+      {
+        "ab": [
+          "extern void debug (poev_tree);",
+          "",
+          "/* Return COMB's type.  */",
+          "inline tree",
+          "poev_type (poev_tree *comb)",
+          "{",
+          "  return comb->type;",
+          "}",
+          "",
+          "/* Return true if COMB is actually ZERO.  */",
+          "inline bool",
+          "poev_zero_p (poev_tree *comb)",
+          "{",
+          "  if (!comb)",
+          "    return true;",
+          "",
+          "  return (comb->n == 0 && zerop (comb->offset));",
+          "}",
+          "",
+          "/* Return true if COMB is actually const.  */",
+          "inline bool",
+          "poev_const_p (poev_tree *comb)",
+          "{",
+          "  return (comb == NULL || comb->n == 0);",
+          "}",
+          "",
+          "/* Return true iff COMB contains one (negated) singleton variable.  Users need",
+          "   to make sure COMB points to a valid combination.  */",
+          "inline bool",
+          "poev_singleton_var_p (poev_tree *comb)",
+          "{",
+          "  return (comb->n == 1 && zerop (comb->offset)",
+          "\t  && (integer_onep (comb->elts[0].coef)",
+          "\t      || integer_minus_onep (comb->elts[0].coef)",
+          "\t      || real_onep (comb->elts[0].coef)",
+          "\t      || real_minus_onep (comb->elts[0].coef)));",
+          "}",
+          "#endif",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/hcc1/tree-ssa-poev.h b/plugin/hcc1/tree-ssa-poev.h",
+      "index aeb42da..24ac330 100644",
+      "--- a/plugin/hcc1/tree-ssa-poev.h",
+      "+++ b/plugin/hcc1/tree-ssa-poev.h"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 142,
+      "name": "plugin/hcc1/tree-ssa-poev.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=39c106662fbb530d05d45ba1d1c1031eea7c4cc6;f=plugin%2Fhcc1%2Ftree-ssa-poev.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/39c106662fbb530d05d45ba1d1c1031eea7c4cc6/plugin/hcc1/tree-ssa-poev.h"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 127,
+      "name": "plugin/hcc1/tree-ssa-poev.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F43%2F62443%2F2;f=plugin%2Fhcc1%2Ftree-ssa-poev.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/43/62443/2/plugin/hcc1/tree-ssa-poev.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "56ab05f826e87da697268140377939a53166797c5c2b8b3f77cc063e4a81ddf1",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "03ce6843_c08f0bff",
+        "c55edf45_e4a13fb8"
+      ],
+      "comments": [
+        {
+          "commit_id": "509d93e8b3d3c46378757a78bcfbdb8da62480ab",
+          "file": "plugin/hcc1/tree-ssa-poev.h",
+          "id": "03ce6843_c08f0bff",
+          "line": 61,
+          "message": "formatting nit, 这里的空格跟 gcc/tree-ssa-poev.h 不一致",
+          "message_digest": "5ed03ad8f3fefa24feb4768a23b6b2b146f1e38f79344f44fc5535155c454d0f",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-01-14 06:08:35.000000000"
+        },
+        {
+          "commit_id": "509d93e8b3d3c46378757a78bcfbdb8da62480ab",
+          "file": "plugin/hcc1/tree-ssa-poev.h",
+          "id": "c55edf45_e4a13fb8",
+          "in_reply_to": "03ce6843_c08f0bff",
+          "line": 61,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-01-16 03:31:01.000000000"
+        }
+      ],
+      "commit_id": "509d93e8b3d3c46378757a78bcfbdb8da62480ab",
+      "file": "plugin/hcc1/tree-ssa-poev.h",
+      "last_patch_set": 2,
+      "last_updated": "2026-01-16 03:31:01.000000000",
+      "line": 61,
+      "message_digests": {
+        "03ce6843_c08f0bff": "5ed03ad8f3fefa24feb4768a23b6b2b146f1e38f79344f44fc5535155c454d0f",
+        "c55edf45_e4a13fb8": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "03ce6843_c08f0bff",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-14 06:08:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "e41bcc59_cf3f3be2",
+        "0204b13a_cd75d799"
+      ],
+      "comments": [
+        {
+          "commit_id": "509d93e8b3d3c46378757a78bcfbdb8da62480ab",
+          "file": "plugin/hcc1/tree-ssa-poev.h",
+          "id": "e41bcc59_cf3f3be2",
+          "line": 24,
+          "message": "这个之前修改成了150 是不是可以改回来了? 否则plugin和gcc仓库两边不一致。",
+          "message_digest": "5711d3d6f94e240e8e8c23fe0acac6435111c2a569ffe61201891515a7e45c02",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-01-14 06:08:35.000000000"
+        },
+        {
+          "commit_id": "509d93e8b3d3c46378757a78bcfbdb8da62480ab",
+          "file": "plugin/hcc1/tree-ssa-poev.h",
+          "id": "0204b13a_cd75d799",
+          "in_reply_to": "e41bcc59_cf3f3be2",
+          "line": 24,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-01-16 03:31:01.000000000"
+        }
+      ],
+      "commit_id": "509d93e8b3d3c46378757a78bcfbdb8da62480ab",
+      "file": "plugin/hcc1/tree-ssa-poev.h",
+      "last_patch_set": 2,
+      "last_updated": "2026-01-16 03:31:01.000000000",
+      "line": 24,
+      "message_digests": {
+        "0204b13a_cd75d799": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "e41bcc59_cf3f3be2": "5711d3d6f94e240e8e8c23fe0acac6435111c2a569ffe61201891515a7e45c02"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "e41bcc59_cf3f3be2",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-14 06:08:35.000000000"
+    }
+  ]
+}

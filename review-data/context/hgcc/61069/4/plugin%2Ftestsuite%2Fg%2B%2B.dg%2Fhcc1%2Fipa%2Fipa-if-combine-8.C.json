@@ -1,0 +1,207 @@
+{
+  "artifact_key": "hgcc:61069:4:plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-8.C",
+  "change_context": {
+    "commit": "0725c86d2181adaa586bae7b965b8a7aa56f9cf1",
+    "comparison_base": null,
+    "parent_commits": [
+      "872bc0945a87ec5c26e1e24ecf36f21965d8468f"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]:add testcases of ipa-ifcombine"
+  },
+  "change_number": 61069,
+  "diff_context": 50,
+  "endpoint": "/changes/61069/revisions/4/files/plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-8.C/diff?context=50",
+  "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-8.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 4,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: ipa-if-combine",
+          " *- Case Name: ipa-if-combine-8.C",
+          " *- Test factor:",
+          " *  1. the number of nested levels of branches: 2",
+          " *  2. the number of nested branches: 1",
+          " *  3. inner branch form: if(b[index] > 150)",
+          " *  4. others: use a large number of arrays and multiple layers of branches",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: PASS.",
+          " */",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -flto -fdump-ipa-all-details -fplugin=libhcc1plugin -ffast-math -fplugin-arg-libhcc1plugin-ipa-ifcombine-cost-model-unlimited=true\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <math.h>",
+          "#include <assert.h>",
+          "#include <stdlib.h>",
+          "",
+          "class Testif {",
+          "    public:",
+          "        Testif(): a(nullptr), b(nullptr), c(nullptr), d(nullptr), e(nullptr), f(nullptr) {}",
+          "        void init(int num) {",
+          "            a = new int[num];",
+          "            b = new int[num];",
+          "            c = new int[num];",
+          "            d = new int[num];",
+          "            e = new int[num];",
+          "            f = new int[num];",
+          "            for (int i = 0; i < 500; i++ ) {",
+          "                a[i] = i * 2;",
+          "                b[i] = 3 * i - 250;",
+          "                c[i] = a[i] - b[i];",
+          "                d[i] = c[i] - b[i];",
+          "                e[i] = a[i] - c[i];",
+          "                f[i] = b[i] - d[i];",
+          "            }",
+          "        }",
+          "",
+          "        void func(int index, int *res) {",
+          "            if(a[index] > 150)",
+          "                if(b[index] < 100 && c[index] > 100)",
+          "                    if(d[index] == 100)",
+          "                        if(e[index] <= a[index])",
+          "                            if(f[index] - b[index] >= c[index])",
+          "                                *res += d[index];",
+          "        }",
+          "",
+          "        ~Testif() {",
+          "            delete[] a;",
+          "            delete[] b;",
+          "            delete[] c;",
+          "            delete[] d;",
+          "            delete[] e;",
+          "            delete[] f;",
+          "        }",
+          "",
+          "    private:",
+          "        int *a;",
+          "        int *b;",
+          "        int *c;",
+          "        int *d;",
+          "        int *e;",
+          "        int *f;",
+          "};",
+          "",
+          "Testif t;",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "    t.init(500);",
+          "    int result = 0;",
+          "    t.func(100, &result);",
+          "    assert(result == 0);",
+          "",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-wpa-ipa-dump-times \"combining inner_cond_bb which cannot pass gimple_could_trap check\" 5 \"ipa_plugin_driver\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-8.C b/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-8.C",
+      "new file mode 100644",
+      "index 0000000..73df4af",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-8.C"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 85,
+      "name": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-8.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F69%2F61069%2F4;f=plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-8.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/69/61069/4/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-8.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "c927382c148da2cde97d29362b55fe84d5819b31b91649d82af16f6e84ca284e",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "ba81cc4a_a9bf6151",
+        "378c8299_448e2192"
+      ],
+      "comments": [
+        {
+          "commit_id": "0725c86d2181adaa586bae7b965b8a7aa56f9cf1",
+          "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-8.C",
+          "id": "ba81cc4a_a9bf6151",
+          "line": 49,
+          "message": "这里可以再加一个用例，测试访存次数超过fplugin-arg-libhcc1plugin-ipa-ifcombine-cost-threshold=num设置的上界后，是否不会合并",
+          "message_digest": "eacf4e101a6255aefffb953629430fc15b86b30874f9be421e5535e0915ce70a",
+          "patch_set": 4,
+          "range": {
+            "end_character": 63,
+            "end_line": 49,
+            "start_character": 0,
+            "start_line": 45
+          },
+          "unresolved": true,
+          "updated": "2025-11-28 09:07:27.000000000"
+        },
+        {
+          "commit_id": "0725c86d2181adaa586bae7b965b8a7aa56f9cf1",
+          "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-8.C",
+          "id": "378c8299_448e2192",
+          "in_reply_to": "ba81cc4a_a9bf6151",
+          "line": 49,
+          "message": "同上，添加用例17.C",
+          "message_digest": "f537c21b29efd777853c10a2e9032763df5bc4937e8f2dc9da200257cfa5df96",
+          "patch_set": 4,
+          "range": {
+            "end_character": 63,
+            "end_line": 49,
+            "start_character": 0,
+            "start_line": 45
+          },
+          "unresolved": false,
+          "updated": "2025-11-28 10:02:47.000000000"
+        }
+      ],
+      "commit_id": "0725c86d2181adaa586bae7b965b8a7aa56f9cf1",
+      "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-8.C",
+      "last_patch_set": 4,
+      "last_updated": "2025-11-28 10:02:47.000000000",
+      "line": 49,
+      "message_digests": {
+        "378c8299_448e2192": "f537c21b29efd777853c10a2e9032763df5bc4937e8f2dc9da200257cfa5df96",
+        "ba81cc4a_a9bf6151": "eacf4e101a6255aefffb953629430fc15b86b30874f9be421e5535e0915ce70a"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 4,
+      "range": {
+        "end_character": 63,
+        "end_line": 49,
+        "start_character": 0,
+        "start_line": 45
+      },
+      "resolved": true,
+      "root_id": "ba81cc4a_a9bf6151",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-28 09:07:27.000000000"
+    }
+  ]
+}

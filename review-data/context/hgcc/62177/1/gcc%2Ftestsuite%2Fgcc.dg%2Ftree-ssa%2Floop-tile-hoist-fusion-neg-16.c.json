@@ -1,0 +1,203 @@
+{
+  "artifact_key": "hgcc:62177:1:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Floop-tile-hoist-fusion-neg-16.c",
+  "change_context": {
+    "commit": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+    "comparison_base": null,
+    "parent_commits": [
+      "aa1fe88b4f611590e4420ba58dfa6f2b776bbc21"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]: add testcases of loop fusion & loop tile + loop hoist"
+  },
+  "change_number": 62177,
+  "diff_context": 50,
+  "endpoint": "/changes/62177/revisions/1/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Floop-tile-hoist-fusion-neg-16.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-16.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 1,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop-tile-hoist-fusion-neg",
+          " *- Case Name: loop-tile-hoist-fusion-neg-16.c",
+          " *- Test factor:",
+          " *  1. loop information: 1 single-layer 'for' loops before and 2 under the 'if'",
+          " *                       branch",
+          " *  2. loop header: for (unsigned i = 0; i < 20; i++)",
+          " *  3. if branch information: 1 single 'if' branch",
+          " *  3. others: the boundary of the loop under the if branch depends on the",
+          " *             calculation of the loop before the if branch",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: Not triggered.",
+          " */",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -flto -floop-group-tile --param=min-fused-loops-for-tile-hoist=0 -fdump-tree-lgroup-tile-all\" } */",
+          "",
+          "#include <assert.h>",
+          "#include <stdio.h>",
+          "",
+          "typedef struct DataSet",
+          "{",
+          "  int sign;",
+          "  int varA;",
+          "} dataset;",
+          "",
+          "__attribute__ ((noinline)) int",
+          "result_calculation (int A[400], int edge)",
+          "{",
+          "  int result = 0;",
+          "  for (unsigned i = 0; i < edge; i++)",
+          "    {",
+          "      result += A[i];",
+          "    }",
+          "  return result;",
+          "}",
+          "",
+          "__attribute__ ((noinline)) void",
+          "test_tile_hoist (dataset *reg, int *A, int edge)",
+          "{",
+          "",
+          "  for (int i = 0; i < edge; i++)",
+          "    {",
+          "      A[i] = i - 5;",
+          "      if (i == 399)",
+          "        edge = 380;",
+          "    }",
+          "",
+          "  if (reg->sign)",
+          "    {",
+          "      for (int i = 0; i < edge; i++)",
+          "        {",
+          "          A[i] += i * 2;",
+          "        }",
+          "      for (int i = 0; i < edge; i++)",
+          "        {",
+          "          A[i] -= i + 10;",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  int A[400] = { 0 };",
+          "  dataset reg;",
+          "  reg.sign = 1;",
+          "  reg.varA = 3;",
+          "  test_tile_hoist (&reg, A, 400);",
+          "  int result = result_calculation (A, 400);",
+          "  printf (\"%d\\n\", result);",
+          "  assert (result == 146010);",
+          "  return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-ltrans-tree-dump-not \"Successfully fused loops into loop\" \"lgroup-tile\" } } */",
+          "/* { dg-final { scan-ltrans-tree-dump-not \"Successfully tile the .* with tile size .*, new fused loop is loop_\" \"lgroup-tile\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-16.c b/gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-16.c",
+      "new file mode 100644",
+      "index 0000000..f37b422",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-16.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 81,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-16.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F77%2F62177%2F1;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Floop-tile-hoist-fusion-neg-16.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/77/62177/1/gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-16.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "030d955ce31cb5e7858046f05afffe4d54f71c8977f62153ba2ebe591cc7d8ec",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b68ea822_3f93e4aa",
+        "06c180f4_4b3106fc"
+      ],
+      "comments": [
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-16.c",
+          "id": "b68ea822_3f93e4aa",
+          "line": 79,
+          "message": "该测试用例中，if分支下的两个连续loops做loop fusion合法，函数中loop tile+loop hoist不合法",
+          "message_digest": "51c7640de9ef221324e5c9a0b833adcd67d969fd9c4e5c1e476c424edb08e414",
+          "patch_set": 1,
+          "range": {
+            "end_character": 41,
+            "end_line": 79,
+            "start_character": 28,
+            "start_line": 79
+          },
+          "unresolved": true,
+          "updated": "2026-03-05 06:23:09.000000000"
+        },
+        {
+          "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-16.c",
+          "id": "06c180f4_4b3106fc",
+          "in_reply_to": "b68ea822_3f93e4aa",
+          "line": 79,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "range": {
+            "end_character": 41,
+            "end_line": 79,
+            "start_character": 28,
+            "start_line": 79
+          },
+          "unresolved": false,
+          "updated": "2026-03-12 07:33:33.000000000"
+        }
+      ],
+      "commit_id": "0f95138c86a89f47e4e1a74b222e5d23adc08bc4",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-tile-hoist-fusion-neg-16.c",
+      "last_patch_set": 1,
+      "last_updated": "2026-03-12 07:33:33.000000000",
+      "line": 79,
+      "message_digests": {
+        "06c180f4_4b3106fc": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "b68ea822_3f93e4aa": "51c7640de9ef221324e5c9a0b833adcd67d969fd9c4e5c1e476c424edb08e414"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "range": {
+        "end_character": 41,
+        "end_line": 79,
+        "start_character": 28,
+        "start_line": 79
+      },
+      "resolved": true,
+      "root_id": "b68ea822_3f93e4aa",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-05 06:23:09.000000000"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "artifact_key": "hgcc:65513:3:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "dd14f94dcee61cb11c1fa2ee597acc9f8c90c4e7",
+    "comparison_base": null,
+    "parent_commits": [
+      "2f798d8b9bc0b29c12d3ddcdea891e7d77f6258e"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[fix] Fix ftemp-array-opt push/pop mismatch in OpenMP do loops"
+  },
+  "change_number": 65513,
+  "diff_context": 50,
+  "endpoint": "/changes/65513/revisions/3/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     2f798d8b (Jenkins change version to 260419)",
+          "Author:     liangyiping <liangyiping@hygon.cn>",
+          "AuthorDate: 2026-04-29 14:26:38 +0800",
+          "Commit:     梁怡萍 <liangyiping@hygon.cn>",
+          "CommitDate: 2026-05-07 11:10:28 +0800",
+          "",
+          "[fix] Fix ftemp-array-opt push/pop mismatch in OpenMP do loops",
+          "",
+          "The original code called gfc_temp_array_collect_omp_clauses.push()",
+          "before the loop body based on the condition omp_clauses != NULL,",
+          "but omp_clauses could be modified between push and pop, causing the",
+          "condition to differ at push and pop sites and leading to mismatched",
+          "push/pop counts.",
+          "",
+          "Move the push call from the single early site into the respective",
+          "code paths (REDUCTION_INSCAN and non-INSCAN branches), ensuring the",
+          "push and pop are guarded by the same condition and always properly paired.",
+          "",
+          "Change-Id: I7b708ba3ed9c04ce405225ff295dc4b0d759f7f5",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 20,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "e9e7c08f8757daf312f1a83093875206888debe893d51ac33ecd7611fbbbc416",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "8904d6b6_28ae838a",
+        "f750b15a_d9827f87",
+        "45bafdc6_c0769d94"
+      ],
+      "comments": [
+        {
+          "commit_id": "dd14f94dcee61cb11c1fa2ee597acc9f8c90c4e7",
+          "file": "/COMMIT_MSG",
+          "id": "8904d6b6_28ae838a",
+          "line": 17,
+          "message": "方便添加一个测试用例么？",
+          "message_digest": "35bc5607cba60b780ba60b740f400e137ff4cb29f4ac3b400cec60d65ad4b74c",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-05-07 05:53:32.000000000"
+        },
+        {
+          "commit_id": "dd14f94dcee61cb11c1fa2ee597acc9f8c90c4e7",
+          "file": "/COMMIT_MSG",
+          "id": "f750b15a_d9827f87",
+          "in_reply_to": "8904d6b6_28ae838a",
+          "line": 17,
+          "message": "已增加测试用例；该bug的触发条件为：\ngfortran中将step == 1 或 step == -1的循环标识为simple循环，步长不为±1的循环标识为非simple循环。在 gfc_trans_omp_do中，如果是非simple循环，会为循环计数器 count 自动添加 PRIVATE clause，这就把 omp_clauses 从 NULL 改成了非 NULL，push 时 omp_clauses 为 NULL 被跳过，pop 时 omp_clauses 已非 NULL 执行了 pop，导致 push/pop 不配对",
+          "message_digest": "82a26627a79afea781f5a794e05050f6c1936a2b49fc9038a9f8d6ce646f8e49",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-05-08 06:22:21.000000000"
+        },
+        {
+          "commit_id": "dd14f94dcee61cb11c1fa2ee597acc9f8c90c4e7",
+          "file": "/COMMIT_MSG",
+          "id": "45bafdc6_c0769d94",
+          "in_reply_to": "f750b15a_d9827f87",
+          "line": 17,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2026-05-08 12:47:40.000000000"
+        }
+      ],
+      "commit_id": "dd14f94dcee61cb11c1fa2ee597acc9f8c90c4e7",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 3,
+      "last_updated": "2026-05-08 12:47:40.000000000",
+      "line": 17,
+      "message_digests": {
+        "45bafdc6_c0769d94": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "8904d6b6_28ae838a": "35bc5607cba60b780ba60b740f400e137ff4cb29f4ac3b400cec60d65ad4b74c",
+        "f750b15a_d9827f87": "82a26627a79afea781f5a794e05050f6c1936a2b49fc9038a9f8d6ce646f8e49"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "8904d6b6_28ae838a",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-05-07 05:53:32.000000000"
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "artifact_key": "hgcc:59381:34:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Flsm-1.c",
+  "change_context": {
+    "commit": "28e0f647e2e7d357e307c8ba07cdec37ea0be6ad",
+    "comparison_base": null,
+    "parent_commits": [
+      "c368129754a1facb80f241e938157fdf920bb6ec"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat] Add a feature of loop strip mining"
+  },
+  "change_number": 59381,
+  "diff_context": 50,
+  "endpoint": "/changes/59381/revisions/34/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Flsm-1.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/lsm-1.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 34,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop-strip-mining",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: Pass",
+          " */",
+          "",
+          "/* { dg-do run { target {{ x86_64*-*-linux* } && lp64 } } } */",
+          "/* { dg-options \"-O3 -m64 -fplugin=libhcc1plugin -fdump-tree-all\" } */",
+          "/* { dg-final { scan-tree-dump \"successfully \" \"lstrip\" } } */",
+          "",
+          "#include <stdlib.h>",
+          "#include <stdio.h>",
+          "",
+          "#define N 202500000",
+          "",
+          "long a[N], b[N];",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  for (long i = 0; i < N; ++i)",
+          "    a[i] = b[i] % rand ();",
+          "",
+          "  return 0;",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/tree-ssa/lsm-1.c b/plugin/testsuite/gcc.dg/hcc1/tree-ssa/lsm-1.c",
+      "new file mode 100644",
+      "index 0000000..555ade5",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/tree-ssa/lsm-1.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 30,
+      "name": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/lsm-1.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F81%2F59381%2F34;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Flsm-1.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/81/59381/34/plugin/testsuite/gcc.dg/hcc1/tree-ssa/lsm-1.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "8762215c345ba89af17f38486c947dc464bd7f5ffb7267caea13794cb7daf66a",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "c26a5f79_69d3a75d",
+        "59f055a1_d7d1d655",
+        "e208f549_6ddeb531"
+      ],
+      "comments": [
+        {
+          "commit_id": "28e0f647e2e7d357e307c8ba07cdec37ea0be6ad",
+          "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/lsm-1.c",
+          "id": "c26a5f79_69d3a75d",
+          "line": 26,
+          "message": "这里的rand可能得到0 会有除零风险 也许可以设置range+1",
+          "message_digest": "42f8be0394e5cf8466adade127e2fc88ae598293e1dd803dec0af048a65a0954",
+          "patch_set": 34,
+          "unresolved": true,
+          "updated": "2025-11-26 03:26:42.000000000"
+        },
+        {
+          "commit_id": "28e0f647e2e7d357e307c8ba07cdec37ea0be6ad",
+          "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/lsm-1.c",
+          "id": "59f055a1_d7d1d655",
+          "in_reply_to": "c26a5f79_69d3a75d",
+          "line": 26,
+          "message": "已修改为b[i]%(rand()+1)",
+          "message_digest": "7b889052b46588d9972cb9c1b6e9922a49d4e5457110f77a41fdae4c4dadf4de",
+          "patch_set": 34,
+          "unresolved": true,
+          "updated": "2025-11-26 07:03:57.000000000"
+        },
+        {
+          "commit_id": "28e0f647e2e7d357e307c8ba07cdec37ea0be6ad",
+          "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/lsm-1.c",
+          "id": "e208f549_6ddeb531",
+          "in_reply_to": "59f055a1_d7d1d655",
+          "line": 26,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 34,
+          "unresolved": false,
+          "updated": "2025-11-27 05:54:43.000000000"
+        }
+      ],
+      "commit_id": "28e0f647e2e7d357e307c8ba07cdec37ea0be6ad",
+      "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/lsm-1.c",
+      "last_patch_set": 34,
+      "last_updated": "2025-11-27 05:54:43.000000000",
+      "line": 26,
+      "message_digests": {
+        "59f055a1_d7d1d655": "7b889052b46588d9972cb9c1b6e9922a49d4e5457110f77a41fdae4c4dadf4de",
+        "c26a5f79_69d3a75d": "42f8be0394e5cf8466adade127e2fc88ae598293e1dd803dec0af048a65a0954",
+        "e208f549_6ddeb531": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 34,
+      "resolved": true,
+      "root_id": "c26a5f79_69d3a75d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-26 03:26:42.000000000"
+    }
+  ]
+}

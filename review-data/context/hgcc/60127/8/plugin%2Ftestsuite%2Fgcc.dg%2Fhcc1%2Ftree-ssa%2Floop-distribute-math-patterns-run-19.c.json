@@ -1,0 +1,160 @@
+{
+  "artifact_key": "hgcc:60127:8:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop-distribute-math-patterns-run-19.c",
+  "change_context": {
+    "commit": "68acf484850e627e4d1e2f99ccb20ca9113c8866",
+    "comparison_base": null,
+    "parent_commits": [
+      "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]:add testcases of loop-distribute-math-patterns"
+  },
+  "change_number": 60127,
+  "diff_context": 50,
+  "endpoint": "/changes/60127/revisions/8/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop-distribute-math-patterns-run-19.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-19.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 8,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop-distribute-math-patterns-run",
+          " *- Case Name: loop-distribute-math-patterns-run-19.c",
+          " *- Test factor:",
+          " *  1. loop type: for",
+          " *  2. loop nest and num: single single-layer loop",
+          " *  3. loop header: (int i = 0; i < n; i++)",
+          " *  4. data type: double",
+          " *  5. others: under the double-layer loop, add a loop that is parallel to the",
+          " *             target loop",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: PASS.",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-tree-all-all -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-ldist-math -ffast-math\" } */",
+          "",
+          "#include <assert.h>",
+          "#include <math.h>",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "",
+          "__attribute__ ((noinline)) double",
+          "distribute_math (double x, double t, int edge)",
+          "{",
+          "  for (int i = 0; i < edge; i++)",
+          "    {",
+          "      for (int j = 0; j < edge / 10; j++)",
+          "        {",
+          "          x = sqrt (exp (log (x) / t));",
+          "        }",
+          "      for (int k = 0; k < edge / 10; k++)",
+          "        {",
+          "        }",
+          "    }",
+          "  return x;",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  double x = 7046.5832;",
+          "  double t = 0.5132;",
+          "  double result = distribute_math (x, t, 30);",
+          "  printf (\"%f\\n\", result);",
+          "  assert (abs (result - 2.337504) < 0.0000005);",
+          "",
+          "  return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump-times \"Success replace loop to math formula.\" 1 \"ldist-math\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-19.c b/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-19.c",
+      "new file mode 100644",
+      "index 0000000..5edaa35",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-19.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 56,
+      "name": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-19.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F27%2F60127%2F8;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop-distribute-math-patterns-run-19.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/27/60127/8/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-19.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "60e5066083446a067b0f533b0c3d2c595635588d46112ce10c9cea60cf985357",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5c85b517_6fe0c960",
+        "a8262a1d_aca7db79"
+      ],
+      "comments": [
+        {
+          "commit_id": "68acf484850e627e4d1e2f99ccb20ca9113c8866",
+          "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-19.c",
+          "id": "5c85b517_6fe0c960",
+          "line": 36,
+          "message": "这里加一个打印或者一个计算吧，如果后面这pass调整了pipline，这个循环可能会被删除。没有达到测试的本意。",
+          "message_digest": "e48cfe78cf933d0432039f22a53fffb540f59b3d1f18ab102d62e080c55416e2",
+          "patch_set": 8,
+          "unresolved": true,
+          "updated": "2025-11-18 07:29:43.000000000"
+        },
+        {
+          "commit_id": "68acf484850e627e4d1e2f99ccb20ca9113c8866",
+          "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-19.c",
+          "id": "a8262a1d_aca7db79",
+          "in_reply_to": "5c85b517_6fe0c960",
+          "line": 36,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 8,
+          "unresolved": false,
+          "updated": "2025-11-18 08:14:47.000000000"
+        }
+      ],
+      "commit_id": "68acf484850e627e4d1e2f99ccb20ca9113c8866",
+      "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-19.c",
+      "last_patch_set": 8,
+      "last_updated": "2025-11-18 08:14:47.000000000",
+      "line": 36,
+      "message_digests": {
+        "5c85b517_6fe0c960": "e48cfe78cf933d0432039f22a53fffb540f59b3d1f18ab102d62e080c55416e2",
+        "a8262a1d_aca7db79": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 8,
+      "resolved": true,
+      "root_id": "5c85b517_6fe0c960",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-18 07:29:43.000000000"
+    }
+  ]
+}

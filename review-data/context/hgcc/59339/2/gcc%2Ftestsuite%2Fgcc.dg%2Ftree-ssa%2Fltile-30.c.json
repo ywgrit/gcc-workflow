@@ -1,0 +1,245 @@
+{
+  "artifact_key": "hgcc:59339:2:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-30.c",
+  "change_context": {
+    "commit": "b829816415fb0a2b753584b2a65fb54950f7943c",
+    "comparison_base": null,
+    "parent_commits": [
+      "519c37688801c24fa65f80d27e4ba71d9c8cfea1"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix][gcc]: fixup the bug of loop-tiling"
+  },
+  "change_number": 59339,
+  "diff_context": 50,
+  "endpoint": "/changes/59339/revisions/2/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-30.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop tiling",
+          " *- Case Name: ltile-30.C",
+          " *- JIRA ID: COMPILER-837",
+          " *- Description:",
+          " *  1. 该用例的测试因子在于三层嵌套循环交换了内外循环顺序(k,i,j)",
+          " *  2. 采用dg-do run和dg-options来检测用例运行和指定用例的编译选项"
+        ]
+      },
+      {
+        "a": [
+          " *  3. 采用dg-final来检测用例IR中是否有符合预期指令打印输出，以此检测loop tiling优化是否成功"
+        ],
+        "b": [
+          " *  3. 采用dg-final来检测用例IR中是否有符合预期指令打印输出，以此检测loop",
+          " *tiling优化是否成功"
+        ]
+      },
+      {
+        "ab": [
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -flto -floop-tile -fdump-tree-ltile-details -fno-tree-loop-ivcanon -fno-loop-interchange\" } */",
+          "/* { dg-final { scan-ltrans-tree-dump-times \"successfully tile\" 2 \"ltile\"} } */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-output \"sum = 33574142250\" { xfail *-*-* } } */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "#include <stdio.h>",
+          "#include <stdint.h>",
+          "",
+          "#define M 111",
+          "#define N 100",
+          "#define U 1111",
+          "",
+          "int64_t a[M][U];",
+          "int64_t b[U][N];",
+          "int64_t c[M][N];",
+          "",
+          "__attribute__ ((noinline)) int64_t",
+          "foo (int m, int n, int u)",
+          "{",
+          "  int64_t sum = 0;",
+          "  for (int k = 0; k < u; k++)",
+          "    for (int i = 0; i < m; i++)",
+          "      for (int j = 0; j < n; j++)"
+        ]
+      },
+      {
+        "a": [
+          "        c[i][j] += a[i][k] * b[k][j];"
+        ],
+        "b": [
+          "\tc[i][j] += a[i][k] * b[k][j];"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "",
+          "  for (int i = 0; i < M; i++)",
+          "    for (int j = 0; j < N; j++)",
+          "      sum += c[i][j];",
+          "",
+          "  return sum;",
+          "}",
+          "",
+          "__attribute__ ((noinline)) void",
+          "init (void)",
+          "{",
+          "  for (int i = 0; i < M; i++)",
+          "    for (int j = 0; j < U; j++)",
+          "      a[i][j] = i;",
+          "",
+          "  for (int i = 0; i < U; i++)",
+          "    for (int j = 0; j < N; j++)",
+          "      b[i][j] = j;",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  init ();",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  printf(\"sum = %ld\\n\", foo (M, N, U));"
+        ],
+        "b": [
+          "  printf (\"sum = %ld\\n\", foo (M, N, U));"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  return 0;",
+          "}"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c b/gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c",
+      "index b0e8d09..28e187f 100644",
+      "--- a/gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 64,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=519c37688801c24fa65f80d27e4ba71d9c8cfea1;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-30.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/519c37688801c24fa65f80d27e4ba71d9c8cfea1/gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 65,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F39%2F59339%2F2;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-30.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/39/59339/2/gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "aa19ba3ea8d164b82ea217de7786bbb04b9469bdc1aba48d59fb3f1245262c9e",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2cb17731_fd1299fe",
+        "2780f55e_836690b0",
+        "2fd2a784_0d07edd7"
+      ],
+      "comments": [
+        {
+          "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c",
+          "id": "2cb17731_fd1299fe",
+          "line": 10,
+          "message": "Minor nit: line 10也许可以对齐line 9",
+          "message_digest": "201e728df58f3cda8f77830b1d03b0786c8c4320567b25712fe07024711f120f",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-10-16 01:49:36.000000000"
+        },
+        {
+          "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c",
+          "id": "2780f55e_836690b0",
+          "in_reply_to": "2cb17731_fd1299fe",
+          "line": 10,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-10-16 06:52:01.000000000"
+        },
+        {
+          "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c",
+          "id": "2fd2a784_0d07edd7",
+          "in_reply_to": "2780f55e_836690b0",
+          "line": 10,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2025-10-20 03:58:36.000000000"
+        }
+      ],
+      "commit_id": "b829816415fb0a2b753584b2a65fb54950f7943c",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-30.c",
+      "last_patch_set": 2,
+      "last_updated": "2025-10-20 03:58:36.000000000",
+      "line": 10,
+      "message_digests": {
+        "2780f55e_836690b0": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "2cb17731_fd1299fe": "201e728df58f3cda8f77830b1d03b0786c8c4320567b25712fe07024711f120f",
+        "2fd2a784_0d07edd7": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "2cb17731_fd1299fe",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-16 01:49:36.000000000"
+    }
+  ]
+}

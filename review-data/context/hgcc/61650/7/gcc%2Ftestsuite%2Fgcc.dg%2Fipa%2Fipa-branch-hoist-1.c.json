@@ -1,0 +1,169 @@
+{
+  "artifact_key": "hgcc:61650:7:gcc%2Ftestsuite%2Fgcc.dg%2Fipa%2Fipa-branch-hoist-1.c",
+  "change_context": {
+    "commit": "db7fa3916dbfa1b67da57905b7b038b33d0dd405",
+    "comparison_base": null,
+    "parent_commits": [
+      "6df007f4eec6628d1d1d76b2afcaee9d31dceb1d"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]:add testcases of ipa-branch-hoist"
+  },
+  "change_number": 61650,
+  "diff_context": 50,
+  "endpoint": "/changes/61650/revisions/7/files/gcc%2Ftestsuite%2Fgcc.dg%2Fipa%2Fipa-branch-hoist-1.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-1.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 7,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: ipa-branch-outline",
+          " *- Case Name: ipa-branch-outline-1.c",
+          " *- Test factor:",
+          " *  1. function pruning: basic test, 'if-else' branch controlled by global variable and 'for' loops",
+          " *  2. function itarget: basic test, 'if' branch and consecutive calls to pruning",
+          " *  3. others: none.",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: PASS.",
+          " */",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -flto -fdump-ipa-all-details -fipa-branch-hoist --param=lgroup-tile-cost-threshold=1 -fno-inline-small-functions -fno-inline-functions-called-once\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <math.h>",
+          "#include <assert.h>",
+          "#include <stdlib.h>",
+          "",
+          "int flag = 0;",
+          "",
+          "typedef struct DataSet{",
+          "    int size;",
+          "    int sum;",
+          "}dataset;",
+          "",
+          "void",
+          "test_pruning(int a1, dataset *reg)",
+          "{",
+          "    if(flag)",
+          "        reg->sum -= 1;",
+          "    else",
+          "    {",
+          "        for(int i=0; i<reg->size; i++){",
+          "            reg->sum += a1;",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "void",
+          "test_itarget (int sign, dataset *reg)",
+          "{",
+          "    if (sign)",
+          "    {",
+          "        test_pruning(50, reg);",
+          "        test_pruning(50, reg);",
+          "    }",
+          "}",
+          "",
+          "int main()",
+          "{",
+          "    dataset reg;",
+          "    reg.size = 50;",
+          "    reg.sum = 0;",
+          "    test_itarget(100, &reg);",
+          "    printf(\"%d\\n\", reg.sum);",
+          "    assert(reg.sum == 5000);",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-ltrans-ipa-dump \"Specialize node:test_pruning.branch_hoist.* success\" \"branch-hoist\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-1.c b/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-1.c",
+      "new file mode 100644",
+      "index 0000000..a5488b1",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-1.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 65,
+      "name": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-1.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F50%2F61650%2F7;f=gcc%2Ftestsuite%2Fgcc.dg%2Fipa%2Fipa-branch-hoist-1.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/50/61650/7/gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-1.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "de314fe62021c380b72bfef667fcf7ba3e87472d10a5fcc7820c945e7585ee73",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "72357e0f_aac69470",
+        "2268b9d5_e16615d1"
+      ],
+      "comments": [
+        {
+          "commit_id": "db7fa3916dbfa1b67da57905b7b038b33d0dd405",
+          "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-1.c",
+          "id": "72357e0f_aac69470",
+          "line": 16,
+          "message": "Nit: 所有的用例--param=lgroup-tile-cost-threshold=1的值都是1 如果可以的话 在commit log解释一下为何使用这个threshold 另外是否需要覆盖下其他非1 threshold的情况\n\n对于-fno-inline-small-functions -fno-inline-functions-called-once也是同理，解释+反向 （inline）",
+          "message_digest": "90b27e0deab4922920b990735040ec0b702ac277d58f73eba0607df4d74f045b",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-01-13 02:05:42.000000000"
+        },
+        {
+          "commit_id": "db7fa3916dbfa1b67da57905b7b038b33d0dd405",
+          "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-1.c",
+          "id": "2268b9d5_e16615d1",
+          "in_reply_to": "72357e0f_aac69470",
+          "line": 16,
+          "message": "Done.\n对于--param=lgroup-tile-cost-threshold=，添加反向用例neg-44。\n对于-fno-inline-small-functions -fno-inline-functions-called-once，已存在反向用例neg-38来验证反向场景。\n添加commit log说明。",
+          "message_digest": "4d79e0db94a494146947543da4cce79682b647cf34820b69f33b5a40d662c9b2",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-01-13 06:20:26.000000000"
+        }
+      ],
+      "commit_id": "db7fa3916dbfa1b67da57905b7b038b33d0dd405",
+      "file": "gcc/testsuite/gcc.dg/ipa/ipa-branch-hoist-1.c",
+      "last_patch_set": 7,
+      "last_updated": "2026-01-13 06:20:26.000000000",
+      "line": 16,
+      "message_digests": {
+        "2268b9d5_e16615d1": "4d79e0db94a494146947543da4cce79682b647cf34820b69f33b5a40d662c9b2",
+        "72357e0f_aac69470": "90b27e0deab4922920b990735040ec0b702ac277d58f73eba0607df4d74f045b"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "72357e0f_aac69470",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-01-13 02:05:42.000000000"
+    }
+  ]
+}

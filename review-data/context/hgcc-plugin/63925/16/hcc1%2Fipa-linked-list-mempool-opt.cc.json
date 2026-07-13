@@ -1,0 +1,2838 @@
+{
+  "artifact_key": "hgcc-plugin:63925:16:hcc1%2Fipa-linked-list-mempool-opt.cc",
+  "change_context": {
+    "commit": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+    "comparison_base": null,
+    "parent_commits": [
+      "b42050caf53b374765a2a65e1f3cdbe05c827ed4"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] linked-list mempool: fix bugs and productization review comments"
+  },
+  "change_number": 63925,
+  "diff_context": 50,
+  "endpoint": "/changes/63925/revisions/16/files/hcc1%2Fipa-linked-list-mempool-opt.cc/diff?context=50",
+  "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 16,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Linked List Optimization.",
+          "   Copyright (C) 2024-2025 Free Software Foundation, Inc.",
+          "   Contributed by Dian He <hedian@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"ipa-linked-list-mempool-opt.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"target.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"gimple-ssa.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"gimplify-me.h\"",
+          "#include \"tree-ssa-loop-manip.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"ssa.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"cfganal.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"cgraph.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"cfghooks.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include \"context.h\"",
+          "#include \"ipa-utils.h\""
+        ]
+      },
+      {
+        "b": [
+          "#include \"value-query.h\"",
+          "#include \"plugin-utils.h\"",
+          "#include \"range-op.h\"",
+          "#include \"gimple-range-fold.h\""
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "#define MAX_ARR_SIZE 60"
+        ],
+        "b": [
+          "static int g_max_arr_size;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "/* Judge whether the TYPE contains the POINITER_TYPE and add the new parameter"
+        ]
+      },
+      {
+        "a": [
+          " * visitedto avoid infinite recursion. */"
+        ],
+        "b": [
+          "   visited to avoid infinite recursion.  */"
+        ]
+      },
+      {
+        "ab": [
+          "static bool",
+          "contains_pointer_p (tree type)",
+          "{",
+          "  hash_set<tree> visited;",
+          "  auto_vec<tree> types;",
+          "  types.safe_push (type);",
+          "  while (!types.is_empty ())",
+          "    {",
+          "      auto ty = types.pop ();",
+          "      if (!ty)",
+          "\tcontinue;",
+          "      if (visited.contains (ty))",
+          "\tcontinue;",
+          "      visited.add (ty);",
+          "      if (TREE_CODE (ty) == POINTER_TYPE)",
+          "\treturn true;",
+          "      if (TREE_CODE (ty) != RECORD_TYPE)",
+          "\tcontinue;",
+          "      for (auto field = TYPE_FIELDS (ty); field; field = TREE_CHAIN (field))",
+          "\ttypes.safe_push (TREE_TYPE (field));",
+          "    }",
+          "",
+          "  return false;",
+          "}",
+          "",
+          "class linked_list_node",
+          "{",
+          "public:",
+          "  tree type;",
+          "  hash_set<tree> node_field_bitoffs;",
+          "  tree data_item_field_bitoff;",
+          "  tree arr_field_bitoff;",
+          "  tree data_item_type;",
+          "  tree arr_ele_type;",
+          "  hash_map<tree, tree> arr_size_init_defs;",
+          "  hash_map<tree, tree> ptr_defs;",
+          "  bool legal_p;",
+          "  hash_set<tree> arr_vals;",
+          "  linked_list_node (tree ty)",
+          "    : type (ty), data_item_field_bitoff (NULL_TREE),",
+          "      arr_field_bitoff (NULL_TREE), data_item_type (NULL_TREE),",
+          "      arr_ele_type (NULL_TREE), legal_p (true)",
+          "  {}",
+          "",
+          "  void set_data_item (tree type, tree bitoff)",
+          "  {",
+          "    if (!type || !bitoff || !tree_fits_uhwi_p (bitoff) || data_item_type",
+          "\t|| !contains_pointer_p (type))",
+          "      return;",
+          "    type = TREE_CODE (type) == POINTER_TYPE ? TREE_TYPE (type) : type;",
+          "    type = TYPE_CANONICAL (type);",
+          "    if (TREE_CODE (type) == RECORD_TYPE)",
+          "      {",
+          "\tdata_item_type = type;",
+          "\tdata_item_field_bitoff = bitoff;",
+          "      }",
+          "  }",
+          "};",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "hash_map<tree, tree> lln_ptr_defs;",
+          "hash_map<tree, linked_list_node *> type2lln;"
+        ],
+        "b": [
+          "/* Map from linked list node (LLN) pointer variables to their defining functions.",
+          "   Key: pointer variable.",
+          "   Value: function_decl containing the LLN pointer's definition.  */",
+          "static hash_map<tree, tree> lln_ptr_defs;",
+          "/* Map from linked list node (LLN) types to their corresponding LLN instances.",
+          "   Key: LLN type node.",
+          "   Value: pointer to LLN instance created for this type.  */",
+          "static hash_map<tree, linked_list_node *> type2lln;",
+          "/* Map from function declarations to variables requiring range correction within",
+          "   the function.",
+          "   Key: function_decl.",
+          "   Value: list of range fixup entries for the target node.  */",
+          "static hash_map<tree, auto_vec<tree>> function_range_fixup_vars;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "static bool",
+          "has_memref_p (tree t)",
+          "{",
+          "  if (!t)",
+          "    return NULL_TREE;",
+          "  if (TREE_CODE (t) == MEM_REF)",
+          "    return true;",
+          "  for (auto i = 0; i < TREE_OPERAND_LENGTH (t); ++i)",
+          "    {",
+          "      auto op = TREE_OPERAND (t, i);",
+          "      if (has_memref_p (op))",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "in_tree_p (tree in, tree out)",
+          "{",
+          "  if (!out || !in)",
+          "    return false;",
+          "  if (out == in)",
+          "    return true;",
+          "  for (auto i = 0; i < TREE_OPERAND_LENGTH (out); ++i)",
+          "    {",
+          "      auto op = TREE_OPERAND (out, i);",
+          "      if (op == in)",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "/* Return true if gimple call is std::cout's _M_insert member function call.  */",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "gimple_load_p (gimple *g)"
+        ],
+        "b": [
+          "is_std_cout_call (gimple *g)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  if (!g || !gimple_assign_single_p (g))",
+          "    return false;",
+          "  auto lhs = gimple_get_lhs (g);",
+          "  auto rhs = gimple_assign_rhs1 (g);",
+          "  if (!has_memref_p (lhs) && has_memref_p (rhs))"
+        ],
+        "b": [
+          "  gcall *call = dyn_cast<gcall *> (g);",
+          "  gcc_assert (call);",
+          "",
+          "  tree fn = gimple_call_fndecl (call);",
+          "  if (fn && DECL_NAME (fn) && id_equal (DECL_NAME (fn), \"_M_insert\"))",
+          "    {",
+          "      tree arg0 = gimple_call_arg (call, 0);",
+          "      if (TREE_CODE (arg0) == ADDR_EXPR)",
+          "\t{",
+          "\t  tree obj = TREE_OPERAND (arg0, 0);",
+          "",
+          "\t  if (VAR_P (obj) && DECL_NAME (obj)",
+          "\t      && (id_equal (DECL_NAME (obj), \"cout\") ||",
+          "                  id_equal (DECL_NAME (obj), \"cerr\")))"
+        ]
+      },
+      {
+        "a": [
+          "    return true;"
+        ],
+        "b": [
+          "\t    return true;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  return false;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "/* Return true if lhs of assign G is used as array index (POINTER_PLUS_EXPR)",
+          "   with base pointer matching LLN's array element type (address of lln->dip->ap",
+          "   + offset).  */"
+        ]
+      },
+      {
+        "ab": [
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "gimple_store_p (gimple *g)"
+        ],
+        "b": [
+          "is_ssa_used_as_lln_array_index (gimple *g, linked_list_node *lln)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  if (!g || !gimple_assign_single_p (g))"
+        ],
+        "b": [
+          "  tree t = gimple_assign_lhs (g);",
+          "  if (TREE_CODE (t) != SSA_NAME)"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "  auto lhs = gimple_get_lhs (g);",
+          "  auto rhs = gimple_assign_rhs1 (g);",
+          "  if (has_memref_p (lhs) && !has_memref_p (rhs))"
+        ],
+        "b": [
+          "",
+          "  gimple *use_stmt;",
+          "  imm_use_iterator imm_iter;",
+          "  FOR_EACH_IMM_USE_STMT (use_stmt, imm_iter, t)",
+          "    {",
+          "      if (gimple_assign_rhs_code (use_stmt) == POINTER_PLUS_EXPR)",
+          "\t{",
+          "\t  tree base = gimple_assign_rhs1 (use_stmt);",
+          "\t  tree base_type = TREE_TYPE (base);",
+          "\t  if (TREE_CODE (base_type) == POINTER_TYPE",
+          "\t      && TREE_TYPE (base_type) == lln->arr_ele_type)"
+        ]
+      },
+      {
+        "a": [
+          "    return true;"
+        ],
+        "b": [
+          "\t    return true;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  return false;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// get the oldest SSA_NAME def, ie: get 'x' from 'ax+b', 'a' and 'b' is contant"
+        ],
+        "b": [
+          "/* Return true if assign G (MULT_EXPR) scales element count by element size,",
+          "   and the result is used as array index (matches LLN->dip->ap[arr_size - a]",
+          "   pattern, a is constant).  Check: rhs2 is integer constant equal to element",
+          "   type size, and result is array index.  */",
+          "static bool",
+          "is_elem_count_scaled_for_lln_index (gimple *g, linked_list_node *lln)",
+          "{",
+          "  if (gimple_assign_rhs_code (g) != MULT_EXPR)",
+          "    return false;",
+          "",
+          "  tree offset = gimple_assign_rhs2 (g);",
+          "",
+          "  if (TREE_CODE (offset) != INTEGER_CST)",
+          "    return false;",
+          "",
+          "  unsigned int type_size = tree_to_shwi (TYPE_SIZE_UNIT (lln->arr_ele_type));",
+          "  if (tree_to_uhwi (offset) != type_size)",
+          "    return false;",
+          "",
+          "  gimple *use_stmt;",
+          "  imm_use_iterator imm_iter;",
+          "  FOR_EACH_IMM_USE_STMT (use_stmt, imm_iter, gimple_assign_lhs (g))",
+          "    {",
+          "      if (!is_gimple_assign (use_stmt))",
+          "\tcontinue;",
+          "",
+          "      if (!is_ssa_used_as_lln_array_index (use_stmt, lln))",
+          "\treturn false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "/* Return root SSA_NAME by recursively unwrapping NOP/CONVERT expr for integer",
+          "   types.  */"
+        ]
+      },
+      {
+        "ab": [
+          "static tree"
+        ]
+      },
+      {
+        "a": [
+          "get_oldest_affine_ssa (tree t)"
+        ],
+        "b": [
+          "get_root_ssa_name (tree name)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  if (!t || TREE_CODE (t) != SSA_NAME)",
+          "    return t;",
+          "  auto g = SSA_NAME_DEF_STMT (t);",
+          "  if (!is_gimple_assign (g))",
+          "    return t;",
+          "  auto rhs1 = gimple_assign_rhs1 (g);",
+          "  auto rhs_code = gimple_assign_rhs_code (g);",
+          "  switch (rhs_code)"
+        ],
+        "b": [
+          "  if (TREE_CODE (name) != SSA_NAME)",
+          "    return name;",
+          "",
+          "  if (SSA_NAME_IS_DEFAULT_DEF (name))",
+          "    return name;",
+          "",
+          "  gimple *def_stmt = SSA_NAME_DEF_STMT (name);",
+          "  if (!def_stmt || !is_gimple_assign (def_stmt))",
+          "    return name;",
+          "",
+          "  enum tree_code code = gimple_assign_rhs_code (def_stmt);",
+          "",
+          "  if (CONVERT_EXPR_CODE_P (code))"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "    case PLUS_EXPR:",
+          "    case MINUS_EXPR:",
+          "    case MULT_EXPR:",
+          "    case NOP_EXPR:",
+          "    case SSA_NAME:",
+          "      {",
+          "\tauto rhs2 = gimple_assign_rhs2 (g);",
+          "\tif (!rhs2 || (rhs2 && TREE_CODE (rhs2) == INTEGER_CST))",
+          "\t  return get_oldest_affine_ssa (rhs1);"
+        ],
+        "b": [
+          "      auto rhs = gimple_assign_rhs1 (def_stmt);",
+          "      if (TREE_CODE (TREE_TYPE (rhs)) == INTEGER_TYPE)",
+          "\treturn get_root_ssa_name (rhs);"
+        ]
+      },
+      {
+        "a": [
+          "      }"
+        ],
+        "b": [
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    default:",
+          "      break;",
+          "    }",
+          "  return t;"
+        ],
+        "b": [
+          "",
+          "  return name;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// judge whether the tree T get a field from a struct STRUCT_DEF, if yes return",
+          "// the field bitoff in the struct"
+        ],
+        "b": [
+          "/* Return true if gimple assign (POINTER_PLUS_EXPR) accesses LLN's array via",
+          "   LOOP induction variable (IV).  */",
+          "static bool",
+          "is_lln_array_access_via_loop_iv (class loop *loop, gimple *g,",
+          "\t\t\t\t linked_list_node *lln)",
+          "{",
+          "  gcc_assert (is_gimple_assign (g));",
+          "  if (gimple_assign_rhs_code (g) == POINTER_PLUS_EXPR)",
+          "    {",
+          "      auto base = gimple_assign_rhs1 (g);",
+          "      auto type = TREE_TYPE (TREE_TYPE (base));",
+          "      type = TYPE_CANONICAL (type);",
+          "      if (type != lln->arr_ele_type)",
+          "\treturn false;",
+          "",
+          "      auto offset = gimple_assign_rhs2 (g);",
+          "      auto offset_stmt = SSA_NAME_DEF_STMT (offset);",
+          "      use_operand_p use_p;",
+          "      ssa_op_iter iter;",
+          "      FOR_EACH_SSA_USE_OPERAND (use_p, offset_stmt, iter, SSA_OP_USE)",
+          "\t{",
+          "\t  tree use = USE_FROM_PTR (use_p);",
+          "\t  use = get_root_ssa_name (use);",
+          "\t  affine_iv iv;",
+          "\t  if (simple_iv (loop, loop, use, &iv, true))",
+          "\t    return true;",
+          "\t}",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "/* Return true if LOOP contains array access (POINTER_PLUS_EXPR) via",
+          "   induction variable (IV) for LLN's array.  */",
+          "static bool",
+          "has_lln_array_access_via_iv_in_loop (class loop *loop, gimple *stmt,",
+          "\t\t\t\t     linked_list_node *lln)",
+          "{",
+          "  basic_block *bbs = get_loop_body (loop);",
+          "  for (unsigned i = 0; i < loop->num_nodes; i++)",
+          "    {",
+          "      basic_block bb = bbs[i];",
+          "      for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  if (is_gimple_debug (g))",
+          "\t    continue;",
+          "\t  if (!is_gimple_assign (g))",
+          "\t    continue;",
+          "",
+          "\t  if (gimple_assign_rhs_code (g) == POINTER_PLUS_EXPR)",
+          "\t    {",
+          "\t      if (is_lln_array_access_via_loop_iv (loop, g, lln))",
+          "\t\t{",
+          "\t\t  free (bbs);",
+          "\t\t  return true;",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  free (bbs);",
+          "  return false;",
+          "}",
+          "",
+          "/* Return loop index variable from COND by matching ELEM_COUNT as",
+          "   bound (LT/LE: lhs is var; GT/GE: rhs is var).  */",
+          "static tree",
+          "get_loop_index_var (gimple *cond, tree elem_count)",
+          "{",
+          "  tree var;",
+          "  tree_code code = gimple_cond_code (cond);",
+          "  if ((code == LT_EXPR || code == LE_EXPR)",
+          "      && gimple_cond_rhs (cond) == elem_count)",
+          "    var = gimple_cond_lhs (cond);",
+          "  else if ((code == GT_EXPR || code == GE_EXPR)",
+          "\t   && gimple_cond_lhs (cond) == elem_count)",
+          "    var = gimple_cond_rhs (cond);",
+          "  else",
+          "    return NULL;",
+          "",
+          "  return var;",
+          "}",
+          "",
+          "/* Return true if COND uses valid ELEM_COUNT as loop bound",
+          "   (index var is affine IV with LLN array access in loop).",
+          "   Check: 1) cond has loop index var bound to ELEM_COUNT;",
+          "          2) index is affine IV;",
+          "          3) loop has LLN array access via IV.  */",
+          "static bool",
+          "is_elem_count_valid_lln_loop_bound (tree elem_count, gimple *cond,",
+          "\t\t\t\t    linked_list_node *lln)",
+          "{",
+          "  tree loop_index_var = get_loop_index_var (cond, elem_count);",
+          "  if (!loop_index_var)",
+          "    return false;",
+          "",
+          "  class loop *loop = gimple_bb (cond)->loop_father;",
+          "  affine_iv iv;",
+          "  if (!simple_iv (loop, loop, loop_index_var, &iv, true))",
+          "    return false;",
+          "",
+          "  return has_lln_array_access_via_iv_in_loop (loop, cond, lln);",
+          "}",
+          "",
+          "/* Check if field access LHS is used for LLN array index scaling or valid loop",
+          "   bound.  */",
+          "static bool",
+          "check_lln_array_usage_for_field_access (tree lhs, linked_list_node *lln)",
+          "{",
+          "  gimple *use_stmt;",
+          "  imm_use_iterator imm_iter;",
+          "",
+          "  FOR_EACH_IMM_USE_STMT (use_stmt, imm_iter, lhs)",
+          "    {",
+          "      if (is_gimple_debug (use_stmt))",
+          "\tcontinue;",
+          "",
+          "      /* Case 1: Used for lln array index scaling (elem count * element size).  */",
+          "      if (is_gimple_assign (use_stmt)",
+          "\t  && is_elem_count_scaled_for_lln_index (use_stmt, lln))",
+          "\treturn true;",
+          "",
+          "      /* Case 2: Used as valid loop bound for lln array access via IV.  */",
+          "      if (gimple_code (use_stmt) == GIMPLE_COND",
+          "\t  && is_elem_count_valid_lln_loop_bound (lhs, use_stmt, lln))",
+          "\treturn true;",
+          "    }",
+          "",
+          "  return false;",
+          "}",
+          "",
+          "/* Return true if component ref assignment (STMT) maps to LLN array index",
+          "   scaling/loop bound validation.",
+          "   Check:",
+          "     1) STMT assigns to struct/class field (COMPONENT_REF);",
+          "     2) Find matching field access in all functions;",
+          "     3) Verify field access is used for lln array index scaling or as valid",
+          "        loop bound for lln array.  */",
+          "static bool",
+          "is_elem_count_field_assignment_valid (gimple *stmt, linked_list_node *lln)",
+          "{",
+          "  if (TREE_CODE (gimple_assign_lhs (stmt)) != COMPONENT_REF)",
+          "    return false;",
+          "",
+          "  tree base_type = TREE_TYPE (TREE_OPERAND (gimple_assign_lhs (stmt), 0));",
+          "  if (TREE_CODE (base_type) == POINTER_TYPE)",
+          "    base_type = TREE_TYPE (base_type);",
+          "  base_type = base_type ? TYPE_CANONICAL (base_type) : base_type;",
+          "  tree target_field = TREE_OPERAND (gimple_assign_lhs (stmt), 1);",
+          "",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);",
+          "      scev_finalize ();",
+          "      init_cfunction (cgraph_node::get (n->decl));",
+          "      basic_block bb;",
+          "      FOR_EACH_BB_FN (bb, cfun)",
+          "\t{",
+          "\t  for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t    {",
+          "\t      auto g = gsi_stmt (gsi);",
+          "\t      if (is_gimple_debug (g))",
+          "\t\tcontinue;",
+          "\t      if (!is_gimple_assign (g))",
+          "\t\tcontinue;",
+          "\t      if (gimple_assign_rhs_code (g) != COMPONENT_REF)",
+          "\t\tcontinue;",
+          "",
+          "\t      tree rhs = gimple_assign_rhs1 (g);",
+          "\t      tree rhs_base_type = TREE_TYPE (TREE_OPERAND (rhs, 0));",
+          "\t      tree rhs_field = TREE_OPERAND (rhs, 1);",
+          "\t      if (base_type != rhs_base_type)",
+          "\t\tcontinue;",
+          "\t      if (target_field != rhs_field)",
+          "\t\tcontinue;",
+          "",
+          "\t      tree curr_lhs = gimple_assign_lhs (g);",
+          "\t      if (check_lln_array_usage_for_field_access (curr_lhs, lln))",
+          "                {",
+          "                  fini_cfunction ();",
+          "                  return true;",
+          "                }",
+          "\t    }",
+          "\t}",
+          "      fini_cfunction ();",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "/* Check if loop index var (bound to ELEM_COUNT in cond G) needs range",
+          "   adjustment (max ≥ ELEM_COUNT min && max < g_max_arr_size).  Record",
+          "   loop_index_var for later range fixup if criteria are met, return true if",
+          "   range analysis is valid.  */",
+          "static void",
+          "fixup_value_range (tree elem_count, gimple *g)",
+          "{",
+          "  tree loop_index_var = get_loop_index_var (g, elem_count);",
+          "  if (!loop_index_var)",
+          "    return;",
+          "",
+          "  value_range vr1, vr2;",
+          "  range_query *q = get_range_query (cfun);",
+          "  /* Validate loop index range:",
+          "     If loop index max (vr1.max) is not less than elem_count min (vr2.min),",
+          "     and loop index max is less than g_max_arr_size, we need to adjust",
+          "     loop_index_var's range.  */",
+          "  if (q->range_of_expr (vr1, loop_index_var, g) && vr1.kind () == VR_RANGE",
+          "      && q->range_of_expr (vr2, elem_count, g) && vr2.kind () == VR_RANGE)",
+          "    {",
+          "      if (compare_values (vr1.max (), vr2.min ()) != -1",
+          "\t  && compare_values (vr1.max (),",
+          "\t\t\t     build_int_cst (integer_type_node, g_max_arr_size))",
+          "\t       == -1)",
+          "\t{",
+          "\t  /* Note: Only record the variable here; range adjustment will be done",
+          "\t     after transform succeeds.  */",
+          "\t  auto &vars",
+          "\t    = function_range_fixup_vars.get_or_insert (current_function_decl);",
+          "\t  vars.safe_push (loop_index_var);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "/* Validate all usages of ELEM_COUNT.  */",
+          "static bool",
+          "is_valid_element_count_usage (tree elem_count, vec<gimple *> cal_size_stmts,",
+          "\t\t\t      linked_list_node *lln)",
+          "{",
+          "  gimple *use_stmt;",
+          "  imm_use_iterator imm_iter;",
+          "",
+          "  FOR_EACH_IMM_USE_STMT (use_stmt, imm_iter, elem_count)",
+          "    {",
+          "      if (is_gimple_debug (use_stmt))",
+          "\tcontinue;",
+          "      if (cal_size_stmts.contains (use_stmt))",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file, \"Validation pass:\"",
+          "\t\t\t\t  \"statement is in size calculation list. \\n\");",
+          "\t      print_gimple_stmt (dump_file, use_stmt, 0);",
+          "\t    }",
+          "\t  continue;",
+          "\t}",
+          "      if (is_gimple_call (use_stmt) && is_std_cout_call (use_stmt))",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file,",
+          "\t\t       \"Validation pass:\"",
+          "\t\t       \"cout call (valid I/O usage of element count). \\n\");",
+          "\t      print_gimple_stmt (dump_file, use_stmt, 0);",
+          "\t    }",
+          "\t  continue;",
+          "\t}",
+          "      if (gimple_code (use_stmt) == GIMPLE_COND",
+          "\t  && is_elem_count_valid_lln_loop_bound (elem_count, use_stmt, lln))",
+          "\t{",
+          "          fixup_value_range (elem_count, use_stmt);",
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file, \"Validation pass:\"",
+          "\t\t\t\t  \"conditional statement.\\n\");",
+          "\t      print_gimple_stmt (dump_file, use_stmt, 0);",
+          "\t    }",
+          "\t  continue;",
+          "\t}",
+          "      if (is_gimple_assign (use_stmt)",
+          "\t  && is_elem_count_scaled_for_lln_index (use_stmt, lln))",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file, \"Validation pass:\"",
+          "\t\t\t\t  \"array data access assignment.\\n\");",
+          "\t      print_gimple_stmt (dump_file, use_stmt, 0);",
+          "\t    }",
+          "\t  continue;",
+          "\t}",
+          "      if (is_gimple_assign (use_stmt)",
+          "\t  && is_elem_count_field_assignment_valid (use_stmt, lln))",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file, \"Validation pass:\"",
+          "\t\t\t\t  \"field assignment.\\n\");",
+          "\t      print_gimple_stmt (dump_file, use_stmt, 0);",
+          "\t    }",
+          "\t  continue;",
+          "\t}",
+          "      if (is_gimple_assign (use_stmt) &&",
+          "          CONVERT_EXPR_CODE_P (gimple_assign_rhs_code (use_stmt)))",
+          "        {",
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file, \"Validation pass:\"",
+          "\t\t\t\t  \"Convert expr.\\n\");",
+          "\t      print_gimple_stmt (dump_file, use_stmt, 0);",
+          "\t    }",
+          "          continue;",
+          "        }",
+          "      if (dump_file)",
+          "\t{",
+          "\t  fprintf (dump_file, \"Validation fail:\"",
+          "\t\t\t      \"unallowed usage of element count.\\n\");",
+          "\t  print_gimple_stmt (dump_file, use_stmt, 0);",
+          "\t}",
+          "      return false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "/* Resolve root SSA_NAME by stripping NOP/CONVERT conversions.  */",
+          "static tree",
+          "get_and_check_root_ssa_name (tree name, vec<gimple *> &cal_size_stmts,",
+          "\t\t\t     linked_list_node *lln)",
+          "{",
+          "  gcc_assert (TREE_CODE (TREE_TYPE (name)) == INTEGER_TYPE);",
+          "",
+          "  if (TREE_CODE (name) != SSA_NAME)",
+          "    return name;",
+          "",
+          "  if (!is_valid_element_count_usage (name, cal_size_stmts, lln))",
+          "    return NULL;",
+          "",
+          "  if (SSA_NAME_IS_DEFAULT_DEF (name))",
+          "    return name;",
+          "",
+          "  gimple *def_stmt = SSA_NAME_DEF_STMT (name);",
+          "  if (!def_stmt || !is_gimple_assign (def_stmt))",
+          "    return name;",
+          "",
+          "  enum tree_code code = gimple_assign_rhs_code (def_stmt);",
+          "",
+          "  if (CONVERT_EXPR_CODE_P (code))",
+          "    {",
+          "      auto rhs = gimple_assign_rhs1 (def_stmt);",
+          "      if (TREE_CODE (TREE_TYPE (rhs)) == INTEGER_TYPE)",
+          "\t{",
+          "\t  cal_size_stmts.safe_push (def_stmt);",
+          "\t  return get_and_check_root_ssa_name (rhs, cal_size_stmts, lln);",
+          "\t}",
+          "    }",
+          "",
+          "  return name;",
+          "}",
+          "",
+          "/* Extract root SSA_NAME of array element count from memory allocation",
+          "   call arguments.  */",
+          "static tree",
+          "get_arr_element_count (gimple *g, unsigned idx, vec<gimple *> &cal_size_stmts,",
+          "\t\t       bool is_arg_element_count, linked_list_node *lln)",
+          "{",
+          "  gcc_assert (is_gimple_call (g));",
+          "",
+          "  /* Get the target argument.  */",
+          "  auto def = gimple_call_arg (g, idx);",
+          "  if (TREE_CODE (def) != SSA_NAME)",
+          "    return NULL;",
+          "",
+          "  cal_size_stmts.safe_push (g);",
+          "  auto root_name = get_and_check_root_ssa_name (def, cal_size_stmts, lln);",
+          "  if (!root_name)",
+          "    return NULL;",
+          "",
+          "  /* Directly return root name if argument is marked as element count.  */",
+          "  if (is_arg_element_count)",
+          "    return root_name;",
+          "",
+          "  /* Validate the root SSA_NAME is defined by a multiplication expression:",
+          "     element count * element size.  */",
+          "  auto g1 = SSA_NAME_DEF_STMT (root_name);",
+          "  if (gimple_assign_rhs_code (g1) != MULT_EXPR)",
+          "    return NULL;",
+          "  auto offset = gimple_assign_rhs2 (g1);",
+          "  if (TREE_CODE (offset) != INTEGER_CST)",
+          "    return NULL;",
+          "  auto pointer_type = TREE_TYPE (gimple_call_lhs (g));",
+          "  gcc_assert (TREE_CODE (pointer_type) == POINTER_TYPE);",
+          "  auto elem_type = TREE_TYPE (pointer_type);",
+          "  unsigned int type_size = tree_to_shwi (TYPE_SIZE_UNIT (elem_type));",
+          "  if (tree_to_uhwi (offset) != type_size)",
+          "    return NULL;",
+          "",
+          "  cal_size_stmts.safe_push (g1);",
+          "  /* Return root SSA_NAME of the first multiplication operand.  */",
+          "  return get_and_check_root_ssa_name (gimple_assign_rhs1 (g1), cal_size_stmts,",
+          "\t\t\t\t      lln);",
+          "}",
+          "",
+          "/* judge whether the tree T get a field from a struct STRUCT_DEF, if yes return",
+          "   the field bitoff in the struct.  */"
+        ]
+      },
+      {
+        "ab": [
+          "static tree",
+          "tree_get_field_from_struct_p (tree t, tree struct_def, linked_list_node *lln)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto num_ops = TREE_OPERAND_LENGTH (t);"
+        ]
+      },
+      {
+        "ab": [
+          "  auto tcode = TREE_CODE (t);",
+          "  auto type = TREE_TYPE (t);",
+          "  type = TREE_CODE (type) == POINTER_TYPE ? TYPE_CANONICAL (TREE_TYPE (type))",
+          "\t\t\t\t\t  : TYPE_CANONICAL (type);",
+          "  auto struct_type = TREE_TYPE (struct_def);",
+          "  struct_type = TREE_CODE (struct_type) == POINTER_TYPE",
+          "\t\t  ? TYPE_CANONICAL (TREE_TYPE (struct_type))",
+          "\t\t  : TYPE_CANONICAL (struct_type);",
+          "  if (type == struct_type)",
+          "    return NULL_TREE;"
+        ]
+      },
+      {
+        "a": [
+          "  if (num_ops == 2 && tcode == MEM_REF && in_tree_p (struct_def, t))"
+        ],
+        "b": [
+          "  if (tcode == MEM_REF && in_tree_p (struct_def, t))"
+        ]
+      },
+      {
+        "ab": [
+          "    return bitsize_zero_node;"
+        ]
+      },
+      {
+        "a": [
+          "  if (num_ops == 3 && tcode == COMPONENT_REF)"
+        ],
+        "b": [
+          "  if (tcode == COMPONENT_REF)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto op0 = TREE_OPERAND (t, 0);",
+          "      auto op1 = TREE_OPERAND (t, 1);",
+          "      if (TREE_CODE (op0) == MEM_REF && TREE_CODE (op1) == FIELD_DECL",
+          "\t  && in_tree_p (struct_def, op0))",
+          "\treturn DECL_FIELD_BIT_OFFSET (op1);",
+          "    }",
+          "  return NULL_TREE;",
+          "}",
+          "",
+          "static bool",
+          "tree_get_arr_from_data_item_p (tree t, tree struct_def, linked_list_node *lln)",
+          "{",
+          "  if (!tree_get_field_from_struct_p (t, struct_def, lln))",
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  auto tcode = TREE_CODE (t);",
+          "  auto type = TREE_TYPE (t);",
+          "  auto etype = TREE_CODE (type) == POINTER_TYPE ? TREE_TYPE (type) : NULL_TREE;",
+          "  etype = etype ? TYPE_CANONICAL (etype) : etype;",
+          "  if (!etype || etype != lln->arr_ele_type)",
+          "    return false;",
+          "  if (tcode == MEM_REF && integer_zerop (lln->arr_field_bitoff))",
+          "    return true;",
+          "  if (tcode == COMPONENT_REF)",
+          "    {",
+          "      auto op1 = TREE_OPERAND (t, 1);",
+          "      if (DECL_FIELD_BIT_OFFSET (op1) == lln->arr_field_bitoff)",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "tree_get_data_item_from_lln_p (tree t, tree struct_def, linked_list_node *lln)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto num_ops = TREE_OPERAND_LENGTH (t);"
+        ]
+      },
+      {
+        "ab": [
+          "  auto tcode = TREE_CODE (t);",
+          "  auto type = TREE_TYPE (t);",
+          "  auto ditype = TREE_CODE (type) == POINTER_TYPE ? TREE_TYPE (type) : NULL_TREE;",
+          "  ditype = ditype ? TYPE_CANONICAL (ditype) : ditype;",
+          "  if (!ditype || ditype != lln->data_item_type)",
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "  if (num_ops == 2 && tcode == MEM_REF",
+          "      && integer_zerop (lln->data_item_field_bitoff))"
+        ],
+        "b": [
+          "  if (tcode == MEM_REF && integer_zerop (lln->data_item_field_bitoff))"
+        ]
+      },
+      {
+        "ab": [
+          "    return true;"
+        ]
+      },
+      {
+        "a": [
+          "  if (num_ops == 3 && tcode == COMPONENT_REF)"
+        ],
+        "b": [
+          "  if (tcode == COMPONENT_REF)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto op0 = TREE_OPERAND (t, 0);",
+          "      auto op1 = TREE_OPERAND (t, 1);",
+          "      if (TREE_CODE (op0) == MEM_REF && TREE_CODE (op1) == FIELD_DECL",
+          "\t  && in_tree_p (struct_def, op0)",
+          "\t  && DECL_FIELD_BIT_OFFSET (op1) == lln->data_item_field_bitoff)",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static int",
+          "get_num_fields (tree type)",
+          "{",
+          "  if (TREE_CODE (type) != RECORD_TYPE)",
+          "    return -1;",
+          "  int res = 0;",
+          "  for (auto field = TYPE_FIELDS (type); field; field = TREE_CHAIN (field))",
+          "    {",
+          "      if (TREE_CODE (field) == FIELD_DECL)",
+          "\tres++;",
+          "    }",
+          "  return res;",
+          "}",
+          "",
+          "static bool",
+          "use_in_stmt (tree use, gimple *g)",
+          "{",
+          "  if (!use || !g)",
+          "    return false;",
+          "  gimple *gu;",
+          "  imm_use_iterator imm_iter;",
+          "  FOR_EACH_IMM_USE_STMT (gu, imm_iter, use)",
+          "    {",
+          "      if (gu == g)",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static void",
+          "get_linked_list_nodes ()",
+          "{",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);"
+        ]
+      },
+      {
+        "a": [
+          "      push_cfun (fun);"
+        ],
+        "b": [
+          "      init_cfunction (n);"
+        ]
+      },
+      {
+        "ab": [
+          "      for (auto loop : loops_list (cfun, 0))",
+          "\t{",
+          "\t  for (auto gsi = gsi_start_phis (loop->header); !gsi_end_p (gsi);",
+          "\t       gsi_next (&gsi))",
+          "\t    {",
+          "\t      auto g = gsi_stmt (gsi);",
+          "\t      auto def = gimple_get_lhs (g);",
+          "\t      auto def_type = TREE_TYPE (def);",
+          "\t      if (TREE_CODE (def_type) != POINTER_TYPE)",
+          "\t\tcontinue;",
+          "\t      auto inner_type = TREE_TYPE (def_type);",
+          "\t      if (TREE_CODE (inner_type) != RECORD_TYPE)",
+          "\t\tcontinue;",
+          "\t      auto can_inner_type = TYPE_CANONICAL (inner_type);",
+          "\t      gimple *gu;",
+          "\t      imm_use_iterator imm_iter;",
+          "\t      FOR_EACH_IMM_USE_STMT (gu, imm_iter, def)",
+          "\t\t{",
+          "\t\t  auto use_bb = gimple_bb (gu);",
+          "\t\t  auto use_loop = use_bb->loop_father;"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  if (use_loop != loop || !gimple_load_p (gu)"
+        ],
+        "b": [
+          "\t\t  if (use_loop != loop || !gimple_assign_load_p (gu)"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t      || gimple_assign_rhs_code (gu) != COMPONENT_REF)",
+          "\t\t    continue;",
+          "\t\t  auto lhs = gimple_assign_lhs (gu);",
+          "\t\t  auto rhs = gimple_assign_rhs1 (gu);",
+          "\t\t  auto type = TREE_TYPE (lhs);",
+          "\t\t  auto stype = TREE_TYPE (type);",
+          "\t\t  if (TREE_OPERAND_LENGTH (rhs) != 3",
+          "\t\t      || TREE_CODE (type) != POINTER_TYPE",
+          "\t\t      || TREE_CODE (stype) != RECORD_TYPE)",
+          "\t\t    continue;",
+          "\t\t  auto op0 = TREE_OPERAND (rhs, 0);",
+          "\t\t  if (TREE_CODE (op0) != MEM_REF || TREE_TYPE (op0) != stype)",
+          "\t\t    continue;",
+          "\t\t  auto op1 = TREE_OPERAND (rhs, 1);",
+          "\t\t  auto op1_type = TREE_TYPE (op1);",
+          "\t\t  if (TREE_CODE (op1) != FIELD_DECL",
+          "\t\t      || TREE_CODE (op1_type) != POINTER_TYPE)",
+          "\t\t    continue;",
+          "\t\t  auto op1_stype = TREE_TYPE (op1_type);",
+          "\t\t  auto can_op1_stype = TYPE_CANONICAL (op1_stype);",
+          "\t\t  if (TREE_CODE (op1_stype) != RECORD_TYPE || !can_inner_type",
+          "\t\t      || !can_op1_stype || can_inner_type != can_op1_stype)",
+          "\t\t    continue;",
+          "\t\t  if (use_in_stmt (lhs, g) && !type2lln.get (stype)",
+          "\t\t      && get_num_fields (stype) == 3)",
+          "\t\t    type2lln.put (can_inner_type,",
+          "\t\t\t\t  new linked_list_node (can_inner_type));",
+          "\t\t}",
+          "\t    }",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "      pop_cfun ();"
+        ],
+        "b": [
+          "      fini_cfunction ();"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "}",
+          "",
+          "static void",
+          "get_data_items ()",
+          "{",
+          "  for (auto iter : type2lln)",
+          "    {",
+          "      auto type = iter.first;",
+          "      auto lln = iter.second;",
+          "      for (auto field = TYPE_FIELDS (type); field; field = TREE_CHAIN (field))",
+          "\t{",
+          "\t  if (TREE_CODE (field) != FIELD_DECL)",
+          "\t    continue;",
+          "\t  auto ty = TREE_TYPE (field);",
+          "\t  auto bitoff = DECL_FIELD_BIT_OFFSET (field);",
+          "\t  ty = TREE_CODE (ty) == POINTER_TYPE ? TREE_TYPE (ty) : ty;",
+          "\t  auto can_ty = TYPE_CANONICAL (ty);",
+          "\t  if (can_ty && can_ty == type)",
+          "\t    lln->node_field_bitoffs.add (bitoff);",
+          "\t  else",
+          "\t    lln->set_data_item (can_ty, bitoff);",
+          "\t}",
+          "    }",
+          "",
+          "  for (auto iter : type2lln)",
+          "    {",
+          "      auto type = iter.first;",
+          "      auto lln = iter.second;",
+          "      if (lln->node_field_bitoffs.elements () != 2",
+          "\t  || !lln->data_item_field_bitoff || !lln->data_item_type)",
+          "\ttype2lln.remove (type);",
+          "    }",
+          "}",
+          "",
+          "static int"
+        ]
+      },
+      {
+        "a": [
+          "get_function_param_idx (tree fndecl, tree param)"
+        ],
+        "b": [
+          "get_function_param_idx (tree fndecl, tree param, bool &is_arg_element_count)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!fndecl || !param)",
+          "    return -1;",
+          "  int ret = -1;",
+          "  for (auto fun_param = DECL_ARGUMENTS (fndecl); fun_param;",
+          "       fun_param = TREE_CHAIN (fun_param))",
+          "    {",
+          "      ret++;",
+          "      if (fun_param == param)",
+          "\treturn ret;",
+          "      if (TREE_CODE (param) != SSA_NAME)",
+          "\tcontinue;",
+          "      auto g = SSA_NAME_DEF_STMT (param);",
+          "      auto var = SSA_NAME_VAR (param);",
+          "      if (fun_param == var && gimple_nop_p (g))",
+          "\treturn ret;"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "      if (gimple_nop_p (g))",
+          "        continue;",
+          "",
+          "      /* Extended support:",
+          "         case1 - Element count calculated from memory size (right shift):",
+          "         int * alloc_arr (int size)",
+          "         {",
+          "           int num = size >> 2;",
+          "           return (int *)calloc (num, sizeof (int));",
+          "         }  */",
+          "      if (is_arg_element_count && gimple_assign_rhs_code (g) == RSHIFT_EXPR)",
+          "\t{",
+          "\t  auto rhs = gimple_assign_rhs1 (g);",
+          "\t  auto size_var = SSA_NAME_VAR (rhs);",
+          "\t  /* Formula: element_count = memory_size_var >> log2(element_size)",
+          "\t     When fun_param matches the memory size variable, correct the",
+          "\t     param type mark.  */",
+          "\t  if (fun_param == size_var)",
+          "\t    {",
+          "\t      auto offset = gimple_assign_rhs2 (g);",
+          "\t      if (TREE_CODE (offset) != INTEGER_CST)",
+          "\t\treturn -1;",
+          "",
+          "\t      is_arg_element_count = false;",
+          "\t      return ret;",
+          "\t    }",
+          "\t}",
+          "      /* Extended support:",
+          "         case2 - Memory size calculated from element count (multiplication)",
+          "         int * alloc_arr (int num)",
+          "         {",
+          "           int size = num * sizeof (int);",
+          "           return (int *)malloc (size);",
+          "         }  */",
+          "      if (!is_arg_element_count && gimple_assign_rhs_code (g) == MULT_EXPR)",
+          "\t{",
+          "\t  /* Formula: memory_size = element_count_var * element_size",
+          "\t     When fun_param matches the element count variable, correct the",
+          "\t     param type mark.  */",
+          "\t  auto rhs = gimple_assign_rhs1 (g);",
+          "\t  auto count_var = SSA_NAME_VAR (rhs);",
+          "\t  if (fun_param == count_var)",
+          "\t    {",
+          "\t      auto offset = gimple_assign_rhs2 (g);",
+          "\t      if (TREE_CODE (offset) != INTEGER_CST)",
+          "\t\treturn -1;",
+          "",
+          "\t      is_arg_element_count = true;",
+          "\t      return ret;",
+          "\t    }",
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "  return -1;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// return true if the we don't access arr element by 'arr base address+constant",
+          "// offset'"
+        ],
+        "b": [
+          "/* Return true if the we don't access arr element by 'arr base address+constant",
+          "   offset'.  */"
+        ]
+      },
+      {
+        "ab": [
+          "static bool",
+          "simple_arr_visit_p (gimple *g)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  if (!g || !is_gimple_assign (g))",
+          "    return false;"
+        ]
+      },
+      {
+        "ab": [
+          "  auto rhs_code = gimple_assign_rhs_code (g);",
+          "  if (rhs_code == PLUS_EXPR || rhs_code == MINUS_EXPR)",
+          "    {",
+          "      auto rhs1 = gimple_assign_rhs1 (g);",
+          "      auto rhs2 = gimple_assign_rhs2 (g);",
+          "      if (tree_fits_shwi_p (rhs1) || tree_fits_shwi_p (rhs2))",
+          "\treturn false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "static void",
+          "analyze_arr_use (tree def, linked_list_node *lln, tree bitoff)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  if (!lln->legal_p || lln->arr_ele_type || lln->arr_field_bitoff)"
+        ],
+        "b": [
+          "  if (!lln->legal_p || lln->arr_field_bitoff)"
+        ]
+      },
+      {
+        "ab": [
+          "    return;",
+          "  gimple *g;",
+          "  imm_use_iterator imm_iter;",
+          "  FOR_EACH_IMM_USE_STMT (g, imm_iter, def)",
+          "    {",
+          "      if (!is_gimple_assign (g))",
+          "\tcontinue;",
+          "      if (!simple_arr_visit_p (g))",
+          "\t{",
+          "\t  lln->legal_p = false;",
+          "\t  return;",
+          "\t}",
+          "      auto lhs = gimple_get_lhs (g);",
+          "      auto type = TREE_TYPE (lhs);",
+          "      if (lln->arr_ele_type || lln->arr_field_bitoff",
+          "\t  || TREE_CODE (type) != POINTER_TYPE)",
+          "\treturn;",
+          "      type = TYPE_CANONICAL (TREE_TYPE (type));",
+          "      lln->arr_ele_type = type;",
+          "      lln->arr_field_bitoff = bitoff;",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "analyze_data_item_use (tree def, linked_list_node *lln)",
+          "{",
+          "  gimple *g;",
+          "  imm_use_iterator iter;",
+          "  FOR_EACH_IMM_USE_STMT (g, iter, def)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      if (!gimple_load_p (g))"
+        ],
+        "b": [
+          "      if (!gimple_assign_load_p (g))"
+        ]
+      },
+      {
+        "ab": [
+          "\tcontinue;",
+          "      auto lhs = gimple_get_lhs (g);",
+          "      auto rhs = gimple_assign_rhs1 (g);",
+          "      auto field_bitoff = tree_get_field_from_struct_p (rhs, def, lln);",
+          "      auto type = TREE_TYPE (lhs);",
+          "      if (!field_bitoff || TREE_CODE (type) != POINTER_TYPE)",
+          "\treturn;",
+          "      analyze_arr_use (lhs, lln, field_bitoff);",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "analyze_lln_ptr_use (tree def, linked_list_node *lln)",
+          "{",
+          "  gimple *g;",
+          "  imm_use_iterator iter;",
+          "  FOR_EACH_IMM_USE_STMT (g, iter, def)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      if (!gimple_load_p (g))"
+        ],
+        "b": [
+          "      if (!gimple_assign_load_p (g))"
+        ]
+      },
+      {
+        "ab": [
+          "\tcontinue;",
+          "      auto rhs = gimple_assign_rhs1 (g);",
+          "      if (!tree_get_data_item_from_lln_p (rhs, def, lln))",
+          "\tcontinue;",
+          "      auto lhs = gimple_get_lhs (g);",
+          "      analyze_data_item_use (lhs, lln);",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "analyze_tree_use (tree def)",
+          "{",
+          "  if (!def || TREE_CODE (def) != SSA_NAME || lln_ptr_defs.get (def))",
+          "    return;",
+          "  auto type = TREE_TYPE (def);",
+          "  if (TREE_CODE (type) != POINTER_TYPE)",
+          "    return;",
+          "  auto inner_type = TREE_TYPE (type);",
+          "  auto lln_p = type2lln.get (inner_type);",
+          "  if (!lln_p)",
+          "    return;",
+          "  auto lln = *lln_p;",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file,",
+          "\t       \"find a type %p's linked list node pointer def: \", inner_type);",
+          "      print_gimple_stmt (dump_file, SSA_NAME_DEF_STMT (def), 0);",
+          "    }",
+          "  lln->ptr_defs.put (def, current_function_decl);",
+          "  lln_ptr_defs.put (def, current_function_decl);",
+          "  analyze_lln_ptr_use (def, lln);",
+          "}",
+          "",
+          "static void",
+          "analyze_linked_list_use ()",
+          "{",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"\\n\\n\\n======start to analyze linked list nodes use\\n\");",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);"
+        ]
+      },
+      {
+        "a": [
+          "      push_cfun (fun);"
+        ],
+        "b": [
+          "      cfun_context ctx (fun);"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)",
+          "\tfprintf (dump_file,",
+          "\t\t \"===start to analyze function '%s(%s)' linked list use\\n\",",
+          "\t\t current_function_name (), n->asm_name ());",
+          "      basic_block bb;",
+          "      FOR_EACH_BB_FN (bb, cfun)",
+          "\t{",
+          "\t  for (auto gsi = gsi_start_phis (bb); !gsi_end_p (gsi);",
+          "\t       gsi_next (&gsi))",
+          "\t    analyze_tree_use (gimple_get_lhs (gsi_stmt (gsi)));",
+          "\t  for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t    analyze_tree_use (gimple_get_lhs (gsi_stmt (gsi)));"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "          unsigned int i;",
+          "          tree name;",
+          "          FOR_EACH_SSA_NAME (i, name, cfun)",
+          "            {",
+          "              if (!name)",
+          "                continue;",
+          "              if (SSA_NAME_IS_DEFAULT_DEF (name))",
+          "                analyze_tree_use (name);"
+        ]
+      },
+      {
+        "a": [
+          "\t}"
+        ],
+        "b": [
+          "            }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "      pop_cfun ();"
+        ],
+        "b": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // delete the analyzed failed linked list node"
+        ],
+        "b": [
+          "  /* Delete the analyzed failed linked list node.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  for (auto iter : type2lln)",
+          "    {",
+          "      auto type = iter.first;",
+          "      auto lln = iter.second;",
+          "      if (!lln->arr_ele_type || !lln->legal_p)",
+          "\t{",
+          "\t  type2lln.remove (type);",
+          "\t  delete lln;",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static int"
+        ]
+      },
+      {
+        "a": [
+          "get_size_arg_idx_from_malloc_call (gimple *g)"
+        ],
+        "b": [
+          "get_size_arg_idx_from_malloc_call (gimple *g, bool &is_arg_element_count)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!g || !is_gimple_call (g))",
+          "    return -1;",
+          "  auto fndecl = gimple_call_fndecl (g);",
+          "  if (!fndecl)",
+          "    return -1;",
+          "  auto fun_name = DECL_NAME (fndecl);",
+          "  auto fun_name_str = IDENTIFIER_POINTER (fun_name);",
+          "  auto builtin_fun_code = DECL_FUNCTION_CODE (fndecl);"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  if (builtin_fun_code == BUILT_IN_MALLOC"
+        ]
+      },
+      {
+        "a": [
+          "      || !strcmp (fun_name_str, \"operator new\")"
+        ],
+        "b": [
+          "      || DECL_IS_OPERATOR_NEW_P (fndecl)"
+        ]
+      },
+      {
+        "ab": [
+          "      || !strcmp (fun_name_str, \"operator new []\"))"
+        ]
+      },
+      {
+        "b": [
+          "    {",
+          "      is_arg_element_count = false;"
+        ]
+      },
+      {
+        "a": [
+          "    return 0;"
+        ],
+        "b": [
+          "      return 0;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "  else if (builtin_fun_code == BUILT_IN_CALLOC)"
+        ],
+        "b": [
+          "    }",
+          "",
+          "  if (!strcmp (fun_name_str, \"aligned_alloc\"))",
+          "    {",
+          "      is_arg_element_count = false;",
+          "      return 1;",
+          "    }",
+          "",
+          "  is_arg_element_count = true;",
+          "  if (!strcmp (fun_name_str, \"calloc\"))"
+        ]
+      },
+      {
+        "ab": [
+          "    return 1;",
+          "  return -1;",
+          "}"
+        ]
+      },
+      {
+        "a": [
+          "// return the virtual call idx of arr size init parameter"
+        ],
+        "b": [
+          "",
+          "/* Return the virtual call idx of arr size init parameter.  */"
+        ]
+      },
+      {
+        "ab": [
+          "static int"
+        ]
+      },
+      {
+        "a": [
+          "get_size_arg_idx_from_polymorphic_call (gimple *g)"
+        ],
+        "b": [
+          "get_size_arg_idx_from_polymorphic_call (gimple *g, bool &is_arg_element_count)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!g || !is_gimple_call (g))",
+          "    return -1;",
+          "  auto fn = gimple_call_fn (g);",
+          "  if (!fn || !virtual_method_call_p (fn))",
+          "    return -1;",
+          "  auto final = false;",
+          "  auto targets = possible_polymorphic_call_targets (fn, g, &final, 0);",
+          "  for (unsigned i = 0; i < targets.length (); ++i)",
+          "    {",
+          "      auto target = targets[i];",
+          "      auto fndecl = target->decl;",
+          "      auto tfun = DECL_STRUCT_FUNCTION (fndecl);",
+          "      if (!tfun)",
+          "\tcontinue;",
+          "      basic_block bb;",
+          "      FOR_EACH_BB_FN (bb, tfun)",
+          "\t{",
+          "\t  for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t    {",
+          "\t      auto g0 = gsi_stmt (gsi);"
+        ]
+      },
+      {
+        "a": [
+          "\t      auto idx = get_size_arg_idx_from_malloc_call (g0);"
+        ],
+        "b": [
+          "\t      auto idx",
+          "\t\t= get_size_arg_idx_from_malloc_call (g0, is_arg_element_count);"
+        ]
+      },
+      {
+        "ab": [
+          "\t      if (idx < 0)",
+          "\t\tcontinue;",
+          "\t      auto arg = gimple_call_arg (g0, idx);",
+          "\t      arg = get_oldest_affine_ssa (arg);"
+        ]
+      },
+      {
+        "a": [
+          "\t      auto param_idx = get_function_param_idx (fndecl, arg);"
+        ],
+        "b": [
+          "\t      auto param_idx",
+          "\t\t= get_function_param_idx (fndecl, arg, is_arg_element_count);"
+        ]
+      },
+      {
+        "ab": [
+          "\t      if (param_idx < 0)",
+          "\t\tcontinue;",
+          "\t      return param_idx;",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  return -1;",
+          "}",
+          "",
+          "static void",
+          "analyze_arr_size_init (gimple *g, linked_list_node *lln)",
+          "{",
+          "  if (!g || !is_gimple_call (g))",
+          "    return;"
+        ]
+      },
+      {
+        "a": [
+          "  auto idx = get_size_arg_idx_from_malloc_call (g);"
+        ],
+        "b": [
+          "",
+          "  bool is_arg_element_count = false;",
+          "  auto idx = get_size_arg_idx_from_malloc_call (g, is_arg_element_count);"
+        ]
+      },
+      {
+        "ab": [
+          "  if (idx < 0)"
+        ]
+      },
+      {
+        "a": [
+          "    idx = get_size_arg_idx_from_polymorphic_call (g);"
+        ],
+        "b": [
+          "    idx = get_size_arg_idx_from_polymorphic_call (g, is_arg_element_count);"
+        ]
+      },
+      {
+        "ab": [
+          "  if (idx < 0)",
+          "    return;"
+        ]
+      },
+      {
+        "a": [
+          "  auto def = gimple_call_arg (g, idx);",
+          "  def = get_oldest_affine_ssa (def);",
+          "  lln->arr_size_init_defs.put (def, current_function_decl);"
+        ],
+        "b": [
+          "",
+          "  auto_vec<gimple *> cal_size_stmts;",
+          "  auto elem_count",
+          "    = get_arr_element_count (g, idx, cal_size_stmts, is_arg_element_count, lln);",
+          "  if (!elem_count)",
+          "    return;",
+          "  lln->arr_size_init_defs.put (elem_count, current_function_decl);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static void",
+          "analyze_arr_init (tree def, tree di_def, linked_list_node *lln)",
+          "{",
+          "  if (!def || TREE_CODE (def) != SSA_NAME)",
+          "    return;",
+          "  auto g = SSA_NAME_DEF_STMT (def);",
+          "  analyze_arr_size_init (g, lln);",
+          "}",
+          "",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "analyze_data_item_init (tree def, tree llnp_def, linked_list_node *lln)"
+        ],
+        "b": [
+          "analyze_data_item_init (tree def, linked_list_node *lln)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!def || TREE_CODE (def) != SSA_NAME)",
+          "    return;",
+          "  gimple *g;",
+          "  imm_use_iterator imm_iter;",
+          "  FOR_EACH_IMM_USE_STMT (g, imm_iter, def)",
+          "    {",
+          "      if (!gimple_store_p (g))",
+          "\tcontinue;",
+          "      auto lhs = gimple_get_lhs (g);",
+          "      auto rhs = gimple_assign_rhs1 (g);",
+          "      if (!tree_get_arr_from_data_item_p (lhs, def, lln))",
+          "\tcontinue;",
+          "      analyze_arr_init (rhs, def, lln);",
+          "    }",
+          "}",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "/* Analyze data item passed by address to track its initialization from return values.  */",
+          "static void",
+          "analyze_data_item_pass_by_addr (tree &arg)",
+          "{",
+          "  gcc_assert (TREE_CODE (arg) == ADDR_EXPR);",
+          "  tree var = TREE_OPERAND (arg, 0);",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, cfun)",
+          "    {",
+          "      for (gimple_stmt_iterator gsi = gsi_start_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  if (gimple_code (stmt) != GIMPLE_ASSIGN)",
+          "\t    continue;",
+          "",
+          "\t  tree lhs = gimple_assign_lhs (stmt);",
+          "\t  tree rhs = gimple_assign_rhs1 (stmt);",
+          "",
+          "\t  if (TREE_CODE (lhs) != VAR_DECL || TREE_CODE (rhs) != SSA_NAME)",
+          "\t    continue;",
+          "",
+          "\t  if (lhs == var)",
+          "            {",
+          "              arg = rhs;",
+          "              return;",
+          "            }",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "analyze_data_item_pass_by_call (gimple *call, linked_list_node *lln)",
+          "{",
+          "  auto fndecl = gimple_call_fndecl (call);",
+          "  if (!fndecl)",
+          "    return;",
+          "  auto callee_fun = DECL_STRUCT_FUNCTION (fndecl);",
+          "  cfun_context ctx (callee_fun);",
+          "  basic_block inner_bb;",
+          "  FOR_EACH_BB_FN (inner_bb, cfun)",
+          "    {",
+          "      for (gimple_stmt_iterator gsi1 = gsi_start_bb (inner_bb);",
+          "\t   !gsi_end_p (gsi1); gsi_next (&gsi1))",
+          "\t{",
+          "\t  gimple *stmt1 = gsi_stmt (gsi1);",
+          "\t  if (gimple_code (stmt1) == GIMPLE_RETURN)",
+          "\t    {",
+          "\t      greturn *ret_stmt = as_a<greturn *> (stmt1);",
+          "\t      tree ret = gimple_return_retval (ret_stmt);",
+          "\t      analyze_data_item_init (ret, lln);",
+          "\t    }",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static unsigned search_depth = 0;",
+          "",
+          "/* Recursively analyze data item passed by parameter with max depth 3 to",
+          "   track initialization.  */",
+          "static void",
+          "analyze_data_item_pass_by_param (linked_list_node *lln)",
+          "{",
+          "  search_depth++;",
+          "  if (search_depth == 3)",
+          "    return;",
+          "  auto_vec<cgraph_edge *> callers",
+          "    = cgraph_node::get (current_function_decl)->collect_callers ();",
+          "  for (unsigned int i = 0; i < callers.length (); i++)",
+          "    {",
+          "      cgraph_edge *ce = callers[i];",
+          "      cgraph_node *caller = ce->caller;",
+          "      auto fun = DECL_STRUCT_FUNCTION (caller->decl);",
+          "      cfun_context ctx (fun);",
+          "",
+          "      gcall *call = ce->call_stmt;",
+          "      if (call)",
+          "\t{",
+          "\t  for (unsigned i = 0; i < gimple_call_num_args (call); i++)",
+          "\t    {",
+          "\t      tree arg = gimple_call_arg (call, i);",
+          "",
+          "\t      if (TREE_CODE (arg) == ADDR_EXPR)",
+          "\t\tanalyze_data_item_pass_by_addr (arg);",
+          "",
+          "\t      if (TREE_CODE (arg) == SSA_NAME)",
+          "\t\t{",
+          "\t\t  gimple *def_stmt = SSA_NAME_DEF_STMT (arg);",
+          "                  /* If still a function parameter in caller, continue analyzing",
+          "                     caller (max 3 levels).  */",
+          "\t\t  if (gimple_code (def_stmt) == GIMPLE_NOP)",
+          "\t\t    analyze_data_item_pass_by_param (lln);",
+          "\t\t  else if (gimple_code (def_stmt) == GIMPLE_ASSIGN)",
+          "\t\t    analyze_data_item_init (arg, lln);",
+          "                  else if (gimple_code (def_stmt) == GIMPLE_CALL)",
+          "                    analyze_data_item_pass_by_call (def_stmt, lln);",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "static void",
+          "analyze_linked_list_init ()",
+          "{",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"\\n\\n\\n======start to analyze linked list nodes init\\n\");",
+          "  for (auto iter : type2lln)",
+          "    {",
+          "      auto lln = iter.second;",
+          "      for (auto iter : lln->ptr_defs)",
+          "\t{",
+          "\t  auto llnp_def = iter.first;",
+          "\t  auto fndecl = iter.second;",
+          "\t  auto fun = DECL_STRUCT_FUNCTION (fndecl);"
+        ]
+      },
+      {
+        "a": [
+          "\t  push_cfun (fun);"
+        ],
+        "b": [
+          "\t  init_cfunction (cgraph_node::get (fndecl));"
+        ]
+      },
+      {
+        "ab": [
+          "\t  gimple *g;",
+          "\t  imm_use_iterator imm_iter;",
+          "\t  FOR_EACH_IMM_USE_STMT (g, imm_iter, llnp_def)",
+          "\t    {",
+          "\t      auto lhs = gimple_get_lhs (g);",
+          "\t      if (!gimple_store_p (g)",
+          "\t\t  || !tree_get_data_item_from_lln_p (lhs, llnp_def, lln))",
+          "\t\tcontinue;",
+          "\t      auto rhs = gimple_assign_rhs1 (g);",
+          "\t      auto data_item_def = get_oldest_affine_ssa (rhs);"
+        ]
+      },
+      {
+        "a": [
+          "\t      analyze_data_item_init (data_item_def, llnp_def, lln);"
+        ],
+        "b": [
+          "\t      search_depth = 0;",
+          "              /* When def_stmt is GIMPLE_NOP, data_item is a function parameter,",
+          "                 need to analyze the function's callers.  */",
+          "\t      if (SSA_NAME_IS_DEFAULT_DEF (data_item_def))",
+          "\t\tanalyze_data_item_pass_by_param (lln);",
+          "\t      else",
+          "\t\tanalyze_data_item_init (data_item_def, lln);"
+        ]
+      },
+      {
+        "ab": [
+          "\t    }"
+        ]
+      },
+      {
+        "a": [
+          "\t  pop_cfun ();"
+        ],
+        "b": [
+          "\t  fini_cfunction ();"
+        ]
+      },
+      {
+        "ab": [
+          "\t}",
+          "    }",
+          "  for (auto iter : type2lln)",
+          "    {",
+          "      auto type = iter.first;",
+          "      auto lln = iter.second;"
+        ]
+      },
+      {
+        "a": [
+          "      if (!lln->arr_ele_type || !lln->legal_p)"
+        ],
+        "b": [
+          "      if (!lln->arr_size_init_defs.elements ())"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  type2lln.remove (type);",
+          "\t  delete lln;",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static void"
+        ]
+      },
+      {
+        "b": [
+          "adjust_range (tree var, value_range new_range)",
+          "{",
+          "  set_range_info (var, new_range);",
+          "  range_info_def *ri = SSA_NAME_RANGE_INFO (var);",
+          "  wide_int xorv = ri->get_min () ^ ri->get_max ();",
+          "  tree type = TREE_TYPE (var);",
+          "  if (xorv != 0)",
+          "    xorv = wi::mask (TYPE_PRECISION (type) - wi::clz (xorv), false,",
+          "\t\t     TYPE_PRECISION (type));",
+          "  ri->set_nonzero_bits (ri->get_min () | xorv);",
+          "}",
+          "",
+          "static void",
+          "adjust_value_range ()",
+          "{",
+          "  scev_reset ();",
+          "  scev_initialize ();",
+          "",
+          "  if (function_range_fixup_vars.get (current_function_decl))",
+          "    {",
+          "      vec<tree> *vars = function_range_fixup_vars.get (current_function_decl);",
+          "      for (int i = 0; i < vars->length (); i++)",
+          "\t{",
+          "\t  tree var = (*vars)[i];",
+          "\t  tree type = TREE_TYPE (var);",
+          "\t  wide_int new_upper = wi::uhwi (g_max_arr_size,",
+          "\t\t\t\t\t TYPE_PRECISION (type));",
+          "\t  value_range new_range (type, wi::zero (TYPE_PRECISION (type)),",
+          "\t\t\t\t new_upper);",
+          "",
+          "\t  adjust_range (var, new_range);",
+          "\t}",
+          "    }",
+          "",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, cfun)",
+          "    {",
+          "      for (gimple_stmt_iterator gsi = gsi_start_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  tree lhs = gimple_get_lhs (stmt);",
+          "\t  if (lhs && TREE_CODE (lhs) == SSA_NAME",
+          "\t      && !POINTER_TYPE_P (TREE_TYPE (lhs)))",
+          "\t    {",
+          "\t      value_range r (TREE_TYPE (lhs));",
+          "\t      if (fold_range (r, stmt, get_range_query (cfun)))",
+          "\t\t{",
+          "\t\t  if (!r.undefined_p () && !r.varying_p ())",
+          "\t\t    adjust_range (lhs, r);",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "",
+          "  scev_finalize ();",
+          "}",
+          "",
+          "static void"
+        ]
+      },
+      {
+        "ab": [
+          "change_arr_size (tree arr_size, tree fndecl)",
+          "{",
+          "  if (!arr_size || !fndecl || TREE_CODE (arr_size) != SSA_NAME)",
+          "    return;",
+          "  auto fun = DECL_STRUCT_FUNCTION (fndecl);",
+          "  auto arr_size_stmt = SSA_NAME_DEF_STMT (arr_size);",
+          "  if (!arr_size_stmt)",
+          "    return;",
+          "  auto bb = gimple_bb (arr_size_stmt);",
+          "  if (!bb)"
+        ]
+      },
+      {
+        "b": [
+          "    {",
+          "      if (gimple_code (arr_size_stmt) == GIMPLE_NOP)",
+          "\tbb = single_succ_edge (ENTRY_BLOCK_PTR_FOR_FN (fun))->dest;",
+          "      else"
+        ]
+      },
+      {
+        "a": [
+          "    return;"
+        ],
+        "b": [
+          "\treturn;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "  push_cfun (fun);"
+        ],
+        "b": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  auto type = TREE_TYPE (arr_size);"
+        ]
+      },
+      {
+        "a": [
+          "  auto max_arr_size = build_int_cstu (type, MAX_ARR_SIZE);"
+        ],
+        "b": [
+          "  if (TREE_CODE (type) != INTEGER_TYPE)",
+          "    return;",
+          "  cfun_context ctx (fun);",
+          "  auto max_arr_size = build_int_cstu (type, g_max_arr_size);"
+        ]
+      },
+      {
+        "ab": [
+          "  auto new_arr_size_stmt = gimple_build_assign (make_ssa_name (type), MAX_EXPR,",
+          "\t\t\t\t\t\tarr_size, max_arr_size);",
+          "  /* When the arr_size_stmt is a gphi, we should insert the new_arr_size_stmt"
+        ]
+      },
+      {
+        "a": [
+          "   * into the start of bb seq. */"
+        ],
+        "b": [
+          "     into the start of bb seq.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto gcode = gimple_code (arr_size_stmt);"
+        ]
+      },
+      {
+        "a": [
+          "  auto gsi",
+          "    = gcode == GIMPLE_PHI ? gsi_start_bb (bb) : gsi_for_stmt (arr_size_stmt);",
+          "  if (gcode == GIMPLE_PHI)"
+        ],
+        "b": [
+          "  auto gsi = (gcode == GIMPLE_PHI || gcode == GIMPLE_NOP)",
+          "\t       ? gsi_start_bb (bb)",
+          "\t       : gsi_for_stmt (arr_size_stmt);",
+          "  if (gcode == GIMPLE_PHI || gcode == GIMPLE_NOP)"
+        ]
+      },
+      {
+        "ab": [
+          "    gsi_insert_before (&gsi, new_arr_size_stmt, GSI_NEW_STMT);",
+          "  else",
+          "    gsi_insert_after (&gsi, new_arr_size_stmt, GSI_NEW_STMT);",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // update the arr_size use in gimples without new_arr_size_stmt to be",
+          "  // new_arr_size"
+        ],
+        "b": [
+          "  /* Update the arr_size use in gimples without new_arr_size_stmt to be",
+          "     new_arr_size.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto new_arr_size = gimple_get_lhs (new_arr_size_stmt);",
+          "  gimple *g;",
+          "  imm_use_iterator iter;",
+          "  use_operand_p use_p;",
+          "  FOR_EACH_IMM_USE_STMT (g, iter, arr_size)",
+          "    {",
+          "      if (g == new_arr_size_stmt)",
+          "\tcontinue;",
+          "      FOR_EACH_IMM_USE_ON_STMT (use_p, iter)",
+          "\t{",
+          "\t  SET_USE (use_p, new_arr_size);",
+          "\t}",
+          "      update_stmt (g);",
+          "    }",
+          "  if (dump_file)",
+          "    {",
+          "      auto n = cgraph_node::get (fndecl);",
+          "      fprintf (dump_file,",
+          "\t       \"successfully change the function \\\"%s(%s)\\\"'s array size of \"",
+          "\t       \"def stmt: \",",
+          "\t       current_function_name (), n->asm_name ());",
+          "      print_gimple_stmt (dump_file, arr_size_stmt, 0);",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  pop_cfun ();"
+        ],
+        "b": [
+          "  adjust_value_range ();"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "const pass_data pass_data_ipa_linked_list_mempool_opt",
+          "  = {SIMPLE_IPA_PASS,",
+          "     \"llmp\",",
+          "     OPTGROUP_NONE,",
+          "     TV_NONE,",
+          "     (PROP_cfg | PROP_ssa),",
+          "     0,",
+          "     0,",
+          "     0,",
+          "     (TODO_update_ssa | TODO_verify_all)};",
+          "",
+          "pass_ipa_linked_list_mempool_opt::pass_ipa_linked_list_mempool_opt (",
+          "  gcc::context *ctxt)",
+          "  : simple_ipa_opt_pass (pass_data_ipa_linked_list_mempool_opt, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_ipa_linked_list_mempool_opt::gate (function *)",
+          "{",
+          "  return optimize >= 3",
+          "\t && ((in_lto_p",
+          "\t      && (flag_lto_partition == LTO_PARTITION_NONE",
+          "\t\t  || flag_lto_partition == LTO_PARTITION_ONE))"
+        ]
+      },
+      {
+        "a": [
+          "\t     || flag_whole_program);"
+        ],
+        "b": [
+          "\t     || flag_whole_program)",
+          "\t && g_max_arr_size > 0;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "unsigned int",
+          "pass_ipa_linked_list_mempool_opt::execute (function *)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  // analyze"
+        ],
+        "b": [
+          "  /* Analyze.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    n->get_untransformed_body ();",
+          "",
+          "  get_linked_list_nodes ();",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file,",
+          "\t       \"after get_linked_list_nodes, we find %lu linked list nodes\\n\",",
+          "\t       type2lln.elements ());",
+          "    }",
+          "  if (type2lln.is_empty ())",
+          "    return 0;",
+          "",
+          "  get_data_items ();",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"after get_data_items, we have %lu linked list nodes\\n\",",
+          "\t     type2lln.elements ());",
+          "  if (type2lln.is_empty ())",
+          "    return 0;",
+          "",
+          "  analyze_linked_list_use ();",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"after analyze_linked_list_use, we have %lu linked list nodes\\n\",",
+          "\t     type2lln.elements ());",
+          "  if (type2lln.is_empty ())",
+          "    return 0;",
+          "",
+          "  analyze_linked_list_init ();",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"after analyze_linked_list_init, we have %lu linked list nodes\\n\",",
+          "\t     type2lln.elements ());",
+          "  if (type2lln.is_empty ())",
+          "    return 0;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // transform"
+        ],
+        "b": [
+          "  /* Transform.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"\\n\\n\\n======start to transform\\n\");",
+          "  for (auto iter : type2lln)",
+          "    {",
+          "      auto lln = iter.second;",
+          "      for (auto iter : lln->arr_size_init_defs)",
+          "\t{",
+          "\t  auto def = iter.first;",
+          "\t  auto fndecl = iter.second;",
+          "\t  change_arr_size (def, fndecl);",
+          "\t}",
+          "    }",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"end to transform\\n\\n\\n\");",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // clean work"
+        ],
+        "b": [
+          "  /* Clean work.  */",
+          "  for (auto iter : type2lln)",
+          "    {",
+          "      auto lln = iter.second;",
+          "      delete lln;",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  type2lln.empty ();",
+          "  lln_ptr_defs.empty ();"
+        ]
+      },
+      {
+        "b": [
+          "  function_range_fixup_vars.empty ();"
+        ]
+      },
+      {
+        "ab": [
+          "  return 0;",
+          "}",
+          "",
+          "simple_ipa_opt_pass *"
+        ]
+      },
+      {
+        "a": [
+          "make_pass_ipa_linked_list_mempool_opt (gcc::context *ctxt)"
+        ],
+        "b": [
+          "make_pass_ipa_linked_list_mempool_opt (gcc::context *ctxt, int size)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "b": [
+          "  g_max_arr_size = size;"
+        ]
+      },
+      {
+        "ab": [
+          "  return new pass_ipa_linked_list_mempool_opt (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/ipa-linked-list-mempool-opt.cc b/hcc1/ipa-linked-list-mempool-opt.cc",
+      "index c3933f3..422cf2c 100644",
+      "--- a/hcc1/ipa-linked-list-mempool-opt.cc",
+      "+++ b/hcc1/ipa-linked-list-mempool-opt.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 862,
+      "name": "hcc1/ipa-linked-list-mempool-opt.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=b42050caf53b374765a2a65e1f3cdbe05c827ed4;f=hcc1%2Fipa-linked-list-mempool-opt.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/b42050caf53b374765a2a65e1f3cdbe05c827ed4/hcc1/ipa-linked-list-mempool-opt.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 1585,
+      "name": "hcc1/ipa-linked-list-mempool-opt.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F25%2F63925%2F16;f=hcc1%2Fipa-linked-list-mempool-opt.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/25/63925/16/hcc1/ipa-linked-list-mempool-opt.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "64905d531b48d21f19e3f5fabaad04de57ae5adb8616a3e924657247f072abcf",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "01515b99_ca57f547",
+        "1f70046f_2073892b",
+        "731e11df_f2a3511e"
+      ],
+      "comments": [
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "01515b99_ca57f547",
+          "line": 1114,
+          "message": "返回-1时 这个is_arg_element_count应该没有意义 也许可以将其默认设为false 仅在calloc分支中设置为true 会不会可读性好一些?",
+          "message_digest": "82e7116c7d41562c03a9b914903f446e07b831697ca1a44f13a70ba50c69f4dc",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 06:19:56.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "1f70046f_2073892b",
+          "in_reply_to": "01515b99_ca57f547",
+          "line": 1114,
+          "message": "是的，这样可读性更好一些，已修改",
+          "message_digest": "91d943a228ea9e932b0d3427d7fb84d1ce3346bc61bcc137282ff0e7f0e9c3fb",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 08:42:03.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "731e11df_f2a3511e",
+          "in_reply_to": "1f70046f_2073892b",
+          "line": 1114,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2026-04-07 11:55:06.000000000"
+        }
+      ],
+      "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+      "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+      "last_patch_set": 16,
+      "last_updated": "2026-04-07 11:55:06.000000000",
+      "line": 1114,
+      "message_digests": {
+        "01515b99_ca57f547": "82e7116c7d41562c03a9b914903f446e07b831697ca1a44f13a70ba50c69f4dc",
+        "1f70046f_2073892b": "91d943a228ea9e932b0d3427d7fb84d1ce3346bc61bcc137282ff0e7f0e9c3fb",
+        "731e11df_f2a3511e": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "01515b99_ca57f547",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-07 06:19:56.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "663b8179_a614a034",
+        "934fee4c_f596a2c5",
+        "c1f3070d_9366a754"
+      ],
+      "comments": [
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "663b8179_a614a034",
+          "line": 176,
+          "message": "nit: 这里保险起见 再判断下 gimple_call_num_args 再取arg0?",
+          "message_digest": "ec48089377c4cef112916ea1d78bbd698f0966803301b29bb7a2ba0314c125bf",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 06:19:56.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "934fee4c_f596a2c5",
+          "in_reply_to": "663b8179_a614a034",
+          "line": 176,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 08:42:03.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "c1f3070d_9366a754",
+          "in_reply_to": "934fee4c_f596a2c5",
+          "line": 176,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2026-04-07 11:55:06.000000000"
+        }
+      ],
+      "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+      "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+      "last_patch_set": 16,
+      "last_updated": "2026-04-07 11:55:06.000000000",
+      "line": 176,
+      "message_digests": {
+        "663b8179_a614a034": "ec48089377c4cef112916ea1d78bbd698f0966803301b29bb7a2ba0314c125bf",
+        "934fee4c_f596a2c5": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "c1f3070d_9366a754": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "663b8179_a614a034",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-07 06:19:56.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "87a91cf6_cb967755",
+        "e8842bbf_f6b5b25d",
+        "117ba5f8_9e260692"
+      ],
+      "comments": [
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "87a91cf6_cb967755",
+          "line": 484,
+          "message": "这里!= -1 跟上面注释中的 >= 不等价，按照compare_values的注释 应该是 == -1 || == 0?",
+          "message_digest": "3a20665847ff34704fe5c746d92f4025aabd275a0dd7fb15eee48fb81a2a5d61",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 06:19:56.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "e8842bbf_f6b5b25d",
+          "in_reply_to": "87a91cf6_cb967755",
+          "line": 484,
+          "message": "修改为：\n```\n(compare_values (vr1.max (), vr2.min ()) == 0 || compare_values (vr1.max (), vr2.min ()) == 1)\n```\n根据compare_values的注释，≥ 对应0和1\n```\n/* Compare two values VAL1 and VAL2.  Return\n   \t-2 if VAL1 and VAL2 cannot be compared at compile-time,\n   \t-1 if VAL1 < VAL2,\n   \t 0 if VAL1 == VAL2,\n\t+1 if VAL1 > VAL2, and\n\t+2 if VAL1 != VAL2 */\n```",
+          "message_digest": "79a3d5986eb03e599cb2a0b407913cb6604e7829d8e819ebd87978b22a0bf26b",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 08:42:03.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "117ba5f8_9e260692",
+          "in_reply_to": "e8842bbf_f6b5b25d",
+          "line": 484,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2026-04-07 11:55:06.000000000"
+        }
+      ],
+      "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+      "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+      "last_patch_set": 16,
+      "last_updated": "2026-04-07 11:55:06.000000000",
+      "line": 484,
+      "message_digests": {
+        "117ba5f8_9e260692": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "87a91cf6_cb967755": "3a20665847ff34704fe5c746d92f4025aabd275a0dd7fb15eee48fb81a2a5d61",
+        "e8842bbf_f6b5b25d": "79a3d5986eb03e599cb2a0b407913cb6604e7829d8e819ebd87978b22a0bf26b"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "87a91cf6_cb967755",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-07 06:19:56.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9a1c18b1_2b267ccb",
+        "ee16ccdc_d76e2185",
+        "9f99522c_715a549d"
+      ],
+      "comments": [
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "9a1c18b1_2b267ccb",
+          "line": 1087,
+          "message": "Nit:  因为返回值有-1/0/1三种 添加一个注释 解释下返回值的含义",
+          "message_digest": "ae3bfa564e16c30c117816b7754f3b4164670b135b237271bfa73ab39d9e2772",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 06:19:56.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "ee16ccdc_d76e2185",
+          "in_reply_to": "9a1c18b1_2b267ccb",
+          "line": 1087,
+          "message": "已增加注释",
+          "message_digest": "56801666def49c3ff5af9b2dc31d03b2922e1ffc6577fe496ecdf6bc2691e5f2",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 08:42:03.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "9f99522c_715a549d",
+          "in_reply_to": "ee16ccdc_d76e2185",
+          "line": 1087,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2026-04-07 11:55:06.000000000"
+        }
+      ],
+      "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+      "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+      "last_patch_set": 16,
+      "last_updated": "2026-04-07 11:55:06.000000000",
+      "line": 1087,
+      "message_digests": {
+        "9a1c18b1_2b267ccb": "ae3bfa564e16c30c117816b7754f3b4164670b135b237271bfa73ab39d9e2772",
+        "9f99522c_715a549d": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "ee16ccdc_d76e2185": "56801666def49c3ff5af9b2dc31d03b2922e1ffc6577fe496ecdf6bc2691e5f2"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "9a1c18b1_2b267ccb",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-07 06:19:56.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9d27d5b3_144984fa",
+        "ce31821a_9c3fb7bc",
+        "a754c6ab_39b052fd"
+      ],
+      "comments": [
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "9d27d5b3_144984fa",
+          "line": 1068,
+          "message": "Nit: 这里应该不会有 !name的情况吧?",
+          "message_digest": "7ad67e813e3b9301efbb251044d5439c15cc4bb722bb7a2fe343aabac4938d35",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 06:19:56.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "ce31821a_9c3fb7bc",
+          "in_reply_to": "9d27d5b3_144984fa",
+          "line": 1068,
+          "message": "是的，FOR_EACH_SSA_NAME宏定义里面做了检查，name不为空，已删除",
+          "message_digest": "1fbbf6653313bd371c564e4a18ba36cafd3b8df405d1f6fe8c670a140304a036",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 08:42:03.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "a754c6ab_39b052fd",
+          "in_reply_to": "ce31821a_9c3fb7bc",
+          "line": 1068,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2026-04-07 11:55:06.000000000"
+        }
+      ],
+      "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+      "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+      "last_patch_set": 16,
+      "last_updated": "2026-04-07 11:55:06.000000000",
+      "line": 1068,
+      "message_digests": {
+        "9d27d5b3_144984fa": "7ad67e813e3b9301efbb251044d5439c15cc4bb722bb7a2fe343aabac4938d35",
+        "a754c6ab_39b052fd": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "ce31821a_9c3fb7bc": "1fbbf6653313bd371c564e4a18ba36cafd3b8df405d1f6fe8c670a140304a036"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "9d27d5b3_144984fa",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-07 06:19:56.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "c464ea82_2d71fd9a",
+        "2a25de3e_5b068f23",
+        "e575b5f2_3ef61c2c"
+      ],
+      "comments": [
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "c464ea82_2d71fd9a",
+          "line": 1363,
+          "message": "我看这里的set_range_info会调用set_range_info_raw 进而修正nonzero_bits 下面的set_nonzero_bits的处理有什么特殊原因么?",
+          "message_digest": "ec264d39633b162a36ff31fb120cffc12e11c989c09deb4c0dd35e48407de119",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 06:19:56.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "2a25de3e_5b068f23",
+          "in_reply_to": "c464ea82_2d71fd9a",
+          "line": 1363,
+          "message": "set_range_info_raw确实调用了set_nonzero_bits，但是这里的set_nonzero_bits 与上了已有的nonzero_bits，没有放大的效果\n```\n  /* If it is a range, try to improve nonzero_bits from the min/max.  */\n  if (range_type == VR_RANGE)\n    {\n      wide_int xorv = ri->get_min () ^ ri->get_max ();\n      if (xorv != 0)\n\txorv = wi::mask (precision - wi::clz (xorv), false, precision);\n      ri->set_nonzero_bits (ri->get_nonzero_bits () & (ri->get_min () | xorv));\n    }\n```",
+          "message_digest": "28012a3159f3ed4ad3b4fe02a5fe22f030220775ead42cbfbcce00367879b9ae",
+          "patch_set": 16,
+          "unresolved": true,
+          "updated": "2026-04-07 08:42:03.000000000"
+        },
+        {
+          "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+          "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+          "id": "e575b5f2_3ef61c2c",
+          "in_reply_to": "2a25de3e_5b068f23",
+          "line": 1363,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2026-04-07 11:55:06.000000000"
+        }
+      ],
+      "commit_id": "9398a11ceeca42cfb6674b0bb3c4b0733a66508a",
+      "file": "hcc1/ipa-linked-list-mempool-opt.cc",
+      "last_patch_set": 16,
+      "last_updated": "2026-04-07 11:55:06.000000000",
+      "line": 1363,
+      "message_digests": {
+        "2a25de3e_5b068f23": "28012a3159f3ed4ad3b4fe02a5fe22f030220775ead42cbfbcce00367879b9ae",
+        "c464ea82_2d71fd9a": "ec264d39633b162a36ff31fb120cffc12e11c989c09deb4c0dd35e48407de119",
+        "e575b5f2_3ef61c2c": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "c464ea82_2d71fd9a",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-07 06:19:56.000000000"
+    }
+  ]
+}

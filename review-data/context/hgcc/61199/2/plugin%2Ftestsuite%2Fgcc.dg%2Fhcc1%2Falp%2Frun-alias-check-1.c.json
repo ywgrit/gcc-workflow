@@ -1,0 +1,203 @@
+{
+  "artifact_key": "hgcc:61199:2:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Falp%2Frun-alias-check-1.c",
+  "change_context": {
+    "commit": "29936bbdd6e442bd33cec69ca4f8f3954135bad6",
+    "comparison_base": null,
+    "parent_commits": [
+      "86e34daaf67e6f3d6257de6e55d04d6c60a2014e"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[feat]Generalization automatic loop parallelize"
+  },
+  "change_number": 61199,
+  "diff_context": 50,
+  "endpoint": "/changes/61199/revisions/2/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Falp%2Frun-alias-check-1.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/alp/run-alias-check-1.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -ffast-math -ftree-parallelize-loops=128 -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-tree-alp -fdump-tree-all-all -g\" } */",
+          "",
+          "#include <math.h>",
+          "#include <stdlib.h>",
+          "#include <assert.h>",
+          "",
+          "double",
+          "test_function (int nang, const int *a1, const int *a2, double *Tk, double *Teq)",
+          "{",
+          "  double sum = 0.0;",
+          "  for (int i = 0; i < nang; i++)",
+          "    {",
+          "      int temp1 = a1[i];",
+          "      int temp2 = a2[i];",
+          "      Tk[temp1] += 1.0;",
+          "      sum += Teq[temp2] * 0.5;",
+          "    }",
+          "  return sum;",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  int nang = 120000;",
+          "  int *a1 = (int *) malloc (nang * sizeof (int));",
+          "  int *a2 = (int *) malloc (nang * sizeof (int));",
+          "  double *Tk = (double *) malloc (200 * sizeof (double));",
+          "  double *Teq = (double *) malloc (200 * sizeof (double));",
+          "",
+          "  for (int i = 0; i < nang; i++)",
+          "    {",
+          "      a1[i] = (i + 1) % 100;",
+          "      a2[i] = (2 * i + 1) % 100;",
+          "    }",
+          "",
+          "  for (int j = 0; j < 200; j++)",
+          "    {",
+          "      Tk[j] = 1.0 + 0.01 * j;",
+          "      Teq[j] = 0.0;",
+          "    }",
+          "",
+          "  double result = test_function (nang, a1, a2, Teq, Teq);",
+          "\tassert (fabs (result - 36000600.0) < 1e-1);",
+          "",
+          "  double total_f = 0.0;",
+          "",
+          "  for (int j = 0; j < 200; j++)",
+          "    {",
+          "      total_f += Tk[j];",
+          "    }",
+          "\tassert (fabs (total_f - 399.0) < 1e-1);",
+          "",
+          "  free (a1);",
+          "  free (a2);",
+          "  free (Tk);",
+          "  free (Teq);",
+          "  return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump \"===== SUCCESS ANALYSYS =====\" \"alp\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/alp/run-alias-check-1.c b/plugin/testsuite/gcc.dg/hcc1/alp/run-alias-check-1.c",
+      "new file mode 100644",
+      "index 0000000..9c10543",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/alp/run-alias-check-1.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 61,
+      "name": "plugin/testsuite/gcc.dg/hcc1/alp/run-alias-check-1.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F99%2F61199%2F2;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Falp%2Frun-alias-check-1.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/99/61199/2/plugin/testsuite/gcc.dg/hcc1/alp/run-alias-check-1.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "37f03b0d3a7c05839cc50c33a98aa5aa8dc2e3f77fa948610c050ddaeabcf586",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "91d6b9cb_aa6067e6",
+        "cf2bc6c0_c26ca68a",
+        "47af035e_68cadfec"
+      ],
+      "comments": [
+        {
+          "commit_id": "29936bbdd6e442bd33cec69ca4f8f3954135bad6",
+          "file": "plugin/testsuite/gcc.dg/hcc1/alp/run-alias-check-1.c",
+          "id": "91d6b9cb_aa6067e6",
+          "line": 2,
+          "message": "这里的-g是必须的吗，是对于alias分析有帮助吗",
+          "message_digest": "fab77d0910229f9bf4c912f1c34617aac7f54bcd704f20a4c96fd94c528f8267",
+          "patch_set": 2,
+          "range": {
+            "end_character": 150,
+            "end_line": 2,
+            "start_character": 148,
+            "start_line": 2
+          },
+          "unresolved": true,
+          "updated": "2025-12-03 07:17:36.000000000"
+        },
+        {
+          "commit_id": "29936bbdd6e442bd33cec69ca4f8f3954135bad6",
+          "file": "plugin/testsuite/gcc.dg/hcc1/alp/run-alias-check-1.c",
+          "id": "cf2bc6c0_c26ca68a",
+          "in_reply_to": "91d6b9cb_aa6067e6",
+          "line": 2,
+          "message": "不是必须的，已删去",
+          "message_digest": "18aefc65d1d84e749d300cdca487e6fa1110cd31fd100567879923be36878ec1",
+          "patch_set": 2,
+          "range": {
+            "end_character": 150,
+            "end_line": 2,
+            "start_character": 148,
+            "start_line": 2
+          },
+          "unresolved": true,
+          "updated": "2025-12-04 06:00:08.000000000"
+        },
+        {
+          "commit_id": "29936bbdd6e442bd33cec69ca4f8f3954135bad6",
+          "file": "plugin/testsuite/gcc.dg/hcc1/alp/run-alias-check-1.c",
+          "id": "47af035e_68cadfec",
+          "in_reply_to": "cf2bc6c0_c26ca68a",
+          "line": 2,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "range": {
+            "end_character": 150,
+            "end_line": 2,
+            "start_character": 148,
+            "start_line": 2
+          },
+          "unresolved": false,
+          "updated": "2025-12-04 06:00:20.000000000"
+        }
+      ],
+      "commit_id": "29936bbdd6e442bd33cec69ca4f8f3954135bad6",
+      "file": "plugin/testsuite/gcc.dg/hcc1/alp/run-alias-check-1.c",
+      "last_patch_set": 2,
+      "last_updated": "2025-12-04 06:00:20.000000000",
+      "line": 2,
+      "message_digests": {
+        "47af035e_68cadfec": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "91d6b9cb_aa6067e6": "fab77d0910229f9bf4c912f1c34617aac7f54bcd704f20a4c96fd94c528f8267",
+        "cf2bc6c0_c26ca68a": "18aefc65d1d84e749d300cdca487e6fa1110cd31fd100567879923be36878ec1"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "range": {
+        "end_character": 150,
+        "end_line": 2,
+        "start_character": 148,
+        "start_line": 2
+      },
+      "resolved": true,
+      "root_id": "91d6b9cb_aa6067e6",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-12-03 07:17:36.000000000"
+    }
+  ]
+}

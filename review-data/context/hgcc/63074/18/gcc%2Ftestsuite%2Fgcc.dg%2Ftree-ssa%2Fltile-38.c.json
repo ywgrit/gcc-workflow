@@ -1,0 +1,424 @@
+{
+  "artifact_key": "hgcc:63074:18:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-38.c",
+  "change_context": {
+    "commit": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+    "comparison_base": null,
+    "parent_commits": [
+      "c55349fa9201475f61ebb65de4d3a4ee58c946ad"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[feat]Enhance legality analysis for loop tiling and fusion"
+  },
+  "change_number": 63074,
+  "diff_context": 50,
+  "endpoint": "/changes/63074/revisions/18/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-38.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 18,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop-tile",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " */",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -flto -floop-tile -fno-tree-loop-ivcanon -fdump-tree-ltile-details\" } */",
+          "",
+          "#include <assert.h>",
+          "#include <stdio.h>",
+          "",
+          "#define J 30",
+          "#define I 40",
+          "",
+          "__attribute__ ((noinline)) int",
+          "test_tile (int A[I], int B[I])",
+          "{",
+          "  int result = 0;",
+          "  for (unsigned j = 0; j < J; j++)",
+          "    for (unsigned i = 0; i < I-2; i++)",
+          "    {",
+          "      A[i] = j + j * i;",
+          "      B[i] = i - j;",
+          "    }",
+          "  ",
+          "  for (unsigned j = 0; j < J; j++)",
+          "    for (unsigned i = 0; i < I-2; i++)",
+          "    {",
+          "      result = B[i] + A[i];",
+          "    }",
+          "",
+          "  return result;",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  int A[I] = { 0 };",
+          "  int B[I] = { 0 };",
+          "  int result = test_tile (A, B);",
+          "  assert (result == 1110);",
+          "  return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-ltrans-tree-dump \"copy loop_nest.*by unknown alias check\" \"ltile\" } } */",
+          "/* { dg-final { scan-ltrans-tree-dump \"successfully tile\" \"ltile\" } } */",
+          "",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c b/gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+      "new file mode 100644",
+      "index 0000000..a93e3d0",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 50,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F74%2F63074%2F18;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Fltile-38.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/74/63074/18/gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "3f58e5a43d8bb26b52bd32b9c616c7d5d96e822ae49ce2e489f56456ab985d34",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "070f85e2_984f7a04",
+        "511fca06_5d6c4397",
+        "c3ff8a31_65d12371"
+      ],
+      "comments": [
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "070f85e2_984f7a04",
+          "line": 50,
+          "message": "最后的空行去除，另外dg-*相关内容要不都提到文件头，与其他testsuite保持一致？",
+          "message_digest": "c3226af55e0ab9b2830ed46e47bc73c97b9a686cc2b060aa643be802c744b02f",
+          "patch_set": 18,
+          "range": {
+            "end_character": 0,
+            "end_line": 50,
+            "start_character": 1,
+            "start_line": 47
+          },
+          "unresolved": true,
+          "updated": "2026-03-13 09:24:08.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "511fca06_5d6c4397",
+          "in_reply_to": "070f85e2_984f7a04",
+          "line": 50,
+          "message": "已修改。这是我新增的测试用例，已提到文件头，与ltile其他测试用例保持一致。其他测试用例未修改，不同人写的风格不一样",
+          "message_digest": "fe48a42e17d22e650153ad01ba11d270522b9401470e5943dac8964f27d2f4c6",
+          "patch_set": 18,
+          "range": {
+            "end_character": 0,
+            "end_line": 50,
+            "start_character": 1,
+            "start_line": 47
+          },
+          "unresolved": true,
+          "updated": "2026-04-02 12:56:20.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "c3ff8a31_65d12371",
+          "in_reply_to": "511fca06_5d6c4397",
+          "line": 50,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "range": {
+            "end_character": 0,
+            "end_line": 50,
+            "start_character": 1,
+            "start_line": 47
+          },
+          "unresolved": false,
+          "updated": "2026-04-17 02:25:08.000000000"
+        }
+      ],
+      "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+      "last_patch_set": 18,
+      "last_updated": "2026-04-17 02:25:08.000000000",
+      "line": 50,
+      "message_digests": {
+        "070f85e2_984f7a04": "c3226af55e0ab9b2830ed46e47bc73c97b9a686cc2b060aa643be802c744b02f",
+        "511fca06_5d6c4397": "fe48a42e17d22e650153ad01ba11d270522b9401470e5943dac8964f27d2f4c6",
+        "c3ff8a31_65d12371": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "range": {
+        "end_character": 0,
+        "end_line": 50,
+        "start_character": 1,
+        "start_line": 47
+      },
+      "resolved": true,
+      "root_id": "070f85e2_984f7a04",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-13 09:24:08.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b743f804_5c6bae09",
+        "0bf73f51_f4c2cceb",
+        "92d85d6a_f89a5bcc",
+        "ce79316d_2e457d77",
+        "76f2dc2b_2d01f0c1",
+        "de5888a0_13473f78"
+      ],
+      "comments": [
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "b743f804_5c6bae09",
+          "line": 6,
+          "message": "这里可以添加一个对这个测试用例的具体描述，是要侧重测试什么方面，合法性的某个方面，代价模型等",
+          "message_digest": "5909f8a0f229358ab1eeab87f494c5d62b92fcb99d9bb6fee2f79009a4796517",
+          "patch_set": 18,
+          "range": {
+            "end_character": 59,
+            "end_line": 6,
+            "start_character": 4,
+            "start_line": 6
+          },
+          "unresolved": true,
+          "updated": "2026-03-13 09:24:08.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "0bf73f51_f4c2cceb",
+          "in_reply_to": "b743f804_5c6bae09",
+          "line": 6,
+          "message": "其他testsuite同理",
+          "message_digest": "c3cb397d07bcd3a40024dc5d86c170cedc7e036c906e16a761c4e03e551eb996",
+          "patch_set": 18,
+          "range": {
+            "end_character": 59,
+            "end_line": 6,
+            "start_character": 4,
+            "start_line": 6
+          },
+          "unresolved": true,
+          "updated": "2026-03-13 09:27:19.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "92d85d6a_f89a5bcc",
+          "in_reply_to": "0bf73f51_f4c2cceb",
+          "line": 6,
+          "message": "已添加",
+          "message_digest": "889839915c3f4b8da43889be3c455496945c601ae38e669873f688c736486949",
+          "patch_set": 18,
+          "range": {
+            "end_character": 59,
+            "end_line": 6,
+            "start_character": 4,
+            "start_line": 6
+          },
+          "unresolved": true,
+          "updated": "2026-04-02 12:56:20.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "ce79316d_2e457d77",
+          "in_reply_to": "92d85d6a_f89a5bcc",
+          "line": 6,
+          "message": "在合规的情况下  好像格式有点问题？",
+          "message_digest": "5f635f959f1e98b6dd50a8989483cc871708c89ad4d63de7c8db0044e55c00c9",
+          "patch_set": 18,
+          "range": {
+            "end_character": 59,
+            "end_line": 6,
+            "start_character": 4,
+            "start_line": 6
+          },
+          "unresolved": true,
+          "updated": "2026-04-17 02:25:08.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "76f2dc2b_2d01f0c1",
+          "in_reply_to": "ce79316d_2e457d77",
+          "line": 6,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 18,
+          "range": {
+            "end_character": 59,
+            "end_line": 6,
+            "start_character": 4,
+            "start_line": 6
+          },
+          "unresolved": true,
+          "updated": "2026-04-20 01:41:30.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "de5888a0_13473f78",
+          "in_reply_to": "76f2dc2b_2d01f0c1",
+          "line": 6,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "range": {
+            "end_character": 59,
+            "end_line": 6,
+            "start_character": 4,
+            "start_line": 6
+          },
+          "unresolved": false,
+          "updated": "2026-04-21 02:07:19.000000000"
+        }
+      ],
+      "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+      "last_patch_set": 18,
+      "last_updated": "2026-04-21 02:07:19.000000000",
+      "line": 6,
+      "message_digests": {
+        "0bf73f51_f4c2cceb": "c3cb397d07bcd3a40024dc5d86c170cedc7e036c906e16a761c4e03e551eb996",
+        "76f2dc2b_2d01f0c1": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "92d85d6a_f89a5bcc": "889839915c3f4b8da43889be3c455496945c601ae38e669873f688c736486949",
+        "b743f804_5c6bae09": "5909f8a0f229358ab1eeab87f494c5d62b92fcb99d9bb6fee2f79009a4796517",
+        "ce79316d_2e457d77": "5f635f959f1e98b6dd50a8989483cc871708c89ad4d63de7c8db0044e55c00c9",
+        "de5888a0_13473f78": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "range": {
+        "end_character": 59,
+        "end_line": 6,
+        "start_character": 4,
+        "start_line": 6
+      },
+      "resolved": true,
+      "root_id": "b743f804_5c6bae09",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-13 09:24:08.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "cc6805b9_a6994032",
+        "a5e6c14b_a238b98f",
+        "c4374c39_7f198210"
+      ],
+      "comments": [
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "cc6805b9_a6994032",
+          "line": 27,
+          "message": "空格去掉",
+          "message_digest": "d85b0696c53c7d8d7468ff2da59deba77b543a89acb4b68612adc990da01f0da",
+          "patch_set": 18,
+          "range": {
+            "end_character": 2,
+            "end_line": 27,
+            "start_character": 0,
+            "start_line": 27
+          },
+          "unresolved": true,
+          "updated": "2026-03-13 09:24:08.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "a5e6c14b_a238b98f",
+          "in_reply_to": "cc6805b9_a6994032",
+          "line": 27,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 18,
+          "range": {
+            "end_character": 2,
+            "end_line": 27,
+            "start_character": 0,
+            "start_line": 27
+          },
+          "unresolved": true,
+          "updated": "2026-04-02 12:56:20.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+          "id": "c4374c39_7f198210",
+          "in_reply_to": "a5e6c14b_a238b98f",
+          "line": 27,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "range": {
+            "end_character": 2,
+            "end_line": 27,
+            "start_character": 0,
+            "start_line": 27
+          },
+          "unresolved": false,
+          "updated": "2026-04-17 02:25:08.000000000"
+        }
+      ],
+      "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/ltile-38.c",
+      "last_patch_set": 18,
+      "last_updated": "2026-04-17 02:25:08.000000000",
+      "line": 27,
+      "message_digests": {
+        "a5e6c14b_a238b98f": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "c4374c39_7f198210": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "cc6805b9_a6994032": "d85b0696c53c7d8d7468ff2da59deba77b543a89acb4b68612adc990da01f0da"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "range": {
+        "end_character": 2,
+        "end_line": 27,
+        "start_character": 0,
+        "start_line": 27
+      },
+      "resolved": true,
+      "root_id": "cc6805b9_a6994032",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-13 09:24:08.000000000"
+    }
+  ]
+}

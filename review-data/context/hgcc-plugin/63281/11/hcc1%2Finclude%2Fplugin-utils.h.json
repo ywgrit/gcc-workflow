@@ -1,0 +1,364 @@
+{
+  "artifact_key": "hgcc-plugin:63281:11:hcc1%2Finclude%2Fplugin-utils.h",
+  "change_context": {
+    "commit": "2fdf7d472292ee99512d89dab1bd7ea546ebdcdc",
+    "comparison_base": null,
+    "parent_commits": [
+      "1ab74e09ea8dc8b9de56db6e3cf244aada48ba60"
+    ],
+    "patch_set_description": null,
+    "subject": "[plugin]: memcpy/memset/memcmp specialization This pass specifies the specialization threshold via the -fplugin-arg-libhcc1plugin-specialize-mem-size option. The default threshold is set to 64. When the size is smaller than this threshold, the function is implemented directly by the compiler instead of invoking the system library function, thereby eliminating function call overhead. The pass can be disabled using the -fplugin-arg-libhcc1plugin-disable-specialize-mem option."
+  },
+  "change_number": 63281,
+  "diff_context": 50,
+  "endpoint": "/changes/63281/revisions/11/files/hcc1%2Finclude%2Fplugin-utils.h/diff?context=50",
+  "file": "hcc1/include/plugin-utils.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 11,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Utilities for hygon gcc plugin",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "",
+          "   This file is part of GCC.",
+          "",
+          "   GCC is free software; you can redistribute it and/or modify it",
+          "   under the terms of the GNU General Public License as published by the",
+          "   Free Software Foundation; either version 3, or (at your option) any",
+          "   later version.",
+          "",
+          "   GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "   ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "   FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "   for more details.",
+          "",
+          "   You should have received a copy of the GNU General Public License",
+          "   along with GCC; see the file COPYING3.  If not see",
+          "   <http://www.gnu.org/licenses/>.  */",
+          "",
+          "#ifndef PLUGIN_UTILS_H",
+          "#define PLUGIN_UTILS_H",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"tree.h\"",
+          "#include \"c-tree.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"tree-ssa.h\"",
+          "#include \"gimple.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"basic-block.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"function.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"tree-vectorizer.h\"",
+          "#include \"dumpfile.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"cfgloopmanip.h\"",
+          "#include \"wide-int.h\"",
+          "#include \"value-range.h\"",
+          "#include \"tree-vrp.h\"",
+          "#include \"stringpool.h\"",
+          "#include \"tree-ssanames.h\"",
+          "#include \"gimple-ssa.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"cfg.h\"",
+          "#include \"cgraph.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"flags.h\"",
+          "#include \"tree-phinodes.h\"",
+          "#include \"ssa-iterators.h\"",
+          "#include \"tree-ssa-operands.h\"",
+          "#include \"tree-ssa-genscev.h\"",
+          "#include \"tree-scalar-evolution.h\""
+        ]
+      },
+      {
+        "a": [
+          ""
+        ],
+        "b": [
+          "#include \"rtl.h\"",
+          "#include \"wide-int.h\"",
+          "#include \"../../gcc/config/i386/i386-builtins.h\""
+        ]
+      },
+      {
+        "ab": [
+          "/* plugin-utils.h",
+          "   Induction variable utilities for GCC plugins.  */",
+          "",
+          "#ifdef __cplusplus",
+          "extern \"C\" {",
+          "#endif",
+          "",
+          "/* Return the IV PHI in LOOP->header if used in exit condition.  */",
+          "gphi *",
+          "get_iv_phi_node (class loop *loop);",
+          "",
+          "/* Return the IV SSA_NAME, skipping non-register PHIs.  */",
+          "tree",
+          "get_iv (loop_p loop);",
+          "",
+          "/* Return the IV base value from the preheader edge.  */",
+          "tree",
+          "get_iv_base (loop_p loop);",
+          "",
+          "/* Return the IV update SSA_NAME from the backedge.  */",
+          "tree",
+          "get_iv_update (loop_p loop);",
+          "",
+          "/* Return the IV step if update is iv = iv + step.  */",
+          "tree",
+          "get_iv_step (loop_p loop);",
+          "",
+          "/* Return the loop upper bound from exit condition, if any.  */",
+          "tree",
+          "get_iv_ub (loop_p loop);",
+          "",
+          "/* Initializes compiler analysis infrastructure for a",
+          "   function node by setting up control flow, dominance,",
+          "\t loop, and scalar evolution analysis.  */",
+          "void",
+          "init_cfunction (cgraph_node *node);",
+          "",
+          "/* Cleans up compiler analysis infrastructure by releasing",
+          "   all function-specific analysis resources and restoring",
+          "\t previous compilation context.  */",
+          "void",
+          "fini_cfunction ();",
+          "",
+          "#ifdef __cplusplus",
+          "} /* extern \"C\" */",
+          "#endif",
+          "",
+          "/* Print interface - prints strings, trees, or individual statements.  */",
+          "void",
+          "print_info (const char *s = \"\", tree node = NULL, gimple *stmt = NULL);",
+          "",
+          "/* Print debug_tree for all statements in the function. */",
+          "void",
+          "print_debug_tree_for_all_stmt (function *fun);",
+          "",
+          "/* Print debug_tree for all statements in the basic block. */",
+          "void",
+          "print_debug_tree_for_all_stmt (basic_block bb);",
+          "",
+          "void",
+          "fixup_cfun_dominators (cdi_direction dir);",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "/* Returns the perferred true vectype.  */",
+          "tree",
+          "preferred_x86_truth_type (tree type);",
+          "",
+          "/* The target-specific movmsk built-in function is returned depending on",
+          "    the vectorization type, otherwise NULL_TREE is returned. */",
+          "tree",
+          "builtin_x86_movmsk_vectorized_function (const_tree vectype);",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "class cfun_context",
+          "{",
+          "  bool need_pop;",
+          "",
+          "  void push (tree fndecl)",
+          "  {",
+          "    push_cfun (DECL_STRUCT_FUNCTION (fndecl));",
+          "    gcc_assert (cfun);",
+          "  }",
+          "",
+          "public:",
+          "  cfun_context (tree fndecl, bool need_pop = true)",
+          "    : need_pop (need_pop)",
+          "  {",
+          "    push (fndecl);",
+          "  }",
+          "",
+          "  cfun_context (cgraph_node *node, bool need_pop = true)",
+          "    : need_pop (need_pop)",
+          "  {",
+          "    push (node->decl);",
+          "  }",
+          "",
+          "  cfun_context (function *fun = NULL, bool need_pop = true)",
+          "    : need_pop (need_pop)",
+          "  {",
+          "    push_cfun (fun);",
+          "  }",
+          "",
+          "  ~cfun_context ()",
+          "  {",
+          "    pop ();",
+          "  }",
+          "",
+          "  void pop ()",
+          "  {",
+          "    if (need_pop)",
+          "      {",
+          "\tpop_cfun ();",
+          "\tneed_pop = false;",
+          "      }",
+          "  }",
+          "};",
+          "",
+          "#endif /* PLUGIN_UTILS_H */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/include/plugin-utils.h b/hcc1/include/plugin-utils.h",
+      "index a90acff..30c73a5 100644",
+      "--- a/hcc1/include/plugin-utils.h",
+      "+++ b/hcc1/include/plugin-utils.h"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 167,
+      "name": "hcc1/include/plugin-utils.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=1ab74e09ea8dc8b9de56db6e3cf244aada48ba60;f=hcc1%2Finclude%2Fplugin-utils.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/1ab74e09ea8dc8b9de56db6e3cf244aada48ba60/hcc1/include/plugin-utils.h"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 178,
+      "name": "hcc1/include/plugin-utils.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F81%2F63281%2F11;f=hcc1%2Finclude%2Fplugin-utils.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/81/63281/11/hcc1/include/plugin-utils.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "bcc97d03dfad08f53876ecf8d97ed2621f7152a91770b336be9dd258903f2dc0",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "23016657_f7ce1be3",
+        "ff3e12af_122576c6"
+      ],
+      "comments": [
+        {
+          "commit_id": "2fdf7d472292ee99512d89dab1bd7ea546ebdcdc",
+          "file": "hcc1/include/plugin-utils.h",
+          "id": "23016657_f7ce1be3",
+          "line": 61,
+          "message": "不要包含平台相关的头文件，不然这个在其他平台上(比如aarch64)编译不过",
+          "message_digest": "d83e7fdfd464ae908d214fd39ace997fddf274a9e2484c9b7a20a182eb2e376f",
+          "patch_set": 11,
+          "unresolved": true,
+          "updated": "2026-02-13 11:21:21.000000000"
+        },
+        {
+          "commit_id": "2fdf7d472292ee99512d89dab1bd7ea546ebdcdc",
+          "file": "hcc1/include/plugin-utils.h",
+          "id": "ff3e12af_122576c6",
+          "in_reply_to": "23016657_f7ce1be3",
+          "line": 61,
+          "message": "在builtin_movmsk_vectorized_function中需要这三个头文件，此处用ifdef确保其他平台不会包含这写头文件",
+          "message_digest": "5d193a362c33b3fb03690e27f27e0de5731aec7c5e3da7c311c69f27b8ab2a43",
+          "patch_set": 11,
+          "unresolved": false,
+          "updated": "2026-02-27 13:31:06.000000000"
+        }
+      ],
+      "commit_id": "2fdf7d472292ee99512d89dab1bd7ea546ebdcdc",
+      "file": "hcc1/include/plugin-utils.h",
+      "last_patch_set": 11,
+      "last_updated": "2026-02-27 13:31:06.000000000",
+      "line": 61,
+      "message_digests": {
+        "23016657_f7ce1be3": "d83e7fdfd464ae908d214fd39ace997fddf274a9e2484c9b7a20a182eb2e376f",
+        "ff3e12af_122576c6": "5d193a362c33b3fb03690e27f27e0de5731aec7c5e3da7c311c69f27b8ab2a43"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 11,
+      "resolved": true,
+      "root_id": "23016657_f7ce1be3",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-13 11:21:21.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "269657f7_83cec127",
+        "66beec94_b01b0696"
+      ],
+      "comments": [
+        {
+          "commit_id": "2fdf7d472292ee99512d89dab1bd7ea546ebdcdc",
+          "file": "hcc1/include/plugin-utils.h",
+          "id": "269657f7_83cec127",
+          "line": 131,
+          "message": "建议用平台无关的名字\n\npreferred_truth_vectype\nbuiltin_movmsk_vectorized_function",
+          "message_digest": "6af9db0ddcb8362795e35df10468886141610fb1cc9be29aa50e67a719bedea7",
+          "patch_set": 11,
+          "unresolved": true,
+          "updated": "2026-02-13 11:21:21.000000000"
+        },
+        {
+          "commit_id": "2fdf7d472292ee99512d89dab1bd7ea546ebdcdc",
+          "file": "hcc1/include/plugin-utils.h",
+          "id": "66beec94_b01b0696",
+          "in_reply_to": "269657f7_83cec127",
+          "line": 131,
+          "message": "preferred_truth_vectype和builtin_movmsk_vectorized_function在gcc目录中类似的命名，例如default_preferred_truth_type，为了与这些函数进行区分，将原函数名添加前缀“plugin”",
+          "message_digest": "7c1497344b53b92ce9164e114a434c6bf1e6ef50b37ee4431506f72321c962bf",
+          "patch_set": 11,
+          "unresolved": false,
+          "updated": "2026-02-27 13:31:06.000000000"
+        }
+      ],
+      "commit_id": "2fdf7d472292ee99512d89dab1bd7ea546ebdcdc",
+      "file": "hcc1/include/plugin-utils.h",
+      "last_patch_set": 11,
+      "last_updated": "2026-02-27 13:31:06.000000000",
+      "line": 131,
+      "message_digests": {
+        "269657f7_83cec127": "6af9db0ddcb8362795e35df10468886141610fb1cc9be29aa50e67a719bedea7",
+        "66beec94_b01b0696": "7c1497344b53b92ce9164e114a434c6bf1e6ef50b37ee4431506f72321c962bf"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 11,
+      "resolved": true,
+      "root_id": "269657f7_83cec127",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-13 11:21:21.000000000"
+    }
+  ]
+}

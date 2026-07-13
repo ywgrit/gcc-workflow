@@ -1,0 +1,390 @@
+{
+  "artifact_key": "hgcc-plugin:63087:23:hcc1%2Finclude%2Flsm-utils.h",
+  "change_context": {
+    "commit": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+    "comparison_base": null,
+    "parent_commits": [
+      "6cc85e8fb1b8dc560256c9356519b13f42369609"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]: improve array-remap and loop-strip-mining"
+  },
+  "change_number": 63087,
+  "diff_context": 50,
+  "endpoint": "/changes/63087/revisions/23/files/hcc1%2Finclude%2Flsm-utils.h/diff?context=50",
+  "file": "hcc1/include/lsm-utils.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 23,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Loop strip mining optimization utilities code header file.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "   Contributed by Dian He <hedian@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "void",
+          "move_stmts_to_bb (auto_vec<gimple *> &stmts, basic_block tgt_bb);"
+        ],
+        "b": [
+          "#ifndef LSM_UTILS",
+          "#define LSM_UTILS"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "loop_p",
+          "get_edge_min_depth_loop (edge e);"
+        ],
+        "b": [
+          "#include \"tree-data-ref.h\"",
+          "",
+          "#define CHECK_AND_RET(COND, ...)\t\t\t\t\t       \\",
+          "  do\t\t\t\t\t\t\t\t\t   \\",
+          "    {\t\t\t\t\t\t\t\t\t  \\",
+          "      if (COND)\t\t\t\t\t\t\t\t\\",
+          "\t{\t\t\t\t\t\t\t\t      \\",
+          "\t  if (dump_file)\t\t\t\t\t\t       \\",
+          "\t    fprintf (dump_file, __VA_ARGS__);\t\t\t\t  \\",
+          "\t  return;\t\t\t\t\t\t\t      \\",
+          "\t}\t\t\t\t\t\t\t\t      \\",
+          "    }\t\t\t\t\t\t\t\t\t  \\",
+          "  while (0)",
+          "",
+          "#define CHECK_AND_RET_STH(COND, STH, ...)\t\t\t\t      \\",
+          "  do\t\t\t\t\t\t\t\t\t   \\",
+          "    {\t\t\t\t\t\t\t\t\t  \\",
+          "      if (COND)\t\t\t\t\t\t\t\t\\",
+          "\t{\t\t\t\t\t\t\t\t      \\",
+          "\t  if (dump_file)\t\t\t\t\t\t       \\",
+          "\t    fprintf (dump_file, __VA_ARGS__);\t\t\t\t  \\",
+          "\t  return STH;\t\t\t\t\t\t\t  \\",
+          "\t}\t\t\t\t\t\t\t\t      \\",
+          "    }\t\t\t\t\t\t\t\t\t  \\",
+          "  while (0)",
+          "",
+          "#define CHECK_AND_CONTINUE(COND, ...)\t\t\t\t\t  \\",
+          "  if (COND)\t\t\t\t\t\t\t\t    \\",
+          "    {\t\t\t\t\t\t\t\t\t  \\",
+          "      if (dump_file)\t\t\t\t\t\t\t   \\",
+          "\tfprintf (dump_file, __VA_ARGS__);\t\t\t\t      \\",
+          "      continue;\t\t\t\t\t\t\t\t\\",
+          "    }",
+          "",
+          "// 内部实现宏：通过“参数反向填充”拆分日志参数和返回值",
+          "",
+          "void move_stmts_to_bb (auto_vec<gimple *> &stmts, basic_block tgt_bb);",
+          "",
+          "loop_p get_edge_min_depth_loop (edge e);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "/* Get the innermost real element type of the data references address. */"
+        ]
+      },
+      {
+        "a": [
+          "tree",
+          "get_dataref_addr_ele_type (data_reference_p dr);"
+        ],
+        "b": [
+          "tree get_dataref_addr_ele_type (data_reference_p dr);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "uint64_t",
+          "get_int_dataref_addr_ele_type_size (data_reference_p dr);"
+        ],
+        "b": [
+          "unsigned HOST_WIDE_INT get_int_dataref_addr_ele_type_size (data_reference_p dr);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "void",
+          "find_paths_dfs (basic_block current_bb, basic_block target_bb,",
+          "\t\tvec<int> &current_path, vec<vec<int> *> &all_paths, loop_p loop,",
+          "\t\tsbitmap visited);"
+        ],
+        "b": [
+          "void find_paths_dfs (basic_block current_bb, basic_block target_bb,",
+          "\t\t     vec<int> &current_path, vec<vec<int> *> &all_paths,",
+          "\t\t     loop_p loop, sbitmap visited);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "auto_vec<vec<int> *>",
+          "collect_loop_all_paths (loop_p loop);"
+        ],
+        "b": [
+          "auto_vec<vec<int> *> collect_loop_all_paths (loop_p loop);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "HOST_WIDE_INT",
+          "get_min_estimated_omp_loop_iterations_int (cgraph_node *n,",
+          "\t\t\t\t\t   int max_threads = 128);",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "int",
+          "get_num_loop_branches (loop_p loop);"
+        ],
+        "b": [
+          "int get_num_loop_branches (loop_p loop);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "int",
+          "get_num_loop_paths_dfs (basic_block bb, basic_block latch,"
+        ],
+        "b": [
+          "int get_num_loop_paths_dfs (basic_block bb, basic_block latch,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\thash_set<basic_block> &visited);"
+        ],
+        "b": [
+          "\t\t\t    hash_set<basic_block> &visited);"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "int",
+          "get_num_loop_paths (struct loop *loop);"
+        ],
+        "b": [
+          "int get_num_loop_paths (struct loop *loop);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "bool",
+          "edge_in_loop_p (edge e, loop_p loop);"
+        ],
+        "b": [
+          "bool edge_in_loop_p (edge e, loop_p loop);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "bool",
+          "move_datarefs_addr_cal_stmts_to_header (loop_p loop);"
+        ],
+        "b": [
+          "bool move_datarefs_addr_cal_stmts_to_header (loop_p loop);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "bool",
+          "branch_elim_node_p (cgraph_node *n);"
+        ],
+        "b": [
+          "bool branch_elim_node_p (cgraph_node *n);",
+          "",
+          "tree build_library_function_decl_with_spec (const char *name, const char *spec,",
+          "\t\t\t\t\t    tree rettype, vec<tree> &arg_types);",
+          "",
+          "edge insert_loop_into_edge (loop_p loop, edge insert_edge,",
+          "\t\t\t    basic_block exiting_bb);",
+          "",
+          "tree build_nontemporal_memcpy_fun ();",
+          "",
+          "void recalculate_dominance_info (cdi_direction dir);",
+          "",
+          "#endif"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/include/lsm-utils.h b/hcc1/include/lsm-utils.h",
+      "index 2120535..c8f4284 100644",
+      "--- a/hcc1/include/lsm-utils.h",
+      "+++ b/hcc1/include/lsm-utils.h"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 64,
+      "name": "hcc1/include/lsm-utils.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=6cc85e8fb1b8dc560256c9356519b13f42369609;f=hcc1%2Finclude%2Flsm-utils.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/6cc85e8fb1b8dc560256c9356519b13f42369609/hcc1/include/lsm-utils.h"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 103,
+      "name": "hcc1/include/lsm-utils.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F87%2F63087%2F23;f=hcc1%2Finclude%2Flsm-utils.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/87/63087/23/hcc1/include/lsm-utils.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "854ebc4c204cd9beeb1aaf5868eed69618c73d48ae97864eff8b075e9e321005",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a2cb8695_fba06d91",
+        "1b7cf75f_c736c2f3",
+        "763f7397_b5555071"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/include/lsm-utils.h",
+          "id": "a2cb8695_fba06d91",
+          "line": 58,
+          "message": "Nit: 中文注释",
+          "message_digest": "9ca85e787aeaf2289161cdfc5ec828c54481287ec84d14c2954b8e7648e2d249",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-14 10:21:10.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/include/lsm-utils.h",
+          "id": "1b7cf75f_c736c2f3",
+          "in_reply_to": "a2cb8695_fba06d91",
+          "line": 58,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/include/lsm-utils.h",
+          "id": "763f7397_b5555071",
+          "in_reply_to": "1b7cf75f_c736c2f3",
+          "line": 58,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 08:08:06.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/include/lsm-utils.h",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 08:08:06.000000000",
+      "line": 58,
+      "message_digests": {
+        "1b7cf75f_c736c2f3": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+        "763f7397_b5555071": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a2cb8695_fba06d91": "9ca85e787aeaf2289161cdfc5ec828c54481287ec84d14c2954b8e7648e2d249"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "a2cb8695_fba06d91",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-14 10:21:10.000000000"
+    }
+  ]
+}

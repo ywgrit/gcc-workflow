@@ -1,0 +1,170 @@
+{
+  "artifact_key": "hgcc:60141:6:plugin%2Ftestsuite%2Fgfortran.dg%2Fhcc1%2Fauto-loop-parallelize-23.f90",
+  "change_context": {
+    "commit": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+    "comparison_base": null,
+    "parent_commits": [
+      "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite][gcc]:add testcases of auto-loop-parallelize"
+  },
+  "change_number": 60141,
+  "diff_context": 50,
+  "endpoint": "/changes/60141/revisions/6/files/plugin%2Ftestsuite%2Fgfortran.dg%2Fhcc1%2Fauto-loop-parallelize-23.f90/diff?context=50",
+  "file": "plugin/testsuite/gfortran.dg/hcc1/auto-loop-parallelize-23.f90",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 6,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "! { dg-do run }",
+          "! { dg-options \"-O3 -ffast-math --param=max-unswitch-insns=1000 -ftree-parallelize-loops=128 -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-tree-alp -fdump-tree-all-all -g\" }",
+          "",
+          "program main",
+          "    implicit none",
+          "    integer :: i",
+          "    real(8) :: result(0:499) = (/(0, i = 0, 499)/)",
+          "    real(8) :: expected = 134750.0d0",
+          "    real(8) :: tolerance = 5.0d-7",
+          "    real(8) :: sum = 0.0d0",
+          "",
+          "    call AutoLoopPara(500, 20.0d0, result)",
+          "    call CountResult(result, 500, sum)",
+          "    print \"(f0.6)\", sum",
+          "",
+          "    if (abs(sum - expected) > tolerance) then",
+          "        print *, \"Assertion failed: Expected ~\", expected, \" but got \", result",
+          "        stop 1",
+          "    end if",
+          "end program main",
+          "",
+          "subroutine AutoLoopPara (edge, a1, res)",
+          "    implicit none",
+          "    integer, intent(in) :: edge",
+          "    real(8), intent(in) :: a1",
+          "    real(8), intent(out) :: res(0:499)",
+          "    real(8) :: constant_var",
+          "    integer :: i",
+          "",
+          "    do i = 0, edge - 1",
+          "        res(i) = a1 + real(i, kind=8)",
+          "    end do",
+          "end subroutine AutoLoopPara",
+          "",
+          "subroutine CountResult (res, edge, sum)",
+          "    implicit none",
+          "    integer, intent(in) :: edge",
+          "    real(8), intent(in) :: res(0:499)",
+          "    real(8), intent(out) :: sum",
+          "    integer :: i",
+          "        ",
+          "    do i = 0, edge - 1",
+          "        sum = sum + res(i)",
+          "    end do",
+          "end subroutine CountResult",
+          "",
+          "! { dg-final { scan-tree-dump-times \"===== SUCCESS ANALYSYS =====\" 2 \"alp\" } }",
+          "! { dg-final { scan-tree-dump-times \"parallelizing inner loop\" 2 \"alp\" } }"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gfortran.dg/hcc1/auto-loop-parallelize-23.f90 b/plugin/testsuite/gfortran.dg/hcc1/auto-loop-parallelize-23.f90",
+      "new file mode 100644",
+      "index 0000000..09ad51c",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gfortran.dg/hcc1/auto-loop-parallelize-23.f90"
+    ],
+    "meta_b": {
+      "content_type": "text/x-fortran",
+      "lines": 48,
+      "name": "plugin/testsuite/gfortran.dg/hcc1/auto-loop-parallelize-23.f90",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F41%2F60141%2F6;f=plugin%2Ftestsuite%2Fgfortran.dg%2Fhcc1%2Fauto-loop-parallelize-23.f90"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/41/60141/6/plugin/testsuite/gfortran.dg/hcc1/auto-loop-parallelize-23.f90"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "341760cf0f810f6733c8ffe5ec0779a1db7ad822cf2a844a9d4a815e9fa8fb6b",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9583cdc8_1fba1e97",
+        "18db0f28_dd274cd7"
+      ],
+      "comments": [
+        {
+          "commit_id": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+          "file": "plugin/testsuite/gfortran.dg/hcc1/auto-loop-parallelize-23.f90",
+          "id": "9583cdc8_1fba1e97",
+          "line": 2,
+          "message": "需要调小线程数，auto-loop-parallelize-23.f90、24.f90、25.f90、26.f90、27.f90，且命中次数需要重新计算，存在内联",
+          "message_digest": "43d2d1be49d343ab3b49916253f37bf9d151a839402ab6b6a16df1490c55f81b",
+          "patch_set": 6,
+          "range": {
+            "end_character": 92,
+            "end_line": 2,
+            "start_character": 64,
+            "start_line": 2
+          },
+          "unresolved": true,
+          "updated": "2025-11-19 12:31:56.000000000"
+        },
+        {
+          "commit_id": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+          "file": "plugin/testsuite/gfortran.dg/hcc1/auto-loop-parallelize-23.f90",
+          "id": "18db0f28_dd274cd7",
+          "in_reply_to": "9583cdc8_1fba1e97",
+          "line": 2,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "range": {
+            "end_character": 92,
+            "end_line": 2,
+            "start_character": 64,
+            "start_line": 2
+          },
+          "unresolved": false,
+          "updated": "2025-11-20 10:04:42.000000000"
+        }
+      ],
+      "commit_id": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+      "file": "plugin/testsuite/gfortran.dg/hcc1/auto-loop-parallelize-23.f90",
+      "last_patch_set": 6,
+      "last_updated": "2025-11-20 10:04:42.000000000",
+      "line": 2,
+      "message_digests": {
+        "18db0f28_dd274cd7": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "9583cdc8_1fba1e97": "43d2d1be49d343ab3b49916253f37bf9d151a839402ab6b6a16df1490c55f81b"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "range": {
+        "end_character": 92,
+        "end_line": 2,
+        "start_character": 64,
+        "start_line": 2
+      },
+      "resolved": true,
+      "root_id": "9583cdc8_1fba1e97",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-19 12:31:56.000000000"
+    }
+  ]
+}

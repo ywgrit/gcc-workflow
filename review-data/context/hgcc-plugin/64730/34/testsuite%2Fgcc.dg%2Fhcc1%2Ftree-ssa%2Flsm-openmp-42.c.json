@@ -1,0 +1,224 @@
+{
+  "artifact_key": "hgcc-plugin:64730:34:testsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Flsm-openmp-42.c",
+  "change_context": {
+    "commit": "ecd02bc60b61f39552b4a8bbd14ef6b0a27be223",
+    "comparison_base": null,
+    "parent_commits": [
+      "ab8471b494cb84f0e47b63374ddcb813e846ca14"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat] loop-strip-mining productization stage1"
+  },
+  "change_number": 64730,
+  "diff_context": 50,
+  "endpoint": "/changes/64730/revisions/34/files/testsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Flsm-openmp-42.c/diff?context=50",
+  "file": "testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 34,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop-strip-mining",
+          " *- Description:"
+        ]
+      },
+      {
+        "a": [
+          " *  1. Test the effect of the #pragma omp parallel for num_threads() directive on this feature"
+        ],
+        "b": [
+          " *  1. Test the effect of the #pragma omp parallel for num_threads() directive",
+          " *on this feature",
+          " *  2. We cannot optimize this omp outlined loop in \"test()\" because of cost",
+          " *model, we cannot get the exact number of threads in function \"test._omp_fn.0\"",
+          " *because in IR the number of threads is also got by",
+          " *__builtin_omp_get_num_threads (); and \"test._omp_fn.0\" cgraph_node's callers",
+          " *is also NULL, so we cannot get the exact number of threads by its call_stmt's",
+          " *2th arg: __builtin_GOMP_parallel (test._omp_fn.0, 0B, 2, 0); maybe we can get",
+          " *this info by aremap pass's info, but in GIMPLE_PASS I think we should not",
+          " *access other function, so we conservatively consider the number of threads is",
+          " *128."
+        ]
+      },
+      {
+        "ab": [
+          " */",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-xfail-if { \"error: control flow in the middle of basic block 2\" } { *-*-* } { \"-fplugin-arg-libhcc1plugin-enable-tree-lsm\" } {\"\"} } */"
+        ]
+      },
+      {
+        "ab": [
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O3 -m64 -fchecking -fopenmp -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-tree-lsm -fdump-tree-all-details\" } */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-final { scan-tree-dump-times \"successfully do strip mining\" 1 \"lsm\" { xfail *-*-* } } } */"
+        ],
+        "b": [
+          "/* { dg-final { scan-tree-dump-not \"successfully do strip mining\" \"lsm\" } } */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "#include <assert.h>",
+          "",
+          "#define N (100000 * 2)",
+          "",
+          "int a[N], b[N], c[N];",
+          "",
+          "__attribute__ ((noinline)) void",
+          "test (void)",
+          "{",
+          "#pragma omp parallel for num_threads(2)",
+          "  for (int i = 0; i < N; i++)",
+          "    {",
+          "      c[i] = a[i] + b[i];",
+          "    }",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  for (int i = 0; i < N; i++)",
+          "    {",
+          "      a[i] = i;",
+          "      b[i] = i;",
+          "    }",
+          "",
+          "  test ();",
+          "",
+          "  for (int i = 0; i < N; i++)",
+          "    {",
+          "      assert (c[i] == a[i] + b[i]);",
+          "    }",
+          "",
+          "  return 0;",
+          "}"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c b/testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c",
+      "index ead6995..8355141 100644",
+      "--- a/testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c",
+      "+++ b/testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 46,
+      "name": "testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=ab8471b494cb84f0e47b63374ddcb813e846ca14;f=testsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Flsm-openmp-42.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/ab8471b494cb84f0e47b63374ddcb813e846ca14/testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 56,
+      "name": "testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F30%2F64730%2F34;f=testsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Flsm-openmp-42.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/30/64730/34/testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "3fbf53d132ebf57d6c929be63e29205c5b56b7712c4eeb9d92fa9c9e9afb964e",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5cdfab9f_afe7938a",
+        "330cc9af_ddbdc7e3",
+        "fd634840_f6fc8154"
+      ],
+      "comments": [
+        {
+          "commit_id": "ecd02bc60b61f39552b4a8bbd14ef6b0a27be223",
+          "file": "testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c",
+          "id": "5cdfab9f_afe7938a",
+          "line": 15,
+          "message": "Nit: 处理格式的脚本也许可以优化一下 对于*开头的注释行 添加一个空格 或者对齐到前面起始行的缩进空格数",
+          "message_digest": "171a089fe376fc63729e9aba168d2ecdf493a0af9ae912d7dd28ff87251857bc",
+          "patch_set": 34,
+          "unresolved": true,
+          "updated": "2026-06-09 02:10:29.000000000"
+        },
+        {
+          "commit_id": "ecd02bc60b61f39552b4a8bbd14ef6b0a27be223",
+          "file": "testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c",
+          "id": "330cc9af_ddbdc7e3",
+          "in_reply_to": "5cdfab9f_afe7938a",
+          "line": 15,
+          "message": "已修复",
+          "message_digest": "747529355117259398565d7b5237f323ceef7578b79b769af57884aa1f7b10ee",
+          "patch_set": 34,
+          "unresolved": true,
+          "updated": "2026-06-09 03:57:21.000000000"
+        },
+        {
+          "commit_id": "ecd02bc60b61f39552b4a8bbd14ef6b0a27be223",
+          "file": "testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c",
+          "id": "fd634840_f6fc8154",
+          "in_reply_to": "330cc9af_ddbdc7e3",
+          "line": 15,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 34,
+          "unresolved": false,
+          "updated": "2026-06-10 01:58:02.000000000"
+        }
+      ],
+      "commit_id": "ecd02bc60b61f39552b4a8bbd14ef6b0a27be223",
+      "file": "testsuite/gcc.dg/hcc1/tree-ssa/lsm-openmp-42.c",
+      "last_patch_set": 34,
+      "last_updated": "2026-06-10 01:58:02.000000000",
+      "line": 15,
+      "message_digests": {
+        "330cc9af_ddbdc7e3": "747529355117259398565d7b5237f323ceef7578b79b769af57884aa1f7b10ee",
+        "5cdfab9f_afe7938a": "171a089fe376fc63729e9aba168d2ecdf493a0af9ae912d7dd28ff87251857bc",
+        "fd634840_f6fc8154": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 34,
+      "resolved": true,
+      "root_id": "5cdfab9f_afe7938a",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-09 02:10:29.000000000"
+    }
+  ]
+}

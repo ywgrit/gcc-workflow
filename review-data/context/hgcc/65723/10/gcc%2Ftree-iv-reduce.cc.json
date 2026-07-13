@@ -1,0 +1,2385 @@
+{
+  "artifact_key": "hgcc:65723:10:gcc%2Ftree-iv-reduce.cc",
+  "change_context": {
+    "commit": "469510055bb7b8a912e5a68f3b2506482e517e34",
+    "comparison_base": null,
+    "parent_commits": [
+      "adcd1da7847aaae830d7b03a4230d80d19d4c986"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[fix][gcc]Bug fix for iv reduce"
+  },
+  "change_number": 65723,
+  "diff_context": 50,
+  "endpoint": "/changes/65723/revisions/10/files/gcc%2Ftree-iv-reduce.cc/diff?context=50",
+  "file": "gcc/tree-iv-reduce.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 10,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Loop iv reduce optimization",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "   Contributed by Yushuai Xing <xingyushuai@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it under",
+          "the terms of the GNU General Public License as published by the Free",
+          "Software Foundation; either version 3, or (at your option) any later",
+          "version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT ANY",
+          "WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "/* The functions of ivreduce and ivopts are similar, and can be optimized for",
+          "  loop iv. Ivreduce is placed after ivopts, and the \"iv_max_considered_uses\"",
+          "  option is the threshold for ivopts. When its threshold is too high, it will",
+          "  cause ivreduce to fail to take effect",
+          "",
+          "The goal of optimizing pass is to reduce the number of 'iv' to lower",
+          "register pressure and improve program performance.",
+          "",
+          "This optimization is aimed at the following optimization scenarios:",
+          "Within a loop, there exists the following calculation:",
+          "",
+          "  temp = a[index](offset1) + a[index](offset2) + a[index](offset3);",
+          "  ...",
+          "  temp2 = b[index](offset1) + b[index](offset2) + b[index](offset3);",
+          "",
+          "Among them, INDEX is the index of the array, which can be a polynomial",
+          "related to loop iv; OFFSET is a loop invariant.",
+          "",
+          "The above pseudocode forms the following IR after vect pass",
+          "  <loop preheader>",
+          "  ...",
+          "  offset1 = cdi * (1) + cdj * 1 + cdk * 0;",
+          "  offset2 = cdi * (-1) + cdj * 1 + cdk * 0;",
+          "  offset3 = cdi * 0 + cdj * 1 + cdk * 0;",
+          "  offset4 = cdi * 0 + cdj * (-1) + cdk * 0;",
+          "  ...",
+          "  a_addr1_1 = a_base_addr + index + offset1;",
+          "  a_addr2_1 = a_base_addr + index + offset2;",
+          "  a_addr3_1 = a_base_addr + index + offset3;",
+          "  a_addr4_1 = a_base_addr + index + offset4;",
+          "  ...",
+          "  b_addr1_1 = b_base_addr + index + offset1;",
+          "  b_addr2_1 = b_base_addr + index + offset2;",
+          "  b_addr3_1 = b_base_addr + index + offset3;",
+          "  b_addr4_1 = b_base_addr + index + offset4;",
+          "  ...",
+          "",
+          "  <loop header>",
+          "  #a_addr1_3 = PHI<a_addr1_2(loop header), a_addr1_1(loop preheader)>",
+          "  #a_addr2_3 = PHI<a_addr2_2(loop header), a_addr2_1(loop preheader)>",
+          "  #a_addr3_3 = PHI<a_addr3_2(loop header), a_addr3_1(loop preheader)>",
+          "  #a_addr4_3 = PHI<a_addr4_2(loop header), a_addr4_1(loop preheader)>",
+          "  ...",
+          "  #b_addr1_3 = PHI<b_addr1_2(loop header), b_addr1_1(loop preheader)>",
+          "  #b_addr2_3 = PHI<b_addr2_2(loop header), b_addr2_1(loop preheader)>",
+          "  #b_addr3_3 = PHI<b_addr3_2(loop header), b_addr3_1(loop preheader)>",
+          "  #b_addr4_3 = PHI<b_addr4_2(loop header), b_addr4_1(loop preheader)>",
+          "  ...",
+          "  a_addr1_2 = a_addr1_3 + step;",
+          "  a_addr2_2 = a_addr2_3 + step;",
+          "  a_addr3_2 = a_addr3_3 + step;",
+          "  a_addr4_2 = a_addr4_3 + step;",
+          "  ...",
+          "  b_addr1_2 = b_addr1_3 + step;",
+          "  b_addr2_2 = b_addr2_3 + step;",
+          "  b_addr3_2 = b_addr3_3 + step;",
+          "  b_addr4_2 = b_addr4_3 + step;",
+          "  ...",
+          "",
+          "Among them, cdi,cdj,cdk may be loop invariants or constants. The main function",
+          "of this pass is to treat the index and offset as a whole, which can be",
+          "regarded as a new index. Index + offsetn can also be called real indexes. If",
+          "the difference between the two offsets is constant and the step is consistent,",
+          "the two offsets can be merged to reduce the number of phi nodes and thus",
+          "reduce register pressure.",
+          "",
+          "Assume cdi is a constant 1, cdj, cdk are loop invariants, where the array",
+          "stores double type, then the optimized IR may be as follows:",
+          "  <loop preheader>",
+          "  new_index_offset1_3 = index + offset1;",
+          "  new_index_offset3_3 = index + offset3;",
+          "  new_index_offset4_3 = index + offset4;",
+          "",
+          "  <loop header>",
+          "  #new_index_offset1_1 = PHI<new_index_offset1_2(loopheader),"
+        ]
+      },
+      {
+        "a": [
+          "                             new_index_offset1_3(loop preheader)>;"
+        ],
+        "b": [
+          "\t\t\t     new_index_offset1_3(loop preheader)>;"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "  #new_index_offset3_1 = PHI<new_index_offset3_2(loopheader),"
+        ]
+      },
+      {
+        "a": [
+          "                             new_index_offset3_3(loop preheader)>;"
+        ],
+        "b": [
+          "\t\t\t     new_index_offset3_3(loop preheader)>;"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "  #new_index_offset4_1 = PHI<new_index_offset4_2(loopheader),"
+        ]
+      },
+      {
+        "a": [
+          "                             new_index_offset4_3(loop preheader)>;"
+        ],
+        "b": [
+          "\t\t\t     new_index_offset4_3(loop preheader)>;"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "  a_addr1_3 = a_base_addr + new_index_offset1_1;",
+          "  new_index_offset2 = new_index_offset1_1 + 2;",
+          "  a_addr2_3 = a_base_addr + new_index_offset2;",
+          "  a_addr3_3 = a_base_addr + new_index_offset3_1;",
+          "  ...",
+          "  b_addr1_3 = b_base_addr + new_index_offset1_1;",
+          "  b_addr2_3 = b_base_addr + new_index_offset2;",
+          "  b_addr3_3 = b_base_addr + new_index_offset3_1;",
+          "  ...",
+          "  new_index_offset1_2 = new_index_offset1_1 + step;",
+          "  new_index_offset3_2 = new_index_offset3_1 + step;",
+          "  new_index_offset4_2 = new_index_offset4_1 + step;",
+          "  ...",
+          "",
+          "The benefits of doing so are: reducing the number of 'iv' to lower",
+          "register pressure and improve program performance; Of course, there",
+          "are also drawbacks: the internal computation of the loop increases",
+          "the workload.",
+          "",
+          "When the number of loop iv that need to be replaced is large, there may be a",
+          "problem of construction time in the ivopts, but this pass does not have this",
+          "problem, and its performance after replacement is slightly better than that of",
+          "ivopts. */",
+          "",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"predict.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"ssa.h\"",
+          "#include \"cgraph.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"tree-vectorizer.h\"",
+          "#include \"tree-ssa-poev.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"gimplify-me.h\"",
+          "#include \"tree-scalar-evolution.h\"",
+          "#include \"hash-map.h\"",
+          "#include \"hash-set.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"tree-affine.h\""
+        ]
+      },
+      {
+        "b": [
+          "#include \"tree-ssa-loop-ivopts.h\"",
+          "#include \"ipa-branch-elim.h\""
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "typedef hash_map<tree, tree> *res_map_t;",
+          "typedef hash_map<tree, res_map_t> base_map;",
+          "",
+          "/* For a given tree which is ADDR or SSA, get the associated decl, return true",
+          "   if it's global, otherwise return false. */",
+          "static bool",
+          "is_global_tree (tree node)",
+          "{",
+          "  /* get DECL */",
+          "  tree decl = NULL;",
+          "  switch (TREE_CODE (node))",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      case ADDR_EXPR: {"
+        ],
+        "b": [
+          "    case ADDR_EXPR:",
+          "      {"
+        ]
+      },
+      {
+        "ab": [
+          "\tdecl = TREE_OPERAND (node, 0);",
+          "\tbreak;",
+          "      }"
+        ]
+      },
+      {
+        "a": [
+          "      case SSA_NAME: {",
+          "\tauto def_base = SSA_NAME_DEF_STMT (node);",
+          "\tif (def_base && gimple_assign_single_p (def_base))"
+        ],
+        "b": [
+          "    case SSA_NAME:"
+        ]
+      },
+      {
+        "a": [
+          "\t  {"
+        ],
+        "b": [
+          "      {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t    decl = gimple_assign_rhs1 (def_base);",
+          "\t    if (TREE_CODE (decl) == SSA_NAME)",
+          "\t      decl = SSA_NAME_VAR (decl);",
+          "\t    else if (TREE_CODE (decl) != VAR_DECL)",
+          "\t      decl = NULL;",
+          "\t  }",
+          "\telse",
+          "\t  decl = SSA_NAME_VAR (node);"
+        ],
+        "b": [
+          "\tdecl = get_global_var (node);"
+        ]
+      },
+      {
+        "ab": [
+          "\tbreak;",
+          "      }",
+          "      /* TODO Support more types. */",
+          "    default:",
+          "      break;",
+          "    }",
+          "",
+          "  if (decl == NULL)",
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  if (VAR_P (decl))"
+        ]
+      },
+      {
+        "a": [
+          "  return is_global_var (decl);"
+        ],
+        "b": [
+          "    return is_global_var (decl);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "}",
+          "",
+          "static bool",
+          "is_constant_or_invariant (tree op, loop_p loop)",
+          "{",
+          "  if (TREE_CODE (TREE_TYPE (op)) != INTEGER_TYPE)",
+          "    return false;",
+          "  bool is_target = false;",
+          "  auto op_code = TREE_CODE (op);",
+          "  switch (op_code)",
+          "    {",
+          "      case INTEGER_CST: {",
+          "\tis_target = true;",
+          "\tbreak;",
+          "      }",
+          "      case SSA_NAME: {",
+          "\tauto def_op = SSA_NAME_DEF_STMT (op);",
+          "\tif (def_op)",
+          "\t  {",
+          "\t    if (gimple_nop_p (def_op))",
+          "\t      {",
+          "\t\tis_target = true;",
+          "\t      }"
+        ]
+      },
+      {
+        "a": [
+          "\t    else"
+        ],
+        "b": [
+          "  else"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      {",
+          "\t\tif (!flow_bb_inside_loop_p (loop, def_op->bb))",
+          "\t\t  is_target = true;",
+          "\t      }",
+          "\t  }",
+          "",
+          "\tbreak;",
+          "      }",
+          "    default:",
+          "      break;",
+          "    }",
+          "",
+          "  return is_target;"
+        ],
+        "b": [
+          "    return false;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Check and record some necessary information on iv update and related stmts.",
+          "Some data structure lists:",
+          "  STEP_BASE_INFOR: step->{res_phi->real_index}",
+          "  STEP_INDEXES: step->real_index",
+          "  STEP_INDEX_BASE_ADDRS: step->{real_index->base_addr}  for global base addr",
+          "  GLOBAL_INDEXES: step->real_index",
+          "  NON_GLOBAL_INDEXES: step->{base_addr->real_index}",
+          "  STEP_INDEX_LOCAL_BASES:step->{real_index->base_addr} for local base addr */",
+          "static bool",
+          "check_and_record_target_stmt (",
+          "  loop_p loop, gimple *stmt, hash_map<tree, base_map *> *step_base_infor,",
+          "  hash_map<tree, vec<tree> *> *step_indexes,",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> *step_index_base_addrs,",
+          "  hash_map<tree, hash_set<tree> *> *global_indexes,",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> *non_global_indexes,",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> *step_index_local_bases)",
+          "{",
+          "  if (gimple_code (stmt) != GIMPLE_ASSIGN",
+          "      || gimple_assign_rhs_code (stmt) != POINTER_PLUS_EXPR)",
+          "    return false;",
+          "",
+          "  tree op1 = gimple_assign_rhs1 (stmt);",
+          "  tree op2 = gimple_assign_rhs2 (stmt);",
+          "  tree lhs = gimple_assign_lhs (stmt);",
+          "",
+          "  if (!op1 || !op2 || TREE_CODE (op1) != SSA_NAME",
+          "      || TREE_CODE (lhs) != SSA_NAME)",
+          "    return false;",
+          "",
+          "  /* Only process constant ov invariant iv update and which type is integer. */"
+        ]
+      },
+      {
+        "a": [
+          "  if (!is_constant_or_invariant (op2, loop))"
+        ],
+        "b": [
+          "  if (!expr_invariant_in_loop_p (loop, op2))"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;",
+          "",
+          "  gimple *def_op1 = SSA_NAME_DEF_STMT (op1);",
+          "  tree arg1 = NULL;",
+          "  tree arg2 = NULL;",
+          "  tree step;",
+          "  tree res_phi;"
+        ]
+      },
+      {
+        "b": [
+          "  affine_iv iv;"
+        ]
+      },
+      {
+        "ab": [
+          "  if (!def_op1)",
+          "    return false;",
+          "  switch (gimple_code (def_op1))",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      case GIMPLE_PHI: {"
+        ],
+        "b": [
+          "    case GIMPLE_PHI:",
+          "      {",
+          "\tif (gimple_phi_num_args (def_op1) != 2",
+          "\t    || !simple_iv (loop, loop, PHI_RESULT (def_op1), &iv, true)",
+          "\t    || def_op1->bb != loop->header)",
+          "\t  return false;"
+        ]
+      },
+      {
+        "ab": [
+          "\targ1 = gimple_phi_arg_def (def_op1, 0);",
+          "\targ2 = gimple_phi_arg_def (def_op1, 1);",
+          "\tstep = op2;",
+          "\tres_phi = op1;",
+          "\tbreak;",
+          "      }"
+        ]
+      },
+      {
+        "a": [
+          "      case GIMPLE_ASSIGN: {"
+        ],
+        "b": [
+          "    case GIMPLE_ASSIGN:",
+          "      {"
+        ]
+      },
+      {
+        "ab": [
+          "\tif (gimple_assign_rhs_code (def_op1) != POINTER_PLUS_EXPR)",
+          "\t  return false;",
+          "\ttree rhs1 = gimple_assign_rhs1 (def_op1);"
+        ]
+      },
+      {
+        "b": [
+          "\tif (TREE_CODE (rhs1) != SSA_NAME)",
+          "\t  return false;"
+        ]
+      },
+      {
+        "ab": [
+          "\tgimple *def_rhs1 = SSA_NAME_DEF_STMT (rhs1);"
+        ]
+      },
+      {
+        "a": [
+          "\tif (!def_rhs1 || gimple_code (def_rhs1) != GIMPLE_PHI)"
+        ],
+        "b": [
+          "\tif (!def_rhs1 || gimple_code (def_rhs1) != GIMPLE_PHI",
+          "\t    || gimple_phi_num_args (def_rhs1) != 2",
+          "\t    || !simple_iv (loop, loop, PHI_RESULT (def_rhs1), &iv, true)",
+          "\t    || def_rhs1->bb != loop->header)"
+        ]
+      },
+      {
+        "ab": [
+          "\t  return false;",
+          "\targ1 = gimple_phi_arg_def (def_rhs1, 0);",
+          "\targ2 = gimple_phi_arg_def (def_rhs1, 1);",
+          "\ttree rhs2 = gimple_assign_rhs2 (def_op1);"
+        ]
+      },
+      {
+        "a": [
+          "\tif (!is_constant_or_invariant (rhs2, loop))"
+        ],
+        "b": [
+          "\tif (!expr_invariant_in_loop_p (loop, rhs2))"
+        ]
+      },
+      {
+        "ab": [
+          "\t  return false;",
+          "\tstep = fold_build2 (PLUS_EXPR, TREE_TYPE (op2), op2, rhs2);",
+          "\tres_phi = rhs1;",
+          "\tbreak;",
+          "      }",
+          "    default:",
+          "      break;",
+          "    }",
+          "",
+          "  if (!arg1 || !arg2 || TREE_CODE (arg1) != SSA_NAME",
+          "      || TREE_CODE (arg2) != SSA_NAME)",
+          "    return false;",
+          "  gimple *def;",
+          "  if (lhs == arg1)",
+          "    def = SSA_NAME_DEF_STMT (arg2);",
+          "  else if (lhs == arg2)",
+          "    def = SSA_NAME_DEF_STMT (arg1);",
+          "  else",
+          "    return false;",
+          "",
+          "  if (!def",
+          "      || !(gimple_code (def) == GIMPLE_ASSIGN",
+          "\t   || gimple_code (def) == GIMPLE_NOP))",
+          "    return false;",
+          "  if (gimple_code (def) == GIMPLE_ASSIGN",
+          "      && !(gimple_assign_rhs_code (def) == POINTER_PLUS_EXPR"
+        ]
+      },
+      {
+        "a": [
+          "\t  || gimple_assign_rhs_code (def) == NOP_EXPR))"
+        ],
+        "b": [
+          "\t   || gimple_assign_rhs_code (def) == NOP_EXPR))"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "    return false;",
+          "",
+          "  imm_use_iterator imm_iter;",
+          "  gimple *user_stmt = NULL;",
+          "  FOR_EACH_IMM_USE_STMT (user_stmt, imm_iter, res_phi)",
+          "    {",
+          "      switch (gimple_code (user_stmt))",
+          "\t{",
+          "\tcase GIMPLE_ASSIGN:",
+          "\tcase GIMPLE_CALL:",
+          "\tcase GIMPLE_COND:",
+          "\tcase GIMPLE_DEBUG:",
+          "\t  break;",
+          "\tdefault:",
+          "\t  return false;",
+          "\t}",
+          "    }",
+          "",
+          "  tree base, real_index;",
+          "  if (gimple_code (def) == GIMPLE_ASSIGN)",
+          "    {",
+          "      tree_code rhs_code = gimple_assign_rhs_code (def);",
+          "      if (POINTER_PLUS_EXPR == rhs_code)",
+          "\t{",
+          "\t  base = gimple_assign_rhs1 (def);",
+          "\t  real_index = gimple_assign_rhs2 (def);",
+          "\t}",
+          "      else if (NOP_EXPR == rhs_code)",
+          "\t{",
+          "\t  tree def_rhs1 = gimple_assign_rhs1 (def);",
+          "\t  if (TREE_CODE (def_rhs1) != SSA_NAME)",
+          "\t    return false;",
+          "\t  auto base_def = SSA_NAME_DEF_STMT (def_rhs1);",
+          "\t  if (!base_def || gimple_code (base_def) != GIMPLE_ASSIGN",
+          "\t      || gimple_assign_rhs_code (base_def) != PLUS_EXPR)",
+          "\t    return false;",
+          "\t  tree base_rhs1 = gimple_assign_rhs1 (base_def);",
+          "\t  if (TREE_CODE (base_rhs1) != SSA_NAME)",
+          "\t    return false;",
+          "\t  auto base_rhs1_def = SSA_NAME_DEF_STMT (base_rhs1);",
+          "\t  if (!base_rhs1_def || gimple_code (base_rhs1_def) != GIMPLE_ASSIGN",
+          "\t      || gimple_assign_rhs_code (base_rhs1_def) != NOP_EXPR)",
+          "\t    return false;",
+          "\t  base = gimple_assign_rhs1 (base_rhs1_def);",
+          "\t  real_index = gimple_assign_rhs2 (base_def);",
+          "\t}",
+          "    }",
+          "  else",
+          "    {",
+          "      base = arg2;"
+        ]
+      },
+      {
+        "a": [
+          "      real_index = build_int_cst (integer_type_node, 0);"
+        ],
+        "b": [
+          "      real_index = build_int_cst (sizetype, 0);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file, \"\\n==========process stmt: \");",
+          "      print_gimple_stmt (dump_file, stmt, TDF_SLIM);",
+          "      fprintf (dump_file, \"base addr is: \");",
+          "      print_generic_expr (dump_file, base, TDF_SLIM);",
+          "      fprintf (dump_file, \"\\nres phi is: \");",
+          "      print_generic_expr (dump_file, res_phi, TDF_SLIM);",
+          "      fprintf (dump_file, \"\\nreal index is: \");",
+          "      print_generic_expr (dump_file, real_index, TDF_SLIM);",
+          "      fprintf (dump_file, \"\\n step is: \");",
+          "      print_generic_expr (dump_file, step, TDF_SLIM);",
+          "      fprintf (dump_file, \"\\nThe stmt match success: \");",
+          "      print_gimple_stmt (dump_file, stmt, TDF_SLIM);",
+          "    }",
+          "",
+          "  auto base_infor = step_base_infor->get (step);",
+          "  if (NULL == base_infor)",
+          "    {",
+          "      base_map *base_infor_map = new base_map;",
+          "      res_map_t res_index = new hash_map<tree, tree>;",
+          "      res_index->put (res_phi, real_index);",
+          "      base_infor_map->put (base, res_index);",
+          "      step_base_infor->put (step, base_infor_map);",
+          "    }",
+          "  else",
+          "    {",
+          "      auto res_map = (*base_infor)->get (base);",
+          "      if (NULL == res_map)",
+          "\t{",
+          "\t  res_map_t map = new hash_map<tree, tree>;",
+          "\t  map->put (res_phi, real_index);",
+          "\t  (*base_infor)->put (base, map);",
+          "\t}",
+          "      else"
+        ]
+      },
+      {
+        "a": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  (*res_map)->put (res_phi, real_index);",
+          "\t}"
+        ],
+        "b": [
+          "\t(*res_map)->put (res_phi, real_index);",
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  auto indexes = step_indexes->get (step);",
+          "  if (NULL == indexes)",
+          "    {",
+          "      vec<tree> *indexes_v;",
+          "      vec_alloc (indexes_v, 100);",
+          "      indexes_v->safe_push (real_index);",
+          "      step_indexes->put (step, indexes_v);",
+          "    }",
+          "  else"
+        ]
+      },
+      {
+        "a": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      (*indexes)->safe_push (real_index);"
+        ],
+        "b": [
+          "    (*indexes)->safe_push (real_index);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  if (is_global_tree (base))",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"\\n base addr is a global var.\");",
+          "      auto global_indexes_set = global_indexes->get (step);",
+          "      if (NULL == global_indexes_set)",
+          "\t{",
+          "\t  hash_set<tree> *indexes = new hash_set<tree>;",
+          "\t  indexes->add (real_index);",
+          "\t  global_indexes->put (step, indexes);",
+          "\t}",
+          "      else"
+        ]
+      },
+      {
+        "a": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  (*global_indexes_set)->add (real_index);"
+        ],
+        "b": [
+          "\t(*global_indexes_set)->add (real_index);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "      auto base_addrs_map = step_index_base_addrs->get (step);",
+          "      if (NULL == base_addrs_map)",
+          "\t{",
+          "\t  hash_map<tree, hash_set<tree> *> *index_addrs",
+          "\t    = new hash_map<tree, hash_set<tree> *>;",
+          "\t  hash_set<tree> *base_addrs = new hash_set<tree>;",
+          "\t  base_addrs->add (base);",
+          "\t  index_addrs->put (real_index, base_addrs);",
+          "\t  step_index_base_addrs->put (step, index_addrs);",
+          "\t}",
+          "      else",
+          "\t{",
+          "\t  auto addrs_set = (*base_addrs_map)->get (real_index);",
+          "\t  if (NULL == addrs_set)",
+          "\t    {",
+          "\t      hash_set<tree> *addrs = new hash_set<tree>;",
+          "\t      addrs->add (base);",
+          "\t      (*base_addrs_map)->put (real_index, addrs);",
+          "\t    }",
+          "\t  else"
+        ]
+      },
+      {
+        "a": [
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      (*addrs_set)->add (base);",
+          "\t    }",
+          "\t}"
+        ],
+        "b": [
+          "\t    (*addrs_set)->add (base);",
+          "\t}",
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  else",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"\\n base addr is a local var.\");",
+          "      auto non_global_ind_map = non_global_indexes->get (step);",
+          "      if (NULL == non_global_ind_map)",
+          "\t{",
+          "\t  hash_map<tree, hash_set<tree> *> *base_ind",
+          "\t    = new hash_map<tree, hash_set<tree> *>;",
+          "\t  hash_set<tree> *indexes = new hash_set<tree>;",
+          "\t  indexes->add (real_index);",
+          "\t  base_ind->put (base, indexes);",
+          "\t  non_global_indexes->put (step, base_ind);",
+          "\t}",
+          "      else",
+          "\t{",
+          "\t  auto indexes_set = (*non_global_ind_map)->get (base);",
+          "\t  if (NULL == indexes_set)",
+          "\t    {",
+          "\t      auto indexes = new hash_set<tree>;",
+          "\t      indexes->add (real_index);",
+          "\t      (*non_global_ind_map)->put (base, indexes);",
+          "\t    }",
+          "\t  else"
+        ]
+      },
+      {
+        "a": [
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      (*indexes_set)->add (real_index);",
+          "\t    }"
+        ],
+        "b": [
+          "\t    (*indexes_set)->add (real_index);",
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "      auto base_addrs_map = step_index_local_bases->get (step);",
+          "      if (NULL == base_addrs_map)",
+          "\t{",
+          "\t  hash_map<tree, hash_set<tree> *> *index_addrs",
+          "\t    = new hash_map<tree, hash_set<tree> *>;",
+          "\t  hash_set<tree> *base_addrs = new hash_set<tree>;",
+          "\t  base_addrs->add (base);",
+          "\t  index_addrs->put (real_index, base_addrs);",
+          "\t  step_index_local_bases->put (step, index_addrs);",
+          "\t}",
+          "      else",
+          "\t{",
+          "\t  auto addrs_set = (*base_addrs_map)->get (real_index);",
+          "\t  if (NULL == addrs_set)",
+          "\t    {",
+          "\t      hash_set<tree> *addrs = new hash_set<tree>;",
+          "\t      addrs->add (base);",
+          "\t      (*base_addrs_map)->put (real_index, addrs);",
+          "\t    }",
+          "\t  else"
+        ]
+      },
+      {
+        "a": [
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      (*addrs_set)->add (base);",
+          "\t    }",
+          "\t}"
+        ],
+        "b": [
+          "\t    (*addrs_set)->add (base);",
+          "\t}",
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  return true;",
+          "}",
+          "",
+          "/* Generate and save poev of index. */",
+          "static void",
+          "gen_save_poev (hash_map<tree, poev_tree *> *index_poev_p, tree base_index,",
+          "\t       poev_tree *base_poev, tree type, tree cof = NULL)",
+          "{",
+          "  auto base_poev_p = index_poev_p->get (base_index);",
+          "  if (base_poev_p)",
+          "    {",
+          "      poev_zero (base_poev, type);",
+          "      poev_add (base_poev, *base_poev_p);",
+          "    }",
+          "  else",
+          "    {",
+          "      tree gen_base_poev = generate_poev (base_index);",
+          "      tree_to_poev (gen_base_poev, type, base_poev);",
+          "      poev_tree *base_poev_save = new poev_tree;",
+          "      poev_zero (base_poev_save, type);",
+          "      poev_add (base_poev_save, base_poev);",
+          "      index_poev_p->put (base_index, base_poev_save);",
+          "      if (dump_file)",
+          "\t{",
+          "\t  fprintf (dump_file, \"\\nindex is: \");",
+          "\t  print_generic_expr (dump_file, base_index, TDF_SLIM);",
+          "\t  fprintf (dump_file, \"\\npoev is: \");",
+          "\t  print_generic_expr (dump_file, gen_base_poev, TDF_SLIM);",
+          "\t}",
+          "    }",
+          "  if (cof)",
+          "    poev_scale (base_poev, cof);",
+          "}",
+          "",
+          "/* If the difference between index + offsetn1",
+          "   and index + offsetn2 is a constant, then record the relationship",
+          "   between index + offsetn1 and index + offsetn2. */",
+          "static void",
+          "merge_real_index (hash_map<tree, std::pair<tree, tree>> *new_index_off,",
+          "\t\t  vec<tree> *real_index, tree type,",
+          "\t\t  hash_map<tree, poev_tree *> *index_poev_p)",
+          "{",
+          "  tree cof = build_minus_one_cst (type);",
+          "  for (auto iter = real_index->begin (); iter != real_index->end (); ++iter)",
+          "    {",
+          "      tree base_index = *iter;",
+          "      if (new_index_off->get (base_index))",
+          "\tcontinue;",
+          "      poev_tree base_poev;",
+          "      gen_save_poev (index_poev_p, base_index, &base_poev, type, cof);",
+          "",
+          "      for (auto inner_iter = real_index->begin ();",
+          "\t   inner_iter != real_index->end (); ++inner_iter)",
+          "\t{",
+          "\t  tree merge = *inner_iter;",
+          "\t  if (base_index == merge || new_index_off->get (merge))",
+          "\t    continue;",
+          "",
+          "\t  poev_tree merge_poev;",
+          "\t  gen_save_poev (index_poev_p, merge, &merge_poev, type);",
+          "\t  poev_add (&merge_poev, &base_poev);",
+          "\t  tree const_num = poev_to_tree (&merge_poev);",
+          "\t  if (integer_nonzerop (const_num))",
+          "\t    {",
+          "\t      auto index_off = std::make_pair (base_index, const_num);",
+          "\t      new_index_off->put (merge, index_off);",
+          "\t      if (dump_file)",
+          "\t\t{",
+          "\t\t  fprintf (dump_file, \"\\nconst_num is \");",
+          "\t\t  print_generic_expr (dump_file, const_num, TDF_SLIM);",
+          "\t\t  fprintf (dump_file, \"\\nbase index is : \");",
+          "\t\t  print_generic_expr (dump_file, base_index, TDF_SLIM);",
+          "\t\t  fprintf (dump_file, \"\\nori index is \");",
+          "\t\t  print_generic_expr (dump_file, merge, TDF_SLIM);",
+          "\t\t  fprintf (dump_file,",
+          "\t\t\t   \"\\nOri index has been put new index off.\\n\");",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "/* Build phi node. */",
+          "static void",
+          "build_phi (tree base, tree type, loop_p loop, tree step,",
+          "\t   basic_block update_iv_bb, hash_map<tree, tree> *index_phi_m)",
+          "{",
+          "  tree index_phi = make_ssa_name (type);",
+          "  gphi *phi = create_phi_node (index_phi, loop->header);",
+          "  add_phi_arg (phi, base, loop_preheader_edge (loop), UNKNOWN_LOCATION);",
+          "  tree index_update = make_ssa_name (type);",
+          "  gimple *update_index_stmt",
+          "    = gimple_build_assign (index_update, PLUS_EXPR, index_phi, step);",
+          "  auto gsi = gsi_last_bb (update_iv_bb);",
+          "  gsi_insert_before (&gsi, update_index_stmt, GSI_NEW_STMT);",
+          "  add_phi_arg (phi, index_update, loop_latch_edge (loop), UNKNOWN_LOCATION);",
+          "  index_phi_m->put (base, index_phi);",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file, \"\\norigin index is: \");",
+          "      print_generic_expr (dump_file, base, TDF_SLIM);",
+          "      fprintf (dump_file, \"\\nnew phi is: \");",
+          "      print_gimple_stmt (dump_file, phi, TDF_SLIM);",
+          "    }",
+          "}",
+          "",
+          "/* Create index PHI: Based on the relationship between the new_index_off,",
+          "   determine whether to create a phi node for the real index,",
+          "   or calculate a new index based on other phi nodes. */",
+          "static void",
+          "create_new_phi (hash_map<tree, std::pair<tree, tree>> *new_index_off,",
+          "\t\tvec<tree> *real_index, hash_map<tree, tree> *index_phi_m,",
+          "\t\thash_map<tree, tree> *new_index_m, tree type, loop_p loop,",
+          "\t\ttree step, basic_block update_iv_bb)",
+          "{",
+          "  gimple_stmt_iterator gsi;",
+          "  for (auto iter = real_index->begin (); iter != real_index->end (); ++iter)",
+          "    {",
+          "      auto value = new_index_off->get (*iter);",
+          "      if (value)",
+          "\t{",
+          "\t  tree new_index = make_ssa_name (type);",
+          "\t  auto index_phi = index_phi_m->get ((*value).first);",
+          "\t  if (NULL == index_phi)",
+          "\t    build_phi ((*value).first, type, loop, step, update_iv_bb,",
+          "\t\t       index_phi_m);",
+          "\t  index_phi = index_phi_m->get ((*value).first);",
+          "\t  gcc_assert (index_phi);",
+          "\t  gimple *update_index_stmt",
+          "\t    = gimple_build_assign (new_index, PLUS_EXPR, *index_phi,",
+          "\t\t\t\t   (*value).second);",
+          "\t  gsi = gsi_start_nondebug_after_labels_bb (loop->header);",
+          "\t  gsi_insert_before (&gsi, update_index_stmt, GSI_NEW_STMT);",
+          "\t  new_index_m->put (*iter, new_index);",
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file, \"\\norigin index is: \");",
+          "\t      print_generic_expr (dump_file, *iter, TDF_SLIM);",
+          "\t      fprintf (dump_file, \"\\nnew stmt is: \");",
+          "\t      print_gimple_stmt (dump_file, update_index_stmt, TDF_SLIM);",
+          "\t    }",
+          "\t}",
+          "      else"
+        ]
+      },
+      {
+        "a": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  build_phi (*iter, type, loop, step, update_iv_bb, index_phi_m);",
+          "\t}"
+        ],
+        "b": [
+          "\tbuild_phi (*iter, type, loop, step, update_iv_bb, index_phi_m);",
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Create new addr and replace old stmt. */",
+          "static void",
+          "create_new_addr (loop_p loop, hash_map<tree, base_map *> *step_base_infor,",
+          "\t\t hash_map<tree, tree> *index_phi_m,",
+          "\t\t hash_map<tree, tree> *new_index_m, tree step,",
+          "\t\t basic_block update_iv_bb)",
+          "{",
+          "  gimple_stmt_iterator gsi;",
+          "  basic_block *body = get_loop_body_in_dom_order (loop);",
+          "  basic_block bb;",
+          "  unsigned gimple_num = 1;",
+          "  for (unsigned i = 0; i < loop->num_nodes; ++i)",
+          "    {",
+          "      bb = body[i];",
+          "      for (gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gsi_stmt (gsi)->uid = gimple_num;",
+          "\t  ++gimple_num;",
+          "\t}",
+          "    }",
+          "  free (body);",
+          "",
+          "  auto base_infor = step_base_infor->get (step);",
+          "  gcc_assert (base_infor);",
+          "  for (auto iter : *(*base_infor))",
+          "    {",
+          "      tree base = iter.first;",
+          "      res_map_t res_map = iter.second;",
+          "      auto res_iter = res_map->begin ();",
+          "",
+          "      /* Record the processed original phi nodes. */",
+          "      for (; res_iter != res_map->end (); ++res_iter)",
+          "\t{",
+          "\t  tree res_phi = (*res_iter).first;",
+          "\t  tree real_index = (*res_iter).second;",
+          "",
+          "\t  /* find new_index and calculate new addr. */",
+          "\t  tree index = NULL;",
+          "\t  if (index_phi_m->get (real_index))",
+          "\t    index = *(index_phi_m->get (real_index));",
+          "\t  else if (new_index_m->get (real_index))",
+          "\t    index = *(new_index_m->get (real_index));",
+          "\t  if (NULL == index)",
+          "\t    continue;",
+          "",
+          "\t  tree new_addr = make_ssa_name (TREE_TYPE (res_phi));",
+          "\t  gimple *new_addr_stmt",
+          "\t    = gimple_build_assign (new_addr, POINTER_PLUS_EXPR, base, index);",
+          "",
+          "\t  /* replace */",
+          "\t  gimple *def_res = SSA_NAME_DEF_STMT (res_phi);"
+        ]
+      },
+      {
+        "b": [
+          "\t  gcc_assert (gimple_phi_num_args (def_res) == 2);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  tree def_res_arg1 = gimple_phi_arg_def (def_res, 0);",
+          "\t  tree def_res_arg2 = gimple_phi_arg_def (def_res, 1);",
+          "\t  SSA_NAME_PTR_INFO (new_addr) = SSA_NAME_PTR_INFO (res_phi);",
+          "\t  SSA_NAME_PTR_INFO (res_phi) = NULL;",
+          "\t  imm_use_iterator imm_iter;"
+        ]
+      },
+      {
+        "b": [
+          "\t  use_operand_p use_p;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  gimple *user_stmt = NULL;",
+          "\t  gimple *before_new_addr = NULL;",
+          "\t  FOR_EACH_IMM_USE_STMT (user_stmt, imm_iter, res_phi)",
+          "\t    {"
+        ]
+      },
+      {
+        "b": [
+          "\t      FOR_EACH_IMM_USE_ON_STMT (use_p, imm_iter)",
+          "\t\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t      switch (gimple_code (user_stmt))",
+          "\t\t{"
+        ],
+        "b": [
+          "\t\t  switch (gimple_code (user_stmt))",
+          "\t\t    {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t  case GIMPLE_ASSIGN: {"
+        ],
+        "b": [
+          "\t\t    case GIMPLE_ASSIGN:",
+          "\t\t      {"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    tree lhs = gimple_assign_lhs (user_stmt);"
+        ],
+        "b": [
+          "\t\t\ttree lhs = gimple_assign_lhs (user_stmt);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t    /* When replacing statements, the statements that match and",
+          "\t\t       update the original phi node are not replaced. */",
+          "\t\t    if (POINTER_PLUS_EXPR == gimple_assign_rhs_code (user_stmt)"
+        ],
+        "b": [
+          "\t\t\t/* When replacing statements, the statements that match",
+          "\t\t\t   and update the original phi node are not replaced. */",
+          "\t\t\tif (POINTER_PLUS_EXPR",
+          "\t\t\t      == gimple_assign_rhs_code (user_stmt)"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t&& (lhs == def_res_arg1 || lhs == def_res_arg2)",
+          "\t\t\t&& step == gimple_assign_rhs2 (user_stmt))"
+        ],
+        "b": [
+          "\t\t\t    && (lhs == def_res_arg1 || lhs == def_res_arg2)",
+          "\t\t\t    && step == gimple_assign_rhs2 (user_stmt))"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t      {"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\tbreak;"
+        ],
+        "b": [
+          "\t\t\t  break;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t      }"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    if (dump_file)",
+          "\t\t      {",
+          "\t\t\tfprintf (dump_file, \"\\nuser stmt is: \");",
+          "\t\t\tprint_gimple_stmt (dump_file, user_stmt, TDF_SLIM);",
+          "\t\t      }"
+        ],
+        "b": [
+          "\t\t\tif (dump_file)",
+          "\t\t\t  {",
+          "\t\t\t    fprintf (dump_file, \"\\nuser stmt is: \");",
+          "\t\t\t    print_gimple_stmt (dump_file, user_stmt, TDF_SLIM);",
+          "\t\t\t  }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t    bool replaced = false;",
+          "\t\t    for (unsigned i = 0; i < gimple_num_ops (user_stmt); ++i)",
+          "\t\t      {",
+          "\t\t\ttree op = gimple_op (user_stmt, i);",
+          "\t\t\tif (res_phi == op)",
+          "\t\t\t  {",
+          "\t\t\t    gimple_set_op (user_stmt, i, new_addr);",
+          "\t\t\t    /* After the replacement is completed, it is",
+          "\t\t\t       necessary to exit the loop. */",
+          "\t\t\t    break;",
+          "\t\t\t  }",
+          "\t\t\telse",
+          "\t\t\t  {",
+          "\t\t\t    switch (TREE_CODE (op))",
+          "\t\t\t      {",
+          "\t\t\t      case MEM_REF:",
+          "\t\t\t\tcase TARGET_MEM_REF: {",
+          "\t\t\t\t  gcc_assert (TREE_OPERAND (op, 0) == res_phi);",
+          "\t\t\t\t  TREE_OPERAND (op, 0) = new_addr;",
+          "\t\t\t\t  replaced = true;",
+          "\t\t\t\t  break;",
+          "\t\t\t\t}",
+          "\t\t\t\tcase ARRAY_REF: {",
+          "\t\t\t\t  gcc_assert (",
+          "\t\t\t\t    TREE_OPERAND (TREE_OPERAND (op, 0), 0)",
+          "\t\t\t\t    == res_phi);",
+          "\t\t\t\t  TREE_OPERAND (TREE_OPERAND (op, 0), 0)",
+          "\t\t\t\t    = new_addr;",
+          "\t\t\t\t  replaced = true;",
+          "\t\t\t\t  break;",
+          "\t\t\t\t}",
+          "\t\t\t\tcase SSA_NAME: {",
+          "\t\t\t\t  break;",
+          "\t\t\t\t}",
+          "\t\t\t\tdefault: {",
+          "\t\t\t\t  if (dump_file)",
+          "\t\t\t\t    {",
+          "\t\t\t\t      fprintf (dump_file,",
+          "\t\t\t\t\t       \"\\nUnprocessed user stmt is: \");",
+          "\t\t\t\t      print_gimple_stmt (dump_file, user_stmt,",
+          "\t\t\t\t\t\t\t TDF_SLIM);",
+          "\t\t\t\t    }",
+          "\t\t\t\t  gcc_unreachable ();",
+          "\t\t\t\t  break;",
+          "\t\t\t\t}",
+          "\t\t\t      }",
+          "\t\t\t  }",
+          "\t\t\tif (replaced)",
+          "\t\t\t  break;",
+          "\t\t      }"
+        ],
+        "b": [
+          "\t\t\tSET_USE (use_p, new_addr);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    update_stmt (user_stmt);",
+          "\t\t    if (dump_file)",
+          "\t\t      {",
+          "\t\t\tfprintf (dump_file, \"\\nnew user stmt is: \");",
+          "\t\t\tprint_gimple_stmt (dump_file, user_stmt, TDF_SLIM);",
+          "\t\t      }",
+          "\t\t    break;",
+          "\t\t  }"
+        ],
+        "b": [
+          "\t\t\tupdate_stmt (user_stmt);",
+          "\t\t\tif (dump_file)",
+          "\t\t\t  {",
+          "\t\t\t    fprintf (dump_file, \"\\nnew user stmt is: \");",
+          "\t\t\t    print_gimple_stmt (dump_file, user_stmt, TDF_SLIM);",
+          "\t\t\t  }",
+          "\t\t\tbreak;",
+          "\t\t      }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t  case GIMPLE_CALL: {",
+          "\t\t    if (dump_file)"
+        ],
+        "b": [
+          "\t\t    case GIMPLE_CALL:",
+          "\t\t    case GIMPLE_COND:"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t      {"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\tfprintf (dump_file, \"\\nreplace stmt: \");",
+          "\t\t\tprint_gimple_stmt (dump_file, user_stmt, TDF_SLIM);",
+          "\t\t      }",
+          "\t\t    unsigned num_args = gimple_num_ops (user_stmt) - 3;",
+          "\t\t    for (unsigned i = 0; i < num_args; ++i)",
+          "\t\t      {",
+          "\t\t\tif (res_phi == gimple_call_arg (user_stmt, i))",
+          "\t\t\t  {",
+          "\t\t\t    gimple_call_set_arg (user_stmt, i, new_addr);",
+          "\t\t\t    update_stmt (user_stmt);",
+          "\t\t\t    break;",
+          "\t\t\t  }",
+          "\t\t      }",
+          "\t\t    if (dump_file)",
+          "\t\t      {",
+          "\t\t\tfprintf (dump_file, \"\\nnew_stmt: \");",
+          "\t\t\tprint_gimple_stmt (dump_file, user_stmt, TDF_SLIM);",
+          "\t\t      }",
+          "\t\t    break;",
+          "\t\t  }",
+          "\t\t  case GIMPLE_COND: {",
+          "\t\t    if (gimple_cond_lhs (user_stmt) == res_phi)",
+          "\t\t      gimple_cond_set_lhs ((gcond *) user_stmt, new_addr);",
+          "\t\t    else if (gimple_cond_rhs (user_stmt) == res_phi)",
+          "\t\t      gimple_cond_set_rhs ((gcond *) user_stmt, new_addr);",
+          "\t\t    update_stmt (user_stmt);"
+        ],
+        "b": [
+          "\t\t\tSET_USE (use_p, new_addr);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    break;",
+          "\t\t  }",
+          "\t\tcase GIMPLE_DEBUG:",
+          "\t\t  break;"
+        ],
+        "b": [
+          "\t\t\tbreak;",
+          "\t\t      }",
+          "\t\t    case GIMPLE_DEBUG:",
+          "\t\t      break;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t  default: {"
+        ],
+        "b": [
+          "\t\t    default:",
+          "\t\t      {"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    if (dump_file)",
+          "\t\t      {",
+          "\t\t\tfprintf (dump_file, \"\\nUnprocessed user stmt is: \");",
+          "\t\t\tprint_gimple_stmt (dump_file, user_stmt, TDF_SLIM);",
+          "\t\t      }",
+          "\t\t    gcc_unreachable ();",
+          "\t\t    break;",
+          "\t\t  }",
+          "\t\t}"
+        ],
+        "b": [
+          "\t\t\tif (dump_file)",
+          "\t\t\t  {",
+          "\t\t\t    fprintf (dump_file, \"\\nUnprocessed user stmt is: \");",
+          "\t\t\t    print_gimple_stmt (dump_file, user_stmt, TDF_SLIM);",
+          "\t\t\t  }",
+          "\t\t\tgcc_unreachable ();",
+          "\t\t\tbreak;",
+          "\t\t      }",
+          "\t\t    }"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t\t}"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\t\t  if (NULL == before_new_addr)"
+        ],
+        "b": [
+          "\t      if (NULL == before_new_addr)"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t\t      before_new_addr = user_stmt;"
+        ],
+        "b": [
+          "\t\tbefore_new_addr = user_stmt;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t    }"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  else if (user_stmt->uid < before_new_addr->uid)"
+        ],
+        "b": [
+          "\t      else if (user_stmt->uid < before_new_addr->uid)"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t\t      before_new_addr = user_stmt;",
+          "\t\t    }"
+        ],
+        "b": [
+          "\t\tbefore_new_addr = user_stmt;",
+          "\t    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t    }"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (before_new_addr)"
+        ]
+      },
+      {
+        "a": [
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      gsi = gsi_for_stmt (before_new_addr);"
+        ],
+        "b": [
+          "\t    gsi = gsi_for_stmt (before_new_addr);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t    }"
+        ]
+      },
+      {
+        "ab": [
+          "\t  else"
+        ]
+      },
+      {
+        "a": [
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      gsi = gsi_start_bb (update_iv_bb);"
+        ],
+        "b": [
+          "\t    gsi = gsi_start_bb (update_iv_bb);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t    }"
+        ]
+      },
+      {
+        "ab": [
+          "\t  gsi_insert_before (&gsi, new_addr_stmt, GSI_LAST_NEW_STMT);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "transform_phi (loop_p loop, basic_block update_iv_bb,",
+          "\t       hash_map<tree, base_map *> *step_base_infor,",
+          "\t       hash_map<tree, vec<tree> *> *step_indexes,",
+          "\t       hash_map<tree, std::pair<tree, tree>> *new_index_off)",
+          "{",
+          "  for (auto iter_step = step_indexes->begin ();",
+          "       iter_step != step_indexes->end (); ++iter_step)",
+          "    {",
+          "      tree step = (*iter_step).first;",
+          "      auto real_index = (*iter_step).second;"
+        ]
+      },
+      {
+        "a": [
+          "      tree type = TREE_TYPE (*(real_index->begin ()));"
+        ]
+      },
+      {
+        "ab": [
+          "      /* Step2: create index phi or calculate new index. */",
+          "      hash_map<tree, tree> index_phi_m;",
+          "      hash_map<tree, tree> new_index_m;",
+          "      create_new_phi (new_index_off, real_index, &index_phi_m, &new_index_m,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t      type, loop, step, update_iv_bb);"
+        ],
+        "b": [
+          "\t\t      sizetype, loop, step, update_iv_bb);"
+        ]
+      },
+      {
+        "ab": [
+          "      /* Step3: create new addr and replace old stmt. */",
+          "      create_new_addr (loop, step_base_infor, &index_phi_m, &new_index_m, step,",
+          "\t\t       update_iv_bb);",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "free_infor (",
+          "  hash_map<tree, base_map *> *step_base_infor,",
+          "  hash_map<tree, vec<tree> *> *step_indexes,",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> *step_index_base_addrs,",
+          "  hash_map<tree, hash_set<tree> *> *global_indexes,",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> *non_global_indexes,",
+          "  hash_map<tree, poev_tree *> *index_poev,",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> *step_index_local_bases)",
+          "{",
+          "  for (auto base_infor : *step_base_infor)",
+          "    {",
+          "      for (auto iter : *(base_infor.second))"
+        ]
+      },
+      {
+        "a": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  delete iter.second;"
+        ],
+        "b": [
+          "\tdelete iter.second;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "      delete base_infor.second;",
+          "    }",
+          "  for (auto iter : *step_indexes)"
+        ]
+      },
+      {
+        "a": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      delete iter.second;"
+        ],
+        "b": [
+          "    delete iter.second;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  for (auto iter : *step_index_base_addrs)",
+          "    {",
+          "      for (auto inner_iter : *(iter.second))"
+        ]
+      },
+      {
+        "a": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  delete inner_iter.second;"
+        ],
+        "b": [
+          "\tdelete inner_iter.second;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      delete iter.second;",
+          "    }",
+          "  for (auto iter : *step_index_local_bases)",
+          "    {",
+          "      for (auto inner_iter : *(iter.second))"
+        ]
+      },
+      {
+        "a": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  delete inner_iter.second;"
+        ],
+        "b": [
+          "\tdelete inner_iter.second;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      delete iter.second;",
+          "    }",
+          "  for (auto iter : *global_indexes)"
+        ]
+      },
+      {
+        "a": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      delete iter.second;"
+        ],
+        "b": [
+          "    delete iter.second;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  for (auto iter : *non_global_indexes)",
+          "    {",
+          "      for (auto inner_iter : *(iter.second))"
+        ]
+      },
+      {
+        "a": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  delete inner_iter.second;"
+        ],
+        "b": [
+          "\tdelete inner_iter.second;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      delete iter.second;",
+          "    }",
+          "  for (auto iter : *index_poev)"
+        ]
+      },
+      {
+        "a": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      delete iter.second;"
+        ],
+        "b": [
+          "    delete iter.second;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "/* Cost model: Need to distinguish between global arrays and non-global arrays.",
+          "   We consider below cases as profitable:",
+          "   1) Global base addrs share the same index.",
+          "   2) Global base addrs have a constant offset",
+          "   3) Same local base addrs have a constant offset. */",
+          "static bool",
+          "is_profitable (",
+          "  hash_map<tree, std::pair<tree, tree>> *new_index_off,",
+          "  hash_map<tree, hash_set<tree> *> *global_indexes,",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> *step_index_base_addrs,",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> *non_global_indexes,",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> *step_index_local_bases)",
+          "{",
+          "  /* If multiple global base addrs use the same index, they can be optimized. */",
+          "",
+          "  for (auto iter_step = step_index_base_addrs->begin ();",
+          "       iter_step != step_index_base_addrs->end (); ++iter_step)"
+        ]
+      },
+      {
+        "a": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      for (auto it_index_base_addrs : (*(*iter_step).second))"
+        ],
+        "b": [
+          "    for (auto it_index_base_addrs : (*(*iter_step).second))"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (it_index_base_addrs.second->elements () > 1)",
+          "\t    return true;"
+        ],
+        "b": [
+          "      if (it_index_base_addrs.second->elements () > 1)",
+          "\treturn true;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  /* If global base addrs have multiple sets of indexes whose differences are",
+          "     constant, then they can be optimized. */",
+          "  for (auto iter_step = global_indexes->begin ();",
+          "       iter_step != global_indexes->end (); ++iter_step)",
+          "    {",
+          "      auto real_index = (*iter_step).second;",
+          "      for (auto index : *real_index)"
+        ]
+      },
+      {
+        "a": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (new_index_off->get (index))",
+          "\t    return true;",
+          "\t}"
+        ],
+        "b": [
+          "\tif (new_index_off->get (index))",
+          "\t  return true;",
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  /* For non-global arrays, only indexes with the same base addr can be",
+          "    optimized if there are multiple groups of indexes with a constant",
+          "    difference. */",
+          "  for (auto iter : (*non_global_indexes))",
+          "    {",
+          "      for (auto inner_iter : *iter.second)",
+          "\t{",
+          "\t  tree base_addr = inner_iter.first;",
+          "\t  auto real_index = inner_iter.second;",
+          "\t  for (auto index : *real_index)",
+          "\t    {",
+          "\t      std::pair<tree, tree> *index_off_pair",
+          "\t\t= new_index_off->get (index);",
+          "\t      if (index_off_pair)",
+          "\t\t{",
+          "\t\t  /* only the base addr is same, it can be optimized. */",
+          "\t\t  auto index_base_addrs",
+          "\t\t    = step_index_local_bases->get (iter.first);",
+          "\t\t  if (index_base_addrs != NULL)",
+          "\t\t    {",
+          "\t\t      auto base_addrs",
+          "\t\t\t= (*index_base_addrs)->get (index_off_pair->first);",
+          "\t\t      if (base_addrs != NULL",
+          "\t\t\t  && (*base_addrs)->contains (base_addr))",
+          "\t\t\treturn true;",
+          "\t\t    }",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "try_reduce_iv (loop_p loop)",
+          "{",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"===========start process loop_num: %d.========== \\n\",",
+          "\t     loop->num);",
+          "",
+          "  hash_map<tree, base_map *> step_base_infor;",
+          "  hash_map<tree, vec<tree> *> step_indexes;",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> step_index_base_addrs;",
+          "  hash_map<tree, hash_set<tree> *> global_indexes;",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> non_global_indexes;",
+          "  hash_map<tree, hash_map<tree, hash_set<tree> *> *> step_index_local_bases;",
+          "  basic_block *body = get_loop_body_in_dom_order (loop);",
+          "  basic_block bb;",
+          "  gimple_stmt_iterator gsi;",
+          "  basic_block update_iv_bb = NULL;",
+          "  bool is_trans = true;",
+          "  hash_map<tree, std::pair<tree, tree>> new_index_off;",
+          "  /* Avoiding duplicate calculation of POEV with the same index.*/",
+          "  hash_map<tree, poev_tree *> index_poev;",
+          "",
+          "  unsigned total = 0;",
+          "  for (unsigned i = 0; i < loop->num_nodes; ++i)",
+          "    {",
+          "      bb = body[i];",
+          "      for (gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  if (check_and_record_target_stmt (",
+          "\t\tloop, stmt, &step_base_infor, &step_indexes,",
+          "\t\t&step_index_base_addrs, &global_indexes, &non_global_indexes,",
+          "\t\t&step_index_local_bases))",
+          "\t    {",
+          "\t      ++total;",
+          "\t      if (NULL == update_iv_bb)",
+          "\t\tupdate_iv_bb = bb;",
+          "\t      else if (update_iv_bb != bb)",
+          "\t\t{",
+          "\t\t  free (body);",
+          "\t\t  free_infor (&step_base_infor, &step_indexes,",
+          "\t\t\t      &step_index_base_addrs, &global_indexes,",
+          "\t\t\t      &non_global_indexes, &index_poev,",
+          "\t\t\t      &step_index_local_bases);",
+          "\t\t  return false;",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "",
+          "  /* Step1: merge real index */",
+          "  for (auto iter_step = step_indexes.begin (); iter_step != step_indexes.end ();",
+          "       ++iter_step)",
+          "    {",
+          "      auto real_index = (*iter_step).second;",
+          "      tree type = TREE_TYPE (*(real_index->begin ()));",
+          "      merge_real_index (&new_index_off, real_index, type, &index_poev);",
+          "    }",
+          "",
+          "  is_trans",
+          "    = is_profitable (&new_index_off, &global_indexes, &step_index_base_addrs,",
+          "\t\t     &non_global_indexes, &step_index_local_bases);",
+          "",
+          "  if (!is_trans)",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"\\nCan't iv reduce.\\n\");",
+          "      free (body);",
+          "      free_infor (&step_base_infor, &step_indexes, &step_index_base_addrs,",
+          "\t\t  &global_indexes, &non_global_indexes, &index_poev,",
+          "\t\t  &step_index_local_bases);",
+          "      return false;",
+          "    }",
+          "",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"\\nloop_num: %d can be transformed.\\n\", loop->num);",
+          "",
+          "  transform_phi (loop, update_iv_bb, &step_base_infor, &step_indexes,",
+          "\t\t &new_index_off);",
+          "  free (body);",
+          "  free_infor (&step_base_infor, &step_indexes, &step_index_base_addrs,",
+          "\t      &global_indexes, &non_global_indexes, &index_poev,",
+          "\t      &step_index_local_bases);",
+          "  return true;",
+          "}",
+          "",
+          "/* Sometimes, the ADDR_EXPR will be used directly to form phi nodes, in which",
+          "   case IV reduce optimization will be blocked.The main function of this module",
+          "   is to convert ADDR_EXPR in the PHI node into a Gimple statement, put it into",
+          "   the loop preheader, and then update the original PHI node, ensuring that all",
+          "   parameters in the PHI node have the same data type. */",
+          "static bool",
+          "canonicalize_phi_nodes (loop_p loop)",
+          "{",
+          "  gphi_iterator gpi;",
+          "  gimple_seq stmts;",
+          "  tree initial_value;",
+          "  affine_iv iv;",
+          "  bool format_p = false;",
+          "  for (gpi = gsi_start_phis (loop->header); !gsi_end_p (gpi); gsi_next (&gpi))",
+          "    {",
+          "      gphi *phi = gpi.phi ();",
+          "      if (SSA_NAME_OCCURS_IN_ABNORMAL_PHI (PHI_RESULT (phi)))",
+          "\tcontinue;",
+          "",
+          "      if (virtual_operand_p (PHI_RESULT (phi)))",
+          "\tcontinue;",
+          "",
+          "      if (!simple_iv (loop, loop, PHI_RESULT (phi), &iv, true))",
+          "\tcontinue;",
+          "",
+          "      if (integer_zerop (iv.step))",
+          "\tcontinue;",
+          "",
+          "      tree expr = PHI_ARG_DEF_FROM_EDGE (phi, loop_preheader_edge (loop));",
+          "      if (TREE_CODE (expr) != ADDR_EXPR)",
+          "\tcontinue;",
+          "",
+          "      if (dump_file)",
+          "\t{",
+          "\t  fprintf (dump_file, \"\\n format phi node: \");",
+          "\t  print_gimple_stmt (dump_file, phi, TDF_SLIM);",
+          "\t}",
+          "      expr = fold_convert (unsigned_type_for (TREE_TYPE (expr)), expr);",
+          "      tree base = expr;",
+          "",
+          "      STRIP_NOPS (expr);",
+          "      aff_tree comb;",
+          "      expr = fold_convert (unsigned_type_for (TREE_TYPE (expr)), expr);",
+          "      tree_to_aff_combination (expr, TREE_TYPE (expr), &comb);",
+          "      base = fold_convert (TREE_TYPE (base), aff_combination_to_tree (&comb));",
+          "",
+          "      initial_value = force_gimple_operand (base, &stmts, true, NULL);",
+          "      if (stmts)",
+          "\t{",
+          "\t  tree var = gimple_phi_result (phi);",
+          "\t  tree new_initial = make_ssa_name (TREE_TYPE (var));",
+          "\t  initial_value = fold_convert (TREE_TYPE (var), initial_value);"
+        ]
+      },
+      {
+        "b": [
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file, \"\\n new initial value is: \");",
+          "\t      print_generic_expr (dump_file, new_initial, TDF_SLIM);",
+          "\t      fprintf (dump_file, \"\\n initial value is: \");",
+          "\t      print_generic_expr (dump_file, initial_value, TDF_SLIM);",
+          "\t    }"
+        ]
+      },
+      {
+        "ab": [
+          "\t  gimple *conv_stmt = gimple_build_assign (new_initial, initial_value);"
+        ]
+      },
+      {
+        "b": [
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (dump_file, \"\\n new stmt is: \");",
+          "\t      print_gimple_stmt (dump_file, conv_stmt, TDF_SLIM);",
+          "\t    }"
+        ]
+      },
+      {
+        "ab": [
+          "\t  gimple_seq_add_stmt (&stmts, conv_stmt);",
+          "\t  gsi_insert_seq_on_edge (loop_preheader_edge (loop), stmts);",
+          "\t  gsi_commit_edge_inserts ();",
+          "",
+          "\t  add_phi_arg (phi, new_initial, loop_preheader_edge (loop),",
+          "\t\t       gimple_location (phi));",
+          "\t  format_p = true;",
+          "\t}",
+          "    }",
+          "",
+          "  return format_p;",
+          "}",
+          "",
+          "namespace {",
+          "",
+          "const pass_data pass_data_iv_reduce = {",
+          "  GIMPLE_PASS,\t     /* type */",
+          "  \"ivreduce\",\t     /* name */",
+          "  OPTGROUP_LOOP,     /* optinfo_flags */",
+          "  TV_TREE_IV_REDUCE, /* tv_id */",
+          "  PROP_loops,\t     /* properties_required */",
+          "  0,\t\t     /* properties_provided */",
+          "  0,\t\t     /* properties_destroyed */",
+          "  0,\t\t     /* todo_flags_start */",
+          "  0,\t\t     /* todo_flags_finish */",
+          "};",
+          "",
+          "class pass_iv_reduce : public gimple_opt_pass",
+          "{",
+          "public:",
+          "  pass_iv_reduce (gcc::context *ctxt)",
+          "    : gimple_opt_pass (pass_data_iv_reduce, ctxt)",
+          "  {}",
+          "",
+          "  /* opt_pass methods: */"
+        ]
+      },
+      {
+        "a": [
+          "  virtual bool gate (function *fun ATTRIBUTE_UNUSED) { return flag_iv_reduce != 0; }"
+        ],
+        "b": [
+          "  virtual bool gate (function *) { return flag_iv_reduce != 0; }"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  virtual unsigned int execute (function *);",
+          "",
+          "}; /* class pass_iv_reduce */",
+          "",
+          "unsigned",
+          "pass_iv_reduce::execute (function *fun)",
+          "{",
+          "  bool ivreduce_p = false;",
+          "  bool format_p = false;",
+          "  for (auto loop : loops_list (fun, LI_ONLY_INNERMOST))",
+          "    {",
+          "      format_p |= canonicalize_phi_nodes (loop);",
+          "      ivreduce_p |= try_reduce_iv (loop);",
+          "    }",
+          "",
+          "  if (format_p || ivreduce_p)",
+          "    {",
+          "      update_ssa (TODO_update_ssa);",
+          "      if (dump_file && ivreduce_p)",
+          "\tfprintf (dump_file, \"Successfully iv reduce in function '%s'.\\n\",",
+          "\t\t current_function_name ());",
+          "    }",
+          "",
+          "  return 0;",
+          "}",
+          "",
+          "} /* namespace */",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_iv_reduce (gcc::context *ctxt)",
+          "{",
+          "  return new pass_iv_reduce (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/tree-iv-reduce.cc b/gcc/tree-iv-reduce.cc",
+      "index 4cea092..5c955e6 100644",
+      "--- a/gcc/tree-iv-reduce.cc",
+      "+++ b/gcc/tree-iv-reduce.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 1228,
+      "name": "gcc/tree-iv-reduce.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=adcd1da7847aaae830d7b03a4230d80d19d4c986;f=gcc%2Ftree-iv-reduce.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/adcd1da7847aaae830d7b03a4230d80d19d4c986/gcc/tree-iv-reduce.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 1101,
+      "name": "gcc/tree-iv-reduce.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F23%2F65723%2F10;f=gcc%2Ftree-iv-reduce.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/23/65723/10/gcc/tree-iv-reduce.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "39c0feafce47f211d001d5002bb21b3f1239933a8f6bb320334863bad6cfec88",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "4b8e475f_271cba35",
+        "457d2f22_a803897b",
+        "b1a70767_606af100",
+        "f1355be9_f4e031c6",
+        "7db039ce_0ba8da40"
+      ],
+      "comments": [
+        {
+          "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+          "file": "gcc/tree-iv-reduce.cc",
+          "id": "4b8e475f_271cba35",
+          "line": 219,
+          "message": "循环中的simple iv指针变量一般按如下pattern定值：header中有一个PHI，正常情况下，这个PHI只有两个入边，一个来自preheader，一个来自latch，而latch中一般是由一个POINTER_PLUS语句定下次迭代的指针值，如下：\n\n```\nptr_init = ...;\n\nloop header:\n  #ptr = PHI<ptr_update(latch), ptr_init(preheader)>\n\n  ...\n  \nloop latch:\n  ptr_update = ptr + step;\n```\n\n所以可以不用遍历循环的所有语句，只需在loop->header中检查phi，然后通过phi可以快速找到latch中对应的POINTER_PLUS定值语句。下面是参考代码：\n\n```\nconst edge latch = loop_latch_edge (loop);\n\nfor (auto gsi = gsi_start_phis (loop->header); !gsi_end_p (gsi); gsi_next (&gsi))\n  {\n    tree val = gimple_phi_result (gsi.phi ());   // res_phi\n    \n    if (!POINTER_TYPE_P (TREE_TYPE (val))\n        || SSA_NAME_OCCURS_IN_ABNORMAL_PHI (val))\n      contine;\n\n    tree update_val = PHI_ARG_DEF_FROM_EDGE (phi, latch);\n    \n    if (TREE_CODE (update_val) != SSA_NAME)\n      continue;\n   \n    gassign *update_stmt = dyn_cast<gassign *> (SSA_NAME_DEF_STMT (update_val));\n    \n    if (!update_stmt\n        || gimple_assign_rhs_code (update_stmt) != POINTER_PLUS_EXPR\n        || gimple_assign_rhs1 (update_stmt) != val)\n      continue;\n    \n    tree step = gimple_assign_rhs2 (update_stmt);\n    \n    if (!expr_invariant_in_loop_p (loop, step))\n      continue;\n \n    // find a candidate\n    ...\n  }\n\n```",
+          "message_digest": "0779079bcced8a7c86a66dedd4732622aedee18eb42bd7c9bc09a461698b84f6",
+          "patch_set": 10,
+          "unresolved": true,
+          "updated": "2026-05-14 07:00:51.000000000"
+        },
+        {
+          "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+          "file": "gcc/tree-iv-reduce.cc",
+          "id": "457d2f22_a803897b",
+          "in_reply_to": "4b8e475f_271cba35",
+          "line": 219,
+          "message": "<bb 3> [local count: 526133404]:\n  # sum_33 = PHI <sum_28(13), sum_36(5)>\n  # vectp.9_50 = PHI <vectp.9_49(13), vectp.10_56(5)>\n  # vectp.13_22 = PHI <vectp.13_16(13), vectp.14_37(5)>\n  # ivtmp_110 = PHI <ivtmp_111(13), 0(5)>\n  vect_s1_26.11_48 = MEM <vector(2) double> [(DT *)vectp.9_50];\n  vectp.9_47 = vectp.9_50 + 16;\n  _46 = MEM[(DT *)vectp.9_47];\n  _45 = {_46, 0};\n  vect_s1_26.12_44 = VIEW_CONVERT_EXPR<vector(2) double>(_45);\n  vect_perm_even_43 = VEC_PERM_EXPR <vect_s1_26.11_48, vect_s1_26.12_44, { 0, 2 }>;\n  vect_s2_27.15_15 = MEM <vector(2) double> [(DT *)vectp.13_22];\n  vectp.13_14 = vectp.13_22 + 16;\n  _13 = MEM[(DT *)vectp.13_14];\n  _12 = {_13, 0};\n  vect_s2_27.16_11 = VIEW_CONVERT_EXPR<vector(2) double>(_12);\n  vect_perm_even_6 = VEC_PERM_EXPR <vect_s2_27.15_15, vect_s2_27.16_11, { 0, 2 }>;\n  vect__8.17_105 = vect_perm_even_43 + vect_perm_even_6;\n  stmp_sum_28.18_106 = BIT_FIELD_REF <vect__8.17_105, 64, 0>;\n  stmp_sum_28.18_107 = sum_33 + stmp_sum_28.18_106;\n  stmp_sum_28.18_108 = BIT_FIELD_REF <vect__8.17_105, 64, 64>;\n  sum_28 = stmp_sum_28.18_107 + stmp_sum_28.18_108;\n  vectp.9_49 = vectp.9_47 + 16;\n  vectp.13_16 = vectp.13_14 + 16;\n  ivtmp_111 = ivtmp_110 + 1;\n  if (ivtmp_111 < 24)\n    goto <bb 3>; [96.00%]\n  else\n    goto <bb 15>; [4.00%]\n\n该方案，针对上述场景，无法进行优化，其中vectp.9_50 = PHI <vectp.9_49(13), vectp.10_56(5)>，vectp.9_50是simple iv，但是更新iv的语句是vectp.9_49 = vectp.9_47 + 16;，其中vectp.9_47 = vectp.9_50 + 16;",
+          "message_digest": "470dbe74bf6ffda6fac3f2a6340aeb39c85c5a6bca9b795082c101a46a0f4566",
+          "patch_set": 10,
+          "unresolved": true,
+          "updated": "2026-05-15 07:33:57.000000000"
+        },
+        {
+          "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+          "file": "gcc/tree-iv-reduce.cc",
+          "id": "b1a70767_606af100",
+          "in_reply_to": "457d2f22_a803897b",
+          "line": 219,
+          "message": "找到解决上述问题的方案，并修改代码\nDone",
+          "message_digest": "b87c9a5b5d5a98c4b2cdaf5115e130901f2bc14b9811dfa34b3c064ce61fb550",
+          "patch_set": 10,
+          "unresolved": false,
+          "updated": "2026-05-15 08:49:02.000000000"
+        },
+        {
+          "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+          "file": "gcc/tree-iv-reduce.cc",
+          "id": "f1355be9_f4e031c6",
+          "in_reply_to": "457d2f22_a803897b",
+          "line": 219,
+          "message": "这是iv有多个update的情况，\n\n```\nvectp.9_50 = PHI <vectp.9_49(13), vectp.10_56(5)>\n\nvectp.9_47 = vectp.9_50 + 16;\n\nvectp.9_49 = vectp.9_47 + 16;\n```\n那就直接用simple_iv检查phi的结果",
+          "message_digest": "d7a397e49c9bb095771a20004a03bfa14b8c9f4946ac3fab6a1f801690b5adf4",
+          "patch_set": 10,
+          "unresolved": true,
+          "updated": "2026-05-15 09:12:34.000000000"
+        },
+        {
+          "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+          "file": "gcc/tree-iv-reduce.cc",
+          "id": "7db039ce_0ba8da40",
+          "in_reply_to": "f1355be9_f4e031c6",
+          "line": 219,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 10,
+          "unresolved": false,
+          "updated": "2026-05-15 10:55:52.000000000"
+        }
+      ],
+      "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+      "file": "gcc/tree-iv-reduce.cc",
+      "last_patch_set": 10,
+      "last_updated": "2026-05-15 10:55:52.000000000",
+      "line": 219,
+      "message_digests": {
+        "457d2f22_a803897b": "470dbe74bf6ffda6fac3f2a6340aeb39c85c5a6bca9b795082c101a46a0f4566",
+        "4b8e475f_271cba35": "0779079bcced8a7c86a66dedd4732622aedee18eb42bd7c9bc09a461698b84f6",
+        "7db039ce_0ba8da40": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "b1a70767_606af100": "b87c9a5b5d5a98c4b2cdaf5115e130901f2bc14b9811dfa34b3c064ce61fb550",
+        "f1355be9_f4e031c6": "d7a397e49c9bb095771a20004a03bfa14b8c9f4946ac3fab6a1f801690b5adf4"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 10,
+      "resolved": true,
+      "root_id": "4b8e475f_271cba35",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-14 07:00:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "62ac2981_000b955e",
+        "9939b491_c0be5e2b"
+      ],
+      "comments": [
+        {
+          "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+          "file": "gcc/tree-iv-reduce.cc",
+          "id": "62ac2981_000b955e",
+          "line": 338,
+          "message": "build_zero_cst (sizetype)",
+          "message_digest": "881e682f25d967fc6d3157747f7b203dfafb8f14894ca4b1ab7a91c2167fef4a",
+          "patch_set": 10,
+          "unresolved": true,
+          "updated": "2026-05-14 07:00:51.000000000"
+        },
+        {
+          "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+          "file": "gcc/tree-iv-reduce.cc",
+          "id": "9939b491_c0be5e2b",
+          "in_reply_to": "62ac2981_000b955e",
+          "line": 338,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 10,
+          "unresolved": false,
+          "updated": "2026-05-15 07:33:57.000000000"
+        }
+      ],
+      "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+      "file": "gcc/tree-iv-reduce.cc",
+      "last_patch_set": 10,
+      "last_updated": "2026-05-15 07:33:57.000000000",
+      "line": 338,
+      "message_digests": {
+        "62ac2981_000b955e": "881e682f25d967fc6d3157747f7b203dfafb8f14894ca4b1ab7a91c2167fef4a",
+        "9939b491_c0be5e2b": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 10,
+      "resolved": true,
+      "root_id": "62ac2981_000b955e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-14 07:00:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "d148fead_c639aa74",
+        "74cffc53_009fcb5f"
+      ],
+      "comments": [
+        {
+          "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+          "file": "gcc/tree-iv-reduce.cc",
+          "id": "d148fead_c639aa74",
+          "line": 693,
+          "message": "要跳过latch中的更新定值语句，只要检查该语句定义的ssa不是res_phi的latch arg就可以了。\n\n```\nedge latch =  loop_latch_edge (loop);\n\ntree latch_arg = PHI_ARG_DEF_FROM_EDGE (res_phi, latch);\n\n\n...\n\n    if (lhs == latch_arg)\n      break;\n```",
+          "message_digest": "aaa28bfd2712ac85c0b5e1370eec723a5eee19ff284780353c9250590ab7c044",
+          "patch_set": 10,
+          "unresolved": true,
+          "updated": "2026-05-14 07:00:51.000000000"
+        },
+        {
+          "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+          "file": "gcc/tree-iv-reduce.cc",
+          "id": "74cffc53_009fcb5f",
+          "in_reply_to": "d148fead_c639aa74",
+          "line": 693,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 10,
+          "unresolved": false,
+          "updated": "2026-05-15 07:33:57.000000000"
+        }
+      ],
+      "commit_id": "469510055bb7b8a912e5a68f3b2506482e517e34",
+      "file": "gcc/tree-iv-reduce.cc",
+      "last_patch_set": 10,
+      "last_updated": "2026-05-15 07:33:57.000000000",
+      "line": 693,
+      "message_digests": {
+        "74cffc53_009fcb5f": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "d148fead_c639aa74": "aaa28bfd2712ac85c0b5e1370eec723a5eee19ff284780353c9250590ab7c044"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 10,
+      "resolved": true,
+      "root_id": "d148fead_c639aa74",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-14 07:00:51.000000000"
+    }
+  ]
+}

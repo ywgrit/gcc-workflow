@@ -1,0 +1,892 @@
+{
+  "artifact_key": "hgcc:62758:6:gcc%2Ftree-vpinsr.cc",
+  "change_context": {
+    "commit": "639e980c2199022dbdff462d12404e1cc183351f",
+    "comparison_base": null,
+    "parent_commits": [
+      "b25c8c85e2b6f7df2fae492b43e69d1fcadc68f4"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[fix] fix fchecking errors in vpinsr pass"
+  },
+  "change_number": 62758,
+  "diff_context": 50,
+  "endpoint": "/changes/62758/revisions/6/files/gcc%2Ftree-vpinsr.cc/diff?context=50",
+  "file": "gcc/tree-vpinsr.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 6,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Convert the mov instruction to insert instruction.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify",
+          "it under the terms of the GNU General Public License as published by",
+          "the Free Software Foundation; either version 3, or (at your option)",
+          "any later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful,",
+          "but WITHOUT ANY WARRANTY; without even the implied warranty of",
+          "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the",
+          "GNU General Public License for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"ssa.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"internal-fn.h\"",
+          "#include \"builtins.h\"",
+          "#include \"target.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"tree-into-ssa.h\""
+        ]
+      },
+      {
+        "b": [
+          "#include \"gimplify.h\""
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "/* This pass is used to combine the operation of moving an unsigned",
+          "   integer to a general-purpose register, performing an unsigned extension,",
+          "   and then moving it to a register, into a single instruction that inserts",
+          "   directly from memory to a vector register.",
+          "",
+          "   The benefit of doing this is that it reduces the number of data moves",
+          "   to general-purpose registers and alleviates the pressure on",
+          "   general-purpose registers.",
+          "",
+          "   Example:",
+          "",
+          "   a.0_1 = a;",
+          "   b.1_2 = b;",
+          "   c.2_3 = c;",
+          "   d.3_4 = d;",
+          "   _12 = {a.0_1, b.1_2, c.2_3, d.3_4};",
+          "   vect_a1.15_13 = (vector(4) int) _12;",
+          "",
+          "==>",
+          "",
+          "   sf_1 = __builtin_ia32_vec_set_v16qi (zero_vec, a, 0);",
+          "   sf_2 = __builtin_ia32_vec_set_v16qi (sf_1, b, 4);",
+          "   sf_3 = __builtin_ia32_vec_set_v16qi (sf_2, c, 8);",
+          "   sf_4 = __builtin_ia32_vec_set_v16qi (sf_3, d, 12);",
+          "   vect_a1.15_13 = (vector(4) int) sf_4;",
+          "",
+          "   The insert instruction is built through the ia32 builtin",
+          "   function, so this optimization is based on the SSE4.1",
+          "   instruction set architecture.",
+          "",
+          "*/",
+          "",
+          "/* Return the vector type while checking if it is",
+          "   supported by the architecture.  */",
+          "static tree",
+          "analyze_ctor_pattern (gimple *stmt)",
+          "{",
+          "  if (gimple_code (stmt) != GIMPLE_ASSIGN",
+          "      || gimple_assign_rhs_code (stmt) != CONSTRUCTOR)",
+          "    return NULL;",
+          "  tree lhs = gimple_assign_lhs (stmt);",
+          "  tree ctor_vec_type = TREE_TYPE (lhs);",
+          "  if (!TYPE_UNSIGNED (ctor_vec_type))",
+          "    return NULL;",
+          "  switch (TYPE_MODE (ctor_vec_type))",
+          "    {",
+          "    case E_V8QImode:",
+          "    case E_V4QImode:",
+          "    case E_V2QImode:",
+          "    case E_V4HImode:",
+          "    case E_V2HImode:",
+          "    case E_V2SImode:",
+          "      return ctor_vec_type;",
+          "    default:",
+          "      return NULL;",
+          "    }",
+          "}",
+          "",
+          "/* Check if it is a memory access expression. */",
+          "static bool",
+          "is_memory_access (tree expr)",
+          "{",
+          "  switch (TREE_CODE (expr))",
+          "    {",
+          "    case MEM_REF:",
+          "    case ARRAY_REF:",
+          "    case COMPONENT_REF:",
+          "    case INDIRECT_REF:",
+          "    case BIT_FIELD_REF:",
+          "    case TARGET_MEM_REF:",
+          "      return true;",
+          "    case VAR_DECL:",
+          "      return (TREE_STATIC (expr) || DECL_EXTERNAL (expr)",
+          "\t      || TREE_PUBLIC (expr));",
+          "    default:",
+          "      return false;",
+          "    }",
+          "}",
+          "",
+          "/* Identify memory access patterns. */",
+          "static bool",
+          "analyze_mem_pattern (gimple *stmt)",
+          "{",
+          "  unsigned i;",
+          "  tree index ATTRIBUTE_UNUSED, value;",
+          "  tree rhs1 = gimple_assign_rhs1 (stmt);",
+          "  FOR_EACH_CONSTRUCTOR_ELT (CONSTRUCTOR_ELTS (rhs1), i, index, value)",
+          "    {",
+          "      if (TREE_CODE (value) != SSA_NAME)",
+          "\treturn false;",
+          "      /* If the scalar is used multiple times, the use of",
+          "\t general-purpose registers cannot be avoided.",
+          "",
+          "\t TODO: Maybe we can consider some cost modeling for",
+          "\t multiple uses in future, eg: the other constructed",
+          "\t components have a single use.  */",
+          "      if (!has_single_use (value))",
+          "\treturn false;",
+          "      gimple *def_stmt_in_ctor_elt = SSA_NAME_DEF_STMT (value);",
+          "      if (gimple_code (def_stmt_in_ctor_elt) != GIMPLE_ASSIGN)",
+          "\treturn false;",
+          "      tree elt_rhs1 = gimple_assign_rhs1 (def_stmt_in_ctor_elt);",
+          "      if (!is_memory_access (elt_rhs1))",
+          "\treturn false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "/* Analyze type conversion patterns. */",
+          "static bool",
+          "analyze_convert_pattern (gimple *stmt)",
+          "{",
+          "  tree lhs = gimple_assign_lhs (stmt);",
+          "  if (TREE_CODE (lhs) != SSA_NAME)",
+          "    return false;",
+          "  imm_use_iterator imm_iter;",
+          "  gimple *user_stmt = NULL;",
+          "",
+          "  FOR_EACH_IMM_USE_STMT (user_stmt, imm_iter, lhs)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      if (gimple_assign_rhs_code (user_stmt) != NOP_EXPR)"
+        ],
+        "b": [
+          "      if (gimple_code (user_stmt) != GIMPLE_ASSIGN",
+          "\t  || gimple_assign_rhs_code (user_stmt) != NOP_EXPR)"
+        ]
+      },
+      {
+        "ab": [
+          "\treturn false;",
+          "      tree lhs_type = TREE_TYPE (gimple_assign_lhs (user_stmt));",
+          "      if (TREE_CODE (lhs_type) != VECTOR_TYPE",
+          "\t  || GET_MODE_SIZE (TYPE_MODE (lhs_type)).to_constant () != 16)",
+          "\treturn false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "static tree",
+          "find_mov2insert_pattern (gimple *stmt)",
+          "{",
+          "  tree ctor_vec_type = analyze_ctor_pattern (stmt);",
+          "  if (!ctor_vec_type)",
+          "    return NULL;",
+          "  if (!analyze_mem_pattern (stmt)",
+          "      || !analyze_convert_pattern (stmt))",
+          "    return NULL;",
+          "",
+          "  return ctor_vec_type;",
+          "}",
+          "",
+          "/* The new vector pattern is determined by the length",
+          "   of the scalar data.  */",
+          "static tree",
+          "get_new_ctor_type (tree vec_type)",
+          "{",
+          "  tree new_ctor_type;",
+          "",
+          "  switch (TYPE_MODE (vec_type))",
+          "    {",
+          "    case E_V8QImode:",
+          "    case E_V4QImode:",
+          "    case E_V2QImode:",
+          "      new_ctor_type = build_vector_type (char_type_node, 16);",
+          "      break;",
+          "    case E_V4HImode:",
+          "    case E_V2HImode:",
+          "      new_ctor_type = build_vector_type (short_integer_type_node, 8);",
+          "      break;",
+          "    case E_V2SImode:",
+          "      new_ctor_type = build_vector_type (integer_type_node, 4);",
+          "      break;",
+          "    default:",
+          "      return NULL;",
+          "    }",
+          "",
+          "  return new_ctor_type;",
+          "}",
+          "",
+          "/* Construct a zero vector to ensure the higher bits of",
+          "   the vector register are cleared.  */",
+          "static tree",
+          "get_zero_vector (tree vec_type)",
+          "{",
+          "  tree scalar_type = TREE_TYPE (vec_type);",
+          "  tree scalar_zero = build_zero_cst (scalar_type);",
+          "  tree zero_vector = build_vector_from_val (vec_type, scalar_zero);",
+          "  return zero_vector;",
+          "}",
+          "",
+          "/* Calculate the offset based on the vector mode. */",
+          "static unsigned",
+          "get_offset_mul (tree vec_type, tree new_ctor_type)",
+          "{",
+          "  int num1 = TYPE_VECTOR_SUBPARTS (vec_type).to_constant ();",
+          "  int num2 = TYPE_VECTOR_SUBPARTS (new_ctor_type).to_constant ();",
+          "  return num2 / num1;",
+          "}",
+          "",
+          "/* Perform instruction replacement. */",
+          "static bool",
+          "transform_mov2insert (gimple *stmt, tree vec_type, gimple_stmt_iterator gsi)",
+          "{",
+          "  tree fndecl = targetm.insert_fn_decl (vec_type);",
+          "  if (!fndecl)",
+          "    return false;",
+          "",
+          "  tree new_ctor_type = get_new_ctor_type (vec_type);",
+          "  tree zero_vector = get_zero_vector (new_ctor_type);",
+          "  unsigned offset_mul = get_offset_mul (vec_type, new_ctor_type);",
+          "",
+          "  unsigned i;",
+          "  tree _index ATTRIBUTE_UNUSED, value;",
+          "  tree lhs = gimple_assign_lhs (stmt);",
+          "  tree rhs1 = gimple_assign_rhs1 (stmt);",
+          "  tree prev_res = zero_vector;",
+          "  gimple *load;",
+          "",
+          "  FOR_EACH_CONSTRUCTOR_ELT (CONSTRUCTOR_ELTS (rhs1), i, _index, value)",
+          "    {",
+          "      gimple *def_stmt_in_cons_elt = SSA_NAME_DEF_STMT (value);",
+          "      tree elt_rhs1 = gimple_assign_rhs1 (def_stmt_in_cons_elt);"
+        ]
+      },
+      {
+        "b": [
+          "      tree elt_rhs1_copy = unshare_expr (elt_rhs1);",
+          "",
+          "      tree temp_var = make_temp_ssa_name (TREE_TYPE (elt_rhs1_copy), NULL, \"load\");",
+          "      gimple *load_stmt = gimple_build_assign (temp_var, elt_rhs1_copy);",
+          "      gsi_insert_before (&gsi, load_stmt, GSI_SAME_STMT);",
+          "      update_stmt (load_stmt);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "      tree new_res = make_temp_ssa_name (new_ctor_type, NULL, \"sf\");",
+          "      tree index_arg = build_int_cst (integer_type_node, i * offset_mul);"
+        ]
+      },
+      {
+        "a": [
+          "      load = gimple_build_call (fndecl, 3, prev_res, elt_rhs1, index_arg);"
+        ],
+        "b": [
+          "      load = gimple_build_call (fndecl, 3, prev_res, temp_var, index_arg);"
+        ]
+      },
+      {
+        "ab": [
+          "      gimple_call_set_lhs (load, new_res);",
+          "      prev_res = new_res;",
+          "      update_stmt (load);",
+          "      gsi_insert_before (&gsi, load, GSI_SAME_STMT);",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  replace_uses_by (lhs, prev_res);",
+          "  gsi_remove (&gsi, true);"
+        ],
+        "b": [
+          "  /* Replace all uses of lhs.  Since analyze_convert_pattern has verified",
+          "     that all uses of lhs are NOP_EXPR conversions to 16-byte vector types,",
+          "     we need to change them to VIEW_CONVERT_EXPR because prev_res may have",
+          "     a different number of elements (e.g., vector(8) short int) than the",
+          "     target type (e.g., vector(4) int), even though both are 16 bytes.",
+          "     VIEW_CONVERT_EXPR allows same-size conversions with different element",
+          "     counts, while NOP_EXPR requires same element counts.",
+          "",
+          "     Instead of modifying the existing NOP_EXPR statements, we create new",
+          "     VIEW_CONVERT_EXPR assignment statements and replace all uses of lhs",
+          "     with the converted result.  This ensures that prev_res is never used",
+          "     directly in operations that require the target type.  */",
+          "  imm_use_iterator imm_iter;",
+          "  use_operand_p use_p;",
+          "  auto_vec<gimple *> stmts_to_replace;",
+          "  auto_vec<tree> converted_vars;",
+          "",
+          "  /* First, collect all NOP_EXPR statements that use lhs.  */",
+          "  FOR_EACH_IMM_USE_FAST (use_p, imm_iter, lhs)",
+          "    {",
+          "      gimple *user_stmt = USE_STMT (use_p);",
+          "      /* All uses should be NOP_EXPR as verified by analyze_convert_pattern.  */",
+          "      gcc_assert (gimple_code (user_stmt) == GIMPLE_ASSIGN",
+          "\t\t  && gimple_assign_rhs_code (user_stmt) == NOP_EXPR);",
+          "",
+          "      tree target_type = TREE_TYPE (gimple_assign_lhs (user_stmt));",
+          "      tree converted_var = make_temp_ssa_name (target_type, NULL, \"vect\");",
+          "      converted_vars.safe_push (converted_var);",
+          "      stmts_to_replace.safe_push (user_stmt);",
+          "    }",
+          "",
+          "  /* Now create VIEW_CONVERT_EXPR statements and replace the NOP_EXPR statements.  */",
+          "  gimple_stmt_iterator convert_gsi = gsi;",
+          "  for (unsigned i = 0; i < stmts_to_replace.length (); i++)",
+          "    {",
+          "      gimple *old_stmt = stmts_to_replace[i];",
+          "      tree converted_var = converted_vars[i];",
+          "      tree target_type = TREE_TYPE (converted_var);",
+          "",
+          "      /* Create VIEW_CONVERT_EXPR from prev_res to target_type.  */",
+          "      tree convert_expr = build1 (VIEW_CONVERT_EXPR, target_type, prev_res);",
+          "      gimple *convert_stmt = gimple_build_assign (converted_var, convert_expr);",
+          "      gsi_insert_before (&convert_gsi, convert_stmt, GSI_SAME_STMT);",
+          "      update_stmt (convert_stmt);",
+          "",
+          "      /* Replace the old NOP_EXPR statement with the converted variable.  */",
+          "      tree old_lhs = gimple_assign_lhs (old_stmt);",
+          "      replace_uses_by (old_lhs, converted_var);",
+          "",
+          "      /* Remove the old NOP_EXPR statement.  */",
+          "      gimple_stmt_iterator old_gsi = gsi_for_stmt (old_stmt);",
+          "      gsi_remove (&old_gsi, true);",
+          "    }",
+          "",
+          "  gimple_stmt_iterator orig_gsi = gsi_for_stmt (stmt);",
+          "  gsi_remove (&orig_gsi, true);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  return true;",
+          "}",
+          "",
+          "namespace",
+          "{",
+          "",
+          "const pass_data pass_data_vpinsr = {",
+          "  GIMPLE_PASS,\t   /* type */",
+          "  \"vpinsr\",\t      /* name */",
+          "  OPTGROUP_NONE,\t /* optinfo_flags */",
+          "  TV_TREE_VPINSR,\t/* tv_id */",
+          "  (PROP_ssa | PROP_cfg), /* properties_required */",
+          "  0,\t\t     /* properties_provided */",
+          "  0,\t\t     /* properties_destroyed */",
+          "  0,\t\t     /* todo_flags_start */",
+          "  0,\t\t     /* todo_flags_finish */",
+          "};",
+          "",
+          "class pass_vpinsr : public gimple_opt_pass",
+          "{",
+          "public:",
+          "  pass_vpinsr (gcc::context *ctxt) : gimple_opt_pass (pass_data_vpinsr, ctxt)",
+          "  {",
+          "  }",
+          "",
+          "  /* opt_pass methods: */",
+          "  virtual bool",
+          "  gate (function *) { return flag_vpinsr_opt; }",
+          "",
+          "  virtual unsigned int execute (function *);",
+          "",
+          "}; // class pass_vpinsr",
+          "",
+          "unsigned int",
+          "pass_vpinsr::execute (function *fun)",
+          "{",
+          "  bool ret = false;",
+          "  basic_block bb;",
+          "  gimple_stmt_iterator gsi;",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      for (gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  tree ctor_vec_type = find_mov2insert_pattern (stmt);",
+          "\t  if (!ctor_vec_type)",
+          "\t    continue;",
+          "\t  if (transform_mov2insert (stmt, ctor_vec_type, gsi))",
+          "\t    ret = true;",
+          "\t}",
+          "    }",
+          "  if (ret)",
+          "    update_ssa (TODO_update_ssa);",
+          "  return ret;",
+          "}",
+          "",
+          "} // anon namespace",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_vpinsr (gcc::context *ctxt)",
+          "{",
+          "  return new pass_vpinsr (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/tree-vpinsr.cc b/gcc/tree-vpinsr.cc",
+      "index 39ffd20..00ceb29e 100644",
+      "--- a/gcc/tree-vpinsr.cc",
+      "+++ b/gcc/tree-vpinsr.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 325,
+      "name": "gcc/tree-vpinsr.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=b25c8c85e2b6f7df2fae492b43e69d1fcadc68f4;f=gcc%2Ftree-vpinsr.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/b25c8c85e2b6f7df2fae492b43e69d1fcadc68f4/gcc/tree-vpinsr.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 387,
+      "name": "gcc/tree-vpinsr.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F58%2F62758%2F6;f=gcc%2Ftree-vpinsr.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/58/62758/6/gcc/tree-vpinsr.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "f6e261df91f25b132d115b8025de39b7be88bbb4b869d2fe89d45787e212502b",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "0e4d9d2d_c7f9942f",
+        "91cf7b8d_8079ae32"
+      ],
+      "comments": [
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "0e4d9d2d_c7f9942f",
+          "line": 310,
+          "message": "不需要，gsi_insert_before会调用",
+          "message_digest": "6c1be400f240a86530c7f4cad59313af28ba523e617e0668077ee35c3a07d5bd",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-02-04 14:59:18.000000000"
+        },
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "91cf7b8d_8079ae32",
+          "in_reply_to": "0e4d9d2d_c7f9942f",
+          "line": 310,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-02-06 01:58:21.000000000"
+        }
+      ],
+      "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+      "file": "gcc/tree-vpinsr.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-02-06 01:58:21.000000000",
+      "line": 310,
+      "message_digests": {
+        "0e4d9d2d_c7f9942f": "6c1be400f240a86530c7f4cad59313af28ba523e617e0668077ee35c3a07d5bd",
+        "91cf7b8d_8079ae32": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "0e4d9d2d_c7f9942f",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-04 14:59:18.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2ee84dbb_fe1389eb",
+        "eb9d69f7_b94e38c0"
+      ],
+      "comments": [
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "2ee84dbb_fe1389eb",
+          "line": 256,
+          "message": "不需要，gimple_build_assign会设置stmt->modified,gsi_insert_before会调用update_stmt的",
+          "message_digest": "1b348a81630d67153957e96469ea19fdbe35ab2c4836c3526bec23d8ce952831",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-02-04 14:59:18.000000000"
+        },
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "eb9d69f7_b94e38c0",
+          "in_reply_to": "2ee84dbb_fe1389eb",
+          "line": 256,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-02-06 01:58:21.000000000"
+        }
+      ],
+      "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+      "file": "gcc/tree-vpinsr.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-02-06 01:58:21.000000000",
+      "line": 256,
+      "message_digests": {
+        "2ee84dbb_fe1389eb": "1b348a81630d67153957e96469ea19fdbe35ab2c4836c3526bec23d8ce952831",
+        "eb9d69f7_b94e38c0": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "2ee84dbb_fe1389eb",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-04 14:59:18.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5918d542_8a13f702",
+        "004f5a4e_d1696733"
+      ],
+      "comments": [
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "5918d542_8a13f702",
+          "line": 300,
+          "message": "使用lhs的语句可能是分散的，为什么生成的convert语句不放在lhs的使用点附近？有可能会有导致额外运算，比如下面的例子，tmp的执行是有条件的，而生成的转换语句会无条件执行：\n\n```\nlhs = ...\n\nif ()\n  tmp = (T)lhs;\n \n```",
+          "message_digest": "7b43214fbfcfbdee45c655299cc336e46241e480d009a47cf40a4e2d6b922b39",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-02-04 14:59:18.000000000"
+        },
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "004f5a4e_d1696733",
+          "in_reply_to": "5918d542_8a13f702",
+          "line": 300,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-02-06 01:58:21.000000000"
+        }
+      ],
+      "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+      "file": "gcc/tree-vpinsr.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-02-06 01:58:21.000000000",
+      "line": 300,
+      "message_digests": {
+        "004f5a4e_d1696733": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "5918d542_8a13f702": "7b43214fbfcfbdee45c655299cc336e46241e480d009a47cf40a4e2d6b922b39"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "5918d542_8a13f702",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-04 14:59:18.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "7955649a_01e57f2b",
+        "5124fde7_f667da48"
+      ],
+      "comments": [
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "7955649a_01e57f2b",
+          "line": 247,
+          "message": "用FOR_EACH_CONSTRUCTOR_VALUE就不需要index了",
+          "message_digest": "60b2be087dd38c6c980cb13b1fa51942ee31142e7992c8820d2218a53b15afea",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-02-04 14:59:18.000000000"
+        },
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "5124fde7_f667da48",
+          "in_reply_to": "7955649a_01e57f2b",
+          "line": 247,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-02-06 01:58:21.000000000"
+        }
+      ],
+      "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+      "file": "gcc/tree-vpinsr.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-02-06 01:58:21.000000000",
+      "line": 247,
+      "message_digests": {
+        "5124fde7_f667da48": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "7955649a_01e57f2b": "60b2be087dd38c6c980cb13b1fa51942ee31142e7992c8820d2218a53b15afea"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "7955649a_01e57f2b",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-04 14:59:18.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "888631e6_04843127",
+        "0519c642_7499c235"
+      ],
+      "comments": [
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "888631e6_04843127",
+          "line": 157,
+          "message": "类型转换也有可能是CONVERT_EXPR，建议用CONVERT_EXPR_CODE_P ()",
+          "message_digest": "e26978bd2fac799bd0e49a71bb71761c3e808450ded8c9172c436be6d1c3978d",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-02-04 14:59:18.000000000"
+        },
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "0519c642_7499c235",
+          "in_reply_to": "888631e6_04843127",
+          "line": 157,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-02-06 01:58:21.000000000"
+        }
+      ],
+      "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+      "file": "gcc/tree-vpinsr.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-02-06 01:58:21.000000000",
+      "line": 157,
+      "message_digests": {
+        "0519c642_7499c235": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "888631e6_04843127": "e26978bd2fac799bd0e49a71bb71761c3e808450ded8c9172c436be6d1c3978d"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "888631e6_04843127",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-04 14:59:18.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "be1e5015_e2fd79e5",
+        "66d23d62_7f01e7b8"
+      ],
+      "comments": [
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "be1e5015_e2fd79e5",
+          "line": 122,
+          "message": "用FOR_EACH_CONSTRUCTOR_VALUE就不需要index了",
+          "message_digest": "60b2be087dd38c6c980cb13b1fa51942ee31142e7992c8820d2218a53b15afea",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-02-04 14:59:18.000000000"
+        },
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "66d23d62_7f01e7b8",
+          "in_reply_to": "be1e5015_e2fd79e5",
+          "line": 122,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-02-06 01:58:21.000000000"
+        }
+      ],
+      "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+      "file": "gcc/tree-vpinsr.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-02-06 01:58:21.000000000",
+      "line": 122,
+      "message_digests": {
+        "66d23d62_7f01e7b8": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "be1e5015_e2fd79e5": "60b2be087dd38c6c980cb13b1fa51942ee31142e7992c8820d2218a53b15afea"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "be1e5015_e2fd79e5",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-04 14:59:18.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "c26acddf_83fe6f44",
+        "7ab1e802_8c7ad0c0"
+      ],
+      "comments": [
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "c26acddf_83fe6f44",
+          "line": 192,
+          "message": "char_type_node是否有符号，是根据命令行选项来定的，可能为signed也可能是unsigned，如果要signed，最好用signed_char_type_node",
+          "message_digest": "e121fec524a2df317da6f4608eb4db86353bc1f3d0b9d1a56a761157d12817e6",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-02-04 14:59:18.000000000"
+        },
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "7ab1e802_8c7ad0c0",
+          "in_reply_to": "c26acddf_83fe6f44",
+          "line": 192,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-02-06 01:58:21.000000000"
+        }
+      ],
+      "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+      "file": "gcc/tree-vpinsr.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-02-06 01:58:21.000000000",
+      "line": 192,
+      "message_digests": {
+        "7ab1e802_8c7ad0c0": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "c26acddf_83fe6f44": "e121fec524a2df317da6f4608eb4db86353bc1f3d0b9d1a56a761157d12817e6"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "c26acddf_83fe6f44",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-04 14:59:18.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "decc2781_dcabb225",
+        "d058e4cb_2207d145"
+      ],
+      "comments": [
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "decc2781_dcabb225",
+          "line": 78,
+          "message": "TYPE_UNSIGNED对整数和指针才有意义，需要先检查这是一个整数类型",
+          "message_digest": "bd9e54a10b70e85801d8d0c39c5bab3c6762c0c75956dd08dcb25d488606e057",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-02-04 14:59:18.000000000"
+        },
+        {
+          "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "d058e4cb_2207d145",
+          "in_reply_to": "decc2781_dcabb225",
+          "line": 78,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-02-06 01:58:21.000000000"
+        }
+      ],
+      "commit_id": "639e980c2199022dbdff462d12404e1cc183351f",
+      "file": "gcc/tree-vpinsr.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-02-06 01:58:21.000000000",
+      "line": 78,
+      "message_digests": {
+        "d058e4cb_2207d145": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "decc2781_dcabb225": "bd9e54a10b70e85801d8d0c39c5bab3c6762c0c75956dd08dcb25d488606e057"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "decc2781_dcabb225",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-04 14:59:18.000000000"
+    }
+  ]
+}

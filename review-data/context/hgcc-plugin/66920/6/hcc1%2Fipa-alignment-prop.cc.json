@@ -1,0 +1,1730 @@
+{
+  "artifact_key": "hgcc-plugin:66920:6:hcc1%2Fipa-alignment-prop.cc",
+  "change_context": {
+    "commit": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+    "comparison_base": null,
+    "parent_commits": [
+      "4bf8b0c8bd8a2e174785eec5bdafd981259669da"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] Preserve alignment fold for qsort pointer masks"
+  },
+  "change_number": 66920,
+  "diff_context": 50,
+  "endpoint": "/changes/66920/revisions/6/files/hcc1%2Fipa-alignment-prop.cc/diff?context=50",
+  "file": "hcc1/ipa-alignment-prop.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 6,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Void pointer alignment propagation.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "   Contributed by Jiacheng Shi <shijiacheng@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"target.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"gimple-ssa.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"tree-ssa-loop-manip.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"ssa.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"cfganal.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"tree-cfgcleanup.h\"",
+          "#include \"cgraph.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"cfghooks.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include \"tree-ssa-loop-array-widen-compare.h\"",
+          "#include \"ipa-alignment-prop.h\"",
+          "#include \"context.h\"",
+          "#include \"basic-block.h\"",
+          "#include \"tree-scalar-evolution.h\"",
+          "#include \"graph.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include <set>",
+          "#include <map>",
+          "",
+          "/* Calculating alignment of a void* in a recursive function.",
+          "",
+          "Case 1: Read-only void pointer in callee (caller porovides alignment info)",
+          "The caller passes a pointer argument with known alignment (e.g., a",
+          "multi-level pointer or a pointer to a struct).",
+          "The callee treats the void* as read-only and relies on the caller’s",
+          "alignment guarantees. Alignment derivation rules: If the caller’s argument",
+          "is a multi-level pointer (e.g., int**, char***), the effective alignment",
+          "is at least that of a single pointer (typically 8/4 bytes, depending on",
+          "the platform). If the argument is a pointer to a struct, the alignment",
+          "is determined by the struct’s size (divisible by 8, 4, 2, or 1).",
+          "",
+          "Case 2: Void pointer adjusted by integer offsets",
+          "The void* is incremented/decremented by multiple integer values, each",
+          "divisible by 8, 4, 2, or 1. Resulting alignment: The final alignment",
+          "is the greatest common divisor (GCD) of all applied offsets and the",
+          "original pointer’s alignment. Example: If a pointer with 8-byte",
+          "alignment is adjusted by +12 (aligned to 4) and +6 (aligned to 2),",
+          "the resulting alignment is GCD(8, 4, 2) = 2.  */",
+          "",
+          "static gimple *",
+          "get_def_stmt_for (tree t)",
+          "{",
+          "  if (TREE_CODE (t) != SSA_NAME)",
+          "    return nullptr;",
+          "  gimple *def_stmt = SSA_NAME_DEF_STMT (t);",
+          "  return def_stmt;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static bool",
+          "low_bit_pointer_mask_p (HOST_WIDE_INT val)"
+        ],
+        "b": [
+          "enum pointer_source_flag"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  return val > 0 && pow2p_hwi (val + 1) && val < POINTER_SIZE;",
+          "}"
+        ],
+        "b": [
+          "  POINTER_SOURCE_INTEGRAL = 1 << 0,",
+          "  POINTER_SOURCE_MEMORY_LOAD = 1 << 1",
+          "};"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static bool",
+          "pointer_to_integral_conversion_p (tree t)"
+        ],
+        "b": [
+          "/* Return source flags for a pointer SSA name whose value can be traced through",
+          "   pointer-preserving copies/conversions or pointer arithmetic.",
+          "",
+          "   POINTER_SOURCE_INTEGRAL means the pointer came from an integral source and",
+          "   callers must not use its pointer type as an alignment guarantee.",
+          "   POINTER_SOURCE_MEMORY_LOAD means the pointer came from pointer-typed storage;",
+          "   this does not prove tagging, but marks call edges like MiniZinc Expression*",
+          "   containers where low-bit tag data can be hidden behind pointer-typed",
+          "   storage.  */",
+          "",
+          "static unsigned",
+          "pointer_source_flags (tree t)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  if (TREE_CODE (t) != SSA_NAME || !INTEGRAL_TYPE_P (TREE_TYPE (t)))",
+          "    return false;"
+        ],
+        "b": [
+          "  if (TREE_CODE (t) != SSA_NAME || !POINTER_TYPE_P (TREE_TYPE (t)))",
+          "    return 0;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  while (TREE_CODE (t) == SSA_NAME)",
+          "    {",
+          "      gimple *stmt = SSA_NAME_DEF_STMT (t);",
+          "      if (!is_gimple_assign (stmt))"
+        ]
+      },
+      {
+        "a": [
+          "\treturn false;"
+        ],
+        "b": [
+          "\treturn 0;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "b": [
+          "      bool from_memory_load = gimple_assign_load_p (stmt);"
+        ]
+      },
+      {
+        "ab": [
+          "      enum tree_code code = gimple_assign_rhs_code (stmt);"
+        ]
+      },
+      {
+        "a": [
+          "      if (!CONVERT_EXPR_CODE_P (code) && code != SSA_NAME)",
+          "\treturn false;"
+        ],
+        "b": [
+          "      tree rhs = gimple_assign_rhs1 (stmt);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      auto lhs = gimple_assign_lhs (stmt);",
+          "      auto rhs = gimple_assign_rhs1 (stmt);",
+          "      auto hwi_lhs_type_size = int_cst_value (TYPE_SIZE_UNIT (TREE_TYPE (lhs)));",
+          "      auto hwi_rhs_type_size = int_cst_value (TYPE_SIZE_UNIT (TREE_TYPE (rhs)));",
+          "      if (hwi_lhs_type_size > hwi_rhs_type_size)",
+          "\treturn false;",
+          "      if (POINTER_TYPE_P (TREE_TYPE (rhs)))",
+          "\treturn true;",
+          "      if (!INTEGRAL_TYPE_P (TREE_TYPE (rhs)))",
+          "\treturn false;"
+        ],
+        "b": [
+          "      if (CONVERT_EXPR_CODE_P (code) || code == SSA_NAME)",
+          "\t{",
+          "\t  if (INTEGRAL_TYPE_P (TREE_TYPE (rhs)))",
+          "\t    return POINTER_SOURCE_INTEGRAL",
+          "\t\t   | (from_memory_load ? POINTER_SOURCE_MEMORY_LOAD : 0);",
+          "\t  if (!POINTER_TYPE_P (TREE_TYPE (rhs)))",
+          "\t    return from_memory_load ? POINTER_SOURCE_MEMORY_LOAD : 0;",
+          "\t  if (from_memory_load)",
+          "\t    return POINTER_SOURCE_MEMORY_LOAD;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      t = rhs;"
+        ],
+        "b": [
+          "\t  t = rhs;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t  continue;",
+          "\t}",
+          "",
+          "      if (from_memory_load)",
+          "\treturn POINTER_SOURCE_MEMORY_LOAD;",
+          "",
+          "      if (code != POINTER_PLUS_EXPR)",
+          "\treturn 0;",
+          "",
+          "      if (!POINTER_TYPE_P (TREE_TYPE (rhs)))",
+          "\treturn 0;",
+          "      t = rhs;"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "  return 0;",
+          "}",
+          "",
+          "static int",
+          "max_supported_alignment ()",
+          "{",
+          "  int alignment = POINTER_SIZE / BITS_PER_UNIT;",
+          "  return alignment > 0 ? alignment : 1;",
+          "}",
+          "",
+          "static int",
+          "normalize_alignment (HOST_WIDE_INT alignment)",
+          "{",
+          "  if (alignment <= 0)",
+          "    return 1;",
+          "",
+          "  int max_alignment = max_supported_alignment ();",
+          "  for (int candidate = max_alignment; candidate > 1; candidate >>= 1)",
+          "    if (alignment >= candidate && (alignment & (candidate - 1)) == 0)",
+          "      return candidate;",
+          "  return 1;",
+          "}",
+          "",
+          "static int",
+          "integer_cst_alignment (tree arg)",
+          "{",
+          "  HOST_WIDE_INT val = TREE_INT_CST_LOW (arg);",
+          "  if (val < 0)",
+          "    val = -val;",
+          "  if (val == 0)",
+          "    return max_supported_alignment ();",
+          "  return normalize_alignment (val);",
+          "}",
+          "",
+          "static int",
+          "pointer_type_alignment (tree ptr_type, bool void_is_top)",
+          "{",
+          "  if (!POINTER_TYPE_P (ptr_type))",
+          "    return 1;",
+          "",
+          "  tree pointed_type = TREE_TYPE (ptr_type);",
+          "  if (pointed_type == void_type_node)",
+          "    return void_is_top ? max_supported_alignment () : 1;",
+          "  if (TREE_CODE (pointed_type) == FUNCTION_TYPE",
+          "      || TREE_CODE (pointed_type) == METHOD_TYPE)",
+          "    return 1;",
+          "",
+          "  return normalize_alignment (TYPE_ALIGN_UNIT (pointed_type));",
+          "}",
+          "",
+          "static int",
+          "pointer_value_type_alignment (tree arg, bool void_is_top)",
+          "{",
+          "  if (!POINTER_TYPE_P (TREE_TYPE (arg)))",
+          "    return 1;",
+          "",
+          "  int alignment = pointer_type_alignment (TREE_TYPE (arg), void_is_top);",
+          "  hash_set<tree> visited;",
+          "  tree t = arg;",
+          "  while (TREE_CODE (t) == SSA_NAME)",
+          "    {",
+          "      if (visited.contains (t))",
+          "\tbreak;",
+          "      visited.add (t);",
+          "",
+          "      gimple *stmt = get_def_stmt_for (t);",
+          "      if (!is_gimple_assign (stmt))",
+          "\tbreak;",
+          "",
+          "      enum tree_code code = gimple_assign_rhs_code (stmt);",
+          "      tree rhs = gimple_assign_rhs1 (stmt);",
+          "      if (!CONVERT_EXPR_CODE_P (code) && code != SSA_NAME)",
+          "\tbreak;",
+          "      if (!POINTER_TYPE_P (TREE_TYPE (rhs)))",
+          "\tbreak;",
+          "",
+          "      if (TREE_TYPE (TREE_TYPE (t)) == void_type_node)",
+          "\talignment",
+          "\t  = MAX (alignment, pointer_type_alignment (TREE_TYPE (rhs), false));",
+          "      t = rhs;",
+          "    }",
+          "",
+          "  return alignment;",
+          "}",
+          "",
+          "static bool",
+          "void_pointer_param_p (tree parm)",
+          "{",
+          "  tree type = TREE_TYPE (parm);",
+          "  return POINTER_TYPE_P (type) && TREE_TYPE (type) == void_type_node;",
+          "}",
+          "",
+          "static bool",
+          "meet_alignment (hash_map<tree, int> &alignment_map, tree parm, int alignment)",
+          "{",
+          "  alignment = normalize_alignment (alignment);",
+          "",
+          "  bool existed = false;",
+          "  int &slot = alignment_map.get_or_insert (parm, &existed);",
+          "  if (!existed)",
+          "    {",
+          "      slot = alignment;",
+          "      return true;",
+          "    }",
+          "  if (alignment < slot)",
+          "    {",
+          "      slot = alignment;",
+          "      return true;",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "alignment_walker (tree arg, bool self_recur, HOST_WIDE_INT input_alignment,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  hash_set<tree> &visited)"
+        ],
+        "b": [
+          "\t\t  hash_set<tree> &visited,",
+          "\t\t  hash_map<tree, int> *param_alignment = nullptr)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  bool ret = true;",
+          "  if (input_alignment == 1)",
+          "    return true;",
+          "  if (TREE_CODE (arg) == INTEGER_CST)"
+        ]
+      },
+      {
+        "a": [
+          "    {",
+          "      HOST_WIDE_INT val = TREE_INT_CST_LOW (arg);",
+          "      if (val < 0)",
+          "\tval = -val;",
+          "      return (val & (input_alignment - 1)) == 0;",
+          "    }"
+        ],
+        "b": [
+          "    return (integer_cst_alignment (arg) >= input_alignment);",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  gimple *stmt = get_def_stmt_for (arg);"
+        ]
+      },
+      {
+        "b": [
+          "  if (TREE_CODE (arg) == SSA_NAME && param_alignment)",
+          "    {",
+          "      tree decl = SSA_NAME_VAR (arg);",
+          "      if (decl && DECL_P (decl) && TREE_CODE (decl) == PARM_DECL",
+          "\t  && (!stmt || gimple_code (stmt) == GIMPLE_NOP))",
+          "\t{",
+          "\t  int *alignment = param_alignment->get (decl);",
+          "\t  return alignment && *alignment >= input_alignment;",
+          "\t}",
+          "      if (decl && DECL_P (decl) && TREE_CODE (decl) == PARM_DECL && self_recur",
+          "\t  && stmt && gimple_code (stmt) == GIMPLE_PHI",
+          "\t  && void_pointer_param_p (decl))",
+          "\t{",
+          "\t  int *alignment = param_alignment->get (decl);",
+          "\t  return alignment && *alignment >= input_alignment;",
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  if (!stmt)",
+          "    return false;",
+          "",
+          "  /* If the visited arg shows false,",
+          "     it must be propagated through the bitand chain */",
+          "  if (visited.contains (arg))",
+          "    return true;",
+          "  visited.add (arg);",
+          "  if (is_gimple_call (stmt) && gimple_call_fndecl (stmt)",
+          "      && DECL_IS_MALLOC (gimple_call_fndecl (stmt)))",
+          "    {",
+          "      return true;",
+          "    }",
+          "  if (is_gimple_assign (stmt))",
+          "    {",
+          "      enum tree_code code = gimple_assign_rhs_code (stmt);",
+          "      if (code == MULT_EXPR)",
+          "\t{",
+          "\t  tree rhs1 = gimple_assign_rhs1 (stmt);",
+          "\t  tree rhs2 = gimple_assign_rhs2 (stmt);"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (alignment_walker (rhs2, self_recur, input_alignment, visited))"
+        ],
+        "b": [
+          "\t  if (alignment_walker (rhs2, self_recur, input_alignment, visited,",
+          "\t\t\t\tparam_alignment))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    return true;"
+        ]
+      },
+      {
+        "a": [
+          "\t  bool ret",
+          "\t    = alignment_walker (rhs1, self_recur, input_alignment, visited);"
+        ],
+        "b": [
+          "\t  bool ret = alignment_walker (rhs1, self_recur, input_alignment,",
+          "\t\t\t\t       visited, param_alignment);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  return ret;",
+          "\t}",
+          "      else if (code == TRUNC_DIV_EXPR)",
+          "\t{",
+          "\t  tree rhs1 = gimple_assign_rhs1 (stmt);",
+          "\t  tree rhs2 = gimple_assign_rhs2 (stmt);",
+          "\t  if (TREE_CODE (rhs2) != INTEGER_CST)",
+          "\t    return false;",
+          "\t  HOST_WIDE_INT val = TREE_INT_CST_LOW (rhs2);",
+          "\t  if ((val & (val - 1)) != 0)",
+          "\t    return false;",
+          "\t  if (!alignment_walker (rhs1, self_recur, input_alignment * val,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t visited))"
+        ],
+        "b": [
+          "\t\t\t\t visited, param_alignment))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    return false;",
+          "\t}",
+          "      else if (code != NEGATE_EXPR && code != NOP_EXPR",
+          "\t       && code != POINTER_PLUS_EXPR && code != POINTER_DIFF_EXPR",
+          "\t       && code != MIN_EXPR && code != MAX_EXPR && code != SSA_NAME)",
+          "\treturn false;",
+          "      for (unsigned i = 1; i < gimple_num_ops (stmt); i++)",
+          "\t{",
+          "\t  tree rhs = gimple_op (stmt, i);"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (!alignment_walker (rhs, self_recur, input_alignment, visited))"
+        ],
+        "b": [
+          "\t  if (!alignment_walker (rhs, self_recur, input_alignment, visited,",
+          "\t\t\t\t param_alignment))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  else if (gimple_code (stmt) == GIMPLE_PHI)",
+          "    {",
+          "      int nargs = gimple_phi_num_args (stmt);",
+          "      for (int i = 0; i < nargs; i++)",
+          "\t{",
+          "\t  tree phi_arg = gimple_phi_arg_def (stmt, i);"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (TREE_CODE (phi_arg) != SSA_NAME)",
+          "\t    return false;",
+          "\t  tree decl = SSA_NAME_VAR (phi_arg);",
+          "\t  if (POINTER_TYPE_P (TREE_TYPE (phi_arg)) && decl && DECL_P (decl)",
+          "\t      && TREE_CODE (decl) == PARM_DECL)",
+          "\t    {",
+          "\t      if (!self_recur",
+          "\t\t  || TREE_TYPE (TREE_TYPE (phi_arg)) != void_type_node)",
+          "\t\treturn false;",
+          "\t    }",
+          "\t  else if (!alignment_walker (phi_arg, self_recur, input_alignment,",
+          "\t\t\t\t      visited))"
+        ],
+        "b": [
+          "\t  if (!alignment_walker (phi_arg, self_recur, input_alignment, visited,",
+          "\t\t\t\t param_alignment))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  else",
+          "    return false;",
+          "  return ret;",
+          "}"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "static int",
+          "walked_alignment (tree arg, int upper_alignment,",
+          "\t\t  hash_map<tree, int> *param_alignment)",
+          "{",
+          "  for (int candidate = normalize_alignment (upper_alignment); candidate;",
+          "       candidate >>= 1)",
+          "    {",
+          "      hash_set<tree> visited;",
+          "      if (alignment_walker (arg, param_alignment != nullptr, candidate, visited,",
+          "\t\t\t    param_alignment))",
+          "\treturn candidate;",
+          "    }",
+          "  return 1;",
+          "}",
+          "",
+          "static int",
+          "initial_pointer_arg_alignment (tree arg)",
+          "{",
+          "  if (pointer_source_flags (arg) & POINTER_SOURCE_INTEGRAL)",
+          "    return 1;",
+          "  return MAX (pointer_value_type_alignment (arg, false),",
+          "\t      walked_alignment (arg, max_supported_alignment (), nullptr));",
+          "}",
+          "",
+          "static int",
+          "default_param_alignment (tree parm)",
+          "{",
+          "  tree type = TREE_TYPE (parm);",
+          "  if (POINTER_TYPE_P (type))",
+          "    return pointer_type_alignment (type, true);",
+          "  if (INTEGRAL_TYPE_P (type))",
+          "    return max_supported_alignment ();",
+          "  return 1;",
+          "}",
+          "",
+          "static int",
+          "recursive_pointer_arg_alignment (tree arg, int upper_alignment,",
+          "\t\t\t\t hash_map<tree, int> &param_alignment)",
+          "{",
+          "  if (pointer_source_flags (arg) & POINTER_SOURCE_INTEGRAL)",
+          "    return 1;",
+          "  return walked_alignment (arg, upper_alignment, &param_alignment);",
+          "}",
+          "",
+          "static int",
+          "param_value_alignment (tree arg, hash_map<tree, int> *param_alignment)",
+          "{",
+          "  if (TREE_CODE (arg) == INTEGER_CST)",
+          "    return integer_cst_alignment (arg);",
+          "  if (TREE_CODE (arg) == SSA_NAME && param_alignment)",
+          "    {",
+          "      tree decl = SSA_NAME_VAR (arg);",
+          "      if (decl && DECL_P (decl) && TREE_CODE (decl) == PARM_DECL)",
+          "\t{",
+          "\t  int *alignment = param_alignment->get (decl);",
+          "\t  if (alignment)",
+          "\t    return *alignment;",
+          "\t}",
+          "    }",
+          "  if (param_alignment)",
+          "    return walked_alignment (arg, max_supported_alignment (), param_alignment);",
+          "  return 1;",
+          "}"
+        ]
+      },
+      {
+        "ab": [
+          "static void",
+          "execute_function_dump (function *fn, void *data)",
+          "{",
+          "  opt_pass *pass = (opt_pass *) data;",
+          "",
+          "  if (dump_file && fn)",
+          "    {",
+          "      push_cfun (fn);",
+          "",
+          "      if (fn->curr_properties & PROP_gimple)",
+          "\tdump_function_to_file (fn->decl, dump_file, dump_flags);",
+          "",
+          "      fflush (dump_file);",
+          "",
+          "      gcc::dump_manager *dumps = g->get_dumps ();",
+          "      struct dump_file_info *dfi",
+          "\t= dumps->get_dump_file_info (pass->static_pass_number);",
+          "      if (!dfi->graph_dump_initialized)",
+          "\t{",
+          "\t  clean_graph_dump_file (dump_file_name);",
+          "\t  dfi->graph_dump_initialized = true;",
+          "\t}",
+          "      print_graph_cfg (dump_file_name, fn);",
+          "",
+          "      pop_cfun ();",
+          "    }",
+          "}",
+          "",
+          "unsigned",
+          "inner_type_layers (tree type)",
+          "{",
+          "  int layer = 0;",
+          "  while (POINTER_TYPE_P (type) || TREE_CODE (type) == ARRAY_TYPE)",
+          "    {",
+          "      type = TREE_TYPE (type);",
+          "      layer++;",
+          "    }",
+          "  return layer;",
+          "}",
+          "",
+          "bool",
+          "check_arg_alignment (hash_map<tree, int> &arg_alignment, function *fun)",
+          "{",
+          "  bool dce_opportunity = false;",
+          "  for (hash_map<tree, int>::iterator it = arg_alignment.begin ();",
+          "       it != arg_alignment.end (); ++it)",
+          "    {",
+          "      int alignment = (*it).second;",
+          "      if (alignment != 1)",
+          "\t{",
+          "\t  dce_opportunity = true;",
+          "\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t    {",
+          "\t      fprintf (dump_file,",
+          "\t\t       \"\\n in function: %s\"",
+          "\t\t       \"\\n align dce for arg: %d\",",
+          "\t\t       IDENTIFIER_POINTER (DECL_NAME (fun->decl)), alignment);",
+          "\t      print_generic_expr (dump_file, (*it).first);",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  return dce_opportunity;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "/* Fold constant BIT_AND masks whose left operand is derived from a formal",
+          "   parameter with known alignment.",
+          "",
+          "   POSSIBLE_TAGGED_POINTER_ARGS records parameters that have at least one call",
+          "   edge receiving a pointer-typed value loaded from memory.  For those",
+          "   parameters, preserve masks smaller than the natural pointer-alignment mask:",
+          "   they are more likely to be tag tests such as (bits & 3).  Keep folding the",
+          "   natural alignment mask itself, such as qsort-style (ptr & 7) on 64-bit",
+          "   targets, so ordinary pointer alignment checks still optimize away.  */",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "bool",
+          "transform_constant_conditions (hash_map<tree, int> &arg_alignment,"
+        ]
+      },
+      {
+        "b": [
+          "\t\t\t       hash_set<tree> &possible_tagged_pointer_args,"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\t       function *fun)",
+          "{",
+          "  basic_block bb;",
+          "  bool dce_opportunity = false;",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      gimple_stmt_iterator gsi;",
+          "      for (gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  if (is_gimple_assign (stmt)",
+          "\t      && gimple_assign_rhs_code (stmt) == BIT_AND_EXPR)",
+          "\t    {",
+          "\t      tree rhs1 = gimple_assign_rhs1 (stmt);",
+          "\t      tree rhs2 = gimple_assign_rhs2 (stmt);",
+          "\t      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t{",
+          "\t\t  fprintf (dump_file, \"\\n stmt: \\n\");",
+          "\t\t  print_gimple_stmt (dump_file, stmt, 0);",
+          "\t\t}",
+          "\t      if (TREE_CODE (rhs2) != INTEGER_CST)",
+          "\t\tcontinue;",
+          "\t      HOST_WIDE_INT val = TREE_INT_CST_LOW (rhs2);"
+        ]
+      },
+      {
+        "a": [
+          "\t      if (low_bit_pointer_mask_p (val)",
+          "\t\t  && pointer_to_integral_conversion_p (rhs1))",
+          "\t\tcontinue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t      gimple *def_stmt = get_def_stmt_for (rhs1);",
+          "\t      if (def_stmt == nullptr)",
+          "\t\tcontinue;",
+          "\t      tree parm_decl = SSA_NAME_VAR (rhs1);",
+          "\t      if (gimple_num_ops (def_stmt) == 2"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  && gimple_assign_rhs_code (def_stmt) == NOP_EXPR)",
+          "\t\t{"
+        ],
+        "b": [
+          "\t\t  && gimple_assign_rhs_code (def_stmt) == NOP_EXPR",
+          "\t\t  && TREE_CODE (gimple_assign_rhs1 (def_stmt)) == SSA_NAME)"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  parm_decl = SSA_NAME_VAR (gimple_assign_rhs1 (def_stmt));"
+        ],
+        "b": [
+          "\t\tparm_decl = SSA_NAME_VAR (gimple_assign_rhs1 (def_stmt));"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t}"
+        ],
+        "b": [
+          "\t      HOST_WIDE_INT pointer_align_mask",
+          "\t\t= POINTER_SIZE / BITS_PER_UNIT - 1;",
+          "\t      if (parm_decl && possible_tagged_pointer_args.contains (parm_decl)",
+          "\t\t  && val > 0 && pow2p_hwi (val + 1) && val < pointer_align_mask)",
+          "\t\tcontinue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t      if (parm_decl && arg_alignment.get (parm_decl)",
+          "\t\t  && *(arg_alignment.get (parm_decl)) != 1",
+          "\t\t  && *(arg_alignment.get (parm_decl)) > val",
+          "\t\t  && ((val + 1) & val) == 0)",
+          "\t\t{",
+          "\t\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t    {",
+          "\t\t      fprintf (dump_file, \"\\n defstmt code %d parm decl: \\n\",",
+          "\t\t\t       gimple_assign_rhs_code (def_stmt));",
+          "\t\t      print_generic_expr (dump_file, parm_decl);",
+          "\t\t      fprintf (dump_file, \"\\n defstmt and stmt: \\n\");",
+          "\t\t      print_gimple_stmt (dump_file, def_stmt, 0);",
+          "\t\t      print_gimple_stmt (dump_file, stmt, 0);",
+          "\t\t    }",
+          "\t\t  HOST_WIDE_INT result = (*arg_alignment.get (parm_decl)) & val;",
+          "\t\t  tree newval = build_int_cst (TREE_TYPE (rhs2), result);",
+          "\t\t  gimple_assign_set_rhs2 (stmt, newval);",
+          "\t\t  dce_opportunity = true;",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  return dce_opportunity;",
+          "}",
+          "",
+          "static bool",
+          "is_zero (tree t)",
+          "{",
+          "  if (integer_zerop (t))",
+          "    return true;",
+          "",
+          "  gimple *def_stmt = get_def_stmt_for (t);",
+          "  if (!def_stmt || !is_gimple_assign (def_stmt))",
+          "    return false;",
+          "",
+          "  tree_code rhs_code = gimple_assign_rhs_code (def_stmt);",
+          "  tree rhs1 = gimple_assign_rhs1 (def_stmt);",
+          "  tree rhs2 = gimple_assign_rhs2 (def_stmt);",
+          "",
+          "  if ((rhs_code == BIT_AND_EXPR",
+          "       && (integer_zerop (rhs1) || integer_zerop (rhs2)))",
+          "      || (rhs_code == INTEGER_CST && (integer_zerop (rhs1))))",
+          "    return true;",
+          "",
+          "  return false;",
+          "}",
+          "",
+          "static void",
+          "simple_dce (function *fun)",
+          "{",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      gimple_stmt_iterator gsi;",
+          "      for (gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  gimple *def_stmt;",
+          "\t  if (gimple_code (stmt) == GIMPLE_COND",
+          "\t      && gimple_cond_code (stmt) == EQ_EXPR)",
+          "\t    {",
+          "\t      tree rhs_1 = gimple_cond_rhs (stmt);",
+          "\t      tree lhs = gimple_cond_lhs (stmt);",
+          "\t      def_stmt = get_def_stmt_for (lhs);",
+          "\t      if (def_stmt && is_gimple_assign (def_stmt)",
+          "\t\t  && gimple_assign_rhs_code (def_stmt) == BIT_AND_EXPR)",
+          "\t\t{",
+          "\t\t  tree rhs_2 = gimple_assign_rhs2 (def_stmt);",
+          "\t\t  if (integer_zerop (rhs_1) && integer_zerop (rhs_2))",
+          "\t\t    {",
+          "\t\t      edge true_edge, false_edge;",
+          "\t\t      extract_true_false_edges_from_block (bb, &true_edge,",
+          "\t\t\t\t\t\t\t   &false_edge);",
+          "\t\t      redirect_edge_and_branch (false_edge, true_edge->dest);",
+          "\t\t    }",
+          "\t\t}",
+          "\t      else if (def_stmt && is_gimple_assign (def_stmt)",
+          "\t\t       && gimple_assign_rhs_code (def_stmt) == BIT_IOR_EXPR)",
+          "\t\t{",
+          "\t\t  tree lhs_def_stmt_rhs_1 = gimple_assign_rhs1 (def_stmt);",
+          "\t\t  tree lhs_def_stmt_rhs_2 = gimple_assign_rhs2 (def_stmt);",
+          "\t\t  if (is_zero (lhs_def_stmt_rhs_1)",
+          "\t\t      && is_zero (lhs_def_stmt_rhs_2) && is_zero (rhs_1))",
+          "\t\t    {",
+          "\t\t      edge e;",
+          "\t\t      edge_iterator ei;",
+          "\t\t      edge true_edge, false_edge;",
+          "\t\t      FOR_EACH_EDGE (e, ei, bb->succs)",
+          "\t\t\t{",
+          "\t\t\t  if (e->flags & EDGE_TRUE_VALUE)",
+          "\t\t\t    true_edge = e;",
+          "\t\t\t  else if (e->flags & EDGE_FALSE_VALUE)",
+          "\t\t\t    false_edge = e;",
+          "\t\t\t}",
+          "\t\t      redirect_edge_and_branch (false_edge, true_edge->dest);",
+          "\t\t    }",
+          "\t\t}",
+          "\t      else if (is_gimple_assign (def_stmt)",
+          "\t\t       && gimple_assign_rhs_code (def_stmt) == INTEGER_CST)",
+          "\t\t{",
+          "\t\t  tree rhs_2 = gimple_assign_rhs1 (def_stmt);",
+          "\t\t  if (TREE_CODE (rhs_1) == INTEGER_CST",
+          "\t\t      && TREE_CODE (rhs_2) == INTEGER_CST",
+          "\t\t      && operand_equal_p (rhs_1, rhs_2))",
+          "\t\t    {",
+          "\t\t      edge e;",
+          "\t\t      edge_iterator ei;",
+          "\t\t      edge true_edge, false_edge;",
+          "\t\t      FOR_EACH_EDGE (e, ei, bb->succs)",
+          "\t\t\tif (e->flags & EDGE_TRUE_VALUE)",
+          "\t\t\t  true_edge = e;",
+          "\t\t\telse if (e->flags & EDGE_FALSE_VALUE)",
+          "\t\t\t  false_edge = e;",
+          "\t\t      redirect_edge_and_branch (false_edge, true_edge->dest);",
+          "\t\t    }",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      gimple_stmt_iterator gsi;",
+          "      for (gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  if (gimple_code (stmt) == GIMPLE_COND",
+          "\t      && TREE_CODE (gimple_cond_rhs (stmt)) == INTEGER_CST)",
+          "\t    {",
+          "\t      tree lhs = gimple_cond_lhs (stmt), rhs;",
+          "\t      gimple *def_stmt = get_def_stmt_for (lhs);",
+          "\t      while (def_stmt)",
+          "\t\t{",
+          "\t\t  if (gimple_code (def_stmt) == GIMPLE_PHI)",
+          "\t\t    {",
+          "\t\t      int nargs = gimple_phi_num_args (def_stmt);",
+          "\t\t      if (nargs > 1)",
+          "\t\t\tbreak;",
+          "\t\t      tree arg = gimple_phi_arg (def_stmt, 0)->def;",
+          "\t\t      def_stmt = get_def_stmt_for (arg);",
+          "\t\t    }",
+          "\t\t  else if (gimple_code (def_stmt) == GIMPLE_ASSIGN",
+          "\t\t\t   && gimple_assign_rhs_code (def_stmt) == NOP_EXPR)",
+          "\t\t    {",
+          "\t\t      tree rhs1 = gimple_assign_rhs1 (def_stmt);",
+          "\t\t      def_stmt = get_def_stmt_for (rhs1);",
+          "\t\t    }",
+          "\t\t  else if (gimple_code (def_stmt) == GIMPLE_ASSIGN",
+          "\t\t\t   && gimple_assign_rhs_code (def_stmt) == INTEGER_CST)",
+          "\t\t    {",
+          "\t\t      HOST_WIDE_INT val",
+          "\t\t\t= TREE_INT_CST_LOW (gimple_assign_rhs1 (def_stmt));",
+          "\t\t      tree constant = build_int_cst (TREE_TYPE (lhs), val);",
+          "\t\t      gcond *gc = as_a<gcond *> (stmt);",
+          "\t\t      gimple_cond_set_lhs (gc, constant);",
+          "",
+          "\t\t      lhs = gimple_cond_lhs (stmt);",
+          "\t\t      rhs = gimple_cond_rhs (stmt);",
+          "",
+          "\t\t      tree expr = build2 (gimple_cond_code (stmt),",
+          "\t\t\t\t\t  boolean_type_node, lhs, rhs);",
+          "\t\t      tree folded = fold (expr);",
+          "\t\t      edge e, true_edge, false_edge;",
+          "\t\t      edge_iterator ei;",
+          "\t\t      if (TREE_CODE (folded) == INTEGER_CST)",
+          "\t\t\t{",
+          "\t\t\t  HOST_WIDE_INT val = TREE_INT_CST_LOW (folded);",
+          "\t\t\t  FOR_EACH_EDGE (e, ei, bb->succs)",
+          "\t\t\t    if (e->flags & EDGE_TRUE_VALUE)",
+          "\t\t\t      true_edge = e;",
+          "\t\t\t    else if (e->flags & EDGE_FALSE_VALUE)",
+          "\t\t\t      false_edge = e;",
+          "\t\t\t  if (val == 0)",
+          "\t\t\t    redirect_edge_and_branch (true_edge,",
+          "\t\t\t\t\t\t      false_edge->dest);",
+          "\t\t\t  else if (val == 1)",
+          "\t\t\t    redirect_edge_and_branch (false_edge,",
+          "\t\t\t\t\t\t      true_edge->dest);",
+          "\t\t\t}",
+          "\t\t      break;",
+          "\t\t    }",
+          "\t\t  else",
+          "\t\t    break;",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static unsigned int",
+          "ipa_alignment_prop ()",
+          "{",
+          "  unsigned int todo = 0;",
+          "  /* Traverse all loops */",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      execute_function_dump (n->decl->function_decl.f, current_pass);",
+          "    }",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      bool dce_opportunity = false;",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);",
+          "      /* Fix bug for non-exit function in fortran.  */",
+          "      if (!fun)",
+          "\tcontinue;",
+          "      push_cfun (fun);",
+          "      hash_map<tree, int> arg_alignment;"
+        ]
+      },
+      {
+        "b": [
+          "      hash_map<tree, int> param_alignment;",
+          "      hash_set<tree> possible_tagged_pointer_args;"
+        ]
+      },
+      {
+        "ab": [
+          "      bool function_recursive = false;",
+          "      for (cgraph_edge *e = n->callers; e; e = e->next_caller)"
+        ]
+      },
+      {
+        "b": [
+          "\tif (e->recursive_p ())"
+        ]
+      },
+      {
+        "a": [
+          "\t{"
+        ],
+        "b": [
+          "\t  {"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t    function_recursive = true;",
+          "\t    break;",
+          "\t  }",
+          "      if (!function_recursive)",
+          "\t{",
+          "\t  pop_cfun ();",
+          "\t  continue;",
+          "\t}",
+          "",
+          "      for (cgraph_edge *e = n->callers; e; e = e->next_caller)",
+          "\t{",
+          "\t  bool recursive = e->recursive_p ();",
+          "\t  if (recursive)",
+          "\t    continue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  tree caller_decl = e->caller->decl;",
+          "\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t    {",
+          "\t      fprintf (dump_file, \"\\nFunc name %s \\n\",",
+          "\t\t       IDENTIFIER_POINTER (DECL_NAME (fun->decl)));",
+          "\t      fprintf (dump_file, \"\\nCaller Func name %s \\n\",",
+          "\t\t       IDENTIFIER_POINTER (DECL_NAME (caller_decl)));",
+          "\t    }"
+        ]
+      },
+      {
+        "a": [
+          "\t  /* Recursive call (change it) */",
+          "\t  bool recursive = (e->recursive_p ());",
+          "\t  function_recursive |= recursive;",
+          "\t  /* Cope with recursive calls */"
+        ]
+      },
+      {
+        "ab": [
+          "\t  gimple *stmt = e->call_stmt;",
+          "\t  if (!stmt)",
+          "\t    continue;",
+          "\t  unsigned nargs = gimple_call_num_args (stmt);"
+        ]
+      },
+      {
+        "a": [
+          "\t  /* Decl arguments */"
+        ]
+      },
+      {
+        "ab": [
+          "\t  tree fndecl = gimple_call_fndecl (stmt);",
+          "\t  if (!fndecl)",
+          "\t    continue;"
+        ]
+      },
+      {
+        "a": [
+          "\t  tree fnargs = DECL_ARGUMENTS (fndecl);",
+          "\t  tree parm = fnargs;"
+        ],
+        "b": [
+          "\t  tree parm = DECL_ARGUMENTS (fndecl);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  for (unsigned i = 0; i < nargs && parm; ++i, parm = DECL_CHAIN (parm))",
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      /* Real argument */"
+        ]
+      },
+      {
+        "ab": [
+          "\t      tree arg = gimple_call_arg (stmt, i);",
+          "\t      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t{",
+          "\t\t  fprintf (dump_file, \"\\n real argument name:\");",
+          "\t\t  print_generic_expr (dump_file, arg);",
+          "\t\t  fprintf (dump_file, \"\\n decl argument name:\");",
+          "\t\t  print_generic_expr (dump_file, parm);",
+          "\t\t}"
+        ]
+      },
+      {
+        "a": [
+          "\t      tree arg_type = TREE_TYPE (arg);",
+          "\t      if (TREE_CODE (arg_type) != POINTER_TYPE)",
+          "\t\tcontinue;",
+          "\t      if (!arg_alignment.get (parm))",
+          "\t\targ_alignment.put (parm, POINTER_SIZE / BITS_PER_UNIT);",
+          "\t      int alignment_in = *arg_alignment.get (parm);",
+          "\t      if (alignment_in == 1)",
+          "\t\tcontinue;",
+          "\t      if (TREE_TYPE (arg_type) == void_type_node)"
+        ],
+        "b": [
+          "\t      if (POINTER_TYPE_P (TREE_TYPE (arg)))"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  hash_set<tree> visited;",
+          "\t\t  int new_alignment;",
+          "\t\t  for (new_alignment = POINTER_SIZE / BITS_PER_UNIT;",
+          "\t\t       new_alignment; new_alignment >>= 1)",
+          "\t\t    {",
+          "\t\t      if (alignment_walker (arg, recursive, new_alignment,",
+          "\t\t\t\t\t    visited))",
+          "\t\t\tbreak;",
+          "\t\t    }",
+          "\t\t  new_alignment = MIN (alignment_in, new_alignment);",
+          "\t\t  gcc_assert (new_alignment >= 1);",
+          "\t\t  arg_alignment.put (parm, new_alignment);",
+          "\t\t}",
+          "\t      else if (inner_type_layers (TREE_TYPE (arg)) == 1)",
+          "\t\t{",
+          "\t\t  if (!TYPE_SIZE_UNIT (TREE_TYPE (TREE_TYPE (arg))))",
+          "\t\t    {",
+          "\t\t      arg_alignment.put (parm, 1);",
+          "\t\t      continue;",
+          "\t\t    }",
+          "\t\t  unsigned int size = TREE_INT_CST_LOW (",
+          "\t\t    TYPE_SIZE_UNIT (TREE_TYPE (TREE_TYPE (arg))));",
+          "\t\t  int new_alignment;",
+          "\t\t  for (new_alignment = 8; new_alignment; new_alignment >>= 1)",
+          "\t\t    {",
+          "\t\t      if ((size & (new_alignment - 1)) == 0)",
+          "\t\t\tbreak;",
+          "\t\t    }"
+        ],
+        "b": [
+          "\t\t  int new_alignment = initial_pointer_arg_alignment (arg);",
+          "\t\t  if (void_pointer_param_p (parm))",
+          "\t\t    meet_alignment (arg_alignment, parm, new_alignment);",
+          "\t\t  meet_alignment (param_alignment, parm, new_alignment);",
+          "\t\t  if (pointer_source_flags (arg) & POINTER_SOURCE_MEMORY_LOAD)",
+          "\t\t    possible_tagged_pointer_args.add (parm);"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t    fprintf (dump_file, \"new_alignment %d\\n\", new_alignment);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  arg_alignment.put (parm, new_alignment);"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t}"
+        ]
+      },
+      {
+        "a": [
+          "\t      else if (inner_type_layers (TREE_TYPE (arg)) == 0)",
+          "\t\targ_alignment.put (parm, 1);",
+          "\t      else"
+        ],
+        "b": [
+          "\t      else if (INTEGRAL_TYPE_P (TREE_TYPE (arg)))"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t{"
+        ]
+      },
+      {
+        "b": [
+          "\t\t  int new_alignment = param_value_alignment (arg, nullptr);",
+          "\t\t  meet_alignment (param_alignment, parm, new_alignment);",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "",
+          "      for (cgraph_edge *e = n->callers; e; e = e->next_caller)",
+          "\t{",
+          "\t  if (!e->recursive_p ())",
+          "\t    continue;",
+          "\t  gimple *stmt = e->call_stmt;",
+          "\t  if (!stmt)",
+          "\t    continue;",
+          "\t  unsigned nargs = gimple_call_num_args (stmt);",
+          "\t  tree fndecl = gimple_call_fndecl (stmt);",
+          "\t  if (!fndecl)",
+          "\t    continue;",
+          "\t  tree parm = DECL_ARGUMENTS (fndecl);",
+          "\t  for (unsigned i = 0; i < nargs && parm; ++i, parm = DECL_CHAIN (parm))",
+          "\t    {",
+          "\t      if (POINTER_TYPE_P (TREE_TYPE (parm))",
+          "\t\t  || INTEGRAL_TYPE_P (TREE_TYPE (parm)))",
+          "\t\tmeet_alignment (param_alignment, parm,",
+          "\t\t\t\tdefault_param_alignment (parm));",
+          "\t      if (void_pointer_param_p (parm) && arg_alignment.get (parm))",
+          "\t\tmeet_alignment (arg_alignment, parm,",
+          "\t\t\t\tdefault_param_alignment (parm));",
+          "\t    }",
+          "\t}",
+          "",
+          "      bool changed;",
+          "      do",
+          "\t{",
+          "\t  changed = false;",
+          "\t  for (cgraph_edge *e = n->callers; e; e = e->next_caller)",
+          "\t    {",
+          "\t      if (!e->recursive_p ())",
+          "\t\tcontinue;",
+          "\t      tree caller_decl = e->caller->decl;"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  if (dump_file && (dump_flags & TDF_DETAILS))"
+        ],
+        "b": [
+          "\t      if (dump_file && (dump_flags & TDF_DETAILS))"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t    fprintf (dump_file,",
+          "\t\t\t     \"ptr layer > 1, alignment = PTR_SIZE\\n\");"
+        ],
+        "b": [
+          "\t\t{",
+          "\t\t  fprintf (dump_file, \"\\nFunc name %s \\n\",",
+          "\t\t\t   IDENTIFIER_POINTER (DECL_NAME (fun->decl)));",
+          "\t\t  fprintf (dump_file, \"\\nCaller Func name %s \\n\",",
+          "\t\t\t   IDENTIFIER_POINTER (DECL_NAME (caller_decl)));",
+          "\t\t}",
+          "\t      gimple *stmt = e->call_stmt;",
+          "\t      if (!stmt)",
+          "\t\tcontinue;",
+          "\t      unsigned nargs = gimple_call_num_args (stmt);",
+          "\t      tree fndecl = gimple_call_fndecl (stmt);",
+          "\t      if (!fndecl)",
+          "\t\tcontinue;",
+          "\t      tree parm = DECL_ARGUMENTS (fndecl);",
+          "\t      for (unsigned i = 0; i < nargs && parm;",
+          "\t\t   ++i, parm = DECL_CHAIN (parm))",
+          "\t\t{",
+          "\t\t  tree arg = gimple_call_arg (stmt, i);",
+          "\t\t  if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t    {",
+          "\t\t      fprintf (dump_file, \"\\n real argument name:\");",
+          "\t\t      print_generic_expr (dump_file, arg);",
+          "\t\t      fprintf (dump_file, \"\\n decl argument name:\");",
+          "\t\t      print_generic_expr (dump_file, parm);",
+          "\t\t    }",
+          "\t\t  if (POINTER_TYPE_P (TREE_TYPE (arg)))",
+          "\t\t    {",
+          "\t\t      int *alignment_in = arg_alignment.get (parm);",
+          "\t\t      if (!alignment_in)",
+          "\t\t\tcontinue;",
+          "\t\t      int new_alignment",
+          "\t\t\t= recursive_pointer_arg_alignment (arg, *alignment_in,",
+          "\t\t\t\t\t\t\t   param_alignment);",
+          "\t\t      changed",
+          "\t\t\t|= meet_alignment (arg_alignment, parm, new_alignment);",
+          "\t\t      changed |= meet_alignment (param_alignment, parm,",
+          "\t\t\t\t\t\t new_alignment);",
+          "\t\t      if (pointer_source_flags (arg)",
+          "\t\t\t  & POINTER_SOURCE_MEMORY_LOAD)",
+          "\t\t\tpossible_tagged_pointer_args.add (parm);",
+          "\t\t      if (dump_file && (dump_flags & TDF_DETAILS))",
+          "\t\t\tfprintf (dump_file, \"new_alignment %d\\n\",",
+          "\t\t\t\t new_alignment);",
+          "\t\t    }",
+          "\t\t  else if (INTEGRAL_TYPE_P (TREE_TYPE (arg)))",
+          "\t\t    {",
+          "\t\t      int new_alignment",
+          "\t\t\t= param_value_alignment (arg, &param_alignment);",
+          "\t\t      changed |= meet_alignment (param_alignment, parm,",
+          "\t\t\t\t\t\t new_alignment);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t}",
+          "\t    }",
+          "\t}"
+        ],
+        "b": [
+          "\t\t    }",
+          "\t\t}",
+          "\t    }"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t}",
+          "      while (changed);"
+        ]
+      },
+      {
+        "ab": [
+          "      dce_opportunity = check_arg_alignment (arg_alignment, fun);"
+        ]
+      },
+      {
+        "a": [
+          "      if (!dce_opportunity || !function_recursive)"
+        ],
+        "b": [
+          "      if (!dce_opportunity)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  pop_cfun ();",
+          "\t  continue;",
+          "\t}",
+          "      if (dump_file)",
+          "\t{",
+          "\t  fprintf (dump_file, \"transform const:\\n\");",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "      dce_opportunity = transform_constant_conditions (arg_alignment, fun);"
+        ],
+        "b": [
+          "      dce_opportunity",
+          "\t= transform_constant_conditions (arg_alignment,",
+          "\t\t\t\t\t possible_tagged_pointer_args, fun);"
+        ]
+      },
+      {
+        "ab": [
+          "      if (!dce_opportunity)",
+          "\t{",
+          "\t  pop_cfun ();",
+          "\t  continue;",
+          "\t}",
+          "      simple_dce (fun);",
+          "      cleanup_tree_cfg ();",
+          "      pop_cfun ();",
+          "    }",
+          "  return todo;",
+          "}",
+          "",
+          "const pass_data pass_data_tree_alignment_prop = {",
+          "  SIMPLE_IPA_PASS,",
+          "  \"alignment_prop\",",
+          "  OPTGROUP_LOOP,",
+          "  TV_NONE,",
+          "  (PROP_cfg | PROP_ssa),",
+          "  0,",
+          "  0,",
+          "  0,",
+          "  0,",
+          "};",
+          "",
+          "pass_alignment_prop::pass_alignment_prop (gcc::context *ctxt)",
+          "  : simple_ipa_opt_pass (pass_data_tree_alignment_prop, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_alignment_prop::gate (function *)",
+          "{",
+          "  return (optimize >= 3);",
+          "}",
+          "",
+          "unsigned int",
+          "pass_alignment_prop::execute (function *)",
+          "{",
+          "  return ipa_alignment_prop ();",
+          "}",
+          "",
+          "simple_ipa_opt_pass *",
+          "make_pass_alignment_prop (gcc::context *ctxt)",
+          "{",
+          "  return new pass_alignment_prop (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/ipa-alignment-prop.cc b/hcc1/ipa-alignment-prop.cc",
+      "index e48abf6..6b7f3c9 100644",
+      "--- a/hcc1/ipa-alignment-prop.cc",
+      "+++ b/hcc1/ipa-alignment-prop.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 669,
+      "name": "hcc1/ipa-alignment-prop.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=4bf8b0c8bd8a2e174785eec5bdafd981259669da;f=hcc1%2Fipa-alignment-prop.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/4bf8b0c8bd8a2e174785eec5bdafd981259669da/hcc1/ipa-alignment-prop.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 949,
+      "name": "hcc1/ipa-alignment-prop.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F20%2F66920%2F6;f=hcc1%2Fipa-alignment-prop.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/20/66920/6/hcc1/ipa-alignment-prop.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "8c318d5664f2e0c0ec9e8eb7ef9f2e20b2481c0e54d9fa0f666cb367a5f90add",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "33122547_663786de",
+        "ea2d9a4e_da9749bf",
+        "668275c0_5b7c9c91"
+      ],
+      "comments": [
+        {
+          "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "33122547_663786de",
+          "line": 271,
+          "message": "不需要DECL_P(decl)",
+          "message_digest": "2964445e9dcfaa37b9253bf147be42bb0064410683d6cc86a0f1f2b3fabc7423",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-06-11 04:00:52.000000000"
+        },
+        {
+          "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "ea2d9a4e_da9749bf",
+          "in_reply_to": "33122547_663786de",
+          "line": 271,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "668275c0_5b7c9c91",
+          "in_reply_to": "ea2d9a4e_da9749bf",
+          "line": 271,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-06-12 01:38:20.000000000"
+        }
+      ],
+      "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-06-12 01:38:20.000000000",
+      "line": 271,
+      "message_digests": {
+        "33122547_663786de": "2964445e9dcfaa37b9253bf147be42bb0064410683d6cc86a0f1f2b3fabc7423",
+        "668275c0_5b7c9c91": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "ea2d9a4e_da9749bf": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "33122547_663786de",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-11 04:00:52.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5505c0bb_9cc984e8",
+        "bc55d618_ca7b5e47",
+        "1ebf80b9_e9e2cdfb",
+        "3ccaac4d_2e417ede",
+        "925cb75d_adc4b96e"
+      ],
+      "comments": [
+        {
+          "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "5505c0bb_9cc984e8",
+          "line": 371,
+          "message": "这些Flag之间互斥的 也许可以直接用 == ?",
+          "message_digest": "40619ed053e18a53b8355a3d8fde2c92c688be9cc7087c4e3aeb1b6f18219cb9",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-06-10 01:57:20.000000000"
+        },
+        {
+          "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "bc55d618_ca7b5e47",
+          "in_reply_to": "5505c0bb_9cc984e8",
+          "line": 371,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-06-10 02:22:33.000000000"
+        },
+        {
+          "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "1ebf80b9_e9e2cdfb",
+          "in_reply_to": "bc55d618_ca7b5e47",
+          "line": 371,
+          "message": "sorry for nitpicking, 这个也适用于其他调用pointer_source_flags的地方",
+          "message_digest": "0f0adf74663cb6e87044185c29b7a6585a8770c7c41ca31e5bdba9e3cb18a70c",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-06-11 03:53:53.000000000"
+        },
+        {
+          "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "3ccaac4d_2e417ede",
+          "in_reply_to": "1ebf80b9_e9e2cdfb",
+          "line": 371,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-06-11 08:43:19.000000000"
+        },
+        {
+          "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "925cb75d_adc4b96e",
+          "in_reply_to": "3ccaac4d_2e417ede",
+          "line": 371,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-06-17 01:58:39.000000000"
+        }
+      ],
+      "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-06-17 01:58:39.000000000",
+      "line": 371,
+      "message_digests": {
+        "1ebf80b9_e9e2cdfb": "0f0adf74663cb6e87044185c29b7a6585a8770c7c41ca31e5bdba9e3cb18a70c",
+        "3ccaac4d_2e417ede": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "5505c0bb_9cc984e8": "40619ed053e18a53b8355a3d8fde2c92c688be9cc7087c4e3aeb1b6f18219cb9",
+        "925cb75d_adc4b96e": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "bc55d618_ca7b5e47": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "5505c0bb_9cc984e8",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-10 01:57:20.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a10b9b30_dd0f4c67",
+        "2aec74cf_3658b196",
+        "12c610b5_66462f6c"
+      ],
+      "comments": [
+        {
+          "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "a10b9b30_dd0f4c67",
+          "line": 107,
+          "message": "Nit: 也许可以考虑把0当做enum value POINTER_SOURCE_UNKNOWN?",
+          "message_digest": "7da58e7fe70d4cdeeb347ee65c175a999ab5c36397c52c1bf5c7a90001ece427",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-06-10 01:57:20.000000000"
+        },
+        {
+          "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "2aec74cf_3658b196",
+          "in_reply_to": "a10b9b30_dd0f4c67",
+          "line": 107,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2026-06-10 02:22:33.000000000"
+        },
+        {
+          "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+          "file": "hcc1/ipa-alignment-prop.cc",
+          "id": "12c610b5_66462f6c",
+          "in_reply_to": "2aec74cf_3658b196",
+          "line": 107,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2026-06-11 03:53:53.000000000"
+        }
+      ],
+      "commit_id": "cb0b893c0cbceb49537e65f45e99a4460dffc9e1",
+      "file": "hcc1/ipa-alignment-prop.cc",
+      "last_patch_set": 6,
+      "last_updated": "2026-06-11 03:53:53.000000000",
+      "line": 107,
+      "message_digests": {
+        "12c610b5_66462f6c": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "2aec74cf_3658b196": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "a10b9b30_dd0f4c67": "7da58e7fe70d4cdeeb347ee65c175a999ab5c36397c52c1bf5c7a90001ece427"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "a10b9b30_dd0f4c67",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-06-10 01:57:20.000000000"
+    }
+  ]
+}

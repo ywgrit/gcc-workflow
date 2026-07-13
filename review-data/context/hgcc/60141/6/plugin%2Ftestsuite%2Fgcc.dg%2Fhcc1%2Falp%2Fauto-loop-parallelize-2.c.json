@@ -1,0 +1,169 @@
+{
+  "artifact_key": "hgcc:60141:6:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Falp%2Fauto-loop-parallelize-2.c",
+  "change_context": {
+    "commit": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+    "comparison_base": null,
+    "parent_commits": [
+      "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite][gcc]:add testcases of auto-loop-parallelize"
+  },
+  "change_number": 60141,
+  "diff_context": 50,
+  "endpoint": "/changes/60141/revisions/6/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Falp%2Fauto-loop-parallelize-2.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-2.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 6,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: auto-loop-parallelize",
+          " *- Case Name: auto-loop-parallelize-2.c",
+          " *- Test factor:",
+          " *  1. data type: float",
+          " *  2. loop type and structure: a single 'for' loop",
+          " *  3. loop header expression: (int i = 0;i < edge; i++)",
+          " *  4. operator type: reduction add",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: PASS.",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -ffast-math --param=max-unswitch-insns=1000 -ftree-parallelize-loops=128 -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-tree-alp -fdump-tree-all-all -g\" } */",
+          "",
+          "#include <assert.h>",
+          "#include <math.h>",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "",
+          "__attribute__ ((noinline)) float",
+          "test_AutoLoopPara (int edge, float a1)",
+          "{",
+          "  float res = 0.0;",
+          "  for (int i = 0; i < edge; i++)",
+          "    {",
+          "      res += a1 + i - 259.1348724;",
+          "    }",
+          "",
+          "  return res;",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  float result = test_AutoLoopPara (500, 20.0);",
+          "  assert (abs (result - 5182.613281) < 0.0000005);",
+          "  return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump-times \"===== SUCCESS ANALYSYS =====\" 1 \"alp\" } } */",
+          "/* { dg-final { scan-tree-dump-times \"parallelizing inner loop\" 1 \"alp\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-2.c b/plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-2.c",
+      "new file mode 100644",
+      "index 0000000..472ae5e",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-2.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 47,
+      "name": "plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-2.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F41%2F60141%2F6;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Falp%2Fauto-loop-parallelize-2.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/41/60141/6/plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-2.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "ac3a07f3e33d6f34a483aab3a34463b591226037fee60f3e37ca42186cf737c0",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9832c711_9f96f2ca",
+        "d3f3febb_f1b9eff3"
+      ],
+      "comments": [
+        {
+          "commit_id": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+          "file": "plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-2.c",
+          "id": "9832c711_9f96f2ca",
+          "line": 31,
+          "message": "这里从存在类型转换，一般默认按照最高进度进行计算，再进行double->float。s/res += a1 + (float) i - (float) 259.1348724;",
+          "message_digest": "2e817218840deae26884d056098f8a701cd8db342536bc38c5f95b2656b01037",
+          "patch_set": 6,
+          "range": {
+            "end_character": 34,
+            "end_line": 31,
+            "start_character": 5,
+            "start_line": 31
+          },
+          "unresolved": true,
+          "updated": "2025-11-19 12:31:56.000000000"
+        },
+        {
+          "commit_id": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+          "file": "plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-2.c",
+          "id": "d3f3febb_f1b9eff3",
+          "in_reply_to": "9832c711_9f96f2ca",
+          "line": 31,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "range": {
+            "end_character": 34,
+            "end_line": 31,
+            "start_character": 5,
+            "start_line": 31
+          },
+          "unresolved": false,
+          "updated": "2025-11-20 10:04:42.000000000"
+        }
+      ],
+      "commit_id": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+      "file": "plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-2.c",
+      "last_patch_set": 6,
+      "last_updated": "2025-11-20 10:04:42.000000000",
+      "line": 31,
+      "message_digests": {
+        "9832c711_9f96f2ca": "2e817218840deae26884d056098f8a701cd8db342536bc38c5f95b2656b01037",
+        "d3f3febb_f1b9eff3": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "range": {
+        "end_character": 34,
+        "end_line": 31,
+        "start_character": 5,
+        "start_line": 31
+      },
+      "resolved": true,
+      "root_id": "9832c711_9f96f2ca",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-19 12:31:56.000000000"
+    }
+  ]
+}

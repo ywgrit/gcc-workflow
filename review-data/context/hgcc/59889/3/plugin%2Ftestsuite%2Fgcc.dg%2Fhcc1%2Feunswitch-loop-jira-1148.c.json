@@ -1,0 +1,161 @@
+{
+  "artifact_key": "hgcc:59889:3:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Feunswitch-loop-jira-1148.c",
+  "change_context": {
+    "commit": "74b9cb7ecdf77c0116b59dcd75b245a616e67b62",
+    "comparison_base": null,
+    "parent_commits": [
+      "5c990b4490a22bd19adfc6fcff6b1fefef711a4f"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[bugfix][plugin]: Fix Jira-1148 ICE caused by eunswitch"
+  },
+  "change_number": 59889,
+  "diff_context": 50,
+  "endpoint": "/changes/59889/revisions/3/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Feunswitch-loop-jira-1148.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/eunswitch-loop-jira-1148.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O3 -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-eunswitch -g -w -fdump-tree-all-all\" } */",
+          "",
+          "struct {",
+          "  long a",
+          "} * b;",
+          "c(int *e) {",
+          "  unsigned d;",
+          "  for (; e == 0 || e[0];) {",
+          "    d = 0;",
+          "    for (; d < b->a; d++)",
+          "      ;",
+          "    if (e)",
+          "      break;",
+          "  }",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump \"Enhancement unswitch: Unswitching outer loop. on .if. with condition:\" \"unswitch-enhancement\" } } */",
+          "/* { dg-final { scan-tree-dump-times \"Enhancement unswitch: Unswitching outer loop\" 3 \"unswitch-enhancement\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/eunswitch-loop-jira-1148.c b/plugin/testsuite/gcc.dg/hcc1/eunswitch-loop-jira-1148.c",
+      "new file mode 100644",
+      "index 0000000..ba48abc",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/eunswitch-loop-jira-1148.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 19,
+      "name": "plugin/testsuite/gcc.dg/hcc1/eunswitch-loop-jira-1148.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F89%2F59889%2F3;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Feunswitch-loop-jira-1148.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/89/59889/3/plugin/testsuite/gcc.dg/hcc1/eunswitch-loop-jira-1148.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "ae30c61e38ead663d18f25b274e1e6e3bad8b9e69347f372a1e632183dfea23f",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "34d6dc79_55225662",
+        "d475a58c_f2378abc",
+        "157d6698_b5c97bfa"
+      ],
+      "comments": [
+        {
+          "commit_id": "74b9cb7ecdf77c0116b59dcd75b245a616e67b62",
+          "file": "plugin/testsuite/gcc.dg/hcc1/eunswitch-loop-jira-1148.c",
+          "id": "34d6dc79_55225662",
+          "line": 7,
+          "message": "没有返回值的函数编译不会有error吗，如果是warning的话是否应该添上返回值消除告警而非加上-w选项？",
+          "message_digest": "4223cf92258d81366b7edf5a67fee4308122a895dbc808dd37edc899ad361a44",
+          "patch_set": 3,
+          "range": {
+            "end_character": 11,
+            "end_line": 7,
+            "start_character": 0,
+            "start_line": 7
+          },
+          "unresolved": true,
+          "updated": "2025-10-21 02:41:45.000000000"
+        },
+        {
+          "commit_id": "74b9cb7ecdf77c0116b59dcd75b245a616e67b62",
+          "file": "plugin/testsuite/gcc.dg/hcc1/eunswitch-loop-jira-1148.c",
+          "id": "d475a58c_f2378abc",
+          "in_reply_to": "34d6dc79_55225662",
+          "line": 7,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 3,
+          "range": {
+            "end_character": 11,
+            "end_line": 7,
+            "start_character": 0,
+            "start_line": 7
+          },
+          "unresolved": true,
+          "updated": "2025-10-21 02:51:51.000000000"
+        },
+        {
+          "commit_id": "74b9cb7ecdf77c0116b59dcd75b245a616e67b62",
+          "file": "plugin/testsuite/gcc.dg/hcc1/eunswitch-loop-jira-1148.c",
+          "id": "157d6698_b5c97bfa",
+          "in_reply_to": "d475a58c_f2378abc",
+          "line": 7,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 3,
+          "range": {
+            "end_character": 11,
+            "end_line": 7,
+            "start_character": 0,
+            "start_line": 7
+          },
+          "unresolved": false,
+          "updated": "2025-10-21 02:52:01.000000000"
+        }
+      ],
+      "commit_id": "74b9cb7ecdf77c0116b59dcd75b245a616e67b62",
+      "file": "plugin/testsuite/gcc.dg/hcc1/eunswitch-loop-jira-1148.c",
+      "last_patch_set": 3,
+      "last_updated": "2025-10-21 02:52:01.000000000",
+      "line": 7,
+      "message_digests": {
+        "157d6698_b5c97bfa": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "34d6dc79_55225662": "4223cf92258d81366b7edf5a67fee4308122a895dbc808dd37edc899ad361a44",
+        "d475a58c_f2378abc": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "range": {
+        "end_character": 11,
+        "end_line": 7,
+        "start_character": 0,
+        "start_line": 7
+      },
+      "resolved": true,
+      "root_id": "34d6dc79_55225662",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-21 02:41:45.000000000"
+    }
+  ]
+}

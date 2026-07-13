@@ -1,0 +1,179 @@
+{
+  "artifact_key": "hgcc:59472:13:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fipa%2Fipa-heap-array-elimination-2.c",
+  "change_context": {
+    "commit": "9dcb55c68f7fc9e1d08431289363adfad7e4d34c",
+    "comparison_base": null,
+    "parent_commits": [
+      "f891ea29b4c40372ffbde0827d7270fbe4e469cf"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[testsuite]add ipa-hae tets case"
+  },
+  "change_number": 59472,
+  "diff_context": 50,
+  "endpoint": "/changes/59472/revisions/13/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fipa%2Fipa-heap-array-elimination-2.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/ipa/ipa-heap-array-elimination-2.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 13,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: ipa-heap-array-elimination",
+          " *- Case Name: ipa-heap-array-elimination-2.c",
+          " *- Test Factor: test the impact of one-dimensional double-type arrays in C",
+          " *- on the ipa-heap-array-elimination optimization feature",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -flto -flto-partition=one -fopenmp -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-ipa-heap-array-elim -fno-ipa-cp -fdump-ipa-all-details\" } */",
+          "/* { dg-final { scan-ltrans-ipa-dump-times \"ipa_heap_array_elim success\" 1 \"ipa-hae\" } } */",
+          "",
+          "double",
+          "foo (int n)",
+          "{",
+          "  double a[n];",
+          "  double axp[n], ayp[n], azp[n];",
+          "  double axm[n], aym[n], azm[n];",
+          "  double q[n];",
+          "  double sum;",
+          "  int i;",
+          "",
+          "#pragma omp parallel for private(i)",
+          "  for (i = 1; i <= n - 1; i++)",
+          "    {",
+          "      a[i] = 0.0;",
+          "      axp[i] = 1.0;",
+          "      ayp[i] = 2.0;",
+          "      azp[i] = 3.0;",
+          "      axm[i] = 4.0;",
+          "      aym[i] = 5.0;",
+          "      azm[i] = 6.0;",
+          "    }",
+          "",
+          "#pragma omp parallel for private(i)",
+          "  for (i = 1; i <= n - 1; i++)",
+          "    {",
+          "      axp[i] = axp[i] + i * 1.0;",
+          "      ayp[i] = axp[i] + i * 2.0;",
+          "      azp[i] = axp[i] + i * 3.0;",
+          "      axm[i] = axp[i] + i * 4.0;",
+          "      aym[i] = axp[i] + i * 5.0;",
+          "      azm[i] = axp[i] + i * 6.0;",
+          "    }",
+          "",
+          "#pragma omp parallel for private(i)",
+          "  for (i = 1; i <= n - 1; i++)",
+          "    {",
+          "      a[i] = (axm[i] + aym[i] + azm[i]) - (axp[i] + ayp[i] + azp[i]);",
+          "    }",
+          "",
+          "#pragma omp parallel for private(i)",
+          "  for (i = 1; i <= n - 1; i++)",
+          "    {",
+          "      q[i] = a[i] * 1.5;",
+          "    }",
+          "",
+          "  sum = 0.0;",
+          "#pragma omp parallel for private(i) reduction(+ : sum)",
+          "  for (i = 1; i <= n - 1; i++)",
+          "    {",
+          "      sum += q[i];",
+          "    }",
+          "",
+          "  return sum;",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  if (foo (1024) != 7856640.0)",
+          "    __builtin_abort ();",
+          "",
+          "  return 0;",
+          "}"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/ipa/ipa-heap-array-elimination-2.c b/plugin/testsuite/gcc.dg/hcc1/ipa/ipa-heap-array-elimination-2.c",
+      "new file mode 100644",
+      "index 0000000..c41c532",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/ipa/ipa-heap-array-elimination-2.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 75,
+      "name": "plugin/testsuite/gcc.dg/hcc1/ipa/ipa-heap-array-elimination-2.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F72%2F59472%2F13;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fipa%2Fipa-heap-array-elimination-2.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/72/59472/13/plugin/testsuite/gcc.dg/hcc1/ipa/ipa-heap-array-elimination-2.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "d8a62cba263da1d533507dccca4c9ca464e48e525e8738c7fb4d1fe7a1550ddc",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "69b371f8_0f368b1e",
+        "967878ce_c678e817"
+      ],
+      "comments": [
+        {
+          "commit_id": "9dcb55c68f7fc9e1d08431289363adfad7e4d34c",
+          "file": "plugin/testsuite/gcc.dg/hcc1/ipa/ipa-heap-array-elimination-2.c",
+          "id": "69b371f8_0f368b1e",
+          "line": 71,
+          "message": "同理，浮点数比较使用Epsilon方式",
+          "message_digest": "f126fb5d54f280c984c1a28e54482077429a5a2f3de886fc9e7521fe0216b4f3",
+          "patch_set": 13,
+          "unresolved": true,
+          "updated": "2025-11-03 02:02:13.000000000"
+        },
+        {
+          "commit_id": "9dcb55c68f7fc9e1d08431289363adfad7e4d34c",
+          "file": "plugin/testsuite/gcc.dg/hcc1/ipa/ipa-heap-array-elimination-2.c",
+          "id": "967878ce_c678e817",
+          "in_reply_to": "69b371f8_0f368b1e",
+          "line": 71,
+          "message": "已修改\ndone",
+          "message_digest": "fe1647dce993a76d5270457e8538b53f1a16a9b7d55da583eb080a68e6f1a7e6",
+          "patch_set": 13,
+          "unresolved": false,
+          "updated": "2025-11-03 03:53:46.000000000"
+        }
+      ],
+      "commit_id": "9dcb55c68f7fc9e1d08431289363adfad7e4d34c",
+      "file": "plugin/testsuite/gcc.dg/hcc1/ipa/ipa-heap-array-elimination-2.c",
+      "last_patch_set": 13,
+      "last_updated": "2025-11-03 03:53:46.000000000",
+      "line": 71,
+      "message_digests": {
+        "69b371f8_0f368b1e": "f126fb5d54f280c984c1a28e54482077429a5a2f3de886fc9e7521fe0216b4f3",
+        "967878ce_c678e817": "fe1647dce993a76d5270457e8538b53f1a16a9b7d55da583eb080a68e6f1a7e6"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 13,
+      "resolved": true,
+      "root_id": "69b371f8_0f368b1e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-03 02:02:13.000000000"
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+{
+  "artifact_key": "hgcc-plugin:63219:4:hcc1%2Finclude%2Ftree-small-loop-precunroll.h",
+  "change_context": {
+    "commit": "e5b8799d2404f183a71a0aa821e0203f25556edc",
+    "comparison_base": null,
+    "parent_commits": [
+      "731fd962775adbb3cd5ab64e99ff76952bb6ffcb"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]Small loop do pre unroll"
+  },
+  "change_number": 63219,
+  "diff_context": 50,
+  "endpoint": "/changes/63219/revisions/4/files/hcc1%2Finclude%2Ftree-small-loop-precunroll.h/diff?context=50",
+  "file": "hcc1/include/tree-small-loop-precunroll.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 4,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* Small loop preunroll optimization code header file.",
+          "   Copyright (C) 2023-2025 Free Software Foundation, Inc.",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"tree-pass.h\"",
+          "#include \"function.h\"",
+          "",
+          "class pass_small_loop_precunroll : public gimple_opt_pass",
+          "{",
+          "public:",
+          "  pass_small_loop_precunroll (gcc::context *ctxt);",
+          "",
+          "  /* Opt_pass methods: */",
+          "  virtual unsigned int execute (function *);",
+          "  virtual bool gate (function *);",
+          "};",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_small_loop_precunroll (gcc::context *ctxt, int ite_num,",
+          "\t\t\t\t int size_limit);",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/include/tree-small-loop-precunroll.h b/hcc1/include/tree-small-loop-precunroll.h",
+      "new file mode 100644",
+      "index 0000000..2c9ff6e",
+      "--- /dev/null",
+      "+++ b/hcc1/include/tree-small-loop-precunroll.h"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 36,
+      "name": "hcc1/include/tree-small-loop-precunroll.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F19%2F63219%2F4;f=hcc1%2Finclude%2Ftree-small-loop-precunroll.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/19/63219/4/hcc1/include/tree-small-loop-precunroll.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "ca3088497612d088650c402408fef49ac76124934fb7b7acdb9f1afcc289a0b2",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a69fb831_2059a174",
+        "8fe67614_5529ed48",
+        "68b0597c_f61d5967"
+      ],
+      "comments": [
+        {
+          "commit_id": "e5b8799d2404f183a71a0aa821e0203f25556edc",
+          "file": "hcc1/include/tree-small-loop-precunroll.h",
+          "id": "a69fb831_2059a174",
+          "line": 2,
+          "message": "Nit: 2023-2025 -> 2026",
+          "message_digest": "03c91da224e484f5667ee5c39a97aa615c82c4c1570271b8f89d5189c19b23e2",
+          "patch_set": 4,
+          "unresolved": true,
+          "updated": "2026-02-10 13:10:30.000000000"
+        },
+        {
+          "commit_id": "e5b8799d2404f183a71a0aa821e0203f25556edc",
+          "file": "hcc1/include/tree-small-loop-precunroll.h",
+          "id": "8fe67614_5529ed48",
+          "in_reply_to": "a69fb831_2059a174",
+          "line": 2,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 4,
+          "unresolved": true,
+          "updated": "2026-02-26 12:56:51.000000000"
+        },
+        {
+          "commit_id": "e5b8799d2404f183a71a0aa821e0203f25556edc",
+          "file": "hcc1/include/tree-small-loop-precunroll.h",
+          "id": "68b0597c_f61d5967",
+          "in_reply_to": "8fe67614_5529ed48",
+          "line": 2,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 4,
+          "unresolved": false,
+          "updated": "2026-02-27 11:27:48.000000000"
+        }
+      ],
+      "commit_id": "e5b8799d2404f183a71a0aa821e0203f25556edc",
+      "file": "hcc1/include/tree-small-loop-precunroll.h",
+      "last_patch_set": 4,
+      "last_updated": "2026-02-27 11:27:48.000000000",
+      "line": 2,
+      "message_digests": {
+        "68b0597c_f61d5967": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "8fe67614_5529ed48": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "a69fb831_2059a174": "03c91da224e484f5667ee5c39a97aa615c82c4c1570271b8f89d5189c19b23e2"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 4,
+      "resolved": true,
+      "root_id": "a69fb831_2059a174",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-10 13:10:30.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "ac472b7c_1641fe55",
+        "a4df816a_d3318749",
+        "87ab6cdd_7180add5"
+      ],
+      "comments": [
+        {
+          "commit_id": "e5b8799d2404f183a71a0aa821e0203f25556edc",
+          "file": "hcc1/include/tree-small-loop-precunroll.h",
+          "id": "ac472b7c_1641fe55",
+          "line": 1,
+          "message": "这里替换为pre-complete-unroll可能更好？能够更好的表现出实际做展开的pass。\n另外想了一下，gcc原有的cunroll pass的pass名称，数据结构也没有带上loop，我觉得这里文件名及pass名称其实可以把small loop给去掉，是否做完全展开交给cunroll这个pass来判断，实际上应该循环size太大就不会做了，不用刻意给这个pass打上small loop的标签",
+          "message_digest": "9918a88a61b4e8a0af0286e086be7426e2329cc9b09f043c072c88b6ba1eea96",
+          "patch_set": 4,
+          "range": {
+            "end_character": 24,
+            "end_line": 1,
+            "start_character": 14,
+            "start_line": 1
+          },
+          "unresolved": true,
+          "updated": "2026-02-10 02:21:59.000000000"
+        },
+        {
+          "commit_id": "e5b8799d2404f183a71a0aa821e0203f25556edc",
+          "file": "hcc1/include/tree-small-loop-precunroll.h",
+          "id": "a4df816a_d3318749",
+          "in_reply_to": "ac472b7c_1641fe55",
+          "line": 1,
+          "message": "已调整，修改为了precunroll，更简洁些。",
+          "message_digest": "ebbb5d7679291a695f2e8d2b18fbac54b2e4a768d1c04540f005871f503a344d",
+          "patch_set": 4,
+          "range": {
+            "end_character": 24,
+            "end_line": 1,
+            "start_character": 14,
+            "start_line": 1
+          },
+          "unresolved": true,
+          "updated": "2026-02-26 12:56:51.000000000"
+        },
+        {
+          "commit_id": "e5b8799d2404f183a71a0aa821e0203f25556edc",
+          "file": "hcc1/include/tree-small-loop-precunroll.h",
+          "id": "87ab6cdd_7180add5",
+          "in_reply_to": "a4df816a_d3318749",
+          "line": 1,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 4,
+          "range": {
+            "end_character": 24,
+            "end_line": 1,
+            "start_character": 14,
+            "start_line": 1
+          },
+          "unresolved": false,
+          "updated": "2026-02-27 09:19:24.000000000"
+        }
+      ],
+      "commit_id": "e5b8799d2404f183a71a0aa821e0203f25556edc",
+      "file": "hcc1/include/tree-small-loop-precunroll.h",
+      "last_patch_set": 4,
+      "last_updated": "2026-02-27 09:19:24.000000000",
+      "line": 1,
+      "message_digests": {
+        "87ab6cdd_7180add5": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a4df816a_d3318749": "ebbb5d7679291a695f2e8d2b18fbac54b2e4a768d1c04540f005871f503a344d",
+        "ac472b7c_1641fe55": "9918a88a61b4e8a0af0286e086be7426e2329cc9b09f043c072c88b6ba1eea96"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 4,
+      "range": {
+        "end_character": 24,
+        "end_line": 1,
+        "start_character": 14,
+        "start_line": 1
+      },
+      "resolved": true,
+      "root_id": "ac472b7c_1641fe55",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-10 02:21:59.000000000"
+    }
+  ]
+}

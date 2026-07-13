@@ -1,0 +1,5594 @@
+{
+  "artifact_key": "hgcc-plugin:63087:20:hcc1%2Fipa-array-remap.cc",
+  "change_context": {
+    "commit": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+    "comparison_base": null,
+    "parent_commits": [
+      "6e8d9de9d9cef4323df9beae33837cf6fe38e2fc"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]: improve array-remap and loop-strip-mining"
+  },
+  "change_number": 63087,
+  "diff_context": 50,
+  "endpoint": "/changes/63087/revisions/20/files/hcc1%2Fipa-array-remap.cc/diff?context=50",
+  "file": "hcc1/ipa-array-remap.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 20,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "a": [
+          "/* Array-data-relayout optimization."
+        ],
+        "b": [
+          "/* Array-remap optimization code."
+        ]
+      },
+      {
+        "ab": [
+          "   Copyright (C) 2024-2025 Free Software Foundation, Inc.",
+          "   Contributed by Dian He <hedian@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it under",
+          "the terms of the GNU General Public License as published by the Free",
+          "Software Foundation; either version 3, or (at your option) any later",
+          "version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT ANY",
+          "WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "/* This feature will reorder the array's layout to get less data cache miss */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"ipa-array-remap.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"tm.h\"",
+          "#include \"tree.h\"",
+          "#include \"cgraph.h\"",
+          "#include \"diagnostic-core.h\"",
+          "#include \"basic-block.h\"",
+          "#include \"gimple.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"vec.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"gimple-walk.h\"",
+          "#include \"cfg.h\"",
+          "#include \"cfghooks.h\"",
+          "#include \"ssa.h\"",
+          "#include \"tree-dfa.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"tree-inline.h\"",
+          "#include \"stor-layout.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"alloc-pool.h\"",
+          "#include \"symbol-summary.h\"",
+          "#include \"alloc-pool.h\"",
+          "#include \"ipa-prop.h\"",
+          "#include \"tree-eh.h\"",
+          "#include \"bitmap.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"langhooks.h\"",
+          "#include \"ipa-param-manipulation.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include \"gimplify-me.h\"",
+          "#include \"tree-data-ref.h\"",
+          "#include \"tree-scalar-evolution.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"tree-ssa-poev.h\"",
+          "#include \"awc-utils.h\"",
+          "#include \"aremap-utils.h\"",
+          "#include \"tblock-utils.h\"",
+          "#include \"tree-ssa-loop-ivopts.h\"",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* We assume the unkown data reference's size is 8 to use in cost model. */"
+        ],
+        "b": [
+          "/* We assume the unkown data-ref's size is 8 to use in cost model. */"
+        ]
+      },
+      {
+        "ab": [
+          "#define UNKOWN_DATAREF_SIZE 8",
+          "/* If the remappable array is too small and it's may be all in the cache line,",
+          " * so we dont need to remap it. */"
+        ]
+      },
+      {
+        "a": [
+          "#define MIN_REMAP_ARR_SIZE param_l1_cache_line_size * 10"
+        ],
+        "b": [
+          "#define MIN_REMAP_ARR_SIZE ((HOST_WIDE_INT) param_l1_cache_line_size) * 10"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "/* This hash_map stores the array global VAR_DECL and its number of logic",
+          " * fields. */"
+        ]
+      },
+      {
+        "a": [
+          "static hash_map<tree, unsigned HOST_WIDE_INT> arr2int_num_logic_fields;"
+        ],
+        "b": [
+          "static hash_map<tree, HOST_WIDE_INT> arr2hwi_num_logic_fields;"
+        ]
+      },
+      {
+        "ab": [
+          "/* This hash_map stores the array global VAR_DECL and its number of size. */"
+        ]
+      },
+      {
+        "a": [
+          "static hash_map<tree, unsigned HOST_WIDE_INT> arr2int_num_size;"
+        ],
+        "b": [
+          "static hash_map<tree, HOST_WIDE_INT> arr2hwi_size;"
+        ]
+      },
+      {
+        "ab": [
+          "/* This hash_map stores the array global VAR_DECL and its type. */",
+          "static hash_map<tree, tree> arr2ele_type;",
+          "/* This hash_map stores the array global VAR_DECL and its number of logic",
+          " * structs. */"
+        ]
+      },
+      {
+        "a": [
+          "static hash_map<tree, unsigned HOST_WIDE_INT> arr2int_num_logic_structs;"
+        ],
+        "b": [
+          "static hash_map<tree, HOST_WIDE_INT> arr2hwi_num_logic_structs;"
+        ]
+      },
+      {
+        "ab": [
+          "/* This hash_set stores the arrays' related global VAR_DECL which cannot be",
+          " * remapped. */",
+          "static hash_set<tree> unremappable_arrs;"
+        ]
+      },
+      {
+        "a": [
+          "/* This hash_map stores the data reference and its related arrays. */",
+          "static hash_map<data_reference_p, hash_set<tree>> dataref2arrs;"
+        ],
+        "b": [
+          "/* This hash_map stores the data-ref and its related arrays. */",
+          "static hash_map<data_reference_p, hash_set<tree>> dr2arrs;"
+        ]
+      },
+      {
+        "ab": [
+          "/* This hash_map stores the arrays' global VAR_DECL which can be remapped and"
+        ]
+      },
+      {
+        "a": [
+          " * its related data references. */",
+          "static hash_map<tree, auto_vec<data_reference_p>> arrs2remap;",
+          "/* This hash_set stores the data reference and its related arrays. */",
+          "static hash_set<data_reference_p> remappable_datarefs;",
+          "/* This hash_map stores the data reference and its related arrays. */",
+          "static hash_map<data_reference_p, tree> dataref2local_arr;",
+          "/* This hash_map stores the data reference and its FUNCTION_DECL. */",
+          "static hash_map<data_reference_p, tree> dataref2fndecl;"
+        ],
+        "b": [
+          " * its related data-refs. */",
+          "static hash_map<tree, hash_set<data_reference_p>> remappable_arr2drs;",
+          "/* This hash_set stores the data-ref and its related arrays. */",
+          "static hash_set<data_reference_p> remappable_drs;",
+          "/* This hash_map stores the data-ref and its related arrays. */",
+          "static hash_map<data_reference_p, tree> dr2local_arr;",
+          "/* This hash_map stores the data-ref and its FUNCTION_DECL. */",
+          "static hash_map<data_reference_p, tree> dr2fndecl;"
+        ]
+      },
+      {
+        "ab": [
+          "/* This hash_map stores array's real base address's offset to the global array",
+          " * VAR_DECL. */"
+        ]
+      },
+      {
+        "a": [
+          "static hash_map<tree, HOST_WIDE_INT> arr2int_base_off;",
+          "/* This hash_set stores the data references which have been remapped. */",
+          "static hash_map<tree, tree> remapped_refs;",
+          "/* This hash_map stores the noninnermost loop's data references' related arrays,",
+          " * key is array's global VAR_DECL, and value is this array's related data",
+          " * references. */",
+          "static hash_map<tree, auto_vec<data_reference_p>> noninnermost_arr2datarefs;",
+          "/* This hash_set stores the data references which have been remapped. */",
+          "static hash_set<data_reference_p> remapped_datarefs;"
+        ],
+        "b": [
+          "static hash_map<tree, HOST_WIDE_INT> arr2hwi_base_off;"
+        ]
+      },
+      {
+        "ab": [
+          "/* This hash_set stores the possible array global VAR_DECLs. */"
+        ]
+      },
+      {
+        "a": [
+          "static hash_set<tree> legal_global_vardecls;"
+        ],
+        "b": [
+          "static hash_map<tree, tree> possible_arr_global_vardecls;"
+        ]
+      },
+      {
+        "ab": [
+          "/* This hash_set stores the possible array element types. */"
+        ]
+      },
+      {
+        "a": [
+          "static hash_set<tree> legal_arr_ele_types;",
+          "",
+          "/* Following global data structure is used to analzye the cache collision. */"
+        ],
+        "b": [
+          "static hash_set<tree> possible_arr_ele_types;"
+        ]
+      },
+      {
+        "ab": [
+          "/* Key is malloc stmt and value is FUNCTION_DECL. */",
+          "static hash_map<gimple *, tree> malloc_stmt2fndecl;",
+          "/* Key is global array VAR_DECL and value is malloc_stmt. */",
+          "static hash_map<tree, gimple *> arr2malloc_stmt;",
+          "/* Key is memory allocation stmt, value is its related global array VAR_DECLs.",
+          " */",
+          "static hash_map<gimple *, hash_set<tree>> malloc_stmt2arrs;",
+          "/* Memory allocation stmts which have been changed the parameter. */",
+          "static hash_set<gimple *> changed_malloc_stmts;",
+          "/* Key is global array VAR_DECL, value is innermost loops which have its related"
+        ]
+      },
+      {
+        "a": [
+          " * data references in. */"
+        ],
+        "b": [
+          " * data-refs in. */"
+        ]
+      },
+      {
+        "ab": [
+          "static hash_map<tree, hash_set<loop_p>> arr2innermost_loops;"
+        ]
+      },
+      {
+        "a": [
+          "/* Key is innermost loop, value is possible remappable array's data references."
+        ],
+        "b": [
+          "/* Key is innermost loop, value is its data-refs."
+        ]
+      },
+      {
+        "ab": [
+          " */"
+        ]
+      },
+      {
+        "a": [
+          "static hash_map<loop_p, auto_vec<data_reference_p>> innermost_loop2datarefs;"
+        ],
+        "b": [
+          "static hash_map<loop_p, auto_vec<data_reference_p>> innermost_loop2drs;",
+          "/* Key is innermost loop, value is remappable array's data-refs.",
+          " */",
+          "static hash_map<loop_p, auto_vec<data_reference_p>>",
+          "  innermost_loop2remappable_drs;"
+        ]
+      },
+      {
+        "ab": [
+          "/* Key is loop, value is its FUNCTION_DECL. */"
+        ]
+      },
+      {
+        "a": [
+          "static hash_map<loop_p, tree> loop2fndecl;",
+          "/* Key is FUNCTION_DECL, value is a hash_map in which key is data reference's",
+          " * stmt and value is same data references ref's stmts. */",
+          "hash_map<tree, hash_map<gimple *, hash_set<gimple *>>>",
+          "  fndecl2remapped_same_dr_stmts;",
+          "/* Key is FUNCTION_DECL, value is a hash_map in which key is data reference's",
+          " * stmt and value is base address. */",
+          "hash_map<tree, hash_map<gimple *, tree>> fndecl2remapped_drs_base;"
+        ],
+        "b": [
+          "static hash_map<loop_p, tree> innermost_loop2fndecl;",
+          "/* Key is FUNCTION_DECL, value is all data-refs in this function in dom order.",
+          " */",
+          "static hash_map<tree, auto_vec<data_reference_p>> fndecl2drs;",
+          "/* Key is FUNCTION_DECL, value is remappable data-refs in this function in dom",
+          " * order. */",
+          "static hash_map<tree, auto_vec<data_reference_p>> fndecl2remappable_drs;",
+          "/* Key is a data-ref, value is data-refs which have same ref. */",
+          "hash_map<data_reference_p, hash_set<data_reference_p>> dr2same_ref_drs;",
+          "/* Key is loop pointer and value is its number of iterations. */",
+          "hash_map<loop_p, tree> loop2niters;",
+          "/* Key is loop pointer and value is its original single IV. */",
+          "hash_map<loop_p, tree> loop2iv;",
+          "",
+          "/* Delete the first specific element in the vec. */",
+          "",
+          "template <typename T>",
+          "bool",
+          "vec_remove (vec<T> &v, T ele)",
+          "{",
+          "  auto idx = -1;",
+          "  for (auto i = 0; i < v.length (); ++i)",
+          "    {",
+          "      auto elt = v[i];",
+          "      if (elt == ele)",
+          "\t{",
+          "\t  idx = i;",
+          "\t  break;",
+          "\t}",
+          "    }",
+          "  if (idx > -1)",
+          "    {",
+          "      v.ordered_remove (idx);",
+          "      return true;",
+          "    }",
+          "  return false;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "/* Return TRUE if STMT is an allocation statement candidate. */"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "static HOST_WIDE_INT",
+          "get_cand_malloc_size (gimple *g)",
+          "{",
+          "  if (!g)",
+          "    return 0;",
+          "",
+          "  auto malloc_size = NULL_TREE;",
+          "  if (gimple_call_builtin_p (g, BUILT_IN_MALLOC)",
+          "      || gimple_call_builtin_p (g, BUILT_IN_ALLOCA)",
+          "      || gimple_call_builtin_p (g, BUILT_IN_ALLOCA_WITH_ALIGN))",
+          "    malloc_size = gimple_call_arg (g, 0);",
+          "  if (gimple_call_builtin_p (g, BUILT_IN_REALLOC)",
+          "      || gimple_call_builtin_p (g, BUILT_IN_ALIGNED_ALLOC))",
+          "    malloc_size = gimple_call_arg (g, 1);",
+          "  if (gimple_call_builtin_p (g, BUILT_IN_CALLOC))",
+          "    malloc_size = fold_build2 (MULT_EXPR, TREE_TYPE (gimple_call_arg (g, 0)),",
+          "\t\t\t       gimple_call_arg (g, 0), gimple_call_arg (g, 1));",
+          "  if (!malloc_size || TREE_CODE (malloc_size) != INTEGER_CST)",
+          "    return 0;",
+          "  return TREE_INT_CST_LOW (malloc_size);",
+          "}",
+          "",
+          "static unsigned int",
+          "compute_type_pointer_level (tree type)",
+          "{",
+          "  if (!type)",
+          "    return 0;",
+          "  auto num_pointer_types = 0;",
+          "  for (auto ty = type; ty && TREE_CODE (ty) == POINTER_TYPE;",
+          "       ty = TREE_TYPE (ty))",
+          "    num_pointer_types++;",
+          "  return num_pointer_types;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Judge if the data reference satisfies the basic requirments. */"
+        ],
+        "b": [
+          "/* Judge if the data-ref satisfies the basic requirments. */"
+        ]
+      },
+      {
+        "ab": [
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "dataref_satisfies_base_req_p (data_reference_p dr)"
+        ],
+        "b": [
+          "dr_satisfies_base_req_p (data_reference_p dr)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!dr)",
+          "    return false;",
+          "  auto ref = DR_REF (dr);"
+        ]
+      },
+      {
+        "a": [
+          "  auto bo = DR_BASE_OBJECT (dr);"
+        ]
+      },
+      {
+        "ab": [
+          "  auto stmt = DR_STMT (dr);",
+          "  if (!ref || !stmt)",
+          "    return false;",
+          "  auto ref_code = TREE_CODE (ref);",
+          "",
+          "  if (gimple_assign_load_p (stmt) && gimple_store_p (stmt))",
+          "    return false;",
+          "",
+          "  /* We only process MEM_REF and ARRAY_REF */",
+          "  if (ref_code != MEM_REF && ref_code != ARRAY_REF)",
+          "    return false;",
+          "",
+          "  /* We dont care the first element of array because it will not change after",
+          "   * remap. */",
+          "  auto op1 = TREE_OPERAND (ref, 1);",
+          "  if (ref_code == ARRAY_REF && integer_zerop (op1))",
+          "    return false;",
+          "",
+          "  /* Data references' type pointer level must be same with the possible array",
+          "   * element type. */",
+          "  auto type = TREE_TYPE (ref);",
+          "  auto pointer_level = compute_type_pointer_level (type);",
+          "  auto have_same_level = false;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto ty : legal_arr_ele_types)"
+        ],
+        "b": [
+          "  for (auto ty : possible_arr_ele_types)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto pl = compute_type_pointer_level (ty);",
+          "      if (pointer_level == pl)",
+          "\t{",
+          "\t  have_same_level = true;",
+          "\t  break;",
+          "\t}",
+          "    }",
+          "",
+          "  return have_same_level;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Return the same nonzero data reference step number. */",
+          "static bool",
+          "analyze_loop_datarefs_num_logic_fields (loop_p loop,",
+          "\t\t\t\t\tvec<data_reference_p> &datarefs)"
+        ],
+        "b": [
+          "/* Analyze the innermost loop LOOP's data-refs DRS's related array's",
+          " * number of logic fields. */",
+          "",
+          "static void",
+          "analyze_innermost_loop_arr_num_logic_fields (loop_p loop,",
+          "\t\t\t\t\t     vec<data_reference_p> &drs)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  gcc_assert (loop);"
+        ]
+      },
+      {
+        "a": [
+          "  hash_set<tree> new_remappable_arrs;"
+        ]
+      },
+      {
+        "ab": [
+          "  auto iv = get_single_iv (loop);",
+          "  auto iv_step = get_iv_step (iv);",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  for (auto dr : datarefs)"
+        ],
+        "b": [
+          "  for (auto dr : drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      if (!dataref_satisfies_base_req_p (dr))"
+        ],
+        "b": [
+          "      auto stmt = DR_STMT (dr);",
+          "      if (dump_file)",
+          "\t{",
+          "\t  fprintf (dump_file, \"\\nAnalyzing data-ref \");",
+          "\t  print_gimple_stmt (dump_file, stmt, dump_flags);",
+          "\t}",
+          "      if (!dr_satisfies_base_req_p (dr))"
+        ]
+      },
+      {
+        "ab": [
+          "\tcontinue;",
+          "      auto ref = DR_REF (dr);"
+        ]
+      },
+      {
+        "a": [
+          "      auto addr = build_fold_addr_expr (ref);"
+        ]
+      },
+      {
+        "ab": [
+          "      auto dr_step = DR_STEP (dr);"
+        ]
+      },
+      {
+        "a": [
+          "      auto oldest_base = get_dataref_oldest_base (dr, &dr_step);"
+        ],
+        "b": [
+          "      auto oldest_base = get_dr_oldest_base (dr, &dr_step);"
+        ]
+      },
+      {
+        "ab": [
+          "      /* Now we cannot compute the SCEV, but maybe the data-ref address has",
+          "       * affine function of IV, maybe we can solve this problem by lim pass",
+          "       * function, but it may trigger other problem, now we temporarily don't",
+          "       * remap this data-ref's possible related arrays. */",
+          "      if (!oldest_base || !dr_step || TREE_CODE (dr_step) != INTEGER_CST)",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto pe = generate_poev (addr);",
+          "\t  auto_vec<tree> sta;",
+          "\t  sta.safe_push (pe);",
+          "\t  while (!sta.is_empty ())",
+          "\t    {",
+          "\t      auto expr = sta.pop ();",
+          "\t      if (!expr)",
+          "\t\tcontinue;",
+          "\t      if (TREE_CODE (expr) == VAR_DECL && is_global_var (expr))",
+          "\t\tunremappable_arrs.add (expr);",
+          "\t      for (unsigned i = 0; i < TREE_OPERAND_LENGTH (expr); ++i)",
+          "\t\t{",
+          "\t\t  auto op = TREE_OPERAND (expr, i);",
+          "\t\t  sta.safe_push (op);",
+          "\t\t}",
+          "\t    }"
+        ],
+        "b": [
+          "\t  auto arrs = find_unremappable_arrs_with_uncertain_dr (dr);",
+          "\t  for (auto arr : arrs)",
+          "\t    unremappable_arrs.add (arr);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  continue;",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "      auto num_dr_step = (HOST_WIDE_INT) TREE_INT_CST_LOW (dr_step);",
+          "      if (num_dr_step == 0)"
+        ],
+        "b": [
+          "      auto hwi_dr_step = int_cst_value (dr_step);",
+          "      if (hwi_dr_step == 0)"
+        ]
+      },
+      {
+        "ab": [
+          "\tcontinue;"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "      /* Caution: we should use the type of array base address to get the"
+        ]
+      },
+      {
+        "a": [
+          "       * innermost element type instead of use the type of data reference addr."
+        ],
+        "b": [
+          "       * innermost element type instead of use the type of data-ref addr."
+        ]
+      },
+      {
+        "ab": [
+          "       */",
+          "      auto dr_addr_type = TREE_TYPE (oldest_base);",
+          "      auto dr_addr_ele_type = get_innermost_type (dr_addr_type);",
+          "      auto dr_addr_ele_type_size = TYPE_SIZE_UNIT (dr_addr_ele_type);",
+          "",
+          "      /* We dont support void type */",
+          "      if (!dr_addr_ele_type_size)",
+          "\tcontinue;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      auto num_dr_addr_ele_type_size = TREE_INT_CST_LOW (dr_addr_ele_type_size);",
+          "      long num_dr_addr_ele_type_step",
+          "\t= num_dr_step / (long) num_dr_addr_ele_type_size;",
+          "      num_dr_addr_ele_type_step = num_dr_addr_ele_type_step < 0",
+          "\t\t\t\t    ? -num_dr_addr_ele_type_step",
+          "\t\t\t\t    : num_dr_addr_ele_type_step;",
+          "      if (num_dr_addr_ele_type_step <= 1)"
+        ],
+        "b": [
+          "      auto hwi_dr_addr_ele_type_size = int_cst_value (dr_addr_ele_type_size);",
+          "      /* Note the type in the div. */",
+          "      HOST_WIDE_INT hwi_dr_addr_ele_type_step",
+          "\t= hwi_dr_step / (HOST_WIDE_INT) hwi_dr_addr_ele_type_size;",
+          "      hwi_dr_addr_ele_type_step",
+          "\t= (HOST_WIDE_INT) abs (hwi_dr_addr_ele_type_step);",
+          "",
+          "      if (hwi_dr_addr_ele_type_step <= 1)"
+        ]
+      },
+      {
+        "ab": [
+          "\tcontinue;",
+          "",
+          "      /* We only support remap 1-dim array. Dont support the array element which",
+          "       * base is extracted from MEM_REF, ARRAY_REF. */",
+          "      if (TREE_CODE (oldest_base) == SSA_NAME)",
+          "\t{",
+          "\t  auto g = SSA_NAME_DEF_STMT (oldest_base);",
+          "\t  if (gimple_assign_load_p (g))",
+          "\t    {",
+          "\t      auto rhs_code = gimple_assign_rhs_code (g);",
+          "\t      if (rhs_code == MEM_REF || rhs_code == ARRAY_REF)",
+          "\t\tcontinue;",
+          "\t    }",
+          "\t}",
+          "",
+          "      auto have_nonconst_off_p = false;",
+          "      auto vardecls",
+          "\t= get_oldest_global_vardecls (oldest_base, &have_nonconst_off_p, true);",
+          "      if (vardecls.is_empty ())",
+          "\tcontinue;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      /* We temporally dont support the remapping of data references in the loop"
+        ],
+        "b": [
+          "      /* We temporally dont support the remapping of data-refs in the loop"
+        ]
+      },
+      {
+        "ab": [
+          "       * which have more than one IVs and the IV step is not INTEGER_CST, maybe",
+          "       * we can relax it in the future. */",
+          "      if (!iv || !iv_step || TREE_CODE (iv_step) != INTEGER_CST)",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      fprintf (dump_file, \"loop_%d dont have single IV or the IV step \""
+        ],
+        "b": [
+          "\t      fprintf (dump_file,",
+          "\t\t       \"loop_%d dont have single IV or the IV step \""
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t  \"is not INTEGER_CST, dont remap its data \""
+        ],
+        "b": [
+          "\t\t       \"is not INTEGER_CST, dont remap its data \""
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t\t\t  \"references's related arrays:\");"
+        ],
+        "b": [
+          "\t\t       \"references's related arrays:\",",
+          "\t\t       loop->num);"
+        ]
+      },
+      {
+        "ab": [
+          "\t      for (auto vardecl : vardecls)",
+          "\t\tfprintf (dump_file, \" \\\"%s\\\"\", get_name (vardecl));",
+          "\t      fprintf (dump_file, \"\\n\");",
+          "\t    }",
+          "\t  for (auto vardecl : vardecls)"
+        ]
+      },
+      {
+        "a": [
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      unremappable_arrs.add (vardecl);"
+        ],
+        "b": [
+          "\t    unremappable_arrs.add (vardecl);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      new_remappable_arrs.remove (vardecl);",
+          "\t    }"
+        ]
+      },
+      {
+        "ab": [
+          "\t  continue;",
+          "\t}"
+        ]
+      },
+      {
+        "b": [
+          "      loop2iv.put (loop, iv);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "      if (have_nonconst_off_p)",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      fprintf (dump_file, \"ref \\\"\");"
+        ]
+      },
+      {
+        "ab": [
+          "\t      print_generic_expr (dump_file, ref, dump_flags);",
+          "\t      fprintf (dump_file,",
+          "\t\t       \"\\\"'s oldest base have nonconst offset to array base\"",
+          "\t\t       \" and dont remap its related arrays:\");",
+          "\t      for (auto vardecl : vardecls)",
+          "\t\tfprintf (dump_file, \" \\\"%s\\\"\", get_name (vardecl));",
+          "\t      fprintf (dump_file, \"\\n\");",
+          "\t    }",
+          "\t  for (auto vardecl : vardecls)"
+        ]
+      },
+      {
+        "a": [
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      unremappable_arrs.add (vardecl);"
+        ],
+        "b": [
+          "\t    unremappable_arrs.add (vardecl);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      new_remappable_arrs.remove (vardecl);",
+          "\t    }"
+        ]
+      },
+      {
+        "ab": [
+          "\t  continue;",
+          "\t}",
+          "",
+          "      for (auto vardecl : vardecls)",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      fprintf (",
+          "\t\tdump_file,",
+          "\t\t\"find oldest global VAR_DECL \\\"%s\\\" to local array base \","
+        ],
+        "b": [
+          "\t      fprintf (dump_file,",
+          "\t\t       \"find oldest global VAR_DECL %s to local array base \","
+        ]
+      },
+      {
+        "a": [
+          "\t\tget_name (vardecl));"
+        ],
+        "b": [
+          "\t\t       get_name (vardecl));"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "\t      print_generic_stmt (dump_file, oldest_base, dump_flags);",
+          "\t    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\t  /* The number of logic fields of data reference to each array must be"
+        ],
+        "b": [
+          "\t  /* The number of logic fields of data-ref to each array must be"
+        ]
+      },
+      {
+        "ab": [
+          "\t   * same. */"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto num_logic_fields_p = arr2int_num_logic_fields.get (vardecl);"
+        ],
+        "b": [
+          "\t  auto num_logic_fields_p = arr2hwi_num_logic_fields.get (vardecl);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (!num_logic_fields_p)"
+        ]
+      },
+      {
+        "a": [
+          "\t    {",
+          "\t      arr2int_num_logic_fields.put (vardecl, num_dr_addr_ele_type_step);",
+          "\t      new_remappable_arrs.add (vardecl);",
+          "\t    }",
+          "\t  else if (num_dr_addr_ele_type_step != *num_logic_fields_p)"
+        ],
+        "b": [
+          "\t    arr2hwi_num_logic_fields.put (vardecl, hwi_dr_addr_ele_type_step);",
+          "\t  else if (hwi_dr_addr_ele_type_step != *num_logic_fields_p)"
+        ]
+      },
+      {
+        "ab": [
+          "\t    {",
+          "\t      if (dump_file)",
+          "\t\tfprintf (dump_file,",
+          "\t\t\t \"array \\\"%s\\\"'s number of logic fields is different, \""
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t \"now is %d but old is %d, dont remap it.\\n\",",
+          "\t\t\t get_name (vardecl), num_dr_addr_ele_type_step,"
+        ],
+        "b": [
+          "\t\t\t \"now is %lu but old is %lu, dont remap it.\\n\",",
+          "\t\t\t get_name (vardecl), hwi_dr_addr_ele_type_step,"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\t *num_logic_fields_p);",
+          "\t      unremappable_arrs.add (vardecl);"
+        ]
+      },
+      {
+        "a": [
+          "\t      new_remappable_arrs.remove (vardecl);"
+        ]
+      },
+      {
+        "ab": [
+          "\t      continue;",
+          "\t    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\t  /* Prepare the info to use later */",
+          "\t  auto &arrs = dataref2arrs.get_or_insert (dr);"
+        ],
+        "b": [
+          "\t  /* Prepare the info to use later. */",
+          "\t  auto &arrs = dr2arrs.get_or_insert (dr);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  arrs.add (vardecl);"
+        ]
+      },
+      {
+        "a": [
+          "\t  dataref2local_arr.put (dr, oldest_base);",
+          "\t  auto &drs = arrs2remap.get_or_insert (vardecl);",
+          "\t  drs.safe_push (dr);",
+          "\t  dataref2fndecl.put (dr, current_function_decl);"
+        ],
+        "b": [
+          "\t  dr2local_arr.put (dr, oldest_base);",
+          "\t  auto &drs = remappable_arr2drs.get_or_insert (vardecl);",
+          "\t  drs.add (dr);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  auto &loops = arr2innermost_loops.get_or_insert (vardecl);",
+          "\t  loops.add (loop);"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto &innermost_loop_datarefs",
+          "\t    = innermost_loop2datarefs.get_or_insert (loop);",
+          "\t  innermost_loop_datarefs.safe_push (dr);"
+        ]
+      },
+      {
+        "ab": [
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  return !new_remappable_arrs.is_empty ();"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static uint64_t",
+          "calculate_datarefs_size (vec<data_reference_p> &datarefs)"
+        ],
+        "b": [
+          "static HOST_WIDE_INT",
+          "calculate_drs_size (vec<data_reference_p> &drs)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  uint64_t ret = 0;",
+          "  for (auto dr : datarefs)"
+        ],
+        "b": [
+          "  HOST_WIDE_INT ret = 0;",
+          "  for (auto dr : drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto ref = DR_REF (dr);",
+          "      if (!ref)",
+          "\t{",
+          "\t  ret += UNKOWN_DATAREF_SIZE;",
+          "\t  continue;",
+          "\t}",
+          "",
+          "      auto type = TREE_TYPE (ref);",
+          "      auto size = TYPE_SIZE_UNIT (type);"
+        ]
+      },
+      {
+        "a": [
+          "      auto num_size = TREE_INT_CST_LOW (size);",
+          "      ret += num_size;"
+        ],
+        "b": [
+          "      auto hwi_size = int_cst_value (size);",
+          "      ret += hwi_size;"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "  return ret;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Loop's data references' size should not be greater than the half of L1D. */"
+        ],
+        "b": [
+          "/* Loop's data-refs' size should not be too large, return false if it's",
+          " * greater than half of L1D, otherwise false. */",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "loop_datarefs_size_satisfies_p (vec<data_reference_p> &loop_datarefs)"
+        ],
+        "b": [
+          "loop_drs_size_satisfies_p (vec<data_reference_p> &loop_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto datarefs_size = calculate_datarefs_size (loop_datarefs);",
+          "  if (datarefs_size > param_l1_cache_size * 1024 / 2)"
+        ],
+        "b": [
+          "  auto hwi_drs_size = calculate_drs_size (loop_drs);",
+          "  auto hwi_max_drs_size = hwi_drs_size;",
+          "  hwi_max_drs_size = param_l1_cache_size * 1024 / 2;",
+          "  if (hwi_drs_size > hwi_max_drs_size)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\tfprintf (",
+          "\t  dump_file,",
+          "\t  \"loop's data references' size > half of L1 data cache size.\\n\");"
+        ],
+        "b": [
+          "\tfprintf (dump_file,",
+          "\t\t \"loop's data-refs' size > half of L1 data cache size.\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return false;",
+          "    }",
+          "  return true;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Analyze the loop's data references' number of logic fields. */"
+        ]
+      },
+      {
+        "ab": [
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "analyze_loop_arr_num_logic_fields (loop_p loop)"
+        ],
+        "b": [
+          "analyze_innermost_drs_size (loop_p loop, vec<data_reference_p> &loop_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  if (!loop)",
+          "    return;",
+          "  auto_vec<data_reference_p> loop_datarefs;",
+          "  find_all_data_references_in_loop (loop, &loop_datarefs);",
+          "  if (!analyze_loop_datarefs_num_logic_fields (loop, loop_datarefs))"
+        ],
+        "b": [
+          "  hash_set<tree> new_unremappable_arrs;",
+          "  if (!loop_drs_size_satisfies_p (loop_drs))"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"failed to analyze the loop's data references' \"",
+          "\t\t\t    \"number of logic fields.\\n\");",
+          "      return;",
+          "    }",
+          "  if (!loop_datarefs_size_satisfies_p (loop_datarefs))"
+        ],
+        "b": [
+          "      for (auto dr : loop_drs)"
+        ]
+      },
+      {
+        "a": [
+          "    {"
+        ],
+        "b": [
+          "\t{"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"loop's data references' size does not satisfy.\\n\");",
+          "      for (auto dr : loop_datarefs)",
+          "\t{",
+          "\t  auto ref = DR_REF (dr);",
+          "\t  auto arrs_p = dataref2arrs.get (dr);"
+        ],
+        "b": [
+          "\t  auto arrs_p = dr2arrs.get (dr);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (!arrs_p)",
+          "\t    continue;",
+          "\t  auto arrs = *arrs_p;",
+          "\t  for (auto arr : arrs)",
+          "\t    {",
+          "\t      unremappable_arrs.add (arr);"
+        ]
+      },
+      {
+        "a": [
+          "\t      if (dump_file)"
+        ],
+        "b": [
+          "\t      new_unremappable_arrs.add (arr);",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  if (dump_file && !new_unremappable_arrs.is_empty ())"
+        ]
+      },
+      {
+        "a": [
+          "\t\t{"
+        ],
+        "b": [
+          "    {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t  fprintf (dump_file, \"data reference \");",
+          "\t\t  print_generic_expr (dump_file, ref, dump_flags);",
+          "\t\t  fprintf (dump_file, \" should not be remapped\\n\");"
+        ],
+        "b": [
+          "      fprintf (dump_file,",
+          "\t       \"loop's data-refs' size does not satisfy requirement, dont \"",
+          "\t       \"remap its data-refs' related arrays: \\n\");",
+          "      for (auto arr : new_unremappable_arrs)",
+          "\t{",
+          "\t  fprintf (dump_file, \" \");",
+          "\t  print_generic_expr (dump_file, arr, dump_flags);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t}"
+        ],
+        "b": [
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t    }",
+          "\t}",
+          "      return;"
+        ],
+        "b": [
+          "      fprintf (dump_file, \"\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static auto_vec<data_reference_p>",
+          "find_cfun_datarefs_not_in_innermost_loop ()"
+        ],
+        "b": [
+          "static void",
+          "analyze_innermost_loop_tripcount (loop_p loop)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto_vec<data_reference_p> ret;",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, cfun)"
+        ],
+        "b": [
+          "  hash_set<tree> new_unremappable_arrs;",
+          "  auto niters = get_number_of_latch_executions (loop);",
+          "  if (!niters)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      if (!bb->loop_father->inner && bb->loop_father->num != 0)",
+          "\tcontinue;",
+          "      find_all_data_references_in_bb (bb->loop_father, bb, &ret);"
+        ],
+        "b": [
+          "      auto &drs = innermost_loop2drs.get_or_insert (loop);",
+          "      for (auto dr : drs)",
+          "\t{",
+          "\t  auto arrs = dr2arrs.get_or_insert (dr);",
+          "\t  for (auto arr : arrs)",
+          "\t    {",
+          "\t      unremappable_arrs.add (arr);",
+          "\t      new_unremappable_arrs.add (arr);"
+        ]
+      },
+      {
+        "a": [
+          "    }"
+        ],
+        "b": [
+          "\t    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "  return ret;"
+        ],
+        "b": [
+          "\t}",
+          "    }",
+          "  else if (!loop2niters.get (loop))",
+          "    loop2niters.put (loop, niters);",
+          "",
+          "  if (dump_file && !new_unremappable_arrs.is_empty ())",
+          "    {",
+          "      fprintf (dump_file,",
+          "\t       \"cannot compute the tripcount of loop_%d, dont remap its \"",
+          "\t       \"data-refs's related arrays: \",",
+          "\t       loop->num);",
+          "      for (auto arr : new_unremappable_arrs)",
+          "\t{",
+          "\t  fprintf (dump_file, \" \");",
+          "\t  print_generic_expr (dump_file, arr, dump_flags);",
+          "\t}",
+          "      fprintf (dump_file, \"\\n\");",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static void",
+          "analyze_cfun_arr_num_logic_fields ()",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  /* We only support remapping the array which have datarefs in the innermost"
+        ],
+        "b": [
+          "  /* We only support remapping the array which have drs in the innermost"
+        ]
+      },
+      {
+        "ab": [
+          "   * loop because there is a high probability of performance improvement. */",
+          "  for (auto loop : loops_list (cfun, LI_ONLY_INNERMOST))",
+          "    {"
+        ]
+      },
+      {
+        "b": [
+          "      auto &loop_drs = innermost_loop2drs.get_or_insert (loop);"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)",
+          "\tfprintf (",
+          "\t  dump_file,",
+          "\t  \"\\n=== start to analyze the number of logic fields in loop_%d\\n\",",
+          "\t  loop->num);"
+        ]
+      },
+      {
+        "a": [
+          "      analyze_loop_arr_num_logic_fields (loop);",
+          "      loop2fndecl.put (loop, current_function_decl);"
+        ],
+        "b": [
+          "      analyze_innermost_loop_arr_num_logic_fields (loop, loop_drs);",
+          "      analyze_innermost_drs_size (loop, loop_drs);",
+          "      analyze_innermost_loop_tripcount (loop);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "}",
+          "",
+          "/* Analyze the array's size, base, and base address offset to the global array",
+          " * VAR_DECL, now we support the memory allocation of alloca(), malloc(),",
+          " * calloc(), aligned_alloc(), __builtin_alloca_with_align(), realloc(). */",
+          "static void",
+          "analyze_alloc_arrs_and_base_off (gimple *g)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  basic_block bb, gu_bb, cfun_exit_bb, return_bb;"
+        ],
+        "b": [
+          "  basic_block bb;"
+        ]
+      },
+      {
+        "ab": [
+          "  tree_code rhs_code;",
+          "  tree lhs, rhs1, rhs2, def;"
+        ]
+      },
+      {
+        "a": [
+          "  HOST_WIDE_INT int_arr_base_off = 0;"
+        ],
+        "b": [
+          "  HOST_WIDE_INT hwi_arr_base_off = 0;"
+        ]
+      },
+      {
+        "ab": [
+          "  gimple *def_stmt = NULL;",
+          "",
+          "  if (!g)",
+          "    return;",
+          "  auto num_arr_size = get_cand_malloc_size (g);",
+          "  if (!num_arr_size)",
+          "    return;",
+          "  auto malloc_ssa = gimple_get_lhs (g);",
+          "  gimple *gu;",
+          "  imm_use_iterator imm_iter;",
+          "  FOR_EACH_IMM_USE_STMT (gu, imm_iter, malloc_ssa)",
+          "    {",
+          "      if (!gimple_store_p (gu))",
+          "\tcontinue;",
+          "      auto arr_ptr = gimple_get_lhs (gu);",
+          "      if (!arr_ptr)",
+          "\tcontinue;",
+          "      auto have_nonconst_off_p = false;",
+          "      auto vardecls",
+          "\t= get_oldest_global_vardecls (arr_ptr, &have_nonconst_off_p, true);",
+          "      if (vardecls.is_empty ())",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    {",
+          "\t      fprintf (",
+          "\t\tdump_file,",
+          "\t\t\"cannot find oldest global VAR_DECLs to memory allcation \"",
+          "\t\t\"assigned variable \");",
+          "\t      print_generic_stmt (dump_file, arr_ptr, dump_flags);",
+          "\t    }",
+          "\t  continue;",
+          "\t}",
+          "",
+          "      for (auto vardecl : vardecls)",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto arr_num_size_p = arr2int_num_size.get (vardecl);"
+        ],
+        "b": [
+          "\t  auto arr_num_size_p = arr2hwi_size.get (vardecl);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (!arr_num_size_p)",
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      arr2int_num_size.put (vardecl, num_arr_size);"
+        ],
+        "b": [
+          "\t      arr2hwi_size.put (vardecl, num_arr_size);"
+        ]
+      },
+      {
+        "ab": [
+          "\t      arr2malloc_stmt.put (vardecl, g);",
+          "\t      auto &arrs = malloc_stmt2arrs.get_or_insert (g);",
+          "\t      arrs.add (vardecl);",
+          "\t      malloc_stmt2fndecl.put (g, current_function_decl);",
+          "\t    }",
+          "\t  else",
+          "\t    {",
+          "\t      if (dump_file)",
+          "\t\tfprintf (dump_file,",
+          "\t\t\t \"array \\\"%s\\\" is not malloc only once with \"",
+          "\t\t\t \"INTEGER_CST size, cannot remap\\n\",",
+          "\t\t\t get_name (vardecl));",
+          "\t      unremappable_arrs.add (vardecl);",
+          "\t    }",
+          "\t}",
+          "",
+          "      /* Analyze array base address's offset to the array pointer. */",
+          "      auto arr_base_off = NULL_TREE;",
+          "      FOR_EACH_BB_FN (bb, cfun)",
+          "\t{",
+          "\t  for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t    {",
+          "\t      auto arr_base_off_stmt = gsi_stmt (gsi);",
+          "\t      lhs = gimple_get_lhs (arr_base_off_stmt);",
+          "\t      if (!lhs || arr_base_off_stmt == gu",
+          "\t\t  || !operand_equal_p (lhs, arr_ptr))",
+          "\t\tcontinue;",
+          "",
+          "\t      /* Find the lhs which means the array pointer is assigned except",
+          "\t       * malloc.  We only support only one gimple: array",
+          "\t       * pointer=malloc_ssa -+ INTEGER_CST. */",
+          "\t      if (arr_base_off == chrec_dont_know",
+          "\t\t  || (arr_base_off && TREE_CODE (arr_base_off) == INTEGER_CST))",
+          "\t\t{",
+          "\t\t  if (dump_file)",
+          "\t\t    fprintf (dump_file, \"array pointer is assigned more than \"",
+          "\t\t\t\t\t\"once in current function:\");",
+          "\t\t  goto loop_last;",
+          "\t\t}",
+          "\t      arr_base_off = chrec_dont_know;",
+          "\t      if (is_gimple_assign (arr_base_off_stmt))",
+          "\t\t{",
+          "\t\t  rhs_code = gimple_assign_rhs_code (arr_base_off_stmt);",
+          "\t\t  if (rhs_code == NOP_EXPR || rhs_code == SSA_NAME)",
+          "\t\t    {",
+          "\t\t      rhs1 = gimple_assign_rhs1 (arr_base_off_stmt);",
+          "\t\t      def = get_oldest_ssa_with_type_conv (rhs1);",
+          "\t\t      arr_base_off_stmt = SSA_NAME_DEF_STMT (def);",
+          "\t\t    }",
+          "\t\t}",
+          "",
+          "\t      if (!is_gimple_assign (arr_base_off_stmt))",
+          "\t\t{",
+          "\t\t  if (dump_file)",
+          "\t\t    fprintf (dump_file,",
+          "\t\t\t     \"array pointer is assigned by not gassign: \");",
+          "\t\t  goto loop_last;",
+          "\t\t}",
+          "",
+          "\t      rhs_code = gimple_assign_rhs_code (arr_base_off_stmt);",
+          "\t      if (rhs_code != PLUS_EXPR && rhs_code != MINUS_EXPR",
+          "\t\t  && rhs_code != POINTER_PLUS_EXPR)",
+          "\t\t{",
+          "\t\t  if (dump_file)",
+          "\t\t    fprintf (",
+          "\t\t      dump_file,",
+          "\t\t      \"array pointer is assigned by not gassign with PLUS_EXPR \"",
+          "\t\t      \"and POINTER_PLUS_EXPR and MINUS_EXPR: \");",
+          "\t\t  goto loop_last;",
+          "\t\t}",
+          "",
+          "\t      rhs1 = gimple_assign_rhs1 (arr_base_off_stmt);",
+          "\t      rhs2 = gimple_assign_rhs2 (arr_base_off_stmt);",
+          "\t      def = get_oldest_ssa_with_type_conv (rhs1);",
+          "\t      def_stmt = SSA_NAME_DEF_STMT (def);",
+          "\t      if (def_stmt && gimple_assign_load_p (def_stmt))",
+          "\t\trhs1 = gimple_assign_rhs1 (def_stmt);",
+          "\t      if ((!operand_equal_p (rhs1, arr_ptr) && rhs1 != malloc_ssa)",
+          "\t\t  || TREE_CODE (rhs2) != INTEGER_CST)",
+          "\t\t{",
+          "\t\t  if (dump_file)",
+          "\t\t    fprintf (dump_file,",
+          "\t\t\t     \"array pointer is assigned by PLUS_EXPR and \"",
+          "\t\t\t     \"POINTER_PLUS_EXPR and MINUS_EXPR, but it does \"",
+          "\t\t\t     \"not make an \"",
+          "\t\t\t     \"offset on malloc return address: \");",
+          "\t\t  goto loop_last;",
+          "\t\t}",
+          "",
+          "\t      /* Get the array base address offset to array pointer. */"
+        ]
+      },
+      {
+        "a": [
+          "\t      int_arr_base_off"
+        ],
+        "b": [
+          "\t      hwi_arr_base_off"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t= (rhs_code == PLUS_EXPR || rhs_code == POINTER_PLUS_EXPR)",
+          "\t\t    ? -TREE_INT_CST_LOW (rhs2)",
+          "\t\t    : TREE_INT_CST_LOW (rhs2);",
+          "\t      for (auto vardecl : vardecls)",
+          "\t\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  auto &int_base_off = arr2int_base_off.get_or_insert (vardecl);",
+          "\t\t  int_base_off = int_arr_base_off;"
+        ],
+        "b": [
+          "\t\t  auto &int_base_off = arr2hwi_base_off.get_or_insert (vardecl);",
+          "\t\t  int_base_off = hwi_arr_base_off;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "\t\t  if (dump_file)",
+          "\t\t    {",
+          "\t\t      fprintf (dump_file,",
+          "\t\t\t       \"get the array \\\"%s\\\"'s base address offset to \"",
+          "\t\t\t       \"the global array pointer: %ld\\n\","
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t       get_name (vardecl), int_arr_base_off);"
+        ],
+        "b": [
+          "\t\t\t       get_name (vardecl), hwi_arr_base_off);"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t    }",
+          "\t\t}",
+          "\t      continue;",
+          "",
+          "\t    loop_last:",
+          "\t      if (dump_file)",
+          "\t\t{",
+          "\t\t  print_generic_expr (dump_file, arr_ptr, dump_flags);",
+          "\t\t  fprintf (dump_file, \", cannot remap its related arrays:\");",
+          "\t\t  for (auto vardecl : vardecls)",
+          "\t\t    fprintf (dump_file, \" \\\"%s\\\"\", get_name (vardecl));",
+          "\t\t  fprintf (dump_file, \"\\n\");",
+          "\t\t}",
+          "\t      for (auto vardecl : vardecls)",
+          "\t\tunremappable_arrs.add (vardecl);",
+          "\t    }",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "/* Analyze the array's size by memory allocation. */",
+          "static void",
+          "analyze_cfun_arr_size ()",
+          "{",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, cfun)",
+          "    {",
+          "      if (!bb)",
+          "\tbreak;",
+          "      for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  if (is_gimple_call (g))",
+          "\t    analyze_alloc_arrs_and_base_off (g);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "analyze_arr_num_logic_structs ()"
+        ],
+        "b": [
+          "analyze_arrs_num_logic_structs ()"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (dump_file)",
+          "    fprintf (dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "\t     \"\\n\\n====== start to analyze array's number of logic structs\\n\");",
+          "  for (auto ele : arrs2remap)"
+        ],
+        "b": [
+          "\t     \"\\n\\n====== start to analyze arrays' number of logic structs\\n\");",
+          "  for (auto ele : remappable_arr2drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto arr = ele.first;"
+        ]
+      },
+      {
+        "a": [
+          "      auto &datarefs = ele.second;",
+          "      auto num_size = *arr2int_num_size.get (arr);",
+          "      auto num_logic_fields = *arr2int_num_logic_fields.get (arr);"
+        ],
+        "b": [
+          "      auto &drs = ele.second;",
+          "      auto hwi_arr_size = *arr2hwi_size.get (arr);",
+          "      auto hwi_num_logic_fields = *arr2hwi_num_logic_fields.get (arr);"
+        ]
+      },
+      {
+        "ab": [
+          "      auto arr_ele_type = *arr2ele_type.get (arr);",
+          "      auto arr_ele_type_size = TYPE_SIZE_UNIT (arr_ele_type);"
+        ]
+      },
+      {
+        "a": [
+          "      auto num_arr_ele_type_size = TREE_INT_CST_LOW (arr_ele_type_size);",
+          "      auto num_logic_structs = num_size / num_arr_ele_type_size;",
+          "      num_logic_structs = num_logic_structs / num_logic_fields;",
+          "      arr2int_num_logic_structs.put (arr, num_logic_structs);"
+        ],
+        "b": [
+          "      auto hwi_arr_ele_type_size",
+          "\t= (HOST_WIDE_INT) int_cst_value (arr_ele_type_size);",
+          "      auto hwi_num_logic_structs = hwi_arr_size / hwi_arr_ele_type_size;",
+          "      hwi_num_logic_structs = hwi_num_logic_structs / hwi_num_logic_fields;",
+          "      arr2hwi_num_logic_structs.put (arr, hwi_num_logic_structs);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      for (auto dr : datarefs)",
+          "\tremappable_datarefs.add (dr);"
+        ],
+        "b": [
+          "      for (auto dr : drs)",
+          "\tremappable_drs.add (dr);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  for (auto dr : remappable_datarefs)"
+        ],
+        "b": [
+          "  hash_set<data_reference_p> unremappable_drs;",
+          "  for (auto dr : remappable_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto ref = DR_REF (dr);"
+        ]
+      },
+      {
+        "a": [
+          "      auto num_logic_structs = 0;",
+          "      auto dr_arrs = *dataref2arrs.get (dr);"
+        ],
+        "b": [
+          "      auto hwi_num_logic_structs = (HOST_WIDE_INT) 0;",
+          "      auto dr_arrs = *dr2arrs.get (dr);",
+          "      /* Check if data-ref's related array's number of structs is same. */"
+        ]
+      },
+      {
+        "ab": [
+          "      for (auto dr_arr : dr_arrs)",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto arr_num_logic_structs = *arr2int_num_logic_structs.get (dr_arr);",
+          "\t  if (!num_logic_structs)",
+          "\t    num_logic_structs = arr_num_logic_structs;",
+          "\t  else if (arr_num_logic_structs != num_logic_structs)"
+        ],
+        "b": [
+          "\t  auto hwi_arr_num_logic_structs",
+          "\t    = *arr2hwi_num_logic_structs.get (dr_arr);",
+          "\t  if (!hwi_num_logic_structs)",
+          "\t    hwi_num_logic_structs = hwi_arr_num_logic_structs;",
+          "\t  else if (hwi_arr_num_logic_structs != hwi_num_logic_structs)"
+        ]
+      },
+      {
+        "ab": [
+          "\t    {",
+          "\t      if (dump_file)",
+          "\t\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  fprintf (dump_file, \"data reference \");"
+        ],
+        "b": [
+          "\t\t  fprintf (dump_file, \"data-ref \");"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t  print_generic_expr (dump_file, ref, dump_flags);",
+          "\t\t  fprintf (dump_file,",
+          "\t\t\t   \" related array \\\"%s\\\"'s number of logic structs is \"",
+          "\t\t\t   \"different to other arrays, so we cannot remap this \""
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t   \"data references's related all arrays:\","
+        ],
+        "b": [
+          "\t\t\t   \"data-refs's related all arrays:\","
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\t   get_name (dr_arr));",
+          "\t\t  for (auto ele : dr_arrs)",
+          "\t\t    fprintf (dump_file, \" \\\"%s\\\"\", get_name (ele));",
+          "\t\t  fprintf (dump_file, \"\\n\");",
+          "\t\t}"
+        ]
+      },
+      {
+        "b": [
+          "\t      /* We cannot remap this data-ref and its related arrays, remove",
+          "\t       * them. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t      for (auto ele : dr_arrs)"
+        ]
+      },
+      {
+        "a": [
+          "\t\tarrs2remap.remove (dr_arr);",
+          "\t      if (arrs2remap.is_empty ())"
+        ],
+        "b": [
+          "\t\tremappable_arr2drs.remove (ele);",
+          "",
+          "\t      if (remappable_arr2drs.is_empty ())"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t{",
+          "\t\t  if (dump_file)",
+          "\t\t    fprintf (dump_file, \"no arrays can be remapped\\n\");",
+          "\t\t  return false;",
+          "\t\t}"
+        ]
+      },
+      {
+        "b": [
+          "\t      unremappable_drs.add (dr);"
+        ]
+      },
+      {
+        "ab": [
+          "\t    }",
+          "\t}",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  for (auto ele : arrs2remap)"
+        ],
+        "b": [
+          "  for (auto dr : unremappable_drs)",
+          "    remappable_drs.remove (dr);",
+          "  for (auto ele : remappable_arr2drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto arr = ele.first;"
+        ]
+      },
+      {
+        "a": [
+          "      auto arr_num_logic_structs = *arr2int_num_logic_structs.get (arr);"
+        ],
+        "b": [
+          "      auto hwi_arr_num_logic_structs = *arr2hwi_num_logic_structs.get (arr);"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"get array \\\"%s\\\"'s number of logic structs: %lu\\n\","
+        ]
+      },
+      {
+        "a": [
+          "\t\t get_name (arr), arr_num_logic_structs);"
+        ],
+        "b": [
+          "\t\t get_name (arr), hwi_arr_num_logic_structs);"
+        ]
+      },
+      {
+        "ab": [
+          "    }"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  return true;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* If the REF occurs in the REMAPPED_REFS, return itself, then",
+          " * return NEW_REF if the operand_equal_p(REF, OLD_REF) return true, otherwise",
+          " * return NULL_TREE. */",
+          "static tree",
+          "get_remapped_ref (tree ref)"
+        ],
+        "b": [
+          "static bool",
+          "dr_remapped_p (data_reference_p dr)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  gcc_assert (ref && TREE_CODE (ref) == MEM_REF",
+          "\t      || TREE_CODE (ref) == ARRAY_REF);",
+          "  if (remapped_refs.get (ref))",
+          "    return ref;",
+          "  for (auto ele : remapped_refs)"
+        ],
+        "b": [
+          "  auto ref = DR_REF (dr);",
+          "  auto stmt = DR_STMT (dr);",
+          "  auto new_ref = gimple_assign_load_p (stmt) ? gimple_assign_rhs1 (stmt)",
+          "\t\t\t\t\t     : gimple_assign_lhs (stmt);",
+          "  return (new_ref != ref);",
+          "}",
+          "",
+          "static hash_set<data_reference_p>",
+          "get_same_ref_remapped_drs (data_reference_p dr)",
+          "{",
+          "  hash_set<data_reference_p> ret;",
+          "  gcc_assert (!dr_remapped_p (dr));",
+          "  auto same_ref_drs = dr2same_ref_drs.get_or_insert (dr);",
+          "  for (auto dr1 : same_ref_drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      auto old_ref = ele.first;",
+          "      auto new_ref = ele.second;",
+          "      if (operand_equal_p (ref, old_ref))",
+          "\treturn new_ref;"
+        ],
+        "b": [
+          "      if (dr_remapped_p (dr1))",
+          "\tret.add (dr1);"
+        ]
+      },
+      {
+        "ab": [
+          "    }"
+        ]
+      },
+      {
+        "b": [
+          "  return ret;",
+          "}",
+          "",
+          "static tree",
+          "get_dr_remapped_ref (data_reference_p dr)",
+          "{",
+          "  if (!dr_remapped_p (dr))"
+        ]
+      },
+      {
+        "a": [
+          "  return NULL_TREE;"
+        ],
+        "b": [
+          "    return NULL_TREE;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "  auto stmt = DR_STMT (dr);",
+          "  if (!stmt || !gimple_bb (stmt))",
+          "    return NULL_TREE;",
+          "  return gimple_assign_load_p (stmt) ? gimple_assign_rhs1 (stmt)",
+          "\t\t\t\t     : gimple_assign_lhs (stmt);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static int",
+          "compare_host_wide_int (const void *ap, const void *bp)",
+          "{",
+          "  auto a = *(HOST_WIDE_INT *) ap;",
+          "  auto b = *(HOST_WIDE_INT *) bp;",
+          "  if (a >= b)",
+          "    return 1;",
+          "  return -1;",
+          "}",
+          "",
+          "/* Analyze the cache collision in an innermost loop. */"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "static HOST_WIDE_INT"
+        ]
+      },
+      {
+        "a": [
+          "analyze_loop_datarefs_cache_collision (loop_p loop, tree arr,",
+          "\t\t\t\t       vec<data_reference_p> &datarefs,"
+        ],
+        "b": [
+          "analyze_loop_drs_cache_collision (loop_p loop, tree arr,",
+          "\t\t\t\t  vec<data_reference_p> &drs,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t       HOST_WIDE_INT *min_idx_diff)"
+        ],
+        "b": [
+          "\t\t\t\t  HOST_WIDE_INT *min_idx_diff)"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto size = *arr2int_num_size.get (arr);",
+          "  auto num_logic_structs = *arr2int_num_logic_structs.get (arr);",
+          "  auto num_logic_fields = *arr2int_num_logic_fields.get (arr);"
+        ],
+        "b": [
+          "  auto num_logic_structs = *arr2hwi_num_logic_structs.get (arr);",
+          "  auto num_logic_fields = *arr2hwi_num_logic_fields.get (arr);"
+        ]
+      },
+      {
+        "ab": [
+          "  auto arr_ele_type = *arr2ele_type.get (arr);",
+          "  auto arr_ele_type_size = TYPE_SIZE_UNIT (arr_ele_type);"
+        ]
+      },
+      {
+        "a": [
+          "  auto int_arr_ele_type_size = TREE_INT_CST_LOW (arr_ele_type_size);"
+        ],
+        "b": [
+          "  auto hwi_arr_ele_type_size = TREE_INT_CST_LOW (arr_ele_type_size);"
+        ]
+      },
+      {
+        "ab": [
+          "  auto l1_set_size = param_l1_cache_line_size * L1_SET_WAYS;",
+          "  auto num_l1_set = param_l1_cache_size * 1024 / l1_set_size;"
+        ]
+      },
+      {
+        "a": [
+          "  hash_set<int_hash<HOST_WIDE_INT, -1, -2>> int_diff_idxs;",
+          "  if (!loop || !arr || TREE_CODE (arr) != VAR_DECL || datarefs.is_empty ())"
+        ],
+        "b": [
+          "  hash_set<int_hash<HOST_WIDE_INT, -1, -2>> hwi_diff_idxs;",
+          "  if (!loop || !arr || TREE_CODE (arr) != VAR_DECL || drs.is_empty ())"
+        ]
+      },
+      {
+        "ab": [
+          "    return 0;"
+        ]
+      },
+      {
+        "a": [
+          "  auto fst_dr_addr = NULL_TREE;",
+          "  for (auto i = 0; i < datarefs.length (); ++i)"
+        ],
+        "b": [
+          "  auto fst_dr_addr_pe = NULL_TREE;",
+          "  for (auto dr : drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      auto dr = datarefs[i];"
+        ],
+        "b": [
+          "      auto arrs = dr2arrs.get_or_insert (dr);",
+          "      if (!arrs.contains (arr))",
+          "\tcontinue;"
+        ]
+      },
+      {
+        "ab": [
+          "      auto ref = DR_REF (dr);",
+          "      auto addr = build_fold_addr_expr (ref);"
+        ]
+      },
+      {
+        "a": [
+          "      addr = tree_strip_all_nop_expr (addr);",
+          "      addr = expand_ssa_to_expr (addr);",
+          "      addr = tree_strip_all_nop_expr (addr);",
+          "      if (i == 0)",
+          "\tfst_dr_addr = addr;",
+          "      auto diff_addr",
+          "\t= fold_build2 (MINUS_EXPR, ptrdiff_type_node, addr, fst_dr_addr);"
+        ],
+        "b": [
+          "      auto addr_pe = generate_poev (addr);",
+          "      if (!fst_dr_addr_pe)",
+          "\tfst_dr_addr_pe = addr_pe;",
+          "      auto diff_addr = fold_build2 (POINTER_DIFF_EXPR, ptrdiff_type_node,",
+          "\t\t\t\t    addr_pe, fst_dr_addr_pe);"
+        ]
+      },
+      {
+        "ab": [
+          "      diff_addr = generate_poev (diff_addr);",
+          "      if (TREE_CODE (diff_addr) != INTEGER_CST)",
+          "\tcontinue;"
+        ]
+      },
+      {
+        "a": [
+          "      auto int_diff_addr = (HOST_WIDE_INT) TREE_INT_CST_LOW (diff_addr);",
+          "      auto int_diff_idx = int_diff_addr / (HOST_WIDE_INT) int_arr_ele_type_size;",
+          "      int_diff_idxs.add (int_diff_idx);"
+        ],
+        "b": [
+          "      auto hwi_diff_addr = int_cst_value (diff_addr);",
+          "      auto hwi_diff_idx = hwi_diff_addr / (HOST_WIDE_INT) hwi_arr_ele_type_size;",
+          "      hwi_diff_idxs.add (hwi_diff_idx);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  if (int_diff_idxs.is_empty ())"
+        ],
+        "b": [
+          "  if (hwi_diff_idxs.is_empty ())"
+        ]
+      },
+      {
+        "ab": [
+          "    return 0;"
+        ]
+      },
+      {
+        "a": [
+          "  auto_vec<HOST_WIDE_INT> int_diff_idxs_vec;",
+          "  for (auto idx : int_diff_idxs)",
+          "    int_diff_idxs_vec.safe_push (idx);",
+          "  qsort (int_diff_idxs_vec.address (), int_diff_idxs_vec.length (),"
+        ],
+        "b": [
+          "  auto_vec<HOST_WIDE_INT> hwi_diff_idxs_vec;",
+          "  for (auto idx : hwi_diff_idxs)",
+          "    hwi_diff_idxs_vec.safe_push (idx);",
+          "  qsort (hwi_diff_idxs_vec.address (), hwi_diff_idxs_vec.length (),"
+        ]
+      },
+      {
+        "ab": [
+          "\t sizeof (HOST_WIDE_INT), compare_host_wide_int);",
+          "  /* Adjust the indexes to positive. */"
+        ]
+      },
+      {
+        "a": [
+          "  if (int_diff_idxs_vec[0] < 0)"
+        ],
+        "b": [
+          "  if (hwi_diff_idxs_vec[0] < 0)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      auto allowance = -int_diff_idxs_vec[0];",
+          "      for (auto i = 0; i < int_diff_idxs_vec.length (); ++i)",
+          "\tint_diff_idxs_vec[i] += allowance;"
+        ],
+        "b": [
+          "      auto allowance = -hwi_diff_idxs_vec[0];",
+          "      auto len = hwi_diff_idxs_vec.length ();",
+          "      for (decltype (len) i = 0; i < len; ++i)",
+          "\thwi_diff_idxs_vec[i] += allowance;"
+        ]
+      },
+      {
+        "ab": [
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  /* If the number of a array's data references is less than L1_SET_WAYS, it"
+        ],
+        "b": [
+          "  /* If the number of a array's data-refs is less than L1_SET_WAYS, it"
+        ]
+      },
+      {
+        "ab": [
+          "   * does not have the cache collision. */"
+        ]
+      },
+      {
+        "a": [
+          "  hash_map<int_hash<int, -1, -2>, unsigned HOST_WIDE_INT> idx2int_num_collision;",
+          "  auto int_max_collision = 0;",
+          "  auto int_min_idx_diff = num_logic_fields - 1;",
+          "  if (int_diff_idxs_vec.length () <= L1_SET_WAYS)"
+        ],
+        "b": [
+          "  hash_map<int_hash<int, -1, -2>, HOST_WIDE_INT> idx2hwi_num_collisions;",
+          "  auto hwi_max_collision = (HOST_WIDE_INT) 0;",
+          "  auto hwi_min_idx_diff = num_logic_fields - 1;",
+          "  if (hwi_diff_idxs_vec.length () <= L1_SET_WAYS)"
+        ]
+      },
+      {
+        "ab": [
+          "    return 0;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto idx : int_diff_idxs_vec)"
+        ],
+        "b": [
+          "  for (auto idx : hwi_diff_idxs_vec)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      if (idx2int_num_collision.is_empty ())"
+        ],
+        "b": [
+          "      if (idx2hwi_num_collisions.is_empty ())"
+        ]
+      },
+      {
+        "ab": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  idx2int_num_collision.put (idx, 1);"
+        ],
+        "b": [
+          "\t  idx2hwi_num_collisions.put (idx, 1);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  continue;",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "      for (auto ele : idx2int_num_collision)"
+        ],
+        "b": [
+          "      for (auto ele : idx2hwi_num_collisions)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  auto collision_base_idx = ele.first;"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto num_collision = ele.second;"
+        ],
+        "b": [
+          "\t  auto hwi_num_collision = ele.second;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  auto idx_diff = idx - collision_base_idx;",
+          "\t  /* We only compute cache collision in the original array logic structs",
+          "\t   * after remap. */",
+          "\t  if (idx_diff >= num_logic_fields)",
+          "\t    continue;"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto diff_addr = idx_diff * num_logic_structs * int_arr_ele_type_size;",
+          "\t  /* This dataref with IDX will be remapped to same l1 set with"
+        ],
+        "b": [
+          "\t  auto diff_addr = idx_diff * num_logic_structs * hwi_arr_ele_type_size;",
+          "\t  /* This dr with IDX will be remapped to same l1 set with"
+        ]
+      },
+      {
+        "ab": [
+          "\t   * COLLISION_BASE_IDX. */",
+          "\t  auto l1_set_idx_diff",
+          "\t    = diff_addr % (num_l1_set * param_l1_cache_line_size);",
+          "\t  if (l1_set_idx_diff)",
+          "\t    continue;"
+        ]
+      },
+      {
+        "a": [
+          "\t  ++num_collision;",
+          "\t  if (num_collision > int_max_collision)"
+        ],
+        "b": [
+          "\t  ++hwi_num_collision;",
+          "\t  if (++hwi_num_collision > hwi_max_collision)"
+        ]
+      },
+      {
+        "ab": [
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      int_max_collision = num_collision;",
+          "\t      if (int_min_idx_diff > idx_diff)",
+          "\t\tint_min_idx_diff = idx_diff;"
+        ],
+        "b": [
+          "\t      hwi_max_collision = ++hwi_num_collision;",
+          "\t      hwi_min_idx_diff",
+          "\t\t= hwi_min_idx_diff > idx_diff ? idx_diff : hwi_min_idx_diff;"
+        ]
+      },
+      {
+        "ab": [
+          "\t    }"
+        ]
+      },
+      {
+        "a": [
+          "\t  idx2int_num_collision.put (collision_base_idx, num_collision);"
+        ],
+        "b": [
+          "\t  idx2hwi_num_collisions.put (collision_base_idx, hwi_num_collision);"
+        ]
+      },
+      {
+        "ab": [
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  *min_idx_diff = int_min_idx_diff;",
+          "  return int_max_collision;"
+        ],
+        "b": [
+          "  *min_idx_diff = hwi_min_idx_diff;",
+          "  return hwi_max_collision;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static void",
+          "change_malloc_size_to_avoid_cache_collision (gimple *g, uint64_t increment)",
+          "{",
+          "  auto fndecl = gimple_call_fndecl (g);",
+          "  auto fncode = DECL_FUNCTION_CODE (fndecl);",
+          "  switch (fncode)",
+          "    {"
+        ]
+      },
+      {
+        "b": [
+          "    default:",
+          "      break;"
+        ]
+      },
+      {
+        "ab": [
+          "    case BUILT_IN_MALLOC:",
+          "    case BUILT_IN_ALLOCA:",
+          "    case BUILT_IN_ALLOCA_WITH_ALIGN:",
+          "      {",
+          "\tauto arr_size = gimple_call_arg (g, 0);",
+          "\tauto new_arr_size",
+          "\t  = fold_build2 (PLUS_EXPR, TREE_TYPE (arr_size), arr_size,",
+          "\t\t\t build_int_cst (TREE_TYPE (arr_size), increment));",
+          "\tgimple_call_set_arg (g, 0, new_arr_size);",
+          "\tbreak;",
+          "      }",
+          "    case BUILT_IN_REALLOC:",
+          "    case BUILT_IN_ALIGNED_ALLOC:",
+          "      {",
+          "\tauto arr_size = gimple_call_arg (g, 1);",
+          "\tauto new_arr_size",
+          "\t  = fold_build2 (PLUS_EXPR, TREE_TYPE (arr_size), arr_size,",
+          "\t\t\t build_int_cst (TREE_TYPE (arr_size), increment));",
+          "\tgimple_call_set_arg (g, 1, new_arr_size);",
+          "\tbreak;",
+          "      }",
+          "    case BUILT_IN_CALLOC:",
+          "      {",
+          "\tauto num_eles = gimple_call_arg (g, 0);"
+        ]
+      },
+      {
+        "a": [
+          "\tauto int_ele_type_size = TREE_INT_CST_LOW (gimple_call_arg (g, 0));"
+        ],
+        "b": [
+          "\tauto int_ele_type_size",
+          "\t  = (HOST_WIDE_INT) int_cst_value (gimple_call_arg (g, 1));"
+        ]
+      },
+      {
+        "ab": [
+          "\tauto num_ele_inc = increment / int_ele_type_size;",
+          "\tauto new_num_eles",
+          "\t  = fold_build2 (PLUS_EXPR, TREE_TYPE (num_eles), num_eles,",
+          "\t\t\t build_int_cst (TREE_TYPE (num_eles), num_ele_inc));"
+        ]
+      },
+      {
+        "b": [
+          "\tauto gsi = gsi_for_stmt (g);",
+          "\tnew_num_eles = force_gimple_operand_gsi (&gsi, new_num_eles, true, NULL,",
+          "\t\t\t\t\t\t true, GSI_LAST_NEW_STMT);",
+          "\tgimple_call_set_arg (g, 0, new_num_eles);"
+        ]
+      },
+      {
+        "ab": [
+          "\tbreak;",
+          "      }"
+        ]
+      },
+      {
+        "a": [
+          "    default:",
+          "      break;"
+        ]
+      },
+      {
+        "ab": [
+          "    }"
+        ]
+      },
+      {
+        "b": [
+          "  update_stmt (g);"
+        ]
+      },
+      {
+        "ab": [
+          "  changed_malloc_stmts.add (g);",
+          "}",
+          "",
+          "void",
+          "update_changed_malloc_stmt_related_arrs_parm (gimple *g)",
+          "{",
+          "  auto new_arr_num_size = get_cand_malloc_size (g);",
+          "  auto arrs = *malloc_stmt2arrs.get (g);",
+          "  for (auto arr : arrs)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      auto arr_num_size = *arr2int_num_size.get (arr);"
+        ],
+        "b": [
+          "      auto arr_num_size = *arr2hwi_size.get (arr);"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"array \\\"%s\\\"'s size changed from %lu to %lu.\\n\",",
+          "\t\t get_name (arr), arr_num_size, new_arr_num_size);"
+        ]
+      },
+      {
+        "a": [
+          "      arr2int_num_size.put (arr, new_arr_num_size);",
+          "      auto num_logic_structs = *arr2int_num_logic_structs.get (arr);",
+          "      auto num_logic_fields = *arr2int_num_logic_fields.get (arr);"
+        ],
+        "b": [
+          "      arr2hwi_size.put (arr, new_arr_num_size);",
+          "      auto num_logic_structs = *arr2hwi_num_logic_structs.get (arr);",
+          "      auto num_logic_fields = *arr2hwi_num_logic_fields.get (arr);"
+        ]
+      },
+      {
+        "ab": [
+          "      auto arr_ele_type = *arr2ele_type.get (arr);",
+          "      auto arr_ele_type_size = TYPE_SIZE_UNIT (arr_ele_type);"
+        ]
+      },
+      {
+        "a": [
+          "      auto int_arr_ele_type_size = TREE_INT_CST_LOW (arr_ele_type_size);",
+          "      auto new_num_logic_structs = new_arr_num_size / int_arr_ele_type_size;"
+        ],
+        "b": [
+          "      auto hwi_arr_ele_type_size = TREE_INT_CST_LOW (arr_ele_type_size);",
+          "      auto new_num_logic_structs = new_arr_num_size / hwi_arr_ele_type_size;"
+        ]
+      },
+      {
+        "ab": [
+          "      new_num_logic_structs /= num_logic_fields;",
+          "      if (dump_file)",
+          "\tfprintf (",
+          "\t  dump_file,",
+          "\t  \"array \\\"%s\\\"'s number of logic structs changed from %lu to %lu.\\n\",",
+          "\t  get_name (arr), num_logic_structs, new_num_logic_structs);"
+        ]
+      },
+      {
+        "a": [
+          "      arr2int_num_logic_structs.put (arr, new_num_logic_structs);"
+        ],
+        "b": [
+          "      arr2hwi_num_logic_structs.put (arr, new_num_logic_structs);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static HOST_WIDE_INT",
+          "get_gcd (HOST_WIDE_INT a, HOST_WIDE_INT b)",
+          "{",
+          "  while (b != 0)",
+          "    {",
+          "      HOST_WIDE_INT temp = b;",
+          "      b = a % b;",
+          "      a = temp;",
+          "    }",
+          "  return a;",
+          "}"
+        ],
+        "b": [
+          "/* Analyze remappable data-refs' cache collision in a loop",
+          " * iteration after remap. */"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "HOST_WIDE_INT",
+          "get_lcm (HOST_WIDE_INT a, HOST_WIDE_INT b)",
+          "{",
+          "  if (a == 0 || b == 0)",
+          "    return 0;",
+          "  return (a / gcd (a, b)) * b;",
+          "}",
+          "",
+          "/* Analyze the array's related data references' cache collision in a loop",
+          " * iteration. */"
+        ]
+      },
+      {
+        "ab": [
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "analzye_cache_collision_after_remap ()"
+        ],
+        "b": [
+          "analyze_cache_collision_after_remap ()"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (dump_file)",
+          "    fprintf (",
+          "      dump_file,",
+          "      \"\\n\\n====== start to analyze possibility of cache collision in one \""
+        ]
+      },
+      {
+        "a": [
+          "      \"loop iteration after remapping arrays.\\n\");"
+        ],
+        "b": [
+          "      \"loop iteration after remapping arrays\");"
+        ]
+      },
+      {
+        "ab": [
+          "  hash_map<tree, HOST_WIDE_INT> arr2increment;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto ele : arrs2remap)"
+        ],
+        "b": [
+          "  for (auto ele : remappable_arr2drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto arr = ele.first;",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"\\n=== start to analyze array \\\"%s\\\"\\n\",",
+          "\t\t get_name (arr));",
+          "",
+          "      /* FIXME: maybe we can handle the static allocation situation in future.",
+          "       */",
+          "      if (!arr2malloc_stmt.get (arr))",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    fprintf (dump_file,",
+          "\t\t     \"array \\\"%s\\\" have no dynamic memory alocation stmt, skip \"",
+          "\t\t     \"the analysis of cache collision.\\n\",",
+          "\t\t     get_name (arr));",
+          "\t  continue;",
+          "\t}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      auto num_logic_fields = *arr2int_num_logic_fields.get (arr);"
+        ],
+        "b": [
+          "      auto hwi_num_logic_fields = *arr2hwi_num_logic_fields.get (arr);"
+        ]
+      },
+      {
+        "ab": [
+          "      auto innermost_loops = *arr2innermost_loops.get (arr);",
+          "      auto arr_ele_type = *arr2ele_type.get (arr);",
+          "      auto arr_ele_type_size = TYPE_SIZE_UNIT (arr_ele_type);"
+        ]
+      },
+      {
+        "a": [
+          "      auto int_arr_ele_type_size = TREE_INT_CST_LOW (arr_ele_type_size);",
+          "      auto int_max_collision = 0;",
+          "      auto int_min_idx_diff = num_logic_fields - 1;"
+        ],
+        "b": [
+          "      auto hwi_arr_ele_type_size",
+          "\t= (HOST_WIDE_INT) int_cst_value (arr_ele_type_size);",
+          "      auto hwi_max_collision = (HOST_WIDE_INT) 0;",
+          "      auto hwi_min_idx_diff = hwi_num_logic_fields - 1;"
+        ]
+      },
+      {
+        "ab": [
+          "      for (auto loop : innermost_loops)",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto fndecl = *loop2fndecl.get (loop);",
+          "\t  auto fun = DECL_STRUCT_FUNCTION (fndecl);"
+        ],
+        "b": [
+          "\t  auto fndecl = *innermost_loop2fndecl.get (loop);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  auto node = cgraph_node::get (fndecl);",
+          "\t  if (dump_file)",
+          "\t    fprintf (dump_file,",
+          "\t\t     \"== start to analyze the \"",
+          "\t\t     \"loop_%d of function \\\"%s(%s)\\\"\\n\",",
+          "\t\t     loop->num, node->name (), node->asm_name ());"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto &datarefs = innermost_loop2datarefs.get_or_insert (loop);",
+          "\t  HOST_WIDE_INT int_arr_min_idx_diff = 0;",
+          "\t  auto int_arr_max_collision",
+          "\t    = analyze_loop_datarefs_cache_collision (loop, arr, datarefs,",
+          "\t\t\t\t\t\t     &int_arr_min_idx_diff);"
+        ],
+        "b": [
+          "\t  auto &drs = innermost_loop2remappable_drs.get_or_insert (loop);",
+          "\t  auto hwi_arr_min_idx_diff = (HOST_WIDE_INT) 0;",
+          "\t  auto hwi_arr_max_collision",
+          "\t    = analyze_loop_drs_cache_collision (loop, arr, drs,",
+          "\t\t\t\t\t\t&hwi_arr_min_idx_diff);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (dump_file)",
+          "\t    fprintf (dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t     \"maxmium number of data references which may cause cache \"",
+          "\t\t     \"collision is %lu and minimum index diff is %d.\\n\",",
+          "\t\t     int_arr_max_collision, int_arr_min_idx_diff);",
+          "\t  if (int_arr_max_collision > int_max_collision)",
+          "\t    int_max_collision = int_arr_max_collision;",
+          "\t  if (int_arr_min_idx_diff < int_min_idx_diff",
+          "\t      && int_arr_min_idx_diff != 0)",
+          "\t    int_min_idx_diff = int_arr_min_idx_diff;"
+        ],
+        "b": [
+          "\t\t     \"maxmium number of data-refs which may cause cache \"",
+          "\t\t     \"collision is %lu and minimum index diff is %lu.\\n\",",
+          "\t\t     hwi_arr_max_collision, hwi_arr_min_idx_diff);",
+          "\t  if (hwi_arr_max_collision > hwi_max_collision)",
+          "\t    hwi_max_collision = hwi_arr_max_collision;",
+          "\t  if (hwi_arr_min_idx_diff < hwi_min_idx_diff",
+          "\t      && hwi_arr_min_idx_diff != 0)",
+          "\t    hwi_min_idx_diff = hwi_arr_min_idx_diff;"
+        ]
+      },
+      {
+        "ab": [
+          "\t}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      auto have_cache_collision = int_max_collision > L1_SET_WAYS;"
+        ],
+        "b": [
+          "      auto have_cache_collision = hwi_max_collision > L1_SET_WAYS;"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)",
+          "\tfprintf (dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t \"maxmium number of data references which \"",
+          "\t\t \"cause cache collision is %lu(%s l1 set ways(%d)) and and \"",
+          "\t\t \"minimum index diff is %d.\\n\",",
+          "\t\t int_max_collision,"
+        ],
+        "b": [
+          "\t\t \"maxmium number of data-refs which \"",
+          "\t\t \"cause cache collision is %ld(%s l1 set ways(%lu)) and and \"",
+          "\t\t \"minimum index diff is %ld.\\n\",",
+          "\t\t hwi_max_collision,"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t have_cache_collision ? \">\" : \"<=\", L1_SET_WAYS,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t int_min_idx_diff);"
+        ],
+        "b": [
+          "\t\t hwi_min_idx_diff);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      /* Have l1 cache collision in one iteration in a loop. */"
+        ],
+        "b": [
+          "      if (dump_file)",
+          "\tfprintf (dump_file,",
+          "\t\t \"array \\\"%s\\\" have %scache \"",
+          "\t\t \"collision.\\n\",",
+          "\t\t get_name (arr), have_cache_collision ? \"\" : \"not \");"
+        ]
+      },
+      {
+        "ab": [
+          "      if (have_cache_collision)",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (dump_file)",
+          "\t    fprintf (dump_file,",
+          "\t\t     \"array \\\"%s\\\" have cache \"",
+          "\t\t     \"collision.\\n\",",
+          "\t\t     get_name (arr), L1_SET_WAYS);",
+          "\t  auto gm = *arr2malloc_stmt.get (arr);",
+          "\t  auto fndecl = *malloc_stmt2fndecl.get (gm);",
+          "\t  auto fun = DECL_STRUCT_FUNCTION (fndecl);",
+          "\t  push_cfun (fun);",
+          "\t  /* We should let the two array element address diff >",
+          "\t   * param_l1_cache_line_size. */"
+        ],
+        "b": [
+          "\t  /* Have l1 cache collision in one iteration in a loop. We should let",
+          "\t   * the two array element address diff > param_l1_cache_line_size. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t  auto min_addr_diff = param_l1_cache_line_size;",
+          "\t  auto inc_num_logic_structs"
+        ]
+      },
+      {
+        "a": [
+          "\t    = min_addr_diff / (int_min_idx_diff * int_arr_ele_type_size);",
+          "\t  auto int_logic_struct_size = num_logic_fields * int_arr_ele_type_size;"
+        ],
+        "b": [
+          "\t    = min_addr_diff / (hwi_min_idx_diff * hwi_arr_ele_type_size);",
+          "\t  auto int_logic_struct_size",
+          "\t    = hwi_num_logic_fields * hwi_arr_ele_type_size;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  ++inc_num_logic_structs;",
+          "\t  auto increment = inc_num_logic_structs * int_logic_struct_size;",
+          "\t  arr2increment.put (arr, increment);",
+          "\t}",
+          "    }",
+          "",
+          "  if (arr2increment.is_empty ())",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"no cache collision in remappable arrays.\\n\");",
+          "      return;",
+          "    }",
+          "",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"\\n=== start to increase the size of arrays.\\n\");",
+          "  /* A maloc stmt may be related to multiple arrays. */"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto ele : arr2increment)"
+        ],
+        "b": [
+          "  malloc_stmt2arrs.empty ();",
+          "  for (auto ele : arr2malloc_stmt)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto arr = ele.first;"
+        ]
+      },
+      {
+        "a": [
+          "      auto increment = ele.second;",
+          "      auto gm = *arr2malloc_stmt.get (arr);"
+        ],
+        "b": [
+          "      auto gm = ele.second;"
+        ]
+      },
+      {
+        "ab": [
+          "      auto &arrs = malloc_stmt2arrs.get_or_insert (gm);",
+          "      arrs.add (arr);",
+          "    }",
+          "  for (auto ele : malloc_stmt2arrs)",
+          "    {",
+          "      auto gm = ele.first;",
+          "      auto &arrs = ele.second;",
+          "      auto inc_to_gm = 1;",
+          "      for (auto arr : arrs)",
+          "\t{"
+        ]
+      },
+      {
+        "b": [
+          "\t  if (!arr2increment.get (arr))",
+          "\t    continue;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  auto increment = *arr2increment.get (arr);",
+          "\t  inc_to_gm = get_lcm (inc_to_gm, increment);",
+          "\t}",
+          "      if (dump_file)",
+          "\t{",
+          "\t  fprintf (dump_file,",
+          "\t\t   \"add a increment size %d to memory allocation stmt: \",",
+          "\t\t   inc_to_gm);",
+          "\t  print_gimple_stmt (dump_file, gm, dump_flags);",
+          "\t}"
+        ]
+      },
+      {
+        "b": [
+          "      auto &fndecl = malloc_stmt2fndecl.get_or_insert (gm);",
+          "      auto fun = DECL_STRUCT_FUNCTION (fndecl);",
+          "      push_cfun (fun);",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "      change_malloc_size_to_avoid_cache_collision (gm, inc_to_gm);"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "      pop_cfun ();",
+          "      if (dump_file)",
+          "\t{",
+          "\t  fprintf (dump_file, \"start to update the parameters of this malloc \"",
+          "\t\t\t      \"stmt's related arrays:\");",
+          "\t  for (auto arr : arrs)",
+          "\t    fprintf (dump_file, \" \\\"%s\\\"\", get_name (arr));",
+          "\t  fprintf (dump_file, \"\\n\");",
+          "\t}",
+          "      update_changed_malloc_stmt_related_arrs_parm (gm);",
+          "    }",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static int",
+          "compare_arr_name (const void *ap, const void *bp)"
+        ],
+        "b": [
+          "static void",
+          "replace_loop_exit_cond_stmt (loop_p loop, tree helper_iv)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto a = *(tree *) ap;",
+          "  auto b = *(tree *) bp;",
+          "  auto aname = get_name (a);",
+          "  auto bname = get_name (b);",
+          "  return strcmp (aname, bname);"
+        ],
+        "b": [
+          "  auto &niters = loop2niters.get_or_insert (loop);",
+          "  auto exit_edge = single_exit (loop);",
+          "  auto exiting_bb = exit_edge->src;",
+          "  auto cond_stmt = last_stmt (exiting_bb);",
+          "  auto iv = loop2iv.get_or_insert (loop);",
+          "  auto iv_update = get_iv_update (iv);",
+          "  auto iv_update_stmt = SSA_NAME_DEF_STMT (iv_update);",
+          "  auto helper_iv_update = get_iv_update (helper_iv);",
+          "  auto helper_iv_update_stmt = SSA_NAME_DEF_STMT (helper_iv_update);",
+          "",
+          "  /* CAUTION: we should imitate the origin IV update stmt and put the helper iv",
+          "   * update stmt near it, otherwise it may fail in later pass optimized pass,",
+          "   * e,g: ifcvt, vect. */",
+          "  auto gsi_from = gsi_for_stmt (helper_iv_update_stmt);",
+          "  auto gsi_to = gsi_for_stmt (iv_update_stmt);",
+          "  gsi_move_after (&gsi_from, &gsi_to);",
+          "",
+          "  auto preheader = loop_preheader_edge (loop)->src;",
+          "  auto gsi = gsi_last_bb (preheader);",
+          "  auto type = TREE_TYPE (helper_iv);",
+          "  niters = fold_convert (type, niters);",
+          "  niters = force_gimple_operand_gsi (&gsi, niters, true, NULL, false,",
+          "\t\t\t\t     GSI_LAST_NEW_STMT);",
+          "  auto new_cond_stmt",
+          "    = gimple_build_cond (LT_EXPR, helper_iv, niters, NULL, NULL);",
+          "  gsi = gsi_for_stmt (cond_stmt);",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file, \"replace the gcond \");",
+          "      print_gimple_stmt_no_newline (dump_file, cond_stmt, dump_flags);",
+          "      fprintf (dump_file, \" to new gcond \");",
+          "      print_gimple_stmt (dump_file, new_cond_stmt, dump_flags);",
+          "    }",
+          "  gsi_remove (&gsi, true);",
+          "  gsi = gsi_last_bb (exiting_bb);",
+          "  gsi_insert_after (&gsi, new_cond_stmt, GSI_LAST_NEW_STMT);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static tree",
+          "remap_addr (tree addr, tree arr_base, int int_num_logic_fields,",
+          "\t    int int_num_logic_structs)",
+          "{",
+          "  /* We do the transform like this in following codes:",
+          "     &a[i] -> &a[i%num_logic_fields*num_logic_structs+i/num_logic_fields].",
+          "     In details:",
+          "       1. Arr_base=arr_ptr-arr_base_off;",
+          "       2. Index=(dataref_addr-arr_base)/addr_ele_type_size;",
+          "       3. Field_no=index%num_logic_fields;",
+          "       4. Struct_no=index/num_logic_fields;",
+          "       5. New_index=field_no*num_logic_structs+struct_no;",
+          "       6. New_ref_addr=arr_base+new_index*array_ele_type_size;",
+          "    */",
+          "  auto off = fold_build2 (POINTER_DIFF_EXPR, ptrdiff_type_node, addr, arr_base);",
+          "  /* CAUTION: we should use the type of array base address to get",
+          "   * the innermost element type instead of use the type of data",
+          "   * reference addr, otherwise it may fault. */",
+          "  auto type = TREE_TYPE (arr_base);",
+          "  type = get_innermost_type (type);",
+          "  auto addr_ele_type_size = TYPE_SIZE_UNIT (type);",
+          "  auto index = fold_build2 (TRUNC_DIV_EXPR, TREE_TYPE (off), off,",
+          "\t\t\t    fold_convert (TREE_TYPE (off), addr_ele_type_size));",
+          "  type = TREE_TYPE (index);",
+          "  auto num_logic_fields = build_int_cst (type, int_num_logic_fields);",
+          "  auto field_no = fold_build2 (TRUNC_MOD_EXPR, type, index, num_logic_fields);",
+          "  auto struct_no = fold_build2 (TRUNC_DIV_EXPR, type, index, num_logic_fields);",
+          "  auto num_logic_structs",
+          "    = build_int_cst (TREE_TYPE (field_no), int_num_logic_structs);",
+          "  auto new_index = fold_build2 (MULT_EXPR, TREE_TYPE (field_no), field_no,",
+          "\t\t\t\tnum_logic_structs);",
+          "  new_index",
+          "    = fold_build2 (PLUS_EXPR, TREE_TYPE (new_index), new_index, struct_no);",
+          "  auto new_addr_off",
+          "    = fold_build2 (MULT_EXPR, TREE_TYPE (new_index), new_index,",
+          "\t\t   fold_convert (TREE_TYPE (new_index), addr_ele_type_size));",
+          "  auto new_addr",
+          "    = fold_build2 (POINTER_PLUS_EXPR, TREE_TYPE (arr_base), arr_base,",
+          "\t\t   fold_convert (size_type_node, new_addr_off));",
+          "  return new_addr;",
+          "}"
+        ],
+        "b": [
+          "/* Remap a data-ref DR in the loop LOOP. */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "array_remap_transform ()"
+        ],
+        "b": [
+          "remap_innermost_loop_dr (data_reference_p dr, tree helper_iv)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"\\n\\n\\n========= start to transform\\n\");",
+          "  analzye_cache_collision_after_remap ();",
+          "",
+          "  /* We dont know why the exe will be different with different order because of",
+          "   * hash_map, so we store the arr2remap in a auto_vec and use qsort to fix its",
+          "   * order. */",
+          "  auto_vec<tree> arrs2remap_vec;",
+          "  for (auto ele : arrs2remap)",
+          "    arrs2remap_vec.safe_push (ele.first);",
+          "  qsort (arrs2remap_vec.address (), arrs2remap_vec.length (),",
+          "\t sizeof (arrs2remap_vec[0]), compare_arr_name);",
+          "",
+          "  /* Store the same ref data references' info to prepare for 'nts' pass because",
+          "   * we cannot judge two data references ref's equality after adding remapped",
+          "   * new address computational logic. */",
+          "  for (auto arr : arrs2remap_vec)",
+          "    {",
+          "      auto &datarefs = *arrs2remap.get (arr);",
+          "      for (auto dr : datarefs)",
+          "\t{"
+        ],
+        "b": [
+          "  auto loop = get_dr_loop (dr);"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto ref = DR_REF (dr);",
+          "\t  auto stmt = DR_STMT (dr);"
+        ],
+        "b": [
+          "  auto ref = DR_REF (dr);",
+          "  auto stmt = DR_STMT (dr);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t  auto addr = build_fold_addr_expr (ref);",
+          "\t  auto fndecl = *dataref2fndecl.get (dr);",
+          "\t  auto &uni_dr_stmt2same_stmts",
+          "\t    = fndecl2remapped_same_dr_stmts.get_or_insert (fndecl);",
+          "\t  auto &same_stmts = uni_dr_stmt2same_stmts.get_or_insert (stmt);",
+          "\t  same_stmts.add (stmt);",
+          "\t  auto fun = DECL_STRUCT_FUNCTION (fndecl);",
+          "\t  push_cfun (fun);",
+          "\t  for (auto dr1 : datarefs)"
+        ],
+        "b": [
+          "  auto bb = gimple_bb (stmt);",
+          "  auto same_ref_drs = dr2same_ref_drs.get_or_insert (dr);",
+          "  auto new_ref = NULL_TREE;",
+          "  auto new_addr = NULL_TREE;",
+          "",
+          "  /* If one of same ref data-ref have been remappaed, we only handle this of",
+          "   * innermost loop's data-ref. */",
+          "  auto drs = get_same_ref_remapped_drs (dr);",
+          "  for (auto dr1 : drs)"
+        ]
+      },
+      {
+        "a": [
+          "\t    {"
+        ],
+        "b": [
+          "    {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      if (dr1 == dr)",
+          "\t\tcontinue;",
+          "\t      auto ref1 = DR_REF (dr1);"
+        ]
+      },
+      {
+        "a": [
+          "\t      auto stmt1 = DR_STMT (dr1);"
+        ],
+        "b": [
+          "      auto stmt1 = DR_STMT (dr1);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      auto addr1 = build_fold_addr_expr (ref1);",
+          "\t      auto diff_addr",
+          "\t\t= fold_build2 (MINUS_EXPR, ptrdiff_type_node, addr1, addr);",
+          "\t      diff_addr = generate_poev (diff_addr);",
+          "\t      if (integer_zerop (diff_addr))",
+          "\t\tsame_stmts.add (stmt1);",
+          "\t    }",
+          "\t  pop_cfun ();"
+        ],
+        "b": [
+          "      auto bb1 = gimple_bb (stmt1);",
+          "      if (dominated_by_p (CDI_DOMINATORS, bb, bb1))",
+          "\t{",
+          "\t  new_ref = get_dr_remapped_ref (dr1);",
+          "\t  new_ref = unshare_expr (new_ref);",
+          "\t  break;"
+        ]
+      },
+      {
+        "ab": [
+          "\t}",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  if (dump_file)"
+        ],
+        "b": [
+          "  /* No remapped ref we can directly reuse, we should build it. */",
+          "  if (!new_ref)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      fprintf (dump_file, \"====== start to remap arrays:\");",
+          "      for (auto arr : arrs2remap_vec)",
+          "\tfprintf (dump_file, \" \\\"%s\\\"\", get_name (arr));",
+          "      fprintf (dump_file, \"\\n\");"
+        ],
+        "b": [
+          "      auto arr = *(*dr2arrs.get (dr)).begin ();",
+          "      auto type = get_innermost_type (arr);",
+          "      auto int_step = int_cst_value (TYPE_SIZE_UNIT (type));",
+          "      type = TREE_TYPE (helper_iv);",
+          "      auto step = build_int_cst (type, int_step);",
+          "      auto addr_off = fold_build2 (MULT_EXPR, type, helper_iv, step);",
+          "      /* Maybe dr can reuse base of remapped same ref's data-ref dr1 in",
+          "       * preheader. */",
+          "      for (auto dr1 : drs)",
+          "\t{",
+          "\t  auto loop1 = get_dr_loop (dr1);",
+          "\t  if (loop1 == loop)",
+          "\t    {",
+          "\t      auto new_ref1 = get_dr_remapped_ref (dr1);",
+          "\t      auto new_addr1 = TREE_OPERAND (new_ref1, 0);",
+          "\t      auto new_addr1_stmt = SSA_NAME_DEF_STMT (new_addr1);",
+          "\t      auto new_base1 = gimple_assign_rhs1 (new_addr1_stmt);",
+          "\t      type = TREE_TYPE (new_base1);",
+          "\t      new_addr",
+          "\t\t= fold_build2 (POINTER_PLUS_EXPR, type, new_base1, addr_off);",
+          "\t      break;"
+        ]
+      },
+      {
+        "a": [
+          "    }"
+        ],
+        "b": [
+          "\t    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "  for (auto arr : arrs2remap_vec)",
+          "    {",
+          "      auto int_arr_base_off",
+          "\t= arr2int_base_off.get (arr) ? *arr2int_base_off.get (arr) : 0;",
+          "      auto int_num_logic_fields = *arr2int_num_logic_fields.get (arr);",
+          "      auto int_num_logic_structs = *arr2int_num_logic_structs.get (arr);",
+          "      auto &datarefs = *arrs2remap.get (arr);",
+          "      auto int_num_arr_size = *arr2int_num_size.get (arr);",
+          "",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"\\n=== start to remap array \\\"%s\\\"\\n\",",
+          "\t\t get_name (arr));",
+          "      auto prev_fndecl = NULL_TREE;",
+          "      for (auto dr : datarefs)",
+          "\t{",
+          "\t  /* Handle push_cfun() */",
+          "\t  auto fndecl = *dataref2fndecl.get (dr);",
+          "\t  if (fndecl != prev_fndecl)",
+          "\t    {",
+          "\t      auto fun = DECL_STRUCT_FUNCTION (fndecl);",
+          "\t      push_cfun (fun);",
+          "\t      if (dump_file)",
+          "\t\tdump_function_header (dump_file, current_function_decl,",
+          "\t\t\t\t      dump_flags);",
+          "\t      prev_fndecl = fndecl;"
+        ]
+      },
+      {
+        "a": [
+          "\t    }"
+        ],
+        "b": [
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\t  auto ref = DR_REF (dr);",
+          "\t  auto stmt = DR_STMT (dr);",
+          "\t  auto type = TREE_TYPE (ref);",
+          "\t  auto arr_base = dataref2local_arr.get (dr)",
+          "\t\t\t    ? *dataref2local_arr.get (dr)",
+          "\t\t\t    : *(*dataref2arrs.get (dr)).begin ();",
+          "\t  auto arr_base_off",
+          "\t    = build_int_cst (TREE_TYPE (arr_base), int_arr_base_off);",
+          "\t  arr_base",
+          "\t    = fold_build2 (POINTER_PLUS_EXPR, TREE_TYPE (arr_base), arr_base,",
+          "\t\t\t   fold_convert (size_type_node, arr_base_off));",
+          "\t  auto addr = build_fold_addr_expr (ref);",
+          "\t  STRIP_NOPS (addr);"
+        ],
+        "b": [
+          "      /* Cannot reuse the base of remapped data-ref, build the data-ref's",
+          "       * remapped address .*/",
+          "      if (!new_addr)",
+          "\t{",
+          "\t  /* Get the data-ref's remapped base address. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t  auto ba = DR_BASE_ADDRESS (dr);",
+          "\t  auto init = DR_INIT (dr);",
+          "\t  auto offset = DR_OFFSET (dr);"
+        ]
+      },
+      {
+        "b": [
+          "\t  auto addr = build_fold_addr_expr (ref);",
+          "\t  auto base = ba && init && offset && stmt",
+          "\t\t\t? fold_build2 (",
+          "\t\t\t  POINTER_PLUS_EXPR, TREE_TYPE (ba),",
+          "\t\t\t  fold_build2 (POINTER_PLUS_EXPR, TREE_TYPE (ba), ba,",
+          "\t\t\t\t       fold_convert (size_type_node, init)),",
+          "\t\t\t  fold_convert (size_type_node, offset))",
+          "\t\t\t: get_ssa_base (STRIP_NOPS (addr));",
+          "\t  auto arr_base = dr2local_arr.get (dr) ? *dr2local_arr.get (dr)",
+          "\t\t\t\t\t\t: *(*dr2arrs.get (dr)).begin ();",
+          "\t  auto hwi_arr_base_off",
+          "\t    = arr2hwi_base_off.get (arr) ? *arr2hwi_base_off.get (arr) : 0;",
+          "\t  auto type = TREE_TYPE (arr_base);",
+          "\t  auto arr_base_off = build_int_cst (type, hwi_arr_base_off);",
+          "\t  arr_base_off = fold_convert (size_type_node, arr_base_off);",
+          "\t  arr_base",
+          "\t    = fold_build2 (POINTER_PLUS_EXPR, type, arr_base, arr_base_off);",
+          "\t  auto num_logic_fields = *arr2hwi_num_logic_fields.get (arr);",
+          "\t  auto num_logic_structs = *arr2hwi_num_logic_structs.get (arr);"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\t  /* Store the remappaed data reference base to use later in other",
+          "\t   * passes. */",
+          "\t  auto &stmt2remapped_dr_base",
+          "\t    = fndecl2remapped_drs_base.get_or_insert (current_function_decl);",
+          "\t  auto base = NULL_TREE;",
+          "\t  if (ba && init && offset && stmt)",
+          "\t    {",
+          "\t      base = fold_build2 (POINTER_PLUS_EXPR, TREE_TYPE (ba), ba,",
+          "\t\t\t\t  fold_convert (size_type_node, init));",
+          "\t      base = fold_build2 (POINTER_PLUS_EXPR, TREE_TYPE (base), base,",
+          "\t\t\t\t  fold_convert (size_type_node, offset));",
+          "\t    }",
+          "\t  else",
+          "\t    base = get_ssa_base (addr);",
+          "\t  STRIP_NOPS (base);",
+          "\t  auto bb = gimple_bb (stmt);",
+          "\t  auto loop = bb->loop_father;",
+          "\t  if (loop->num != 0)",
+          "\t    {",
+          "\t      auto new_base = remap_addr (base, arr_base, int_num_logic_fields,",
+          "\t\t\t\t\t  int_num_logic_structs);",
+          "\t      /* CAUTION: we use force_gimple_operand_gsi() to expand the",
+          "\t       * NEW_BASE to a gimple seq into the preheader of loop to avoid",
+          "\t       * tree's collection of GGC. */",
+          "\t      /* If the loop is root loop, we should insert the stmts into bb2.",
+          "\t       */"
+        ],
+        "b": [
+          "\t  auto new_base",
+          "\t    = remap_addr (base, arr_base, num_logic_fields, num_logic_structs);"
+        ]
+      },
+      {
+        "a": [
+          "\t      auto preheader = loop_preheader_edge (loop)->src;",
+          "\t      auto gsi = gsi_last_bb (preheader);"
+        ],
+        "b": [
+          "\t  auto preheader = loop_preheader_edge (loop)->src;",
+          "\t  auto gsi = gsi_last_bb (preheader);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      new_base",
+          "\t\t= force_gimple_operand_gsi (&gsi, new_base, true, NULL_TREE,"
+        ],
+        "b": [
+          "\t  new_base = force_gimple_operand_gsi (&gsi, new_base, true, NULL_TREE,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t\t    false, GSI_LAST_NEW_STMT);"
+        ],
+        "b": [
+          "\t\t\t\t\t       false, GSI_LAST_NEW_STMT);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      stmt2remapped_dr_base.put (stmt, new_base);"
+        ],
+        "b": [
+          "",
+          "\t  /* Get the data-ref's remapped address. We should use its",
+          "\t   * related array base pointer to get the address element type, we",
+          "\t   * caluete its address just before the DR_STMT, to avoid ch2 pass",
+          "\t   * failed because of too many insns in loop header.  */",
+          "\t  type = TREE_TYPE (helper_iv);",
+          "\t  auto addr_off = fold_build2 (MULT_EXPR, type, helper_iv, step);",
+          "\t  addr_off = fold_convert (size_type_node, addr_off);",
+          "\t  new_addr = fold_build2 (POINTER_PLUS_EXPR, TREE_TYPE (new_base),",
+          "\t\t\t\t  new_base, addr_off);"
+        ]
+      },
+      {
+        "a": [
+          "\t    }"
+        ],
+        "b": [
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\t  /* Start to remap. */",
+          "\t  auto new_ref = get_remapped_ref (ref);",
+          "\t  /* If the ref has been remapped, the get_remapped_ref() will return",
+          "\t   * the same input parameter and it's not NULL. */",
+          "\t  if (new_ref == ref)"
+        ],
+        "b": [
+          "      /* Build the remapped ref. */",
+          "      auto gsi = gsi_for_stmt (stmt);",
+          "      new_addr = force_gimple_operand_gsi (&gsi, new_addr, true, NULL, true,",
+          "\t\t\t\t\t   GSI_LAST_NEW_STMT);",
+          "      type = TREE_TYPE (ref);",
+          "      auto zero = build_int_cst (TREE_TYPE (new_addr), 0);",
+          "",
+          "      ///* Tmp code to do typeup. */",
+          "      // if (loop->num == 1",
+          "      //     && !strcmp (current_function_name (),",
+          "      //\t\t \"LBM_performStreamCollideTRT._omp_fn.0\")",
+          "      //     && type != double_type_node)",
+          "      //   type = long_unsigned_type_node;",
+          "",
+          "      new_ref = fold_build2 (MEM_REF, type, new_addr, zero);",
+          "    }",
+          "",
+          "  /* Update remapping stmt, we dont update the data-ref's DR_REF because we need",
+          "   * to use the DR_REF and DR_STMT's ref to judge if the data-ref have been",
+          "   * remapped. */",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file, \"remap innermost loop's data-ref \");",
+          "      print_gimple_stmt_no_newline (dump_file, stmt, dump_flags);",
+          "      fprintf (dump_file, \" to \");",
+          "      print_generic_stmt (dump_file, new_ref, dump_flags);",
+          "    }",
+          "  update_stmt_ref (stmt, new_ref);",
+          "",
+          "  ///* Hard code to set target loop's movnt. */",
+          "  // if (loop->num==4 && !strcmp(current_function_name(), \"main\") &&",
+          "  // gimple_store_p(stmt)) {",
+          "  //  if (dump_file) {",
+          "  //    fprintf(dump_file, \"set stmt to have movnt flag: \\n\");",
+          "  //    print_gimple_stmt(dump_file, stmt, dump_flags);",
+          "  //  }",
+          "",
+          "  // gimple_assign_set_nontemporal_move(stmt, true);",
+          "  //}",
+          "}",
+          "",
+          "/* Remap all the data-refs DATAREFS in the loop LOOP */",
+          "",
+          "static void",
+          "remap_innermost_loop_drs (auto_vec<data_reference_p> &drs)",
+          "{",
+          "  if (drs.is_empty ())",
+          "    return;",
+          "  auto dr = drs[0];",
+          "  auto loop = get_dr_loop (dr);",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"\\n=== start to transform innermost loop_%d\\n\",",
+          "\t     loop->num);",
+          "",
+          "  auto helper_iv = add_a_consecutive_iv_starting_from_zero (loop);",
+          "",
+          "  for (auto dr : drs)",
+          "    {",
+          "      auto stmt = DR_STMT (dr);",
+          "      auto &same_ref_drs = dr2same_ref_drs.get_or_insert (dr);",
+          "      for (auto dr1 : drs)",
+          "\t{",
+          "\t  auto stmt1 = DR_STMT (dr1);",
+          "\t  if (drs_both_have_same_ref_p (dr1, dr))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    {",
+          "\t      if (dump_file)",
+          "\t\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  fprintf (dump_file, \"data reference \");",
+          "\t\t  print_generic_expr (dump_file, ref, dump_flags);",
+          "\t\t  fprintf (dump_file, \" have been remapped in \");"
+        ],
+        "b": [
+          "\t\t  fprintf (dump_file, \"find same ref data-ref \");",
+          "\t\t  print_gimple_stmt_no_newline (dump_file, stmt1, dump_flags);",
+          "\t\t  fprintf (dump_file, \" to \");"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t  print_gimple_stmt (dump_file, stmt, dump_flags);",
+          "\t\t}"
+        ]
+      },
+      {
+        "a": [
+          "\t      continue;"
+        ],
+        "b": [
+          "\t      same_ref_drs.add (dr1);",
+          "\t    }",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "\t    }"
+        ],
+        "b": [
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\t  /* If the new ref addr have not been computed, insert it. */",
+          "\t  auto new_addr = NULL_TREE;",
+          "\t  if (!new_ref)",
+          "\t    {",
+          "\t      new_addr = remap_addr (addr, arr_base, int_num_logic_fields,",
+          "\t\t\t\t     int_num_logic_structs);"
+        ],
+        "b": [
+          "  for (auto dr : drs)",
+          "    remap_innermost_loop_dr (dr, helper_iv);",
+          "",
+          "  replace_loop_exit_cond_stmt (loop, helper_iv);",
+          "}",
+          "",
+          "/* Remap the data-ref DATAREFS of noninnermost loop. */",
+          "",
+          "static void",
+          "remap_noninnermost_loop_dr (data_reference_p dr)",
+          "{",
+          "  if (dr_remapped_p (dr))",
+          "    return;",
+          "",
+          "  auto loop = get_dr_loop (dr);",
+          "  if (!loop->inner)",
+          "    return;",
+          "",
+          "  auto &arrs = dr2arrs.get_or_insert (dr);",
+          "  auto arr = *arrs.begin ();",
+          "  auto hwi_arr_base_off",
+          "    = arr2hwi_base_off.get (arr) ? *arr2hwi_base_off.get (arr) : 0;",
+          "  auto hwi_num_logic_fields = *arr2hwi_num_logic_fields.get (arr);",
+          "  auto hwi_num_logic_structs = *arr2hwi_num_logic_structs.get (arr);",
+          "  auto ref = DR_REF (dr);",
+          "  auto stmt = DR_STMT (dr);",
+          "  auto type = TREE_TYPE (ref);",
+          "  auto arr_base = dr2local_arr.get (dr) ? *dr2local_arr.get (dr)",
+          "\t\t\t\t\t: *(*dr2arrs.get (dr)).begin ();",
+          "  auto arr_base_off = build_int_cst (TREE_TYPE (arr_base), hwi_arr_base_off);",
+          "  arr_base = fold_build2 (POINTER_PLUS_EXPR, TREE_TYPE (arr_base), arr_base,",
+          "\t\t\t  fold_convert (size_type_node, arr_base_off));",
+          "  auto addr = build_fold_addr_expr (ref);",
+          "  STRIP_NOPS (addr);",
+          "  auto new_addr",
+          "    = remap_addr (addr, arr_base, hwi_num_logic_fields, hwi_num_logic_structs);"
+        ]
+      },
+      {
+        "a": [
+          "\t      auto gsi = gsi_for_stmt (stmt);"
+        ],
+        "b": [
+          "  auto gsi = gsi_for_stmt (stmt);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      new_addr = force_gimple_operand_gsi (&gsi, new_addr, true, NULL,",
+          "\t\t\t\t\t\t   true, GSI_LAST_NEW_STMT);",
+          "\t    }",
+          "\t  else",
+          "\t    new_addr = build_fold_addr_expr (new_ref);",
+          "\t  /* We should build a new same MEM_REF each time to avoid fchecking",
+          "\t   * error. We should execute the STRIP_NOPS() operation to avoid",
+          "\t   * generating MEM_REF like *(unsigned int *) _91, it will trigger",
+          "\t   * fchecking error. */",
+          "\t  STRIP_NOPS (new_addr);",
+          "\t  new_ref = fold_build2 (MEM_REF, type, new_addr,",
+          "\t\t\t\t build_int_cst (TREE_TYPE (new_addr), 0));"
+        ],
+        "b": [
+          "  new_addr = force_gimple_operand_gsi (&gsi, new_addr, true, NULL, true,",
+          "\t\t\t\t       GSI_LAST_NEW_STMT);",
+          "  type = TREE_TYPE (ref);",
+          "  auto new_ref",
+          "    = fold_build2 (MEM_REF, type, new_addr, build_int_cst (size_type_node, 0));"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "\t  /* Ref have not been remapped. */",
+          "\t  remapped_refs.put (ref, new_ref);"
+        ],
+        "b": [
+          "  /* Update remapping stmt, we dont update the data-ref's DR_REF because we need",
+          "   * to use the DR_REF and DR_STMT's ref to judge if the data-ref have been",
+          "   * remapped. */"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (dump_file)",
+          "\t    {"
+        ],
+        "b": [
+          "  if (dump_file)",
+          "    {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      fprintf (dump_file, \"remap %s data reference \",",
+          "\t\t       DR_IS_READ (dr) ? \"read\" : \"write\");",
+          "\t      print_generic_expr (dump_file, ref, dump_flags);"
+        ],
+        "b": [
+          "      fprintf (dump_file, \"remap data-ref in \");",
+          "      print_gimple_stmt_no_newline (dump_file, stmt, dump_flags);"
+        ]
+      },
+      {
+        "a": [
+          "\t      fprintf (dump_file, \" to \");",
+          "\t      print_generic_expr (dump_file, new_ref, dump_flags);"
+        ],
+        "b": [
+          "      fprintf (dump_file, \" to \");",
+          "      print_generic_expr (dump_file, new_ref, dump_flags);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      fprintf (dump_file, \" in \");",
+          "\t      print_gimple_stmt (dump_file, stmt, dump_flags);"
+        ]
+      },
+      {
+        "a": [
+          "\t    }"
+        ],
+        "b": [
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t  if (DR_IS_READ (dr))",
+          "\t    gimple_assign_set_rhs1 (stmt, new_ref);",
+          "\t  else",
+          "\t    gimple_assign_set_lhs (stmt, new_ref);",
+          "\t  update_stmt (stmt);",
+          "\t}",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"successfully remap array \\\"%s\\\"\\n\",",
+          "\t\t get_name (arr));",
+          "    }",
+          "",
+          "  /* In the end, we should update ssa of each function to avoid FUD chain error.",
+          "   */",
+          "  while (current_function_decl)",
+          "    {",
+          "      mark_virtual_operands_for_renaming (cfun);",
+          "      if (need_ssa_update_p (cfun))",
+          "\tupdate_ssa (TODO_update_ssa);",
+          "      pop_cfun ();",
+          "    }"
+        ],
+        "b": [
+          "  update_stmt_ref (stmt, new_ref);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "collect_cfun_noninnermost_loop_datarefs ()"
+        ],
+        "b": [
+          "remap_arrays ()"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto noninnermost_loop_datarefs = find_cfun_datarefs_not_in_innermost_loop ();",
+          "  for (auto dr : noninnermost_loop_datarefs)"
+        ],
+        "b": [
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"\\n\\n\\n========= start to transform\\n\");",
+          "",
+          "  analyze_cache_collision_after_remap ();",
+          "",
+          "  if (dump_file)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      if (!dataref_satisfies_base_req_p (dr))"
+        ],
+        "b": [
+          "      fprintf (dump_file, \"\\n\\n====== start to remap arrays:\");",
+          "      for (auto ele : remappable_arr2drs)",
+          "\tfprintf (dump_file, \" \\\"%s\\\"\", get_name (ele.first));",
+          "      fprintf (dump_file, \"\\n\");",
+          "    }",
+          "",
+          "  for (auto ele : fndecl2remappable_drs)",
+          "    {",
+          "      auto fndecl = ele.first;",
+          "      auto &fun_remppable_drs = ele.second;",
+          "      if (fun_remppable_drs.is_empty ())"
+        ]
+      },
+      {
+        "ab": [
+          "\tcontinue;"
+        ]
+      },
+      {
+        "b": [
+          "      auto fun = DECL_STRUCT_FUNCTION (fndecl);",
+          "      push_cfun (fun);",
+          "      scev_initialize ();",
+          "",
+          "      if (dump_file)",
+          "\tdump_function_header (dump_file, current_function_decl, dump_flags);",
+          "      loop_p prev_dr_loop = NULL;",
+          "      auto_vec<data_reference_p> loop_drs;",
+          "      for (auto dr : fun_remppable_drs)",
+          "\t{",
+          "\t  auto loop = get_dr_loop (dr);",
+          "",
+          "\t  /* Remap innermost timing. */",
+          "\t  if (prev_dr_loop && loop != prev_dr_loop && !prev_dr_loop->inner)",
+          "\t    {",
+          "\t      remap_innermost_loop_drs (loop_drs);",
+          "\t      loop_drs.release ();",
+          "\t    }",
+          "",
+          "\t  if (!innermost_loop_dr_p (dr))",
+          "\t    remap_noninnermost_loop_dr (dr);",
+          "\t  else",
+          "\t    loop_drs.safe_push (dr);",
+          "\t  prev_dr_loop = loop;",
+          "\t}",
+          "      remap_innermost_loop_drs (loop_drs);",
+          "      mark_virtual_operands_for_renaming (cfun);",
+          "      update_ssa (TODO_update_ssa);",
+          "      scev_finalize ();",
+          "      pop_cfun ();",
+          "    }",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"successfully remap arrays\\n\");",
+          "}",
+          "",
+          "static bool",
+          "analyze_noninnermost_loop_dr (data_reference_p dr)",
+          "{",
+          "  if (!dr_satisfies_base_req_p (dr))",
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "      auto dr_step = NULL_TREE;"
+        ],
+        "b": [
+          "  auto dr_step = NULL_TREE;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "      auto oldest_base = get_dataref_oldest_base (dr, &dr_step);"
+        ],
+        "b": [
+          "  auto oldest_base = get_dr_oldest_base (dr, &dr_step);"
+        ]
+      },
+      {
+        "a": [
+          "      if (!oldest_base || !dr_step)"
+        ],
+        "b": [
+          "  if (!oldest_base || !dr_step)"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\tcontinue;"
+        ],
+        "b": [
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "      auto have_nonconst_off_p = false;",
+          "      auto vardecls",
+          "\t= get_oldest_global_vardecls (oldest_base, &have_nonconst_off_p, true);",
+          "      if (vardecls.is_empty ())"
+        ],
+        "b": [
+          "  auto have_nonconst_off_p = false;",
+          "  auto vardecls",
+          "    = get_oldest_global_vardecls (oldest_base, &have_nonconst_off_p, true);",
+          "  if (vardecls.is_empty ())"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\tcontinue;"
+        ],
+        "b": [
+          "    return false;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      if (have_nonconst_off_p)",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    {"
+        ],
+        "b": [
+          "  if (have_nonconst_off_p)",
+          "    {",
+          "      if (dump_file)",
+          "\t{"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t      fprintf (",
+          "\t\tdump_file,",
+          "\t\t\"noninnermost loop's data references' oldest base have off to \""
+        ],
+        "b": [
+          "\t  fprintf (dump_file,",
+          "\t\t   \"noninnermost loop's data-refs' oldest base have \"",
+          "\t\t   \"nonconst offset to \""
+        ]
+      },
+      {
+        "a": [
+          "\t\t\"the global VAR_DECL, don't remap its related arrays: \");",
+          "\t      for (auto vardecl : vardecls)",
+          "\t\tfprintf (dump_file, \" \\\"%s\\\"\", get_name (vardecl));",
+          "\t    }",
+          "\t  for (auto vardecl : vardecls)",
+          "\t    unremappable_arrs.add (vardecl);"
+        ],
+        "b": [
+          "\t\t   \"the global VAR_DECL, don't remap its related arrays: \");",
+          "\t  for (auto vardecl : vardecls)",
+          "\t    fprintf (dump_file, \" \\\"%s\\\"\", get_name (vardecl));",
+          "\t}",
+          "      for (auto vardecl : vardecls)",
+          "\tunremappable_arrs.add (vardecl);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t  continue;"
+        ],
+        "b": [
+          "      return false;"
+        ]
+      },
+      {
+        "a": [
+          "\t}"
+        ],
+        "b": [
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      for (auto vardecl : vardecls)",
+          "\t{"
+        ],
+        "b": [
+          "  for (auto vardecl : vardecls)",
+          "    {"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t  auto &datarefs = noninnermost_arr2datarefs.get_or_insert (vardecl);",
+          "\t  if (!datarefs.contains (dr))",
+          "\t    datarefs.safe_push (dr);",
+          "\t  auto &arrs = dataref2arrs.get_or_insert (dr);"
+        ],
+        "b": [
+          "      /* Add the noninnermost data-ref into array's data-refs. */",
+          "      if (remappable_arr2drs.get (vardecl))",
+          "\t{",
+          "\t  auto drs = remappable_arr2drs.get_or_insert (vardecl);",
+          "\t  drs.add (dr);",
+          "\t}",
+          "",
+          "      auto &arrs = dr2arrs.get_or_insert (dr);"
+        ]
+      },
+      {
+        "a": [
+          "\t  arrs.add (vardecl);"
+        ],
+        "b": [
+          "      arrs.add (vardecl);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t  dataref2fndecl.put (dr, current_function_decl);"
+        ]
+      },
+      {
+        "a": [
+          "\t}"
+        ],
+        "b": [
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }"
+        ],
+        "b": [
+          "",
+          "  return true;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static void",
+          "analyze_static_arr_size ()",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto ele : arrs2remap)"
+        ],
+        "b": [
+          "  for (auto ele : remappable_arr2drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto arr = ele.first;"
+        ]
+      },
+      {
+        "a": [
+          "      if (arr2int_num_size.get (arr))"
+        ],
+        "b": [
+          "      if (arr2hwi_size.get (arr))"
+        ]
+      },
+      {
+        "ab": [
+          "\tcontinue;",
+          "      auto type = TREE_TYPE (arr);",
+          "      auto arr_type = get_expected_type (type, ARRAY_TYPE);",
+          "      if (!arr_type)",
+          "\tcontinue;",
+          "      auto arr_type_size = TYPE_SIZE_UNIT (arr_type);",
+          "      auto num_arr_type_size = TREE_INT_CST_LOW (arr_type_size);"
+        ]
+      },
+      {
+        "a": [
+          "      arr2int_num_size.put (arr, num_arr_type_size);"
+        ],
+        "b": [
+          "      arr2hwi_size.put (arr, num_arr_type_size);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "}",
+          "",
+          "static bool",
+          "finalize_arr_num_logic_fields_and_size ()",
+          "{",
+          "  if (dump_file)",
+          "    fprintf (",
+          "      dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "      \"\\n=== start to finalize the array's number of logic fields and size\\n\");",
+          "  for (auto ele : arrs2remap)"
+        ],
+        "b": [
+          "      \"\\n=== start to finalize arrays' number of logic fields and size\\n\");",
+          "  for (auto ele : remappable_arr2drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto arr = ele.first;"
+        ]
+      },
+      {
+        "a": [
+          "      auto &datarefs = ele.second;",
+          "      if (!arr2int_num_logic_fields.get (arr))"
+        ],
+        "b": [
+          "      if (!arr2hwi_num_logic_fields.get (arr))"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    fprintf (dump_file,",
+          "\t\t     \"failed to analyze the array \\\"%s\\\"'s number of logic \"",
+          "\t\t     \"fields, cannot remap this array\\n\",",
+          "\t\t     get_name (arr));",
+          "\t  unremappable_arrs.add (arr);",
+          "\t  continue;",
+          "\t}",
+          "      else if (dump_file)",
+          "\tfprintf (dump_file,",
+          "\t\t \"get the array \\\"%s\\\"'s number of logic \"",
+          "\t\t \"fields: %lu\\n\","
+        ]
+      },
+      {
+        "a": [
+          "\t\t get_name (arr), *arr2int_num_logic_fields.get (arr));",
+          "      if (!arr2int_num_size.get (arr))"
+        ],
+        "b": [
+          "\t\t get_name (arr), *arr2hwi_num_logic_fields.get (arr));",
+          "      if (!arr2hwi_size.get (arr))"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    fprintf (dump_file,",
+          "\t\t     \"failed to analyze the array \\\"%s\\\"'s size, cannot remap \"",
+          "\t\t     \"this array\\n\",",
+          "\t\t     get_name (arr));",
+          "\t  unremappable_arrs.add (arr);",
+          "\t  continue;",
+          "\t}",
+          "      else",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto int_num_arr_size = *arr2int_num_size.get (arr);"
+        ],
+        "b": [
+          "\t  auto hwi_arr_size = *arr2hwi_size.get (arr);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (dump_file)",
+          "\t    fprintf (dump_file, \"get the array \\\"%s\\\"'s size: %lu\","
+        ]
+      },
+      {
+        "a": [
+          "\t\t     get_name (arr), int_num_arr_size);"
+        ],
+        "b": [
+          "\t\t     get_name (arr), hwi_arr_size);",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "\t  /* If the array size is too small, we don't need to remap it. */"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (int_num_arr_size < MIN_REMAP_ARR_SIZE)"
+        ],
+        "b": [
+          "\t  if (hwi_arr_size < MIN_REMAP_ARR_SIZE)"
+        ]
+      },
+      {
+        "ab": [
+          "\t    {",
+          "\t      if (dump_file)",
+          "\t\tfprintf (dump_file, \", it's too small(<%lu), dont remap it\\n\",",
+          "\t\t\t MIN_REMAP_ARR_SIZE);",
+          "\t      unremappable_arrs.add (arr);",
+          "\t    }",
+          "\t  else if (dump_file)",
+          "\t    fprintf (dump_file, \"\\n\");",
+          "\t}",
+          "    }",
+          "",
+          "  for (auto arr : unremappable_arrs)",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file,",
+          "\t\t \"remove global array \\\"%s\\\" which can be remapped\\n\",",
+          "\t\t get_name (arr));"
+        ]
+      },
+      {
+        "a": [
+          "      arrs2remap.remove (arr);",
+          "      /* CAUTION: we should keep the dataref2ars info synchronized. */",
+          "      for (auto ele : dataref2arrs)"
+        ],
+        "b": [
+          "      remappable_arr2drs.remove (arr);",
+          "      /* CAUTION: we should keep the dr2ars info synchronized. */",
+          "      for (auto ele : dr2arrs)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto dr = ele.first;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  auto &dr_arr = ele.second;",
+          "\t  dr_arr.remove (arr);",
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  if (arrs2remap.is_empty ())"
+        ],
+        "b": [
+          "  if (remappable_arr2drs.is_empty ())"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"no arrays can be remapped\\n\");",
+          "      return false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "analyze_arr_num_logic_fields_and_size ()"
+        ],
+        "b": [
+          "analyze_arrs_num_logic_fields_and_size ()"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (dump_file)",
+          "    fprintf (",
+          "      dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "      \"\\n\\n====== start to analyze array's number of logic fields and size\\n\");",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      if (!n->real_symbol_p ())",
+          "\tcontinue;",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);",
+          "      if (!fun)",
+          "\tcontinue;"
+        ],
+        "b": [
+          "      \"\\n\\n====== start to analyze arrays' number of logic fields and size\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "b": [
+          "  /* Fix order? */",
+          "  for (auto ele : fndecl2drs)",
+          "    {",
+          "      auto fndecl = ele.first;",
+          "      auto fun = DECL_STRUCT_FUNCTION (fndecl);"
+        ]
+      },
+      {
+        "ab": [
+          "      push_cfun (fun);"
+        ]
+      },
+      {
+        "a": [
+          "      if (dump_file)",
+          "\tdump_function_header (dump_file, current_function_decl, dump_flags);",
+          "      if (!scev_initialized_p ())"
+        ]
+      },
+      {
+        "a": [
+          "\tscev_initialize ();"
+        ],
+        "b": [
+          "      scev_initialize ();"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "b": [
+          "      if (dump_file)",
+          "\tdump_function_header (dump_file, current_function_decl, dump_flags);"
+        ]
+      },
+      {
+        "ab": [
+          "      analyze_cfun_arr_num_logic_fields ();",
+          "      analyze_cfun_arr_size ();"
+        ]
+      },
+      {
+        "a": [
+          "      collect_cfun_noninnermost_loop_datarefs ();"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      if (scev_initialized_p ())"
+        ]
+      },
+      {
+        "a": [
+          "\tscev_finalize ();"
+        ],
+        "b": [
+          "      scev_finalize ();"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "      pop_cfun ();",
+          "    }",
+          "",
+          "  analyze_static_arr_size ();",
+          "  return finalize_arr_num_logic_fields_and_size ();",
+          "}",
+          "",
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "analyze_noninnermost_loop_datarefs ()"
+        ],
+        "b": [
+          "analyze_noninnermost_loop_drs ()"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  /* If the noninnermost data reference's one related array cannot be",
+          "   * remapped, so the data reference cannot be remapped, so its related all"
+        ],
+        "b": [
+          "  /* If the noninnermost data-ref's one related array cannot be",
+          "   * remapped, so the data-ref cannot be remapped, so its related all"
+        ]
+      },
+      {
+        "ab": [
+          "   * arrays cannot be remapped. */",
+          "  if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "    fprintf (",
+          "      dump_file,",
+          "      \"\\n\\n====== start to analyze noninnermost loop's data references\\n\");",
+          "  for (auto ele : noninnermost_arr2datarefs)"
+        ],
+        "b": [
+          "    fprintf (dump_file,",
+          "\t     \"\\n\\n====== start to analyze noninnermost loop's data-refs\\n\");",
+          "  for (auto ele : fndecl2drs)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      auto arr = ele.first;",
+          "      auto &datarefs = ele.second;",
+          "      if (!arrs2remap.get (arr))"
+        ],
+        "b": [
+          "      auto fndecl = ele.first;",
+          "      auto &drs = ele.second;",
+          "      auto fun = DECL_STRUCT_FUNCTION (fndecl);",
+          "      push_cfun (fun);",
+          "      for (auto dr : drs)",
+          "\t{",
+          "\t  if (innermost_loop_dr_p (dr))"
+        ]
+      },
+      {
+        "a": [
+          "\tcontinue;"
+        ],
+        "b": [
+          "\t    continue;"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "      /* Noninnermost loop datarefs have arrays which can remap. */",
+          "      for (auto dr : datarefs)",
+          "\t{",
+          "\t  auto dr_arrs = dataref2arrs.get_or_insert (dr);"
+        ],
+        "b": [
+          "\t  analyze_noninnermost_loop_dr (dr);",
+          "",
+          "\t  /* Analzye the relation ship with noninnermost data-ref and innermost",
+          "\t   * data-refs. */",
+          "\t  auto &dr_arrs = dr2arrs.get_or_insert (dr);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  for (auto dr_arr : dr_arrs)",
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      if (unremappable_arrs.contains (dr_arr))"
+        ],
+        "b": [
+          "\t      if (!remappable_arr2drs.get (dr_arr))"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t{",
+          "\t\t  if (dump_file)",
+          "\t\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t\t      fprintf (dump_file,",
+          "\t\t\t       \"noninnermost loop's data reference \\\"\");"
+        ],
+        "b": [
+          "\t\t      fprintf (dump_file, \"noninnermost loop's data-ref \\\"\");"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t      print_generic_expr (dump_file, DR_REF (dr), dump_flags);",
+          "\t\t      fprintf (dump_file,",
+          "\t\t\t       \"\\\" related array \\\"%s\\\" cannot be remapped, \""
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t       \"so this data reference cannot be remapped, its \""
+        ],
+        "b": [
+          "\t\t\t       \"so this data-ref cannot be remapped, its \""
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\t       \"all related arrays cannot be remapped, \"",
+          "\t\t\t       \"delete arrays which can be remapped:\",",
+          "\t\t\t       get_name (dr_arr));",
+          "\t\t    }",
+          "\t\t  for (auto da : dr_arrs)"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    {"
+        ],
+        "b": [
+          "\t\t    remappable_arr2drs.remove (da);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t      if (dump_file)"
+        ],
+        "b": [
+          "\t\t  if (dump_file)"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t\t    {",
+          "\t\t      for (auto da : dr_arrs)"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\tfprintf (dump_file, \" \\\"%s\\\"\", get_name (da));"
+        ]
+      },
+      {
+        "a": [
+          "\t\t      arrs2remap.remove (da);",
+          "\t\t    }",
+          "\t\t  if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    fprintf (dump_file, \"\\n\");"
+        ],
+        "b": [
+          "\t\t      fprintf (dump_file, \"\\n\");"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "\t\t  if (arrs2remap.is_empty ())"
+        ],
+        "b": [
+          "\t\t    }",
+          "\t\t  if (remappable_arr2drs.is_empty ())"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t    {",
+          "\t\t      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\tfprintf (dump_file, arrs2remap.is_empty ()"
+        ],
+        "b": [
+          "\t\t\tfprintf (dump_file, remappable_arr2drs.is_empty ()"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\t\t\t      ? \", no arrays can be remapped\\n\"",
+          "\t\t\t\t\t      : \"\\n\");"
+        ]
+      },
+      {
+        "b": [
+          "\t\t      pop_cfun ();"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t      return false;",
+          "\t\t    }",
+          "\t\t}",
+          "\t    }",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  /* Add the noninnermost loop datarefs into the datarefs which can be remapeed.",
+          "   */",
+          "  for (auto ele : arrs2remap)",
+          "    {",
+          "      auto arr = ele.first;",
+          "      auto &datarefs = ele.second;",
+          "      if (!noninnermost_arr2datarefs.get (arr))",
+          "\tcontinue;",
+          "      auto &noninnermost_datarefs = *noninnermost_arr2datarefs.get (arr);",
+          "      datarefs.safe_splice (noninnermost_datarefs);"
+        ],
+        "b": [
+          "      pop_cfun ();"
+        ]
+      },
+      {
+        "ab": [
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  return true;",
+          "}",
+          "",
+          "static void",
+          "initialize_opt_env ()",
+          "{",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"====== start to initialize the optimization environment\\n\");",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      if (!n->real_symbol_p ())",
+          "\tcontinue;",
+          "      /* We use TRUE arg to use node->get_body() to access function body to find",
+          "       * more optimization opportunities, ohterwise use",
+          "       * node->get_untransformed_body(), */",
+          "      n->get_body ();",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);",
+          "      if (!fun)",
+          "\tcontinue;"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "      push_cfun (fun);"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "      /* In some cgrah_node generated by our pass like pass_ipa_branch_elim, the",
+          "       * dominance information maybe none. */",
+          "      if (!dom_info_available_p (cfun, CDI_DOMINATORS))",
+          "\tcalculate_dominance_info (CDI_DOMINATORS);",
+          "      auto lf = LOOPS_HAVE_RECORDED_EXITS | LOOPS_NORMAL;",
+          "      if (!loops_state_satisfies_p (lf))",
+          "\tloop_optimizer_init (lf);",
+          "",
+          "      pop_cfun ();",
+          "    }",
+          "  if (!flag_openmp)",
+          "    return;",
+          "  if (!omp_para_node_caller_edges_initialized_p ())",
+          "    initialize_omp_para_node_caller_edges ();",
+          "  /* We use TRUE arg to use node->get_body() to access function body to find",
+          "   * more optimization opportunities, otherwise use",
+          "   * node->get_untransformed_body(). */",
+          "  find_all_omp_para_node_caller_edges (true);",
+          "}",
+          "",
+          "static void",
+          "finalize_opt_env ()",
+          "{",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      if (!n->real_symbol_p ())",
+          "\tcontinue;",
+          "      /* We use TRUE arg to use node->get_body() to access function body to find",
+          "       * more optimization opportunities, ohterwise use",
+          "       * node->get_untransformed_body(), */",
+          "      n->get_body ();",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);",
+          "      if (!fun)",
+          "\tcontinue;",
+          "",
+          "      push_cfun (fun);",
+          "      /* In some cgrah_node generated by our pass like pass_ipa_branch_elim, the",
+          "       * dominance information maybe none. */",
+          "      if (dom_info_available_p (cfun, CDI_DOMINATORS))",
+          "\tfree_dominance_info (CDI_DOMINATORS);",
+          "      loop_optimizer_finalize ();",
+          "      pop_cfun ();",
+          "    }",
+          "",
+          "  if (!flag_openmp)",
+          "    return;",
+          "  if (omp_para_node_caller_edges_initialized_p ())",
+          "    finalize_omp_para_node_caller_edges ();",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static unsigned int",
+          "ipa_array_remap ()"
+        ],
+        "b": [
+          "static bool",
+          "have_possible_arr_global_var_p ()"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  /* Search the global VAR_DECLs. Our datarefs must be related to them. */"
+        ],
+        "b": [
+          "  /* Search the global VAR_DECLs. Our drs must be related to them. */"
+        ]
+      },
+      {
+        "ab": [
+          "  varpool_node *vnode;"
+        ]
+      },
+      {
+        "a": [
+          "  auto num_global_vars = 0;"
+        ]
+      },
+      {
+        "ab": [
+          "  FOR_EACH_VARIABLE (vnode)",
+          "    {",
+          "      auto vardecl = vnode->decl;",
+          "      if (!DECL_NAME (vardecl) || DECL_ARTIFICIAL (vardecl))",
+          "\tcontinue;",
+          "      auto type = TREE_TYPE (vardecl);",
+          "      auto type_code = TREE_CODE (type);",
+          "      if (type_code != ARRAY_TYPE && type_code != POINTER_TYPE)",
+          "\tcontinue;",
+          "      auto innermost_type = get_innermost_type (type);",
+          "      auto innermost_type_code = TREE_CODE (innermost_type);",
+          "      if (innermost_type_code == VOID_TYPE)",
+          "\tcontinue;",
+          "      auto arr_type = get_expected_type (type, ARRAY_TYPE);",
+          "      auto arr_ele_type = arr_type ? TREE_TYPE (arr_type) : TREE_TYPE (type);",
+          "      /* We dont support the pointer array element type now because of some",
+          "       * unexpected optimization misbehavior. */",
+          "      if (TREE_CODE (arr_ele_type) == POINTER_TYPE)",
+          "\tcontinue;",
+          "      arr2ele_type.put (vardecl, arr_ele_type);"
+        ]
+      },
+      {
+        "a": [
+          "      legal_arr_ele_types.add (arr_ele_type);",
+          "      legal_global_vardecls.add (vardecl);"
+        ],
+        "b": [
+          "      possible_arr_ele_types.add (arr_ele_type);",
+          "      possible_arr_global_vardecls.put (vardecl, arr_ele_type);"
+        ]
+      },
+      {
+        "ab": [
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  if (legal_global_vardecls.is_empty ())"
+        ],
+        "b": [
+          "  return !possible_arr_global_vardecls.is_empty ();",
+          "}",
+          "",
+          "static bool",
+          "analyze_innermost_loop_drs ()",
+          "{",
+          "  if (!analyze_arrs_num_logic_fields_and_size ())"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\tfprintf (dump_file, \"no legal global variables indicate data \"",
+          "\t\t\t    \"references's array\\n\");"
+        ],
+        "b": [
+          "\tfprintf (dump_file, \"failed to analyze array number of logic \"",
+          "\t\t\t    \"fields or size\\n\");",
+          "      return false;",
+          "    }",
+          "",
+          "  if (!analyze_arrs_num_logic_structs ())",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file,",
+          "\t\t \"failed to analyze array  number of logic structs\\n\");",
+          "      return false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "/* Collect current function's all data-refs as much as possible. */",
+          "static void",
+          "collect_cfun_drs (vec<data_reference_p> &drs)",
+          "{",
+          "  /* CAUTION: get_loop_body_in_dom_order cannot use in root loop. */",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, cfun)",
+          "    find_all_data_references_in_bb (bb->loop_father, bb, &drs);",
+          "  for (auto dr : drs)",
+          "    dr2fndecl.put (dr, current_function_decl);",
+          "}",
+          "",
+          "/* Collect all functions's all data-refs as much as possible. */",
+          "",
+          "static void",
+          "collect_all_drs ()",
+          "{",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION_WITH_GIMPLE_BODY (n)",
+          "    {",
+          "      if (!n->real_symbol_p ())",
+          "\tcontinue;",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);",
+          "      if (!fun)",
+          "\tcontinue;",
+          "      push_cfun (fun);",
+          "      scev_initialize ();",
+          "      if (dump_file)",
+          "\tdump_function_header (dump_file, current_function_decl, dump_flags);",
+          "",
+          "      auto &fun_drs = fndecl2drs.get_or_insert (current_function_decl);",
+          "      collect_cfun_drs (fun_drs);",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"collect %d data-refs in function\\n\",",
+          "\t\t fun_drs.length ());",
+          "      for (auto dr : fun_drs)",
+          "\t{",
+          "\t  auto loop = get_dr_loop (dr);",
+          "\t  if (loop && innermost_loop_dr_p (dr))",
+          "\t    {",
+          "\t      auto &loop_drs = innermost_loop2drs.get_or_insert (loop);",
+          "\t      loop_drs.safe_push (dr);",
+          "\t      innermost_loop2fndecl.put (loop, current_function_decl);",
+          "\t    }",
+          "\t}",
+          "",
+          "      if (dump_file)",
+          "\t{",
+          "\t  for (auto loop : loops_list (cfun, LI_ONLY_INNERMOST))",
+          "\t    {",
+          "\t      auto &loop_drs = innermost_loop2drs.get_or_insert (loop);",
+          "\t      fprintf (dump_file, \"collect %d data-refs in loop_%d\\n\",",
+          "\t\t       loop_drs.length (), loop->num);",
+          "\t    }",
+          "\t}",
+          "",
+          "      scev_finalize ();",
+          "      pop_cfun ();",
+          "    }",
+          "}",
+          "",
+          "/* Process and finalize the remappable data-refs and arrs. */",
+          "",
+          "static void",
+          "finalize_remappable_drs ()",
+          "{",
+          "  remappable_drs.empty ();",
+          "  for (auto ele : remappable_arr2drs)",
+          "    {",
+          "      auto &drs = ele.second;",
+          "      for (auto dr : drs)",
+          "\tremappable_drs.add (dr);",
+          "    }",
+          "",
+          "  /* Select the remappable data-refs from the fndecl2drs, so the",
+          "   * fun_remappale_drs can sort in dom order too. */",
+          "  for (auto ele : fndecl2drs)",
+          "    {",
+          "      auto fndecl = ele.first;",
+          "      auto &drs = ele.second;",
+          "      auto &fun_remappable_drs = fndecl2remappable_drs.get_or_insert (fndecl);",
+          "      for (auto dr : drs)",
+          "\t{",
+          "\t  if (remappable_drs.contains (dr))",
+          "\t    {",
+          "\t      fun_remappable_drs.safe_push (dr);",
+          "\t      auto loop = get_dr_loop (dr);",
+          "\t      if (!loop->inner)",
+          "\t\t{",
+          "\t\t  auto &loop_remappable_drs",
+          "\t\t    = innermost_loop2remappable_drs.get_or_insert (loop);",
+          "\t\t  loop_remappable_drs.safe_push (dr);",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static unsigned int",
+          "ipa_array_remap ()",
+          "{",
+          "  if (!have_possible_arr_global_var_p ())",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"no possible global variables indicate data \"",
+          "\t\t\t    \"references' related array, don't optimize.\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return 0;",
+          "    }"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  if (dump_file)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      fprintf (dump_file, \"possible array element type: \");",
+          "      for (auto type : legal_arr_ele_types)",
+          "\tprint_generic_stmt (dump_file, type);"
+        ],
+        "b": [
+          "      fprintf (dump_file,",
+          "\t       \"possible remappable array global vardecl and element type: \");",
+          "      for (auto ele : possible_arr_global_vardecls)",
+          "\t{",
+          "\t  auto arr = ele.first;",
+          "\t  auto type = ele.second;",
+          "\t  print_generic_expr (dump_file, arr, dump_flags);",
+          "\t  fprintf (dump_file, \"(\");",
+          "\t  print_generic_expr (dump_file, type, dump_flags);",
+          "\t  fprintf (dump_file, \") \");",
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      fprintf (dump_file, \"\\n\");",
+          "    }",
+          "",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"\\n\\n\\n========= start to analyze\\n\");",
+          "  initialize_opt_env ();"
+        ]
+      },
+      {
+        "a": [
+          "  if (!analyze_arr_num_logic_fields_and_size ())"
+        ],
+        "b": [
+          "",
+          "  collect_all_drs ();",
+          "",
+          "  if (!analyze_innermost_loop_drs ())"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\tfprintf (dump_file, \"failed to analyze array number of logic \"",
+          "\t\t\t    \"fields or size\\n\");"
+        ],
+        "b": [
+          "\tfprintf (dump_file, \"failed to analyze innermost loop's data-refs\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      goto last;",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  if (!analyze_arr_num_logic_structs ())"
+        ],
+        "b": [
+          "  if (!analyze_noninnermost_loop_drs ())"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\tfprintf (dump_file,",
+          "\t\t \"failed to analyze array  number of logic structs\\n\");"
+        ],
+        "b": [
+          "\tfprintf (dump_file, \"failed to analyze noninnermost loop's data-refs' \"",
+          "\t\t\t    \"relationship with innermost loop's data-refs\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      goto last;",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  if (!analyze_noninnermost_loop_datarefs ())",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file,",
+          "\t\t \"failed to analyze noninnermost loop's data references' \"",
+          "\t\t \"relationship with innermost loop's data references\\n\");",
+          "      goto last;",
+          "    }",
+          "",
+          "  array_remap_transform ();"
+        ],
+        "b": [
+          "  finalize_remappable_drs ();",
+          "  remap_arrays ();"
+        ]
+      },
+      {
+        "ab": [
+          "last:",
+          "  finalize_opt_env ();",
+          "  return 0;",
+          "}",
+          "",
+          "const pass_data pass_data_ipa_array_remap = {",
+          "  SIMPLE_IPA_PASS, /* type */",
+          "  \"aremap\",\t   /* name */",
+          "  OPTGROUP_NONE,   /* optinfo_flags */",
+          "  TV_NONE,\t   /* tv_id */",
+          "  0,\t\t   /* properties_required */",
+          "  0,\t\t   /* properties_provided */",
+          "  0,\t\t   /* properties_destroyed */",
+          "  0,\t\t   /* todo_flags_start */",
+          "  0,\t\t   /* todo_flags_finish */",
+          "};",
+          "",
+          "pass_ipa_array_remap::pass_ipa_array_remap (gcc::context *ctxt)",
+          "  : simple_ipa_opt_pass (pass_data_ipa_array_remap, ctxt)",
+          "{}",
+          "",
+          "unsigned int",
+          "pass_ipa_array_remap::execute (function *)",
+          "{",
+          "  return ipa_array_remap ();",
+          "}",
+          "",
+          "bool",
+          "pass_ipa_array_remap::gate (function *)",
+          "{",
+          "  return optimize >= 3",
+          "\t && ((in_lto_p",
+          "\t      && (flag_lto_partition == LTO_PARTITION_NONE",
+          "\t\t  || flag_lto_partition == LTO_PARTITION_ONE))",
+          "\t     || flag_whole_program);",
+          "}",
+          "",
+          "simple_ipa_opt_pass *",
+          "make_pass_ipa_array_remap (gcc::context *ctxt)",
+          "{",
+          "  return new pass_ipa_array_remap (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/ipa-array-remap.cc b/hcc1/ipa-array-remap.cc",
+      "index 0a366f1..4a970ce 100644",
+      "--- a/hcc1/ipa-array-remap.cc",
+      "+++ b/hcc1/ipa-array-remap.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 1826,
+      "name": "hcc1/ipa-array-remap.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=6e8d9de9d9cef4323df9beae33837cf6fe38e2fc;f=hcc1%2Fipa-array-remap.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/6e8d9de9d9cef4323df9beae33837cf6fe38e2fc/hcc1/ipa-array-remap.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 2056,
+      "name": "hcc1/ipa-array-remap.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F87%2F63087%2F20;f=hcc1%2Fipa-array-remap.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/87/63087/20/hcc1/ipa-array-remap.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "fdcd09decbaa7a2f6801d3d5af046cc5a470a0f61cbade3f868f799d7b194358",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "4cc50336_67a007ca",
+        "df6014b2_5a63c0bb",
+        "1a1f8c7d_505ee982",
+        "b5b5235c_a2542d67"
+      ],
+      "comments": [
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "4cc50336_67a007ca",
+          "line": 1908,
+          "message": "和loop相关的，可以考虑放在一个loop_info class，然后保存到loop->aux中，就不用hash_map，而且更快，另外还可以最后统一释放",
+          "message_digest": "3d200268782de146306bc0e5dce062038661fcd6af20d2c0a42d283be255c388",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "df6014b2_5a63c0bb",
+          "in_reply_to": "4cc50336_67a007ca",
+          "line": 1908,
+          "message": "已将loop作为key的哈希表都放进了一个loop_info的结构体中",
+          "message_digest": "04cee7b8b19a15632057d22baa1f43f94069a6bebb800432503724b12b54fd1a",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "1a1f8c7d_505ee982",
+          "in_reply_to": "df6014b2_5a63c0bb",
+          "line": 1908,
+          "message": "并将每个loop_info存放于loop->aux中。",
+          "message_digest": "90f7ba193996385bc0dd1ccd317959da50aa842c1fecc4a4ab2460e616d71824",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2026-03-18 12:29:35.000000000"
+        },
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "b5b5235c_a2542d67",
+          "in_reply_to": "1a1f8c7d_505ee982",
+          "line": 1908,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 20,
+          "unresolved": false,
+          "updated": "2026-03-23 03:58:21.000000000"
+        }
+      ],
+      "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+      "file": "hcc1/ipa-array-remap.cc",
+      "last_patch_set": 20,
+      "last_updated": "2026-03-23 03:58:21.000000000",
+      "line": 1908,
+      "message_digests": {
+        "1a1f8c7d_505ee982": "90f7ba193996385bc0dd1ccd317959da50aa842c1fecc4a4ab2460e616d71824",
+        "4cc50336_67a007ca": "3d200268782de146306bc0e5dce062038661fcd6af20d2c0a42d283be255c388",
+        "b5b5235c_a2542d67": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "df6014b2_5a63c0bb": "04cee7b8b19a15632057d22baa1f43f94069a6bebb800432503724b12b54fd1a"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 20,
+      "resolved": true,
+      "root_id": "4cc50336_67a007ca",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "7dc0b48c_1d689696",
+        "a4a09ca6_b67fdba9",
+        "28f2decd_80a291b9"
+      ],
+      "comments": [
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "7dc0b48c_1d689696",
+          "line": 152,
+          "message": "直接v.ordered_removed (idx)然后return true",
+          "message_digest": "641532496e8ac649efe1d0ba14495da819bc9106c4effe56a7708c093fee730e",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "a4a09ca6_b67fdba9",
+          "in_reply_to": "7dc0b48c_1d689696",
+          "line": 152,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "28f2decd_80a291b9",
+          "in_reply_to": "a4a09ca6_b67fdba9",
+          "line": 152,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 20,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+      "file": "hcc1/ipa-array-remap.cc",
+      "last_patch_set": 20,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 152,
+      "message_digests": {
+        "28f2decd_80a291b9": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "7dc0b48c_1d689696": "641532496e8ac649efe1d0ba14495da819bc9106c4effe56a7708c093fee730e",
+        "a4a09ca6_b67fdba9": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 20,
+      "resolved": true,
+      "root_id": "7dc0b48c_1d689696",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "cf369a25_12a76496",
+        "be7801f7_5a982550",
+        "29350911_ceb8e710"
+      ],
+      "comments": [
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "cf369a25_12a76496",
+          "line": 1875,
+          "message": "dr2fndecl没有被使用",
+          "message_digest": "a8790de316ed26bed6c1d5fe4f8ba0d9b5e9b0e0cc015b4dd03ef1ef4f436a0f",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "be7801f7_5a982550",
+          "in_reply_to": "cf369a25_12a76496",
+          "line": 1875,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "29350911_ceb8e710",
+          "in_reply_to": "be7801f7_5a982550",
+          "line": 1875,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 20,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+      "file": "hcc1/ipa-array-remap.cc",
+      "last_patch_set": 20,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 1875,
+      "message_digests": {
+        "29350911_ceb8e710": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "be7801f7_5a982550": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+        "cf369a25_12a76496": "a8790de316ed26bed6c1d5fe4f8ba0d9b5e9b0e0cc015b4dd03ef1ef4f436a0f"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 20,
+      "resolved": true,
+      "root_id": "cf369a25_12a76496",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f12faa03_f1444e2c",
+        "67006243_b26601ef",
+        "8b9e3a72_9be23e9e"
+      ],
+      "comments": [
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "f12faa03_f1444e2c",
+          "line": 1822,
+          "message": "严格些话，还要再加上几个筛选条件\n```\nvnode->get_availability() < AVAIL_AVAILABLE ||\nvnode->externally_visible_p () ||\nvnode->force_output ||\nTREE_THIS_VOLATILE (vardecl)\n```\n\n这可以排除掉一些有alias symbol的，程序外可见的，以及可以被动态替换掉(ELF Interposition)的变量。\n\n另外还有一个vnode->address_taken，这要看优化是否允许一个变量的地址被保存到某处，或者传给某个函数",
+          "message_digest": "595002c9f187c74b25c1d9b24f0019c9cd64248022ca866fb0569a6eac093746",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "67006243_b26601ef",
+          "in_reply_to": "f12faa03_f1444e2c",
+          "line": 1822,
+          "message": "已添加如上限制。针对address_taken属性应该是允许的，在源码中是出现了将&srcGrid作为函数入参传递的，所以这里不做限制",
+          "message_digest": "fd0efbeb8704001c4eca38f36bb5677c2d95f237613bc50c432d00669b50ecaa",
+          "patch_set": 20,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+          "file": "hcc1/ipa-array-remap.cc",
+          "id": "8b9e3a72_9be23e9e",
+          "in_reply_to": "67006243_b26601ef",
+          "line": 1822,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 20,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "3ad2135a74df235377a7951cb3aa19f0933ebd1f",
+      "file": "hcc1/ipa-array-remap.cc",
+      "last_patch_set": 20,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 1822,
+      "message_digests": {
+        "67006243_b26601ef": "fd0efbeb8704001c4eca38f36bb5677c2d95f237613bc50c432d00669b50ecaa",
+        "8b9e3a72_9be23e9e": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "f12faa03_f1444e2c": "595002c9f187c74b25c1d9b24f0019c9cd64248022ca866fb0569a6eac093746"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 20,
+      "resolved": true,
+      "root_id": "f12faa03_f1444e2c",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    }
+  ]
+}

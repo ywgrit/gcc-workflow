@@ -1,0 +1,135 @@
+{
+  "artifact_key": "hgcc:60173:6:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fsr_opt_gap_between_lib_and_host2.c",
+  "change_context": {
+    "commit": "f081d53421164b22bf5a6e780f6b0212d4e2c786",
+    "comparison_base": null,
+    "parent_commits": [
+      "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix][gcc] Enhance recursive type escape analysis for cross-boundary type safety."
+  },
+  "change_number": 60173,
+  "diff_context": 50,
+  "endpoint": "/changes/60173/revisions/6/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fsr_opt_gap_between_lib_and_host2.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/struct/sr_opt_gap_between_lib_and_host2.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 6,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: Funtion Test",
+          " *- Feature Name: escape struct from extern function ",
+          " *- Case Name: sr_opt_gap_between_lib_and_host.c",
+          "/* { dg-do compile } */",
+          "",
+          "#include <stdlib.h>",
+          "#include <stdio.h>",
+          "#include <assert.h>",
+          "#include <unistd.h>",
+          "#include\"sr_extern_lib.h\"",
+          "",
+          "int",
+          "main (int argc, char **argv)",
+          "{",
+          "",
+          "    GDBM_FILE dbf = init_struct_data();",
+          "    assert (dbf->header->header_magic == 0x4744424D);",
+          "    assert (dbf->header->block_size == 4096);",
+          "    assert (dbf->header->dir == 0x1000);",
+          "   // get_strcut_data(dbf);",
+          "",
+          "    dbf->header->block_size = 200;",
+          "",
+          "  //  set_strcut_data(dbf);",
+          "  //  get_strcut_data(dbf);",
+          "}",
+          "",
+          "/* { dg-final { scan-ipa-dump \"No structures to transform\" \"struct_reorg\" } } */",
+          "",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/struct/sr_opt_gap_between_lib_and_host2.c b/plugin/testsuite/gcc.dg/hcc1/struct/sr_opt_gap_between_lib_and_host2.c",
+      "new file mode 100644",
+      "index 0000000..119680c",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/struct/sr_opt_gap_between_lib_and_host2.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 31,
+      "name": "plugin/testsuite/gcc.dg/hcc1/struct/sr_opt_gap_between_lib_and_host2.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F73%2F60173%2F6;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fsr_opt_gap_between_lib_and_host2.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/73/60173/6/plugin/testsuite/gcc.dg/hcc1/struct/sr_opt_gap_between_lib_and_host2.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "53579cff34821d8d925df73dad824f335a85e755e09a18466c4389bcf8913827",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "e0f5e879_96062e76",
+        "db969076_abc74333"
+      ],
+      "comments": [
+        {
+          "commit_id": "f081d53421164b22bf5a6e780f6b0212d4e2c786",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/sr_opt_gap_between_lib_and_host2.c",
+          "id": "e0f5e879_96062e76",
+          "line": 25,
+          "message": "nit：注释代码可以删除",
+          "message_digest": "f1a3204c13d275fdfba952fb73da7919536b0d152e0a1c97d55361060685792b",
+          "patch_set": 6,
+          "unresolved": true,
+          "updated": "2025-11-05 06:42:38.000000000"
+        },
+        {
+          "commit_id": "f081d53421164b22bf5a6e780f6b0212d4e2c786",
+          "file": "plugin/testsuite/gcc.dg/hcc1/struct/sr_opt_gap_between_lib_and_host2.c",
+          "id": "db969076_abc74333",
+          "in_reply_to": "e0f5e879_96062e76",
+          "line": 25,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "unresolved": false,
+          "updated": "2025-11-05 06:56:33.000000000"
+        }
+      ],
+      "commit_id": "f081d53421164b22bf5a6e780f6b0212d4e2c786",
+      "file": "plugin/testsuite/gcc.dg/hcc1/struct/sr_opt_gap_between_lib_and_host2.c",
+      "last_patch_set": 6,
+      "last_updated": "2025-11-05 06:56:33.000000000",
+      "line": 25,
+      "message_digests": {
+        "db969076_abc74333": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "e0f5e879_96062e76": "f1a3204c13d275fdfba952fb73da7919536b0d152e0a1c97d55361060685792b"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "resolved": true,
+      "root_id": "e0f5e879_96062e76",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-05 06:42:38.000000000"
+    }
+  ]
+}

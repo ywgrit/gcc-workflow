@@ -1,0 +1,151 @@
+{
+  "artifact_key": "hgcc:63698:2:gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fpieces-memcpy-10.c",
+  "change_context": {
+    "commit": "91d71b160cfb70e96339177c16c0548d5e568cf7",
+    "comparison_base": {
+      "commit": "33897e8c020b7b22b463788fb903462465dbad39",
+      "kind": "parent",
+      "parent": 1
+    },
+    "parent_commits": [
+      "33897e8c020b7b22b463788fb903462465dbad39"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] Fix incorrect MOVE_MAX value (16) when using -march=dharma"
+  },
+  "change_number": 63698,
+  "diff_context": 50,
+  "endpoint": "/changes/63698/revisions/2/files/gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fpieces-memcpy-10.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* { dg-do compile } */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-options \"-O2 -mno-avx2 -mavx -mtune=sandybridge\" } */"
+        ],
+        "b": [
+          "/* { dg-options \"-O2 -mno-avx2 -mavx -mprefer-vector-width=128 -mtune=sandybridge\" } */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "extern char *dst, *src;",
+          "",
+          "void",
+          "foo (void)",
+          "{",
+          "  __builtin_memcpy (dst, src, 33);",
+          "}",
+          "",
+          "/* { dg-final { scan-assembler-times \"vmovdqu\\[ \\\\t\\]+\\[^\\n\\]*%xmm\" 4 } } */",
+          "/* No need to dynamically realign the stack here.  */",
+          "/* { dg-final { scan-assembler-not \"and\\[^\\n\\r]*%\\[re\\]sp\" } } */",
+          "/* Nor use a frame pointer.  */",
+          "/* { dg-final { scan-assembler-not \"%\\[re\\]bp\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c b/gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c",
+      "index 5faee21..53ad0b3 100644",
+      "--- a/gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c",
+      "+++ b/gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 17,
+      "name": "gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=33897e8c020b7b22b463788fb903462465dbad39;f=gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fpieces-memcpy-10.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/33897e8c020b7b22b463788fb903462465dbad39/gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 17,
+      "name": "gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F98%2F63698%2F2;f=gcc%2Ftestsuite%2Fgcc.target%2Fi386%2Fpieces-memcpy-10.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/98/63698/2/gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "b1658402cbefc6c18b8ad289879f8f1afe1bc356f43d614f76bcd159db840bec",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2115a12a_67ce3b42",
+        "fad4b6bb_00a80faa"
+      ],
+      "comments": [
+        {
+          "commit_id": "33897e8c020b7b22b463788fb903462465dbad39",
+          "file": "gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c",
+          "id": "2115a12a_67ce3b42",
+          "message": "可以考虑把前面遇到的 会把256bit的vector store拆成两条的 缩出一个小的用例 添加-march=chengdu来覆盖一下",
+          "message_digest": "7ba78f4b5915c001ce4b59feec1b10e74840c476929c122fc8f36536aaf7de80",
+          "patch_set": 2,
+          "side": "PARENT",
+          "unresolved": true,
+          "updated": "2026-03-10 05:40:03.000000000"
+        },
+        {
+          "commit_id": "33897e8c020b7b22b463788fb903462465dbad39",
+          "file": "gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c",
+          "id": "fad4b6bb_00a80faa",
+          "in_reply_to": "2115a12a_67ce3b42",
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "side": "PARENT",
+          "unresolved": false,
+          "updated": "2026-03-12 02:47:33.000000000"
+        }
+      ],
+      "commit_id": "33897e8c020b7b22b463788fb903462465dbad39",
+      "file": "gcc/testsuite/gcc.target/i386/pieces-memcpy-10.c",
+      "last_patch_set": 2,
+      "last_updated": "2026-03-12 02:47:33.000000000",
+      "message_digests": {
+        "2115a12a_67ce3b42": "7ba78f4b5915c001ce4b59feec1b10e74840c476929c122fc8f36536aaf7de80",
+        "fad4b6bb_00a80faa": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "2115a12a_67ce3b42",
+      "side": "PARENT",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-10 05:40:03.000000000"
+    }
+  ]
+}

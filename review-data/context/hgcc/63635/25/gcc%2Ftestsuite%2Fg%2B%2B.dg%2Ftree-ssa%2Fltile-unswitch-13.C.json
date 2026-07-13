@@ -1,0 +1,227 @@
+{
+  "artifact_key": "hgcc:63635:25:gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-unswitch-13.C",
+  "change_context": {
+    "commit": "3dbe482b39ec6ff936f1ae41c52f26201c9275db",
+    "comparison_base": null,
+    "parent_commits": [
+      "da0a0873fdeabbc9381ad567c546100d2ec51783"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] fix cost model in loop tile"
+  },
+  "change_number": 63635,
+  "diff_context": 50,
+  "endpoint": "/changes/63635/revisions/25/files/gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-unswitch-13.C/diff?context=50",
+  "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 25,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop tile & loop unswitch",
+          " *- Case Name: ltile-unswitch-13.C",
+          " *- Test Factor: test the effect of floating-point data on loop tile and loop unswitch in three nested loops",
+          " */",
+          "",
+          "/* { dg-do run } */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-options \"-O3 -floop-tile -funswitch-loops -fdump-tree-ltile-details -fdump-tree-unswitch-details\" } */"
+        ],
+        "b": [
+          "/* { dg-options \"-O3 -floop-tile -floop-tile-cost-model=unlimited -funswitch-loops -fdump-tree-ltile-details -fdump-tree-unswitch-details\" } */"
+        ]
+      },
+      {
+        "ab": [
+          "/* { dg-final { scan-tree-dump-times \"successfully tile\" 2 \"ltile\" } } */",
+          "/* { dg-final { scan-tree-dump-times \"unswitching loop\" 2 \"unswitch\" } } */",
+          "",
+          "#include <stdint.h>",
+          "",
+          "#define M 111",
+          "#define N 100",
+          "#define U 1111",
+          "",
+          "int64_t a[M][U];",
+          "int64_t b[U][N];",
+          "int64_t c[M][N];",
+          "int64_t sum;",
+          "",
+          "__attribute__ ((noinline)) void",
+          "check (void)",
+          "{",
+          "  for (int i = 0; i < M; i++)",
+          "    for (int j = 0; j < N; j++)",
+          "      sum += c[i][j];",
+          "",
+          "  if (sum != 30791400)",
+          "    __builtin_abort ();",
+          "}",
+          "",
+          "__attribute__ ((noinline)) void",
+          "foo (float f)",
+          "{",
+          "  for (int i = 0; i < M; i++)",
+          "    for (int j = 0; j < N; j++)",
+          "      for (int k = 0; k < U; k++)",
+          "        {",
+          "          c[i][j] = a[i][k] * b[k][j];",
+          "",
+          "          int tmp;",
+          "",
+          "          if (f == 1.0f)",
+          "            tmp = a[i][k];",
+          "          else",
+          "            tmp = b[k][j];",
+          "",
+          "          if (f == 2.0f)",
+          "            tmp += 2;",
+          "",
+          "          c[i][j] += tmp;",
+          "        }",
+          "}",
+          "",
+          "__attribute__ ((noinline)) void",
+          "init (float *f)",
+          "{",
+          "  *f = 2.0f;",
+          "",
+          "  for (int i = 0; i < M; i++)",
+          "    for (int j = 0; j < U; j++)",
+          "      a[i][j] = i;",
+          "",
+          "  for (int i = 0; i < U; i++)",
+          "    for (int j = 0; j < N; j++)",
+          "      b[i][j] = j;",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  float f;",
+          "",
+          "  init (&f);",
+          "  foo (f);",
+          "  check ();",
+          "",
+          "  return 0;",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C b/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C",
+      "index bc1e59b..c78eb3f 100644",
+      "--- a/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C",
+      "+++ b/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c++src",
+      "lines": 83,
+      "name": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=da0a0873fdeabbc9381ad567c546100d2ec51783;f=gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-unswitch-13.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/da0a0873fdeabbc9381ad567c546100d2ec51783/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 83,
+      "name": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F35%2F63635%2F25;f=gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-unswitch-13.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/35/63635/25/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "73cbe2aa3053447126bb329ac7cc722858c712c653ade91d59bbe244537de18f",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9168451c_047c2ffe",
+        "767a9e57_ee133f8d",
+        "a83b26cb_99ced016"
+      ],
+      "comments": [
+        {
+          "commit_id": "3dbe482b39ec6ff936f1ae41c52f26201c9275db",
+          "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C",
+          "id": "9168451c_047c2ffe",
+          "line": 9,
+          "message": "现在可以先用这个选项来屏蔽 但我们还是需要看下它是否tiling有收益 如果没有收益 调大N是否有收益\n考虑在cost modeling的时候扩展覆盖这些情况 这类case其实也是调整cost modeling好的input\n如果后续有计划要做这件事 用xfail可能是更好的一种方式 它可以关联jira\n\n也就是说 unlimited一般用于 不关心它是否有收益 只想验证它转换是否能够成功",
+          "message_digest": "fd706a92ef6b105d049f586635a1a7b153537b7bb1183c62fb5d70ba27b92ddb",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-28 01:48:53.000000000"
+        },
+        {
+          "commit_id": "3dbe482b39ec6ff936f1ae41c52f26201c9275db",
+          "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C",
+          "id": "767a9e57_ee133f8d",
+          "in_reply_to": "9168451c_047c2ffe",
+          "line": 9,
+          "message": "已保留部分为xfail用于后续验证是否有性能来调整cost model",
+          "message_digest": "4ceecc0e04159d51ad1e0f23fb44d4d103591e752d3d1fcad181dc7039ee4983",
+          "patch_set": 25,
+          "unresolved": true,
+          "updated": "2026-04-30 03:28:47.000000000"
+        },
+        {
+          "commit_id": "3dbe482b39ec6ff936f1ae41c52f26201c9275db",
+          "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C",
+          "id": "a83b26cb_99ced016",
+          "in_reply_to": "767a9e57_ee133f8d",
+          "line": 9,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 25,
+          "unresolved": false,
+          "updated": "2026-04-30 03:30:11.000000000"
+        }
+      ],
+      "commit_id": "3dbe482b39ec6ff936f1ae41c52f26201c9275db",
+      "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-13.C",
+      "last_patch_set": 25,
+      "last_updated": "2026-04-30 03:30:11.000000000",
+      "line": 9,
+      "message_digests": {
+        "767a9e57_ee133f8d": "4ceecc0e04159d51ad1e0f23fb44d4d103591e752d3d1fcad181dc7039ee4983",
+        "9168451c_047c2ffe": "fd706a92ef6b105d049f586635a1a7b153537b7bb1183c62fb5d70ba27b92ddb",
+        "a83b26cb_99ced016": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 25,
+      "resolved": true,
+      "root_id": "9168451c_047c2ffe",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-28 01:48:53.000000000"
+    }
+  ]
+}

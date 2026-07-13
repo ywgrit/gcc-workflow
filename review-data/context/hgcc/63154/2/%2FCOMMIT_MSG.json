@@ -1,0 +1,149 @@
+{
+  "artifact_key": "hgcc:63154:2:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "fa25824d03a6d59fcd8b4ffaa389cc120eb04d23",
+    "comparison_base": null,
+    "parent_commits": [
+      "b120ac023327fec2d1929c706702fc4beb6defe0"
+    ],
+    "patch_set_description": null,
+    "subject": "[backport]complex-lowering: Better handling of PAREN_EXPR [PR68855]"
+  },
+  "change_number": 63154,
+  "diff_context": 50,
+  "endpoint": "/changes/63154/revisions/2/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     b120ac02 ([backport]Lower complex type move to enable vectorization for complex type load&store.)",
+          "Author:     xingyushuai <xingyushuai@hygon.cn>",
+          "AuthorDate: 2024-06-20 15:52:05 -0700",
+          "Commit:     xingyushuai <xingyushuai@hygon.cn>",
+          "CommitDate: 2026-02-05 15:30:39 +0800",
+          "",
+          "[backport]complex-lowering: Better handling of PAREN_EXPR [PR68855]",
+          "",
+          "Paritial port from",
+          "https://gcc.gnu.org/git/?p=gcc.git;a=commit;h=59221dc587f369695d9b0c2f73aedf8458931f0f",
+          "",
+          "When PAREN_EXPR tree code was added in r0-85884-gdedd42d511b6e4,",
+          "a simplified handling was added to complex lowering. Which means",
+          "we would get:",
+          "```",
+          "  _9 = COMPLEX_EXPR <_15, _14>;",
+          "  _11 = ((_9));",
+          "  _19 = REALPART_EXPR <_11>;",
+          "  _20 = IMAGPART_EXPR <_11>;",
+          "```",
+          "",
+          "In many cases instead of just simply:",
+          "```",
+          "  _19 = ((_15));",
+          "  _20 = ((_14));",
+          "```",
+          "",
+          "So this adds full support for PAREN_EXPR to complex lowering.",
+          "It is handled very similar as NEGATE_EXPR; except creating PAREN_EXPR",
+          "instead of NEGATE_EXPR for the real/imag parts. This allows for",
+          "more optimizations including vectorization, especially with",
+          "-ffast-math.",
+          "gfortran.dg/vect/pr68855.f90 is an example where this could show up.",
+          "It also shows up in SPEC CPU 2006's 465.tonto; though I have not done",
+          "any benchmarking there.",
+          "",
+          "Bootstrapped and tested on x86_64-linux-gnu with no regressions.",
+          "",
+          "gcc/ChangeLog:",
+          "",
+          "\tPR tree-optimization/68855",
+          "\t* tree-complex.cc (init_dont_simulate_again): Handle PAREN_EXPR",
+          "\tlike NEGATE_EXPR.",
+          "\t(complex_propagate::visit_stmt): Likewise.",
+          "\t(expand_complex_move): Don't handle PAREN_EXPR.",
+          "\t(expand_complex_paren): New function.",
+          "\t(expand_complex_operations_1): Handle PAREN_EXPR like",
+          "\tNEGATE_EXPR. And call expand_complex_paren for PAREN_EXPR.",
+          "",
+          "gcc/testsuite/ChangeLog:",
+          "",
+          "\t* gcc.dg/vect/pr68855.c: New test.",
+          "\t* gfortran.dg/vect/pr68855.f90: New test.",
+          "",
+          "Signed-off-by: Andrew Pinski <quic_apinski@quicinc.com>",
+          "",
+          "Change-Id: I3ba0823d1c9a77a8cec352933d754cbb2406b40d",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 58,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "06f64daa0317eafbeed41c6e84ee820570afa6c9c04815fba5e5bd1b825ad679",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "0f0c9f7e_0a5c9eeb",
+        "8a47b37e_2ca6ed62"
+      ],
+      "comments": [
+        {
+          "commit_id": "fa25824d03a6d59fcd8b4ffaa389cc120eb04d23",
+          "file": "/COMMIT_MSG",
+          "id": "0f0c9f7e_0a5c9eeb",
+          "line": 9,
+          "message": "Nit: ditto on \"Paritial\".",
+          "message_digest": "68a95ff6e8c0accfea8540f3951a3ce761874fb5c67d89dbb44acffa0c0415ea",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-02-05 11:20:20.000000000"
+        },
+        {
+          "commit_id": "fa25824d03a6d59fcd8b4ffaa389cc120eb04d23",
+          "file": "/COMMIT_MSG",
+          "id": "8a47b37e_2ca6ed62",
+          "in_reply_to": "0f0c9f7e_0a5c9eeb",
+          "line": 9,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-02-05 11:26:22.000000000"
+        }
+      ],
+      "commit_id": "fa25824d03a6d59fcd8b4ffaa389cc120eb04d23",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 2,
+      "last_updated": "2026-02-05 11:26:22.000000000",
+      "line": 9,
+      "message_digests": {
+        "0f0c9f7e_0a5c9eeb": "68a95ff6e8c0accfea8540f3951a3ce761874fb5c67d89dbb44acffa0c0415ea",
+        "8a47b37e_2ca6ed62": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "0f0c9f7e_0a5c9eeb",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-02-05 11:20:20.000000000"
+    }
+  ]
+}

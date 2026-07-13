@@ -1,0 +1,176 @@
+{
+  "artifact_key": "hgcc:59627:2:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Floop-group-tile-4.c",
+  "change_context": {
+    "commit": "69e9d36510f90e78d99e13cca57c72ce29aa128e",
+    "comparison_base": null,
+    "parent_commits": [
+      "52589b1a1ea56e5815d44fac84a8d4af7bd838cd"
+    ],
+    "patch_set_description": null,
+    "subject": "[validation][testsuite][gcc]: Add testcases of loop group tiling"
+  },
+  "change_number": 59627,
+  "diff_context": 50,
+  "endpoint": "/changes/59627/revisions/2/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Floop-group-tile-4.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-group-tile-4.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -flto -floop-group-tile --param=tile_size_k=8 --param=tile_size_j=8  --param=min-loop-nests-for-lgroup-tile=2 -fdump-tree-lgroup-tile-all\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <assert.h>",
+          "",
+          "#define T 10",
+          "#define K 20",
+          "#define J 30",
+          "#define I 40",
+          "",
+          "__attribute__((noinline)) int ",
+          "result_calculation (int A[K][J][I])",
+          "{",
+          "  int result = 0;",
+          "  for (unsigned k = 0; k < K; k++)",
+          "    for (unsigned j = 0; j < J; j++)",
+          "      for (unsigned i = 0; i < I; i++)",
+          "        {",
+          "          result += A[k][j][i];",
+          "        }",
+          "  return result;",
+          "}",
+          "",
+          "__attribute__((noinline)) int",
+          "test_lgroup_tile (int A[K][J][I])",
+          "{",
+          "  for (unsigned t = 0; t < T; t++)",
+          "    {",
+          "      unsigned i = 0;",
+          "      for (unsigned k = 0; k < K; k++)",
+          "        for (unsigned j = 0; j < J; j++)",
+          "          A[k][j][i] = t + k * j;",
+          "",
+          "      for (unsigned k = 0; k < K; k++)",
+          "        for (unsigned j = 0; j < J; j++)",
+          "          A[k][j][i] = A[k][j][i] - t * k - j;",
+          "    }",
+          "  return result_calculation(A);",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  int A[K][J][I] = {0};",
+          "  int result = test_lgroup_tile(A);",
+          "  assert (result == 28050);",
+          "  return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-ltrans-tree-dump \"Total candidates: 2\" \"lgroup-tile\" } } */",
+          "/* { dg-final { scan-ltrans-tree-dump-times \"Tiled loops:    \\\\\\[loop_\\\\d+, loop_\\\\d+, null\\\\\\]\" 2 \"lgroup-tile\" } } */",
+          "/* { dg-final { scan-ltrans-tree-dump-times \"Successfully fused loops into loop\" 1 \"lgroup-tile\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/loop-group-tile-4.c b/gcc/testsuite/gcc.dg/tree-ssa/loop-group-tile-4.c",
+      "new file mode 100644",
+      "index 0000000..9be446b",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/loop-group-tile-4.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 54,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/loop-group-tile-4.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F27%2F59627%2F2;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Floop-group-tile-4.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/27/59627/2/gcc/testsuite/gcc.dg/tree-ssa/loop-group-tile-4.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "f3520492e0d701f36d225a5db60479ccfebbb47d45de6a2d24f55801aec5dd0b",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "0cc177eb_e15b6125",
+        "ecbac871_18899167"
+      ],
+      "comments": [
+        {
+          "commit_id": "69e9d36510f90e78d99e13cca57c72ce29aa128e",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-group-tile-4.c",
+          "id": "0cc177eb_e15b6125",
+          "line": 53,
+          "message": "2次",
+          "message_digest": "12a20b803024266bec03f03df72e2d72ed5fa0a88e8ac736420053d6c84e179e",
+          "patch_set": 2,
+          "range": {
+            "end_character": 91,
+            "end_line": 53,
+            "start_character": 79,
+            "start_line": 53
+          },
+          "unresolved": true,
+          "updated": "2025-10-11 09:13:05.000000000"
+        },
+        {
+          "commit_id": "69e9d36510f90e78d99e13cca57c72ce29aa128e",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-group-tile-4.c",
+          "id": "ecbac871_18899167",
+          "in_reply_to": "0cc177eb_e15b6125",
+          "line": 53,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "range": {
+            "end_character": 91,
+            "end_line": 53,
+            "start_character": 79,
+            "start_line": 53
+          },
+          "unresolved": false,
+          "updated": "2025-10-21 02:40:24.000000000"
+        }
+      ],
+      "commit_id": "69e9d36510f90e78d99e13cca57c72ce29aa128e",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/loop-group-tile-4.c",
+      "last_patch_set": 2,
+      "last_updated": "2025-10-21 02:40:24.000000000",
+      "line": 53,
+      "message_digests": {
+        "0cc177eb_e15b6125": "12a20b803024266bec03f03df72e2d72ed5fa0a88e8ac736420053d6c84e179e",
+        "ecbac871_18899167": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "range": {
+        "end_character": 91,
+        "end_line": 53,
+        "start_character": 79,
+        "start_line": 53
+      },
+      "resolved": true,
+      "root_id": "0cc177eb_e15b6125",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-11 09:13:05.000000000"
+    }
+  ]
+}

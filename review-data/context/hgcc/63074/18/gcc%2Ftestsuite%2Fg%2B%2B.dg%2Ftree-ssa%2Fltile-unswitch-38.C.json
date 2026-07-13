@@ -1,0 +1,273 @@
+{
+  "artifact_key": "hgcc:63074:18:gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-unswitch-38.C",
+  "change_context": {
+    "commit": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+    "comparison_base": null,
+    "parent_commits": [
+      "c55349fa9201475f61ebb65de4d3a4ee58c946ad"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[feat]Enhance legality analysis for loop tiling and fusion"
+  },
+  "change_number": 63074,
+  "diff_context": 50,
+  "endpoint": "/changes/63074/revisions/18/files/gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-unswitch-38.C/diff?context=50",
+  "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 18,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: loop tile & loop unswitch",
+          " *- Case Name: ltile-unswitch-38.C",
+          " *- Test Factor: test the effect of switch case statements on loop tiling and loop unswitching when there is data dependency in two nested loops",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -floop-tile -funswitch-loops --param max-unswitch-insns=1000 -fdump-tree-ltile-details -fdump-tree-unswitch-details\" } */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-final { scan-tree-dump-times \"successfully tile\" 1 \"ltile\" } } */"
+        ],
+        "b": [
+          "/* { dg-final { scan-tree-dump-times \"tiling illegal\" 1 \"ltile\" } } */"
+        ]
+      },
+      {
+        "ab": [
+          "/* { dg-final { scan-tree-dump-times \"unswitching loop\" 4 \"unswitch\" } } */"
+        ]
+      },
+      {
+        "a": [
+          "/* { dg-output \"sum = 50831105856\" { xfail *-*-* } } */"
+        ],
+        "b": [
+          "/* { dg-output \"sum = 50831105856\" } */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "#include <stdio.h>",
+          "#include <stdint.h>",
+          "",
+          "#define M 256",
+          "#define N 1024",
+          "",
+          "int64_t a[M][N];",
+          "int64_t b[N];",
+          "int64_t sum;",
+          "",
+          "__attribute__ ((noinline)) void",
+          "foo (int32_t it)",
+          "{",
+          "  for (int i = 0; i < M - 1; i++)",
+          "    for (int j = 0; j < N - 1; j++)",
+          "      {",
+          "        a[i + 1][j] = a[i][j + 1] + b[j];",
+          "",
+          "        int tmp;",
+          "",
+          "        switch (it)",
+          "          {",
+          "          case 0:",
+          "            tmp = b[j] * 4;",
+          "            break;",
+          "          case 1:",
+          "            tmp = b[j] * 2;",
+          "            break;",
+          "          case 2:",
+          "            tmp = a[i][j + 1];",
+          "            break;",
+          "          case 3:",
+          "            tmp = a[i + 1][j];",
+          "            break;",
+          "          default:",
+          "            tmp = 123;",
+          "            break;",
+          "          }",
+          "",
+          "        a[i + 1][j] += tmp; ",
+          "      }",
+          "",
+          "  for (int i = 0; i < M; i++)",
+          "    for (int j = 0; j < N; j++)",
+          "      sum += a[i][j];",
+          "}",
+          "",
+          "__attribute__ ((noinline)) void",
+          "init (int32_t *it)",
+          "{",
+          "  *it = 1;",
+          "",
+          "  for (int i = 0; i < N; i++)",
+          "    b[i] = i;",
+          "",
+          "  for (int i = 0; i < M; i++)",
+          "    for (int j = 0; j < N; j++)",
+          "      a[i][j] = i + j;",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  int32_t it;",
+          "",
+          "  init (&it);",
+          "  foo (it);",
+          "",
+          "  printf(\"sum = %ld\\n\", sum);",
+          "",
+          "  return 0;",
+          "}"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C b/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C",
+      "index b9122bb..9a299b1 100644",
+      "--- a/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C",
+      "+++ b/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c++src",
+      "lines": 85,
+      "name": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=c55349fa9201475f61ebb65de4d3a4ee58c946ad;f=gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-unswitch-38.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/c55349fa9201475f61ebb65de4d3a4ee58c946ad/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 86,
+      "name": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F74%2F63074%2F18;f=gcc%2Ftestsuite%2Fg%2B%2B.dg%2Ftree-ssa%2Fltile-unswitch-38.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/74/63074/18/gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "0a966e1b13bfd31c8c2fd4057c4067b16937278a6335f4f55037da9d075d6dcb",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "3d1cf8dc_377d73eb",
+        "ce1baeca_e936321c",
+        "60d07742_1150204b",
+        "8b99d39e_0d4963c2",
+        "c324a747_b439c729"
+      ],
+      "comments": [
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C",
+          "id": "3d1cf8dc_377d73eb",
+          "line": 86,
+          "message": "空行可以去除",
+          "message_digest": "64186864338350ac6acd785f307bb059c2a798bc67b295ef09ad1909b0630a92",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-03-13 09:24:08.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C",
+          "id": "ce1baeca_e936321c",
+          "in_reply_to": "3d1cf8dc_377d73eb",
+          "line": 86,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-04-02 12:56:20.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C",
+          "id": "60d07742_1150204b",
+          "in_reply_to": "ce1baeca_e936321c",
+          "line": 86,
+          "message": "看起来没删掉？",
+          "message_digest": "bb490ea3659f39a22a08b6e9b2b20f1e7804ce955dcfa05d78667e03e797e7c6",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-04-17 02:25:08.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C",
+          "id": "8b99d39e_0d4963c2",
+          "in_reply_to": "60d07742_1150204b",
+          "line": 86,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 18,
+          "unresolved": true,
+          "updated": "2026-04-20 01:41:30.000000000"
+        },
+        {
+          "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+          "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C",
+          "id": "c324a747_b439c729",
+          "in_reply_to": "8b99d39e_0d4963c2",
+          "line": 86,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 18,
+          "unresolved": false,
+          "updated": "2026-04-21 02:07:19.000000000"
+        }
+      ],
+      "commit_id": "cba8e561d47ca578fd6da83c4af9186327cbe313",
+      "file": "gcc/testsuite/g++.dg/tree-ssa/ltile-unswitch-38.C",
+      "last_patch_set": 18,
+      "last_updated": "2026-04-21 02:07:19.000000000",
+      "line": 86,
+      "message_digests": {
+        "3d1cf8dc_377d73eb": "64186864338350ac6acd785f307bb059c2a798bc67b295ef09ad1909b0630a92",
+        "60d07742_1150204b": "bb490ea3659f39a22a08b6e9b2b20f1e7804ce955dcfa05d78667e03e797e7c6",
+        "8b99d39e_0d4963c2": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+        "c324a747_b439c729": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "ce1baeca_e936321c": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 18,
+      "resolved": true,
+      "root_id": "3d1cf8dc_377d73eb",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-13 09:24:08.000000000"
+    }
+  ]
+}

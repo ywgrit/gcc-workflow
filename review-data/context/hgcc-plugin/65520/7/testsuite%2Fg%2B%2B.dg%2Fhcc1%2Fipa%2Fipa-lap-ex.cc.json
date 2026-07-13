@@ -1,0 +1,183 @@
+{
+  "artifact_key": "hgcc-plugin:65520:7:testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-lap-ex.cc",
+  "change_context": {
+    "commit": "02477a29527a36e66b28fa05e077f0e86513fb3c",
+    "comparison_base": null,
+    "parent_commits": [
+      "d764d026a70abb99e4a673555fa9cf93dbc41090"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix][plugin]Handle VAR_DECL as COMPONENT_REF op0"
+  },
+  "change_number": 65520,
+  "diff_context": 50,
+  "endpoint": "/changes/65520/revisions/7/files/testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-lap-ex.cc/diff?context=50",
+  "file": "testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 7,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-flto -O3 -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-ipa-lap\" } */",
+          "/* { dg-ice \"testcase failed\" } } */",
+          "",
+          "namespace a {",
+          "  class b {};",
+          "  class c : public b {};",
+          "  class d {",
+          "    int e;",
+          "    double *data;",
+          "",
+          "    public:",
+          "    void f(b, b) {",
+          "      double g;",
+          "      double *h;",
+          "      double *dp;",
+          "      h = data;",
+          "      for (int i; i; i++)",
+          "        for (int j = 0; j < e; j++)",
+          "          g += *h++;",
+          "      *dp = g;",
+          "    }",
+          "  };",
+          "",
+          "  int k() {",
+          "    d ainv;",
+          "    c l, lami;",
+          "    ainv.f(l, lami);",
+          "  }",
+          "} // namespace a",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc b/testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc",
+      "new file mode 100644",
+      "index 0000000..a162325",
+      "--- /dev/null",
+      "+++ b/testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 31,
+      "name": "testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F20%2F65520%2F7;f=testsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-lap-ex.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/20/65520/7/testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "e3a448c6f490df267f413664bab1afeba7dc11ba73211abc93943e00c8750d21",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b316c579_c07b7f7b",
+        "5df8526d_247776d4"
+      ],
+      "comments": [
+        {
+          "commit_id": "02477a29527a36e66b28fa05e077f0e86513fb3c",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc",
+          "id": "b316c579_c07b7f7b",
+          "line": 3,
+          "message": "这里的dg-ice是预期发生ICE，但我们这里应该是希望正常编译 应该不需要这行\n啥时候不加的时候 dg-do compile 是预期编译最终的rc是0\n\n7.2.1.6 Expect the compiler to crash\n{ dg-ice comment [{ selector } [{ include-opts } [{ exclude-opts }]]] }",
+          "message_digest": "a3d58877eb5ec0602cad0111a94c23434c94c6f64520e17f963fadc5b34100bf",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-05-06 09:40:42.000000000"
+        },
+        {
+          "commit_id": "02477a29527a36e66b28fa05e077f0e86513fb3c",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc",
+          "id": "5df8526d_247776d4",
+          "in_reply_to": "b316c579_c07b7f7b",
+          "line": 3,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-05-07 02:56:49.000000000"
+        }
+      ],
+      "commit_id": "02477a29527a36e66b28fa05e077f0e86513fb3c",
+      "file": "testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-05-07 02:56:49.000000000",
+      "line": 3,
+      "message_digests": {
+        "5df8526d_247776d4": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "b316c579_c07b7f7b": "a3d58877eb5ec0602cad0111a94c23434c94c6f64520e17f963fadc5b34100bf"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "b316c579_c07b7f7b",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-06 09:40:42.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "e06c55f0_1cd5882e",
+        "04a5b122_88499563"
+      ],
+      "comments": [
+        {
+          "commit_id": "02477a29527a36e66b28fa05e077f0e86513fb3c",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc",
+          "id": "e06c55f0_1cd5882e",
+          "line": 2,
+          "message": "k没有显式的返回值 这个reduced的case会报warning? 可以添加选项 -w 或者 用-Wno-return-type 或者添加显式的返回值 （仍然可以重现问题的情况下）",
+          "message_digest": "048a7990eef64b93bd7fe71980e92b1e2c3e0dac1492c50d018cb3da27bc447c",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2026-05-06 09:40:42.000000000"
+        },
+        {
+          "commit_id": "02477a29527a36e66b28fa05e077f0e86513fb3c",
+          "file": "testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc",
+          "id": "04a5b122_88499563",
+          "in_reply_to": "e06c55f0_1cd5882e",
+          "line": 2,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2026-05-07 02:56:49.000000000"
+        }
+      ],
+      "commit_id": "02477a29527a36e66b28fa05e077f0e86513fb3c",
+      "file": "testsuite/g++.dg/hcc1/ipa/ipa-lap-ex.cc",
+      "last_patch_set": 7,
+      "last_updated": "2026-05-07 02:56:49.000000000",
+      "line": 2,
+      "message_digests": {
+        "04a5b122_88499563": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "e06c55f0_1cd5882e": "048a7990eef64b93bd7fe71980e92b1e2c3e0dac1492c50d018cb3da27bc447c"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "e06c55f0_1cd5882e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-06 09:40:42.000000000"
+    }
+  ]
+}

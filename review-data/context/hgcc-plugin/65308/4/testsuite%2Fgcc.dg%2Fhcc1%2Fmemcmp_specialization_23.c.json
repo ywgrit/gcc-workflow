@@ -1,0 +1,167 @@
+{
+  "artifact_key": "hgcc-plugin:65308:4:testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_23.c",
+  "change_context": {
+    "commit": "02cb46fac9e9c0a15e3b785b77ae9d3a428886f7",
+    "comparison_base": null,
+    "parent_commits": [
+      "1f247af52a32bcaa761cc004f8c338038536b069"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite][gcc][plugin]: add testcase for memcpy/memset/memcmp specialization feature"
+  },
+  "change_number": 65308,
+  "diff_context": 50,
+  "endpoint": "/changes/65308/revisions/4/files/testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_23.c/diff?context=50",
+  "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_23.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 4,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-tree-all-details -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-specialize-mem -fplugin-arg-libhcc1plugin-specialize-mem-size=10\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "#include <string.h>",
+          "",
+          "#define REPEAT_TIMES 10",
+          "#define ALIGN 32",
+          "",
+          "volatile int dummy;",
+          "",
+          "int builtin_memcmp(const char *s1, const char *s2, size_t n) {",
+          "    return memcmp(s1, s2, n);",
+          "}",
+          "",
+          "void test_memcmp_func(const char *src, const char *dst, size_t n, int expect) {",
+          "    for (int i = 0; i < REPEAT_TIMES; ++i) {",
+          "        int r = builtin_memcmp(src, dst, n);",
+          "        if ((r < 0 && expect >= 0) ||",
+          "            (r > 0 && expect <= 0) ||",
+          "            (r == 0 && expect != 0)) {",
+          "            fprintf(stderr, \"FAIL: n=%zu, got=%d, expect=%d\\n\", n, r, expect);",
+          "            exit(1);",
+          "        }",
+          "        dummy = r;",
+          "    }",
+          "}",
+          "",
+          "int main(void)",
+          "{",
+          "    size_t sizes[] = {1, 2, 4, 5, 7, 10, 12, 16, 29, 30, 32, 64, 80, 96, 128, 150, 200, 256, 280, 1000};",
+          "    size_t num_sizes = sizeof(sizes) / sizeof(sizes[0]);",
+          "",
+          "    for (int s = 0; s < num_sizes; ++s) {",
+          "        size_t n = sizes[s];",
+          "",
+          "        char *src = aligned_alloc(ALIGN, n);",
+          "        char *dst = aligned_alloc(ALIGN, n);",
+          "",
+          "        if (!src || !dst) {",
+          "            fprintf(stderr, \"alloc failed\\n\");",
+          "            return 1;",
+          "        }",
+          "",
+          "        for (size_t i = 0; i < n; ++i) {",
+          "            src[i] = (char)((i + 1) * 2);",
+          "            dst[i] = (char)(i + 1);",
+          "        }",
+          "",
+          "        /* data1 > data2 */",
+          "        test_memcmp_func(src, dst, n, 1);",
+          "",
+          "        /* data1 < data2 */",
+          "        test_memcmp_func(dst, src, n, -1);",
+          "",
+          "        free(src);",
+          "        free(dst);",
+          "    }",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump \"specialize-mem\" \"specialize-mem\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/gcc.dg/hcc1/memcmp_specialization_23.c b/testsuite/gcc.dg/hcc1/memcmp_specialization_23.c",
+      "new file mode 100644",
+      "index 0000000..19659a1",
+      "--- /dev/null",
+      "+++ b/testsuite/gcc.dg/hcc1/memcmp_specialization_23.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 63,
+      "name": "testsuite/gcc.dg/hcc1/memcmp_specialization_23.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F08%2F65308%2F4;f=testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_23.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/08/65308/4/testsuite/gcc.dg/hcc1/memcmp_specialization_23.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "4e94b2049246fd182c9d002675a4d96de872b095fc9584e541cb84376d7bc234",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f367e6af_7b896d1c",
+        "07b48ce2_3a0865c0"
+      ],
+      "comments": [
+        {
+          "commit_id": "02cb46fac9e9c0a15e3b785b77ae9d3a428886f7",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_23.c",
+          "id": "f367e6af_7b896d1c",
+          "line": 38,
+          "message": "内存都是对齐分配的，可以加些非对齐的情况，或者调整一下src/dst的偏移",
+          "message_digest": "4289bdc1ace7bc62aed5fc270ac2fb21404c7c91371b4fd362d6d26907efa44e",
+          "patch_set": 4,
+          "unresolved": true,
+          "updated": "2026-05-27 01:50:22.000000000"
+        },
+        {
+          "commit_id": "02cb46fac9e9c0a15e3b785b77ae9d3a428886f7",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_23.c",
+          "id": "07b48ce2_3a0865c0",
+          "in_reply_to": "f367e6af_7b896d1c",
+          "line": 38,
+          "message": "memcmp_specialization_32.c、memcpy_specialization_33.c、memset_specialization_28.c三个用例为手动制造内存偏移的场景",
+          "message_digest": "69b394a5167adaacdb95e83234d791f3b14b098775ff465a9a1a6db35d18eeb0",
+          "patch_set": 4,
+          "unresolved": false,
+          "updated": "2026-05-27 11:40:28.000000000"
+        }
+      ],
+      "commit_id": "02cb46fac9e9c0a15e3b785b77ae9d3a428886f7",
+      "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_23.c",
+      "last_patch_set": 4,
+      "last_updated": "2026-05-27 11:40:28.000000000",
+      "line": 38,
+      "message_digests": {
+        "07b48ce2_3a0865c0": "69b394a5167adaacdb95e83234d791f3b14b098775ff465a9a1a6db35d18eeb0",
+        "f367e6af_7b896d1c": "4289bdc1ace7bc62aed5fc270ac2fb21404c7c91371b4fd362d6d26907efa44e"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 4,
+      "resolved": true,
+      "root_id": "f367e6af_7b896d1c",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-27 01:50:22.000000000"
+    }
+  ]
+}

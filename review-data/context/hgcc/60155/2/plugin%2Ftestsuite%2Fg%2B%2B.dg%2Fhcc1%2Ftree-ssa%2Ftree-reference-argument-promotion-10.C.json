@@ -1,0 +1,137 @@
+{
+  "artifact_key": "hgcc:60155:2:plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-10.C",
+  "change_context": {
+    "commit": "a4605ed911958f1006757d3e96a9e1de5363acc8",
+    "comparison_base": null,
+    "parent_commits": [
+      "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[testsuite][plugin]: add reference-argument-promotion tets case"
+  },
+  "change_number": 60155,
+  "diff_context": 50,
+  "endpoint": "/changes/60155/revisions/2/files/plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-10.C/diff?context=50",
+  "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-10.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: reference-argument-promotion",
+          " *- Case Name: tree-reference-argument-promotion-10.C",
+          " *- Description: Test the impact of function pointer on the",
+          " *- reference-argument-promotion pass.",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-tree-all-details -fplugin=libhcc1plugin\" } */",
+          "/* { dg-final { scan-tree-dump-times \"Perform replacement for\" 1 \"rap\" { xfail *-*-* } } } */",
+          "",
+          "int ret;",
+          "",
+          "__attribute__ ((noinline)) void",
+          "foo (int &val)",
+          "{",
+          "  val++;",
+          "  ret = val;",
+          "}",
+          "",
+          "void (*bar) (int &) = foo;",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  int val = 10;",
+          "",
+          "  bar (val);",
+          "",
+          "  if (ret != 11)",
+          "    __builtin_abort ();",
+          "",
+          "  return 0;",
+          "}"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-10.C b/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-10.C",
+      "new file mode 100644",
+      "index 0000000..b8b907a",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-10.C"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 35,
+      "name": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-10.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F55%2F60155%2F2;f=plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-10.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/55/60155/2/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-10.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "995c24da8cd223c96cc44a9d2417f07de20d11b50d2f5d1de74c8b0caebec2ef",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "624ace1c_5e0c5828"
+      ],
+      "comments": [
+        {
+          "commit_id": "a4605ed911958f1006757d3e96a9e1de5363acc8",
+          "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-10.C",
+          "id": "624ace1c_5e0c5828",
+          "line": 22,
+          "message": "会生成异常处理基本块，需要增加-fno-exceptions选项",
+          "message_digest": "d4fc74c1a258719352727852cda1bca13e6fbbf63623cbe9bd0e6de41464c88d",
+          "patch_set": 2,
+          "range": {
+            "end_character": 26,
+            "end_line": 22,
+            "start_character": 0,
+            "start_line": 22
+          },
+          "unresolved": false,
+          "updated": "2025-10-30 08:47:13.000000000"
+        }
+      ],
+      "commit_id": "a4605ed911958f1006757d3e96a9e1de5363acc8",
+      "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-10.C",
+      "last_patch_set": 2,
+      "last_updated": "2025-10-30 08:47:13.000000000",
+      "line": 22,
+      "message_digests": {
+        "624ace1c_5e0c5828": "d4fc74c1a258719352727852cda1bca13e6fbbf63623cbe9bd0e6de41464c88d"
+      },
+      "outcome": "resolved_without_reply",
+      "patch_set": 2,
+      "range": {
+        "end_character": 26,
+        "end_line": 22,
+        "start_character": 0,
+        "start_line": 22
+      },
+      "resolved": true,
+      "root_id": "624ace1c_5e0c5828",
+      "source_kind": "inline_root",
+      "unresolved": false,
+      "updated": "2025-10-30 08:47:13.000000000"
+    }
+  ]
+}

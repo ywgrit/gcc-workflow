@@ -1,0 +1,139 @@
+{
+  "artifact_key": "hgcc-plugin:63281:11:hcc1%2Finclude%2Fspecialize-mem.h",
+  "change_context": {
+    "commit": "2fdf7d472292ee99512d89dab1bd7ea546ebdcdc",
+    "comparison_base": null,
+    "parent_commits": [
+      "1ab74e09ea8dc8b9de56db6e3cf244aada48ba60"
+    ],
+    "patch_set_description": null,
+    "subject": "[plugin]: memcpy/memset/memcmp specialization This pass specifies the specialization threshold via the -fplugin-arg-libhcc1plugin-specialize-mem-size option. The default threshold is set to 64. When the size is smaller than this threshold, the function is implemented directly by the compiler instead of invoking the system library function, thereby eliminating function call overhead. The pass can be disabled using the -fplugin-arg-libhcc1plugin-disable-specialize-mem option."
+  },
+  "change_number": 63281,
+  "diff_context": 50,
+  "endpoint": "/changes/63281/revisions/11/files/hcc1%2Finclude%2Fspecialize-mem.h/diff?context=50",
+  "file": "hcc1/include/specialize-mem.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 11,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* Branch basic block reorder optimization code header file.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "   Contributed by Dian He <hedian@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it under",
+          "the terms of the GNU General Public License as published by the Free",
+          "Software Foundation; either version 3, or (at your option) any later",
+          "version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT ANY",
+          "WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"tree-pass.h\"",
+          "#include \"function.h\"",
+          "",
+          "class pass_specilize_mem : public gimple_opt_pass",
+          "{",
+          "public:",
+          "  pass_specilize_mem (gcc::context *ctxt);",
+          "",
+          "  /* Opt_pass methods: */",
+          "  virtual bool gate (function *fun);",
+          "  virtual unsigned int execute (function *fun);",
+          "}; // pass_specilize_mem",
+          "",
+          "gimple_opt_pass *make_pass_specilize_mem (gcc::context *ctxt, size_t mem_size);",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/include/specialize-mem.h b/hcc1/include/specialize-mem.h",
+      "new file mode 100644",
+      "index 0000000..ea768df",
+      "--- /dev/null",
+      "+++ b/hcc1/include/specialize-mem.h"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 35,
+      "name": "hcc1/include/specialize-mem.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F81%2F63281%2F11;f=hcc1%2Finclude%2Fspecialize-mem.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/81/63281/11/hcc1/include/specialize-mem.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "0cf45c4323c82ce15cce054ede5e8c3f526babfe8983d2a8b5eef54da45d4ca8",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "4f5659c1_cdf47118",
+        "4117b57c_a89c0a38"
+      ],
+      "comments": [
+        {
+          "commit_id": "2fdf7d472292ee99512d89dab1bd7ea546ebdcdc",
+          "file": "hcc1/include/specialize-mem.h",
+          "id": "4f5659c1_cdf47118",
+          "line": 4,
+          "message": "这个头文件可以不要，直接放到specialize-mem.cc里面",
+          "message_digest": "7e04b384577460130df4cf538df6180d8b374fa4b0027519586af6d8b8511345",
+          "patch_set": 11,
+          "unresolved": true,
+          "updated": "2026-02-13 11:21:21.000000000"
+        },
+        {
+          "commit_id": "2fdf7d472292ee99512d89dab1bd7ea546ebdcdc",
+          "file": "hcc1/include/specialize-mem.h",
+          "id": "4117b57c_a89c0a38",
+          "in_reply_to": "4f5659c1_cdf47118",
+          "line": 4,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 11,
+          "unresolved": false,
+          "updated": "2026-02-27 13:31:06.000000000"
+        }
+      ],
+      "commit_id": "2fdf7d472292ee99512d89dab1bd7ea546ebdcdc",
+      "file": "hcc1/include/specialize-mem.h",
+      "last_patch_set": 11,
+      "last_updated": "2026-02-27 13:31:06.000000000",
+      "line": 4,
+      "message_digests": {
+        "4117b57c_a89c0a38": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "4f5659c1_cdf47118": "7e04b384577460130df4cf538df6180d8b374fa4b0027519586af6d8b8511345"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 11,
+      "resolved": true,
+      "root_id": "4f5659c1_cdf47118",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-13 11:21:21.000000000"
+    }
+  ]
+}

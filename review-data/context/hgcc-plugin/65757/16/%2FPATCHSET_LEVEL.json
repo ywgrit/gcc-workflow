@@ -1,0 +1,78 @@
+{
+  "artifact_key": "hgcc-plugin:65757:16:%2FPATCHSET_LEVEL",
+  "change_context": {
+    "commit": "8384e6bc275fa694df6a594e593a17ec480ee398",
+    "comparison_base": null,
+    "parent_commits": [
+      "681c1d23117c2978257172abc44fb70f74de6ad1"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat][chengdu]improve fold-branch for deflate"
+  },
+  "change_number": 65757,
+  "endpoint": "/changes/65757/revisions/16/files",
+  "file": "/PATCHSET_LEVEL",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "patchset",
+  "patch_set": 16,
+  "payload": {
+    "/COMMIT_MSG": {
+      "lines_inserted": 17,
+      "size": 652,
+      "size_delta": 652,
+      "status": "A"
+    },
+    "hcc1/plugin-with-passes.cc": {
+      "lines_inserted": 22,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 25006,
+      "size_delta": 773
+    },
+    "hcc1/tree-fold-branch.cc": {
+      "lines_deleted": 96,
+      "lines_inserted": 461,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 35876,
+      "size_delta": 10746
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "4382aa7cee4478185bfcf007a5c448eb8fd4634a7fd2bb148938b70d914159c3",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "bf60805b_ae0b8518"
+      ],
+      "comments": [
+        {
+          "commit_id": "8384e6bc275fa694df6a594e593a17ec480ee398",
+          "file": "/PATCHSET_LEVEL",
+          "id": "bf60805b_ae0b8518",
+          "message": "fold-branch 支持“单地址条件覆盖写”场景，包括两类模式：\n\n  - 两边都写同一个地址：if (cond) *p = a; else *p = b;\n  - 只有一边写，另一边保持原值：if (cond) *p = a;\n\n折叠后会新增MEM读操作，如果分支在循环内，则pass需要前移到pcom之前，才能外提MEM读操作以获得更好的性能。因此在pcom前也插入fold-branch，默认关闭，通过选项 -fplugin-arg-libhcc1plugin-enable-tree-fold-branch2 打开\n\n对整体流程的修改：\n\n  - fold_branch_1 和 fold_branch_2 还是负责识别 triangular / diamond 形态。但同时会收集候选内存写 mem_candidates\n  - 模式识别成功后，collect_phi_candidates 收集标量 PHI 的信息\n  - is_profitable 做成本判断，增加内存写的成本\n  - 标量 PHI 或内存写任一路径命中，就会调用 fold_branch_exec 做 transform。\n\nfold_branch_exec 里面的顺序：\n\n    1. 构造条件值 select_cond\n    2. 先处理标量 PHI，把 phi_targets 改写成条件 select\n    3. 再处理 mem_candidates，把条件内存写改写成统一的 load/select/store\n    4. 最后统一删多余结构\n\n条件内存写改写逻辑：\n\n    1. 先取出 true_val 和 false_val\n    2. 如果某一侧是 from_memory，就在其中插一条 load：true_val/false_val = *addr;\n    3. 构造条件选择：select_res = cond ? true_val : false_val;\n    4. 生成新 store：*addr = select_res;\n    5. 删除原来的 true_store/false_store",
+          "message_digest": "05780730259f28dfb5f692a85bce8ee845ec9483310cb7dd00e4307e75dd4087",
+          "patch_set": 16,
+          "unresolved": false,
+          "updated": "2026-05-20 13:08:18.000000000"
+        }
+      ],
+      "commit_id": "8384e6bc275fa694df6a594e593a17ec480ee398",
+      "file": "/PATCHSET_LEVEL",
+      "last_patch_set": 16,
+      "last_updated": "2026-05-20 13:08:18.000000000",
+      "message_digests": {
+        "bf60805b_ae0b8518": "05780730259f28dfb5f692a85bce8ee845ec9483310cb7dd00e4307e75dd4087"
+      },
+      "outcome": "resolved_without_reply",
+      "patch_set": 16,
+      "resolved": true,
+      "root_id": "bf60805b_ae0b8518",
+      "source_kind": "patch_set_root",
+      "unresolved": false,
+      "updated": "2026-05-20 13:08:18.000000000"
+    }
+  ]
+}

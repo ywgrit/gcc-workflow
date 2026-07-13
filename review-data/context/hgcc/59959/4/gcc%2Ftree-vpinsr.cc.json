@@ -1,0 +1,524 @@
+{
+  "artifact_key": "hgcc:59959:4:gcc%2Ftree-vpinsr.cc",
+  "change_context": {
+    "commit": "c5ec77ec99f6f144e3c9c94cbfd823f5c5683d23",
+    "comparison_base": null,
+    "parent_commits": [
+      "201a240c045a44629e138f8e9f90cdf2275279b1"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat][gcc] Enable bootstrap for release builds"
+  },
+  "change_number": 59959,
+  "diff_context": 50,
+  "endpoint": "/changes/59959/revisions/4/files/gcc%2Ftree-vpinsr.cc/diff?context=50",
+  "file": "gcc/tree-vpinsr.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 4,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Convert the mov instruction to insert instruction.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify",
+          "it under the terms of the GNU General Public License as published by",
+          "the Free Software Foundation; either version 3, or (at your option)",
+          "any later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful,",
+          "but WITHOUT ANY WARRANTY; without even the implied warranty of",
+          "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the",
+          "GNU General Public License for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"ssa.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"internal-fn.h\"",
+          "#include \"builtins.h\"",
+          "#include \"target.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "",
+          "/* This pass is used to combine the operation of moving an unsigned",
+          "   integer to a general-purpose register, performing an unsigned extension,",
+          "   and then moving it to a register, into a single instruction that inserts",
+          "   directly from memory to a vector register.",
+          "",
+          "   The benefit of doing this is that it reduces the number of data moves",
+          "   to general-purpose registers and alleviates the pressure on",
+          "   general-purpose registers.",
+          "",
+          "   Example:",
+          "",
+          "   a.0_1 = a;",
+          "   b.1_2 = b;",
+          "   c.2_3 = c;",
+          "   d.3_4 = d;",
+          "   _12 = {a.0_1, b.1_2, c.2_3, d.3_4};",
+          "   vect_a1.15_13 = (vector(4) int) _12;",
+          "",
+          "==>",
+          "",
+          "   sf_1 = __builtin_ia32_vec_set_v16qi (zero_vec, a, 0);",
+          "   sf_2 = __builtin_ia32_vec_set_v16qi (sf_1, b, 4);",
+          "   sf_3 = __builtin_ia32_vec_set_v16qi (sf_2, c, 8);",
+          "   sf_4 = __builtin_ia32_vec_set_v16qi (sf_3, d, 12);",
+          "   vect_a1.15_13 = (vector(4) int) sf_4;",
+          "",
+          "   The insert instruction is built through the ia32 builtin",
+          "   function, so this optimization is based on the SSE4.1",
+          "   instruction set architecture.",
+          "",
+          "*/",
+          "",
+          "/* Return the vector type while checking if it is",
+          "   supported by the architecture.  */",
+          "static tree",
+          "analyze_ctor_pattern (gimple *stmt)",
+          "{",
+          "  if (gimple_code (stmt) != GIMPLE_ASSIGN",
+          "      || gimple_assign_rhs_code (stmt) != CONSTRUCTOR)",
+          "    return NULL;",
+          "  tree lhs = gimple_assign_lhs (stmt);",
+          "  tree ctor_vec_type = TREE_TYPE (lhs);",
+          "  if (!TYPE_UNSIGNED (ctor_vec_type))",
+          "    return NULL;",
+          "  switch (TYPE_MODE (ctor_vec_type))",
+          "    {",
+          "    case E_V8QImode:",
+          "    case E_V4QImode:",
+          "    case E_V2QImode:",
+          "    case E_V4HImode:",
+          "    case E_V2HImode:",
+          "    case E_V2SImode:",
+          "      return ctor_vec_type;",
+          "    default:",
+          "      return NULL;",
+          "    }",
+          "}",
+          "",
+          "/* Check if it is a memory access expression. */",
+          "static bool",
+          "is_memory_access (tree expr)",
+          "{",
+          "  switch (TREE_CODE (expr))",
+          "    {",
+          "    case MEM_REF:",
+          "    case ARRAY_REF:",
+          "    case COMPONENT_REF:",
+          "    case INDIRECT_REF:",
+          "    case BIT_FIELD_REF:",
+          "    case TARGET_MEM_REF:",
+          "      return true;",
+          "    case VAR_DECL:",
+          "      return (TREE_STATIC (expr) || DECL_EXTERNAL (expr)",
+          "\t      || TREE_PUBLIC (expr));",
+          "    default:",
+          "      return false;",
+          "    }",
+          "}",
+          "",
+          "/* Identify memory access patterns. */",
+          "static bool",
+          "analyze_mem_pattern (gimple *stmt)",
+          "{",
+          "  unsigned i;"
+        ]
+      },
+      {
+        "a": [
+          "  tree index, value;"
+        ],
+        "b": [
+          "  tree _index ATTRIBUTE_UNUSED, value;"
+        ]
+      },
+      {
+        "ab": [
+          "  tree rhs1 = gimple_assign_rhs1 (stmt);"
+        ]
+      },
+      {
+        "a": [
+          "  FOR_EACH_CONSTRUCTOR_ELT (CONSTRUCTOR_ELTS (rhs1), i, index, value)"
+        ],
+        "b": [
+          "  FOR_EACH_CONSTRUCTOR_ELT (CONSTRUCTOR_ELTS (rhs1), i, _index, value)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (TREE_CODE (value) != SSA_NAME)",
+          "\treturn false;",
+          "      /* If the scalar is used multiple times, the use of",
+          "\t general-purpose registers cannot be avoided.",
+          "",
+          "\t TODO: Maybe we can consider some cost modeling for",
+          "\t multiple uses in future, eg: the other constructed",
+          "\t components have a single use.  */",
+          "      if (!has_single_use (value))",
+          "\treturn false;",
+          "      gimple *def_stmt_in_ctor_elt = SSA_NAME_DEF_STMT (value);",
+          "      if (gimple_code (def_stmt_in_ctor_elt) != GIMPLE_ASSIGN)",
+          "\treturn false;",
+          "      tree elt_rhs1 = gimple_assign_rhs1 (def_stmt_in_ctor_elt);",
+          "      if (!is_memory_access (elt_rhs1))",
+          "\treturn false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "/* Analyze type conversion patterns. */",
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "analyze_convert_pattern (gimple *stmt, tree ctor_vec_type)"
+        ],
+        "b": [
+          "analyze_convert_pattern (gimple *stmt)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  tree lhs = gimple_assign_lhs (stmt);",
+          "  if (TREE_CODE (lhs) != SSA_NAME)",
+          "    return false;",
+          "  imm_use_iterator imm_iter;",
+          "  gimple *user_stmt = NULL;",
+          "",
+          "  FOR_EACH_IMM_USE_STMT (user_stmt, imm_iter, lhs)",
+          "    {",
+          "      if (gimple_assign_rhs_code (user_stmt) != NOP_EXPR)",
+          "\treturn false;",
+          "      tree lhs_type = TREE_TYPE (gimple_assign_lhs (user_stmt));",
+          "      if (TREE_CODE (lhs_type) != VECTOR_TYPE",
+          "\t  || GET_MODE_SIZE (TYPE_MODE (lhs_type)).to_constant () != 16)",
+          "\treturn false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "static tree",
+          "find_mov2insert_pattern (gimple *stmt)",
+          "{",
+          "  tree ctor_vec_type = analyze_ctor_pattern (stmt);",
+          "  if (!ctor_vec_type)",
+          "    return NULL;",
+          "  if (!analyze_mem_pattern (stmt)"
+        ]
+      },
+      {
+        "a": [
+          "      || !analyze_convert_pattern (stmt, ctor_vec_type))"
+        ],
+        "b": [
+          "      || !analyze_convert_pattern (stmt))"
+        ]
+      },
+      {
+        "ab": [
+          "    return NULL;",
+          "",
+          "  return ctor_vec_type;",
+          "}",
+          "",
+          "/* The new vector pattern is determined by the length",
+          "   of the scalar data.  */",
+          "static tree",
+          "get_new_ctor_type (tree vec_type)",
+          "{",
+          "  tree new_ctor_type;",
+          "",
+          "  switch (TYPE_MODE (vec_type))",
+          "    {",
+          "    case E_V8QImode:",
+          "    case E_V4QImode:",
+          "    case E_V2QImode:",
+          "      new_ctor_type = build_vector_type (char_type_node, 16);",
+          "      break;",
+          "    case E_V4HImode:",
+          "    case E_V2HImode:",
+          "      new_ctor_type = build_vector_type (short_integer_type_node, 8);",
+          "      break;",
+          "    case E_V2SImode:",
+          "      new_ctor_type = build_vector_type (integer_type_node, 4);",
+          "      break;",
+          "    default:",
+          "      return NULL;",
+          "    }",
+          "",
+          "  return new_ctor_type;",
+          "}",
+          "",
+          "/* Construct a zero vector to ensure the higher bits of",
+          "   the vector register are cleared.  */",
+          "static tree",
+          "get_zero_vector (tree vec_type)",
+          "{",
+          "  tree scalar_type = TREE_TYPE (vec_type);",
+          "  tree scalar_zero = build_zero_cst (scalar_type);",
+          "  tree zero_vector = build_vector_from_val (vec_type, scalar_zero);",
+          "  return zero_vector;",
+          "}",
+          "",
+          "/* Calculate the offset based on the vector mode. */",
+          "static unsigned",
+          "get_offset_mul (tree vec_type, tree new_ctor_type)",
+          "{",
+          "  int num1 = TYPE_VECTOR_SUBPARTS (vec_type).to_constant ();",
+          "  int num2 = TYPE_VECTOR_SUBPARTS (new_ctor_type).to_constant ();",
+          "  return num2 / num1;",
+          "}",
+          "",
+          "/* Perform instruction replacement. */",
+          "static bool",
+          "transform_mov2insert (gimple *stmt, tree vec_type, gimple_stmt_iterator gsi)",
+          "{",
+          "  tree fndecl = targetm.insert_fn_decl (vec_type);",
+          "  if (!fndecl)",
+          "    return false;",
+          "",
+          "  tree new_ctor_type = get_new_ctor_type (vec_type);",
+          "  tree zero_vector = get_zero_vector (new_ctor_type);",
+          "  unsigned offset_mul = get_offset_mul (vec_type, new_ctor_type);",
+          "",
+          "  unsigned i;"
+        ]
+      },
+      {
+        "a": [
+          "  tree index, value;"
+        ],
+        "b": [
+          "  tree _index ATTRIBUTE_UNUSED, value;"
+        ]
+      },
+      {
+        "ab": [
+          "  tree lhs = gimple_assign_lhs (stmt);",
+          "  tree rhs1 = gimple_assign_rhs1 (stmt);",
+          "  tree prev_res = zero_vector;",
+          "  gimple *load;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  FOR_EACH_CONSTRUCTOR_ELT (CONSTRUCTOR_ELTS (rhs1), i, index, value)"
+        ],
+        "b": [
+          "  FOR_EACH_CONSTRUCTOR_ELT (CONSTRUCTOR_ELTS (rhs1), i, _index, value)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      gimple *def_stmt_in_cons_elt = SSA_NAME_DEF_STMT (value);",
+          "      tree elt_rhs1 = gimple_assign_rhs1 (def_stmt_in_cons_elt);",
+          "",
+          "      tree new_res = make_temp_ssa_name (new_ctor_type, NULL, \"sf\");",
+          "      tree index_arg = build_int_cst (integer_type_node, i * offset_mul);",
+          "      load = gimple_build_call (fndecl, 3, prev_res, elt_rhs1, index_arg);",
+          "      gimple_call_set_lhs (load, new_res);",
+          "      prev_res = new_res;",
+          "      update_stmt (load);",
+          "      gsi_insert_before (&gsi, load, GSI_SAME_STMT);",
+          "    }",
+          "",
+          "  replace_uses_by (lhs, prev_res);",
+          "  gsi_remove (&gsi, true);",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "namespace",
+          "{",
+          "",
+          "const pass_data pass_data_vpinsr = {",
+          "  GIMPLE_PASS,\t   /* type */",
+          "  \"vpinsr\",\t      /* name */",
+          "  OPTGROUP_NONE,\t /* optinfo_flags */",
+          "  TV_TREE_VPINSR,\t/* tv_id */",
+          "  (PROP_ssa | PROP_cfg), /* properties_required */",
+          "  0,\t\t     /* properties_provided */",
+          "  0,\t\t     /* properties_destroyed */",
+          "  0,\t\t     /* todo_flags_start */",
+          "  0,\t\t     /* todo_flags_finish */",
+          "};",
+          "",
+          "class pass_vpinsr : public gimple_opt_pass",
+          "{",
+          "public:",
+          "  pass_vpinsr (gcc::context *ctxt) : gimple_opt_pass (pass_data_vpinsr, ctxt)",
+          "  {",
+          "  }",
+          "",
+          "  /* opt_pass methods: */",
+          "  virtual bool",
+          "  gate (function *) { return flag_vpinsr_opt; }",
+          "",
+          "  virtual unsigned int execute (function *);",
+          "",
+          "}; // class pass_vpinsr",
+          "",
+          "unsigned int",
+          "pass_vpinsr::execute (function *fun)",
+          "{",
+          "  bool ret = false;",
+          "  basic_block bb;",
+          "  gimple_stmt_iterator gsi;",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      for (gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  tree ctor_vec_type = find_mov2insert_pattern (stmt);",
+          "\t  if (!ctor_vec_type)",
+          "\t    continue;",
+          "\t  if (transform_mov2insert (stmt, ctor_vec_type, gsi))",
+          "\t    ret = true;",
+          "\t}",
+          "    }",
+          "  if (ret)",
+          "    update_ssa (TODO_update_ssa);",
+          "  return ret;",
+          "}",
+          "",
+          "} // anon namespace",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_vpinsr (gcc::context *ctxt)",
+          "{",
+          "  return new pass_vpinsr (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/tree-vpinsr.cc b/gcc/tree-vpinsr.cc",
+      "index bb0427c..6a019e1 100644",
+      "--- a/gcc/tree-vpinsr.cc",
+      "+++ b/gcc/tree-vpinsr.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 325,
+      "name": "gcc/tree-vpinsr.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=201a240c045a44629e138f8e9f90cdf2275279b1;f=gcc%2Ftree-vpinsr.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/201a240c045a44629e138f8e9f90cdf2275279b1/gcc/tree-vpinsr.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 325,
+      "name": "gcc/tree-vpinsr.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F59%2F59959%2F4;f=gcc%2Ftree-vpinsr.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/59/59959/4/gcc/tree-vpinsr.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "425c67432401bf6038d66d772410182033b8b2f49d1b0ea4788613f2e6100dd5",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f1a8ecaf_6f0a0bb3",
+        "71a2a008_8d5d9763",
+        "8161ddc9_37475176"
+      ],
+      "comments": [
+        {
+          "commit_id": "c5ec77ec99f6f144e3c9c94cbfd823f5c5683d23",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "f1a8ecaf_6f0a0bb3",
+          "line": 119,
+          "message": "这里它识别不到下面的宏用到了index? 这里的名字不需要修改吧",
+          "message_digest": "449a0499c60e4b9a17e10a68e7f8ee56569c869df71cb1e4be1dce337e9fef10",
+          "patch_set": 4,
+          "unresolved": true,
+          "updated": "2025-10-28 11:36:43.000000000"
+        },
+        {
+          "commit_id": "c5ec77ec99f6f144e3c9c94cbfd823f5c5683d23",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "71a2a008_8d5d9763",
+          "in_reply_to": "f1a8ecaf_6f0a0bb3",
+          "line": 119,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 4,
+          "unresolved": true,
+          "updated": "2025-10-29 03:33:46.000000000"
+        },
+        {
+          "commit_id": "c5ec77ec99f6f144e3c9c94cbfd823f5c5683d23",
+          "file": "gcc/tree-vpinsr.cc",
+          "id": "8161ddc9_37475176",
+          "in_reply_to": "71a2a008_8d5d9763",
+          "line": 119,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 4,
+          "unresolved": false,
+          "updated": "2025-10-29 12:10:02.000000000"
+        }
+      ],
+      "commit_id": "c5ec77ec99f6f144e3c9c94cbfd823f5c5683d23",
+      "file": "gcc/tree-vpinsr.cc",
+      "last_patch_set": 4,
+      "last_updated": "2025-10-29 12:10:02.000000000",
+      "line": 119,
+      "message_digests": {
+        "71a2a008_8d5d9763": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "8161ddc9_37475176": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+        "f1a8ecaf_6f0a0bb3": "449a0499c60e4b9a17e10a68e7f8ee56569c869df71cb1e4be1dce337e9fef10"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 4,
+      "resolved": true,
+      "root_id": "f1a8ecaf_6f0a0bb3",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-28 11:36:43.000000000"
+    }
+  ]
+}

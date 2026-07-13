@@ -1,0 +1,170 @@
+{
+  "artifact_key": "hgcc:62896:15:gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Finsert-abort-48.c",
+  "change_context": {
+    "commit": "8d5317b5d4ce7158228816c93dbe6f46fa086ce1",
+    "comparison_base": null,
+    "parent_commits": [
+      "ab3c189b16b936d43af71061dfe4f99ccd8e4dd8"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] Fix incorrect PG initialization"
+  },
+  "change_number": 62896,
+  "diff_context": 50,
+  "endpoint": "/changes/62896/revisions/15/files/gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Finsert-abort-48.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-48.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 15,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "",
+          "/* { dg-do compile } */",
+          "/* { dg-options \"-O2 -fabort-null-deref -fdump-tree-abort-null-deref-details -w\" }",
+          " */",
+          "#include <stdio.h>",
+          "",
+          "static volatile int *sink_ptr; ",
+          "static volatile int sink_int;    ",
+          "",
+          "static void foo(int *ptr)",
+          "{",
+          "    ptr = ptr;  ",
+          "",
+          "    if (sink_int) {      ",
+          "        ptr = (int *)sink_ptr;  ",
+          "",
+          "        if (ptr == NULL) {",
+          "            /* ... */",
+          "            puts(\"inner: ptr is NULL\");",
+          "        }",
+          "    }",
+          "",
+          "    *ptr = 1;   ",
+          "    sink_int = *ptr; ",
+          "}",
+          "",
+          "int main(void)",
+          "{",
+          "    int x = 0;",
+          "    sink_int = (x & 1);       ",
+          "    sink_ptr = &x;       ",
+          "",
+          "    foo(&x);",
+          "",
+          "    printf(\"x = %d, sink_int = %d\\n\", x, sink_int);",
+          "    return 0;",
+          "}",
+          "/* { dg-final { scan-tree-dump-not \"Insert abort in stmt\" \"abort-null-deref\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/tree-ssa/insert-abort-48.c b/gcc/testsuite/gcc.dg/tree-ssa/insert-abort-48.c",
+      "new file mode 100644",
+      "index 0000000..7f8a2df",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/tree-ssa/insert-abort-48.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 38,
+      "name": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-48.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F96%2F62896%2F15;f=gcc%2Ftestsuite%2Fgcc.dg%2Ftree-ssa%2Finsert-abort-48.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/96/62896/15/gcc/testsuite/gcc.dg/tree-ssa/insert-abort-48.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "04e72bb56e669ff1c693cf356322279a28366374678a0a85ab8a5bdf5b8670b9",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "57f2a05f_1081534e",
+        "b7b21391_60bfcec8",
+        "5a5a046b_0487f4e8",
+        "6453044c_530f02f1"
+      ],
+      "comments": [
+        {
+          "commit_id": "8d5317b5d4ce7158228816c93dbe6f46fa086ce1",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-48.c",
+          "id": "57f2a05f_1081534e",
+          "line": 20,
+          "message": "这个是可以插入abort的",
+          "message_digest": "a15a736c13d235a7123020a02aa8b57e32d9a0546ed70d70109b5689eee78a45",
+          "patch_set": 15,
+          "unresolved": true,
+          "updated": "2026-02-13 14:31:33.000000000"
+        },
+        {
+          "commit_id": "8d5317b5d4ce7158228816c93dbe6f46fa086ce1",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-48.c",
+          "id": "b7b21391_60bfcec8",
+          "in_reply_to": "57f2a05f_1081534e",
+          "line": 20,
+          "message": "这里有ptr_12 = PHI <&x(2), ptr_11(3), 0B(4)> 现在是遇到phi就不处理因为不知道phi result的值是从哪里来的",
+          "message_digest": "187d7df792aeefbe7444486276fad5f92e167b1597b79eeac46f0514db8bac77",
+          "patch_set": 15,
+          "unresolved": true,
+          "updated": "2026-02-25 06:21:29.000000000"
+        },
+        {
+          "commit_id": "8d5317b5d4ce7158228816c93dbe6f46fa086ce1",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-48.c",
+          "id": "5a5a046b_0487f4e8",
+          "in_reply_to": "b7b21391_60bfcec8",
+          "line": 20,
+          "message": "沿着控制流遍历，可能是可以处理这种情况的。那这个case暂时标成XFAIL，以后在说吧",
+          "message_digest": "13bdfa44e25085211cedd31852986db4bd0b6cc1e300dec6e7d9341b5f501b25",
+          "patch_set": 15,
+          "unresolved": true,
+          "updated": "2026-02-26 02:19:02.000000000"
+        },
+        {
+          "commit_id": "8d5317b5d4ce7158228816c93dbe6f46fa086ce1",
+          "file": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-48.c",
+          "id": "6453044c_530f02f1",
+          "in_reply_to": "5a5a046b_0487f4e8",
+          "line": 20,
+          "message": "已修改为xfail",
+          "message_digest": "20a3dfa2ff8633ab1c8aa51c2c6dd77c45814109801cc761daf4e655cb6b17f7",
+          "patch_set": 15,
+          "unresolved": false,
+          "updated": "2026-02-26 03:23:33.000000000"
+        }
+      ],
+      "commit_id": "8d5317b5d4ce7158228816c93dbe6f46fa086ce1",
+      "file": "gcc/testsuite/gcc.dg/tree-ssa/insert-abort-48.c",
+      "last_patch_set": 15,
+      "last_updated": "2026-02-26 03:23:33.000000000",
+      "line": 20,
+      "message_digests": {
+        "57f2a05f_1081534e": "a15a736c13d235a7123020a02aa8b57e32d9a0546ed70d70109b5689eee78a45",
+        "5a5a046b_0487f4e8": "13bdfa44e25085211cedd31852986db4bd0b6cc1e300dec6e7d9341b5f501b25",
+        "6453044c_530f02f1": "20a3dfa2ff8633ab1c8aa51c2c6dd77c45814109801cc761daf4e655cb6b17f7",
+        "b7b21391_60bfcec8": "187d7df792aeefbe7444486276fad5f92e167b1597b79eeac46f0514db8bac77"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 15,
+      "resolved": true,
+      "root_id": "57f2a05f_1081534e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-13 14:31:33.000000000"
+    }
+  ]
+}

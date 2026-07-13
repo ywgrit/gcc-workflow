@@ -1,0 +1,195 @@
+{
+  "artifact_key": "hgcc:60141:6:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Falp%2Fauto-loop-parallelize-44.c",
+  "change_context": {
+    "commit": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+    "comparison_base": null,
+    "parent_commits": [
+      "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite][gcc]:add testcases of auto-loop-parallelize"
+  },
+  "change_number": 60141,
+  "diff_context": 50,
+  "endpoint": "/changes/60141/revisions/6/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Falp%2Fauto-loop-parallelize-44.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-44.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 6,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: auto-loop-parallelize",
+          " *- Case Name: auto-loop-parallelize-44.c",
+          " *- Test factor:",
+          " *  1. data type: double",
+          " *  2. loop type and structure: a single 'for' loop",
+          " *  3. loop header expression: (int i = 0;i < edge; i++)",
+          " *  4. operator type: reduction add",
+          " *  5. others: complex calculations and reduction operations in the outer loop",
+          " *             and simple reduction operations in the inner loop",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: PASS.",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -ffast-math --param=max-unswitch-insns=1000 -ftree-parallelize-loops=128 -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-tree-alp -fdump-tree-all-all -g\" } */",
+          "",
+          "#include <assert.h>",
+          "#include <math.h>",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "",
+          "#define RANGE 250",
+          "",
+          "__attribute__ ((noinline)) double",
+          "test_AutoLoopPara (int edge, double a1, double a2, double a3, double a4,",
+          "                   double a5)",
+          "{",
+          "  double res = 0.0;",
+          "  for (int i = 0; i < edge; i++)",
+          "    {",
+          "      double u1 = (a1 + 1.0) / RANGE;",
+          "      double u2 = (a2 + 1.0) / RANGE;",
+          "      double temp1 = sqrt (-2.0 * log (u1)) * cos (2.0 * u2);",
+          "      double temp2",
+          "          = a1 * exp ((a4 - 0.5 * a5 * a5) * a3 + a5 * sqrt (a3) * temp1);",
+          "",
+          "      double var1 = (temp2 > a2) ? (temp2 - a2) : 0.0;",
+          "      var1 = exp (-a4 * a3) * var1;",
+          "",
+          "      if (var1 > 1e-5)",
+          "        {",
+          "          double var2 = var1 * (1.0 - exp (-0.1 * var1));",
+          "          res += var2;",
+          "        }",
+          "      else",
+          "        {",
+          "          res += 0.01 * var1 * var1;",
+          "        }",
+          "      for (int j = 0; j < edge / 10; j++)",
+          "        {",
+          "          res += 0.00001 * (a1 + a2 + a3 + a4 + a5) * j;",
+          "        }",
+          "    }",
+          "  return res / edge;",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  double result = test_AutoLoopPara (500, 20.0, 15.0, 21.0, 30.0, 50.0);",
+          "  assert (abs (result - 1.666) < 0.0000005);",
+          "  return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump-times \"===== SUCCESS ANALYSYS =====\" 1 \"alp\" } } */",
+          "/* { dg-final { scan-tree-dump-times \"parallelizing outer loop\" 1 \"alp\" } } */",
+          "/* { dg-final { scan-tree-dump-times \"parallelizing inner loop\" 1 \"alp\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-44.c b/plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-44.c",
+      "new file mode 100644",
+      "index 0000000..d7dafa8",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-44.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 73,
+      "name": "plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-44.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F41%2F60141%2F6;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Falp%2Fauto-loop-parallelize-44.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/41/60141/6/plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-44.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "e297082306c6ee561851c6236762999024a82d44c969094122b8a0369b2f66d9",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b1aa7cc3_9f738073",
+        "3882a545_a926b2bd"
+      ],
+      "comments": [
+        {
+          "commit_id": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+          "file": "plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-44.c",
+          "id": "b1aa7cc3_9f738073",
+          "line": 71,
+          "message": "删除",
+          "message_digest": "2f9daa828907b93ff8a00d41a16828e0c6388bf3a95dadf816c8ee9c3bdac37d",
+          "patch_set": 6,
+          "range": {
+            "end_character": 78,
+            "end_line": 71,
+            "start_character": 0,
+            "start_line": 71
+          },
+          "unresolved": true,
+          "updated": "2025-11-19 12:31:56.000000000"
+        },
+        {
+          "commit_id": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+          "file": "plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-44.c",
+          "id": "3882a545_a926b2bd",
+          "in_reply_to": "b1aa7cc3_9f738073",
+          "line": 71,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 6,
+          "range": {
+            "end_character": 78,
+            "end_line": 71,
+            "start_character": 0,
+            "start_line": 71
+          },
+          "unresolved": false,
+          "updated": "2025-11-20 10:04:42.000000000"
+        }
+      ],
+      "commit_id": "d247d562a20eeeccc00930c4be1c4cac238c3073",
+      "file": "plugin/testsuite/gcc.dg/hcc1/alp/auto-loop-parallelize-44.c",
+      "last_patch_set": 6,
+      "last_updated": "2025-11-20 10:04:42.000000000",
+      "line": 71,
+      "message_digests": {
+        "3882a545_a926b2bd": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "b1aa7cc3_9f738073": "2f9daa828907b93ff8a00d41a16828e0c6388bf3a95dadf816c8ee9c3bdac37d"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 6,
+      "range": {
+        "end_character": 78,
+        "end_line": 71,
+        "start_character": 0,
+        "start_line": 71
+      },
+      "resolved": true,
+      "root_id": "b1aa7cc3_9f738073",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-19 12:31:56.000000000"
+    }
+  ]
+}

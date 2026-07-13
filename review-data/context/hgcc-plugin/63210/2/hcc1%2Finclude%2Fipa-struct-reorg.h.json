@@ -1,0 +1,1055 @@
+{
+  "artifact_key": "hgcc-plugin:63210:2:hcc1%2Finclude%2Fipa-struct-reorg.h",
+  "change_context": {
+    "commit": "35fdd636d54dce505742bfed1418293fb8236b9f",
+    "comparison_base": null,
+    "parent_commits": [
+      "1ab74e09ea8dc8b9de56db6e3cf244aada48ba60"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix]promotion to support more sceanrios"
+  },
+  "change_number": 63210,
+  "diff_context": 50,
+  "endpoint": "/changes/63210/revisions/2/files/hcc1%2Finclude%2Fipa-struct-reorg.h/diff?context=50",
+  "file": "hcc1/include/ipa-struct-reorg.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Struct-reorg optimizations.",
+          "   Copyright (C) 2016-2017 Free Software Foundation, Inc.",
+          "   Contributed by Andrew Pinski  <apinski@cavium.com>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it under",
+          "the terms of the GNU General Public License as published by the Free",
+          "Software Foundation; either version 3, or (at your option) any later",
+          "version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT ANY",
+          "WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#ifndef IPA_STRUCT_REORG_H",
+          "#define IPA_STRUCT_REORG_H",
+          "#define IPA_PARAM_PREFIX_REORG 3",
+          "",
+          "namespace plugin_struct_reorg {",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "const int max_split = 2;",
+          "",
+          "#define plugin_semi_relayout_level 13;"
+        ],
+        "b": [
+          "const int MAX_SPLIT = 2;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "template <typename type> struct auto_vec_del : auto_vec<type *>",
+          "{",
+          "  ~auto_vec_del ();",
+          "};",
+          "",
+          "template <typename T> auto_vec_del<T>::~auto_vec_del (void)",
+          "{",
+          "  unsigned i;",
+          "  T *t;",
+          "  FOR_EACH_VEC_ELT (*this, i, t)",
+          "    {",
+          "      delete t;",
+          "    }",
+          "}",
+          "",
+          "/* Helper enum to assign a unique integer index to each escape reason.",
+          "  Used to map each escape reason to a distinct bit in escape_type."
+        ]
+      },
+      {
+        "a": [
+          "  The values are auto-generated via escapes.def. */"
+        ],
+        "b": [
+          "  The values are auto-generated via escapes.def.  */"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "enum escape_num",
+          "{",
+          "  num_does_not_escape = 0,",
+          "#define DEF_ESCAPE(ENUM, TEXT) num_##ENUM,",
+          "#include \"escapes.def\"",
+          "#undef DEF_ESCAPE",
+          "  num_escape_max_escape",
+          "};",
+          "",
+          "enum escape_type : uint64_t",
+          "{",
+          "  does_not_escape = 1ULL << 0,",
+          "#define DEF_ESCAPE(ENUM, TEXT) ENUM = 1ULL << escape_num::num_##ENUM,",
+          "#include \"escapes.def\"",
+          "#undef DEF_ESCAPE",
+          "  escape_max_escape = 1ULL << num_escape_max_escape",
+          "};",
+          "",
+          "inline escape_type",
+          "operator| (escape_type a, escape_type b)",
+          "{",
+          "  return static_cast<escape_type> (static_cast<uint64_t> (a)",
+          "\t\t\t\t   | static_cast<uint64_t> (b));",
+          "}",
+          "",
+          "inline escape_type &",
+          "operator|= (escape_type &a, escape_type b)",
+          "{",
+          "  a = a | b;",
+          "  return a;",
+          "}",
+          "",
+          "inline escape_type",
+          "operator& (escape_type a, escape_type b)",
+          "{",
+          "  return static_cast<escape_type> (static_cast<uint64_t> (a)",
+          "\t\t\t\t   & static_cast<uint64_t> (b));",
+          "}",
+          "",
+          "inline escape_type &",
+          "operator&= (escape_type &a, escape_type b)",
+          "{",
+          "  a = a & b;",
+          "  return a;",
+          "}",
+          "",
+          "#include <type_traits>",
+          "",
+          "inline escape_type",
+          "operator- (escape_type a, escape_type b)",
+          "{",
+          "  return static_cast<escape_type> (static_cast<uint64_t> (a)",
+          "\t\t\t\t   - static_cast<uint64_t> (b));",
+          "}",
+          "",
+          "/* Enable this overload only when T is an integral type. */",
+          "template <typename T>",
+          "inline typename std::enable_if<std::is_integral<T>::value, escape_type>::type",
+          "operator- (escape_type a, T b)",
+          "{",
+          "  return static_cast<escape_type> (static_cast<uint64_t> (a)",
+          "\t\t\t\t   - static_cast<uint64_t> (b));",
+          "}",
+          "",
+          "inline escape_type &",
+          "operator-= (escape_type &a, escape_type b)",
+          "{",
+          "  a = a - b;",
+          "  return a;",
+          "}",
+          "",
+          "template <typename T>",
+          "inline typename std::enable_if<std::is_integral<T>::value, escape_type &>::type",
+          "operator-= (escape_type &a, T b)",
+          "{",
+          "  a = a - b;",
+          "  return a;",
+          "}",
+          "",
+          "struct srfield;",
+          "struct srtype;",
+          "struct sraccess;",
+          "struct srdecl;",
+          "struct srfunction;",
+          "",
+          "/* Current function, and <outer, middle> pair.  */",
+          "struct alias_context",
+          "{",
+          "  cgraph_node *n;",
+          "  tree outer;",
+          "  tree middle;",
+          "  tree middle_access;",
+          "};",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "/*",
+          " * Core data structures relationship for structure reorganization optimization:",
+          " *",
+          " * srtype (Structure Type)",
+          " *   └── Represents a structure/record type, serving as the core optimization",
+          " * unit ",
+          "      ├── Contains multiple srfield (structure fields) ",
+          "      ├── Used by multiple srfunction (functions) ",
+          " *    └── Records all sraccess (access operations)",
+          " *",
+          " * srfield (Structure Field)",
+          " *   └── Describes a single field within a structure",
+          " *       ├── Belongs to a srtype (base type)",
+          " *       ├── Records field-level access information",
+          " *       └── Supports optimizations like field compression, reordering, etc.",
+          " *",
+          " * srfunction (Function)",
+          " *   └── Represents a function in the call graph",
+          " *       ├── Contains arguments, global variables, and declarations",
+          " *       ├── Records operations on structure types",
+          " *       └── Supports function cloning and transformation",
+          " *",
+          " * sraccess (Access Operation)",
+          " *   └── Records specific accesses to structure types/fields",
+          " *       ├── Associated with executing statements (gimple) and functions",
+          " *       └── Used to analyze access patterns and guide optimization decisions",
+          " *",
+          " * Data Flow: srtype ←[contains]→ srfield ←[accessed by]→ sraccess ←[belongs",
+          " * to]→ srfunction",
+          " */",
+          "",
+          "/* Function representation for structure reorganization optimization.  */"
+        ]
+      },
+      {
+        "ab": [
+          "struct srfunction",
+          "{"
+        ]
+      },
+      {
+        "b": [
+          "  /* Function node in call graph.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  cgraph_node *node;"
+        ]
+      },
+      {
+        "b": [
+          "  /* Function arguments.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto_vec<srdecl *> args;"
+        ]
+      },
+      {
+        "b": [
+          "  /* Global variables accessed by this function.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto_vec<srdecl *> globals;"
+        ]
+      },
+      {
+        "b": [
+          "  /* All variable declarations within the function.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto_vec_del<srdecl> decls;"
+        ]
+      },
+      {
+        "a": [
+          "  srdecl *record_decl (srtype *, tree, int arg, tree orig_type = NULL);",
+          ""
+        ],
+        "b": [
+          "  /* Pointer to original function.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  srfunction *old;"
+        ]
+      },
+      {
+        "b": [
+          "  /* new node after cloning.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  cgraph_node *newnode;",
+          "  srfunction *newf;",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "  /* Safety flag indicating function can be safely transformed.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  bool is_safe_func;",
+          "",
+          "  // Constructors",
+          "  srfunction (cgraph_node *n);",
+          "",
+          "  // Methods"
+        ]
+      },
+      {
+        "b": [
+          "  /* Method to record a declaration.  */",
+          "  srdecl *record_decl (srtype *, tree, int arg, tree orig_type = NULL);"
+        ]
+      },
+      {
+        "ab": [
+          "  void add_arg (srdecl *arg);",
+          "  void dump (FILE *file);",
+          "  void simple_dump (FILE *file);"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  bool check_args (void);",
+          "  void create_new_decls (void);",
+          "  srdecl *find_decl (tree);",
+          "};",
+          "",
+          "struct srglobal : private srfunction",
+          "{",
+          "  srglobal () : srfunction (NULL) {}",
+          "",
+          "  using srfunction::create_new_decls;",
+          "  using srfunction::decls;",
+          "  using srfunction::dump;",
+          "  using srfunction::find_decl;",
+          "  using srfunction::record_decl;",
+          "};",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "/* srtype representation a tree type for structure reorganization optimization.  */"
+        ]
+      },
+      {
+        "ab": [
+          "struct srtype",
+          "{"
+        ]
+      },
+      {
+        "b": [
+          "  /* tree type */"
+        ]
+      },
+      {
+        "ab": [
+          "  tree type;",
+          "  tree inner_field;"
+        ]
+      },
+      {
+        "b": [
+          "  /* fields in current structure type.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto_vec_del<srfield> fields;",
+          "  // this type is middle",
+          "  bool is_member_copying;",
+          "  // this type is outer",
+          "  bool contains_member_copying;",
+          "  // this type's member has already been copied out",
+          "  bool member_copied_p;"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  // array of fields that use this type.",
+          "  auto_vec<srfield *> field_sites;"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  // array of functions which use directly the type",
+          "  auto_vec<srfunction *> functions;"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ],
+        "b": [
+          "  /* stmts access current structures type.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto_vec_del<sraccess> accesses;",
+          "  bool chain_type;"
+        ]
+      },
+      {
+        "b": [
+          "  int max_field_index;"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "private:",
+          "  escape_type escapes;",
+          "",
+          "public:"
+        ]
+      },
+      {
+        "a": [
+          "  tree newtype[max_split];"
+        ],
+        "b": [
+          "  tree newtype[MAX_SPLIT];"
+        ]
+      },
+      {
+        "ab": [
+          "  tree pc_gptr;",
+          "  bool visited;",
+          "  bool pc_candidate;",
+          "  bool has_legal_alloc_num;"
+        ]
+      },
+      {
+        "b": [
+          "  int safe_pc_size;"
+        ]
+      },
+      {
+        "ab": [
+          "  gimple *single_alloc_stmt;",
+          "  int has_alloc_array;",
+          "  bool semi_relayout;",
+          "  hash_map<tree, unsigned long> new_field_offsets;",
+          "  // todo constrain in same_func",
+          "  tree single_alloc_size;",
+          "  tree single_alloc_array;",
+          "  unsigned bucket_parts;",
+          "  unsigned bucket_size;"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  // Constructors",
+          "  srtype (tree type);",
+          "",
+          "  // Methods",
+          "  void dump (FILE *file);",
+          "  void simple_dump (FILE *file);",
+          "  void add_function (srfunction *);",
+          "  void add_access (sraccess *a) { accesses.safe_push (a); }",
+          "  void add_field_site (srfield *);"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  srfield *find_field (unsigned HOST_WIDE_INT offset);"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  bool create_new_type ();",
+          "  bool create_new_type_copyout (srfield *outer_field);",
+          "  void analyze (void);",
+          "  void mark_member_copying ();",
+          "  void clear_member_copying ();",
+          "  bool has_dead_field (void);",
+          "  void mark_escape (escape_type, gimple *stmt, bool force = false);",
+          "  void mark_does_not_escape (escape_type, gimple *stmt);",
+          "  void recursive_mark_escape (escape_type e, gimple *stmt);",
+          "  void create_global_ptr_for_pc ();",
+          "  unsigned calculate_bucket_size ();",
+          "  bool has_escaped (void) { return escapes != does_not_escape; }",
+          "  const char *escape_reason (void);",
+          "  void dump_all_escape_reason (FILE *);",
+          "  bool escaped_rescusive (void) { return escapes == escape_rescusive_type; }",
+          "  bool has_new_type (void)",
+          "  {",
+          "    return !is_member_copying && newtype[0] && newtype[0] != type;",
+          "  }",
+          "  bool has_compress_field (void);",
+          "  bool has_reuse_field (void);"
+        ]
+      },
+      {
+        "b": [
+          "  /* Return the index of the most frequently accessed struct field within loops.  */",
+          "  int get_most_frequent_field (void);"
+        ]
+      },
+      {
+        "ab": [
+          "};",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "/* Bitflags used for determining if a field",
+          "     is never accessed, read or written.  */",
+          "const unsigned EMPTY_FIELD = 0x0u;",
+          "const unsigned READ_FIELD = 0x01u;",
+          "const unsigned WRITE_FIELD = 0x02u;",
+          ""
+        ],
+        "b": [
+          "/* Structure fild representation for structure reorganization optimization.  */"
+        ]
+      },
+      {
+        "ab": [
+          "struct srfield",
+          "{"
+        ]
+      },
+      {
+        "b": [
+          "  /* Field offset */"
+        ]
+      },
+      {
+        "ab": [
+          "  unsigned HOST_WIDE_INT offset;"
+        ]
+      },
+      {
+        "b": [
+          "  /* Field tree type. */"
+        ]
+      },
+      {
+        "ab": [
+          "  tree fieldtype;",
+          "  // field that's copied out",
+          "  srfield *inner_field;",
+          "  // field that's copied out to",
+          "  srfield *outer_field;",
+          "  // field that cluster > 0 can be reorderd together",
+          "  int cmpcluster_num;",
+          "  // stmts that need copyout transformation if compare fusion is triggered.",
+          "  hash_set<gimple *> reorg_stmts;",
+          "  bool negation;",
+          "  tree fielddecl;",
+          "  tree initial_value;"
+        ]
+      },
+      {
+        "b": [
+          "  /* the srtype curret field in. */"
+        ]
+      },
+      {
+        "ab": [
+          "  srtype *base;"
+        ]
+      },
+      {
+        "b": [
+          "  /* the srtype for current field. */"
+        ]
+      },
+      {
+        "ab": [
+          "  srtype *type;"
+        ]
+      },
+      {
+        "a": [
+          "  unsigned clusternum;"
+        ],
+        "b": [
+          "  /* the stmts access current field.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto_vec_del<sraccess> accesses;"
+        ]
+      },
+      {
+        "b": [
+          "  /* reuse flag  */"
+        ]
+      },
+      {
+        "ab": [
+          "  bool reuse_flag;"
+        ]
+      },
+      {
+        "b": [
+          "  /* Reuse flag indicating this field can be reused.  */"
+        ]
+      },
+      {
+        "ab": [
+          "  srfield *reuse_target_field;"
+        ]
+      },
+      {
+        "a": [
+          "  unsigned field_access; /* FIELD_DECL -> bitflag (use for dfe).  */"
+        ]
+      },
+      {
+        "ab": [
+          "  // Whether field compression optimization is applied to this struct field.",
+          "  bool fc_flag;",
+          "  // Target bit width for field compression (e.g., 8, 16, 32).",
+          "  unsigned fc_size;",
+          "  // Indicates if the field compression is safe.",
+          "  bool fc_safe;",
+          "  // Static value range of the field.",
+          "  value_range vr;",
+          "  // Value cannot be statically checked but can be checked at runtime.",
+          "  bool rt_check;",
+          "  // this field's type is middle",
+          "  bool is_member_copying;",
+          "  // Value cannot be checked either statically or at runtime.",
+          "  bool failed_vrange;"
+        ]
+      },
+      {
+        "a": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  hash_map<tree, srfield *> next_field;"
+        ]
+      },
+      {
+        "b": [
+          "  /* the index in newfield[] */",
+          "  unsigned clusternum;",
+          "  tree newfield[MAX_SPLIT];",
+          "  unsigned field_access; /* FIELD_DECL -> bitflag (use for dfe).  */",
+          "  bool primitive_pc_canditate;",
+          "  bool primitive_pc_flag;",
+          "  int ppc_has_alloc_array;",
+          "  bool ppc_has_legal_alloc_num;",
+          "  int ppc_safe_pc_size;",
+          "  tree pc_gptr;",
+          "  /* Bitflags used for determining if a field",
+          "      is never accessed, read or written.  */",
+          "  static const char EMPTY_FIELD = 0x0;",
+          "  static const char READ_FIELD = 0x01;",
+          "  static const char WRITE_FIELD = 0x02;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  tree newfield[max_split];"
+        ]
+      },
+      {
+        "ab": [
+          "  // Constructors",
+          "  srfield (tree field, srtype *base);",
+          "",
+          "  // Methods",
+          "  void dump (FILE *file);",
+          "  void simple_dump (FILE *file);",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  void create_new_fields (tree newtype[max_split], tree newfields[max_split],",
+          "\t\t\t  tree newlast[max_split]);",
+          "  void reorder_fields (tree newfields[max_split], tree newlast[max_split],"
+        ],
+        "b": [
+          "  void create_new_fields (tree newtype[MAX_SPLIT], tree newfields[MAX_SPLIT],",
+          "\t\t\t  tree newlast[MAX_SPLIT]);",
+          "  void reorder_fields (tree newfields[MAX_SPLIT], tree newlast[MAX_SPLIT],"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t       tree &field);"
+        ]
+      },
+      {
+        "a": [
+          "  void create_new_optimized_fields (tree newtype[max_split],",
+          "\t\t\t\t    tree newfields[max_split],",
+          "\t\t\t\t    tree newlast[max_split]);"
+        ],
+        "b": [
+          "  void create_new_optimized_fields (tree newtype[MAX_SPLIT],",
+          "\t\t\t\t    tree newfields[MAX_SPLIT],",
+          "\t\t\t\t    tree newlast[MAX_SPLIT]);"
+        ]
+      },
+      {
+        "ab": [
+          "  void add_access (sraccess *a) { accesses.safe_push (a); }",
+          "};",
+          "",
+          "struct sraccess",
+          "{",
+          "  gimple *stmt;",
+          "  cgraph_node *node;",
+          "",
+          "  srtype *type;",
+          "  // NULL field means the whole type is accessed",
+          "  srfield *field;",
+          "",
+          "  // constructors",
+          "  sraccess (gimple *s, cgraph_node *n, srtype *t, srfield *f = NULL)",
+          "    : stmt (s), node (n), type (t), field (f)",
+          "  {}",
+          "",
+          "  // Methods",
+          "  void dump (FILE *file);",
+          "};",
+          "",
+          "struct srdecl",
+          "{",
+          "  srtype *type;",
+          "  tree decl;",
+          "  tree func;",
+          "  /* -1 : not an argument",
+          "     -2 : static chain */",
+          "  int argumentnum;",
+          "",
+          "  bool visited;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  tree newdecl[max_split];"
+        ],
+        "b": [
+          "  tree newdecl[MAX_SPLIT];"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  /* Auxiliary record complete original type information of the void* type.  */",
+          "  tree orig_type;",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "  bool ppc_flag;",
+          "  srfield *ppc_srfield;",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  // Constructors",
+          "  srdecl (srtype *type, tree decl, int argumentnum = -1, tree orgtype = NULL);",
+          "",
+          "  // Methods",
+          "  void dump (FILE *file);",
+          "  bool has_new_decl (void) { return newdecl[0] && newdecl[0] != decl; }",
+          "};",
+          "",
+          "} // namespace struct_reorg",
+          "",
+          "namespace plugin_struct_relayout {",
+          "",
+          "const int min_relayout_split = 8;",
+          "const int max_relayout_split = 16;",
+          "",
+          "struct csrtype",
+          "{",
+          "  tree type;",
+          "  unsigned HOST_WIDE_INT old_size;",
+          "  unsigned HOST_WIDE_INT new_size;",
+          "  unsigned field_count;",
+          "  tree struct_size;",
+          "",
+          "  // Constructors",
+          "  csrtype ()",
+          "    : type (NULL), old_size (0), new_size (0), field_count (0),",
+          "      struct_size (NULL)",
+          "  {}",
+          "",
+          "  // Methods",
+          "  unsigned calculate_field_num (tree field_offset);",
+          "  void init_type_info (void);",
+          "};",
+          "",
+          "} // namespace struct_relayout",
+          "",
+          "simple_ipa_opt_pass *make_pass_ipa_struct_reorg (gcc::context *ctxt,",
+          "\t\t\t\t\t\t int struct_reorg_level,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t\t\t int pointer_compression_size);"
+        ],
+        "b": [
+          "\t\t\t\t\t\t int pointer_compression_size,",
+          "                                                 int semi_relayout_level_in);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "#endif",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/include/ipa-struct-reorg.h b/hcc1/include/ipa-struct-reorg.h",
+      "index 557edef..3599577 100644",
+      "--- a/hcc1/include/ipa-struct-reorg.h",
+      "+++ b/hcc1/include/ipa-struct-reorg.h"
+    ],
+    "meta_a": {
+      "content_type": "text/x-csrc",
+      "lines": 394,
+      "name": "hcc1/include/ipa-struct-reorg.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=1ab74e09ea8dc8b9de56db6e3cf244aada48ba60;f=hcc1%2Finclude%2Fipa-struct-reorg.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/1ab74e09ea8dc8b9de56db6e3cf244aada48ba60/hcc1/include/ipa-struct-reorg.h"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 449,
+      "name": "hcc1/include/ipa-struct-reorg.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F10%2F63210%2F2;f=hcc1%2Finclude%2Fipa-struct-reorg.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/10/63210/2/hcc1/include/ipa-struct-reorg.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "0e08454f037c99fa4b97abc7357a59b63bab85e5959a3bd72cde78e750fde831",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "68234f28_6a792593",
+        "e6dd02ba_753d2cfb"
+      ],
+      "comments": [
+        {
+          "commit_id": "35fdd636d54dce505742bfed1418293fb8236b9f",
+          "file": "hcc1/include/ipa-struct-reorg.h",
+          "id": "68234f28_6a792593",
+          "line": 27,
+          "message": "git comments：sceanrios  -> scenarios",
+          "message_digest": "12525d7d61f0635747a71f2edc7b1da6d611223505fe38a00fabf55bd77571b0",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-02-12 02:20:43.000000000"
+        },
+        {
+          "commit_id": "35fdd636d54dce505742bfed1418293fb8236b9f",
+          "file": "hcc1/include/ipa-struct-reorg.h",
+          "id": "e6dd02ba_753d2cfb",
+          "in_reply_to": "68234f28_6a792593",
+          "line": 27,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-02-27 06:46:13.000000000"
+        }
+      ],
+      "commit_id": "35fdd636d54dce505742bfed1418293fb8236b9f",
+      "file": "hcc1/include/ipa-struct-reorg.h",
+      "last_patch_set": 2,
+      "last_updated": "2026-02-27 06:46:13.000000000",
+      "line": 27,
+      "message_digests": {
+        "68234f28_6a792593": "12525d7d61f0635747a71f2edc7b1da6d611223505fe38a00fabf55bd77571b0",
+        "e6dd02ba_753d2cfb": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "68234f28_6a792593",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-12 02:20:43.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "988ee219_23083e15",
+        "eed50cce_7e686bcc"
+      ],
+      "comments": [
+        {
+          "commit_id": "35fdd636d54dce505742bfed1418293fb8236b9f",
+          "file": "hcc1/include/ipa-struct-reorg.h",
+          "id": "988ee219_23083e15",
+          "line": 146,
+          "message": "结尾是space字符？",
+          "message_digest": "74ada8defd3eb60a1ba5b9d5b1d1c4289a474d8ae7f26172932ba87e4486e4b1",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-02-12 02:20:43.000000000"
+        },
+        {
+          "commit_id": "35fdd636d54dce505742bfed1418293fb8236b9f",
+          "file": "hcc1/include/ipa-struct-reorg.h",
+          "id": "eed50cce_7e686bcc",
+          "in_reply_to": "988ee219_23083e15",
+          "line": 146,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-02-27 06:46:13.000000000"
+        }
+      ],
+      "commit_id": "35fdd636d54dce505742bfed1418293fb8236b9f",
+      "file": "hcc1/include/ipa-struct-reorg.h",
+      "last_patch_set": 2,
+      "last_updated": "2026-02-27 06:46:13.000000000",
+      "line": 146,
+      "message_digests": {
+        "988ee219_23083e15": "74ada8defd3eb60a1ba5b9d5b1d1c4289a474d8ae7f26172932ba87e4486e4b1",
+        "eed50cce_7e686bcc": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "988ee219_23083e15",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-12 02:20:43.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "afc0722d_64fd3863",
+        "59da6418_87b28f9b"
+      ],
+      "comments": [
+        {
+          "commit_id": "35fdd636d54dce505742bfed1418293fb8236b9f",
+          "file": "hcc1/include/ipa-struct-reorg.h",
+          "id": "afc0722d_64fd3863",
+          "line": 340,
+          "message": "最好新的field都加上注释",
+          "message_digest": "10d90cd6f28de1ab1a38a10bfd0c801c5a7315ed0bf5da91672bbea1251ad4be",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-02-12 02:20:43.000000000"
+        },
+        {
+          "commit_id": "35fdd636d54dce505742bfed1418293fb8236b9f",
+          "file": "hcc1/include/ipa-struct-reorg.h",
+          "id": "59da6418_87b28f9b",
+          "in_reply_to": "afc0722d_64fd3863",
+          "line": 340,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-02-27 06:46:13.000000000"
+        }
+      ],
+      "commit_id": "35fdd636d54dce505742bfed1418293fb8236b9f",
+      "file": "hcc1/include/ipa-struct-reorg.h",
+      "last_patch_set": 2,
+      "last_updated": "2026-02-27 06:46:13.000000000",
+      "line": 340,
+      "message_digests": {
+        "59da6418_87b28f9b": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "afc0722d_64fd3863": "10d90cd6f28de1ab1a38a10bfd0c801c5a7315ed0bf5da91672bbea1251ad4be"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "afc0722d_64fd3863",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-12 02:20:43.000000000"
+    }
+  ]
+}

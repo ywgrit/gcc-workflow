@@ -1,0 +1,124 @@
+{
+  "artifact_key": "hgcc-plugin:62760:2:%2FPATCHSET_LEVEL",
+  "change_context": {
+    "commit": "be1b35e2a23cddf613d12a9f06be63665230583a",
+    "comparison_base": null,
+    "parent_commits": [
+      "a1e9318649558a4d7794e9a9e3a1d0f76e842bd5"
+    ],
+    "patch_set_description": "Edit commit message",
+    "subject": "[newfeature] add build id"
+  },
+  "change_number": 62760,
+  "endpoint": "/changes/62760/revisions/2/files",
+  "file": "/PATCHSET_LEVEL",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "patchset",
+  "patch_set": 2,
+  "payload": {
+    "/COMMIT_MSG": {
+      "lines_inserted": 9,
+      "size": 314,
+      "size_delta": 314,
+      "status": "A"
+    },
+    "CMakeLists.txt": {
+      "lines_inserted": 3,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 1240,
+      "size_delta": 75
+    },
+    "build-script/build-plugin.sh": {
+      "lines_inserted": 66,
+      "new_mode": 33188,
+      "size": 2563,
+      "size_delta": 2563,
+      "status": "A"
+    },
+    "common.cc": {
+      "lines_inserted": 4,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 2992,
+      "size_delta": 123
+    },
+    "hcc1/CMakeLists.txt": {
+      "lines_inserted": 4,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 1386,
+      "size_delta": 94
+    },
+    "include/build-id.h": {
+      "lines_inserted": 15,
+      "new_mode": 33188,
+      "size": 190,
+      "size_delta": 190,
+      "status": "A"
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "a978091e20594a294e11fb84dc3b64d45746bde61bc6a5086256325a8f2ce631",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9666ec51_3e4d7b78",
+        "71207fca_48f49768",
+        "b51090a3_35fa9157"
+      ],
+      "comments": [
+        {
+          "commit_id": "be1b35e2a23cddf613d12a9f06be63665230583a",
+          "file": "/PATCHSET_LEVEL",
+          "id": "9666ec51_3e4d7b78",
+          "message": "今天在7490机器和intel机器上单独构建plugin都遇到了C++头文件找不到，可以在构建脚本中使用-DCMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES选项指定头文件路径，请确定。",
+          "message_digest": "08e636eae66e9d6248a2a7439ed28176cd8389a68e0f847152fc7652cf7b0b7a",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-01-27 09:43:24.000000000"
+        },
+        {
+          "commit_id": "be1b35e2a23cddf613d12a9f06be63665230583a",
+          "file": "/PATCHSET_LEVEL",
+          "id": "71207fca_48f49768",
+          "in_reply_to": "9666ec51_3e4d7b78",
+          "message": "这个我没有复现出来。再build-gcc-release目录完整的情况下，我这边直接执行build-plugin.so多次都是正常构建出了plugin.so的，只有在删除build-gcc-release目录下的头文件后，才会出现缺少头文件的问题。本身plugin就会依赖gcc构建过程中的一些头文件，请确认下build-gcc-release是否完整",
+          "message_digest": "d1526ca83994ed8a01cc5b839e4f421a8bd261a114467bc50f64ab856bb94cf1",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-01-27 10:53:14.000000000"
+        },
+        {
+          "commit_id": "be1b35e2a23cddf613d12a9f06be63665230583a",
+          "file": "/PATCHSET_LEVEL",
+          "id": "b51090a3_35fa9157",
+          "in_reply_to": "71207fca_48f49768",
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-01-28 02:50:11.000000000"
+        }
+      ],
+      "commit_id": "be1b35e2a23cddf613d12a9f06be63665230583a",
+      "file": "/PATCHSET_LEVEL",
+      "last_patch_set": 2,
+      "last_updated": "2026-01-28 02:50:11.000000000",
+      "message_digests": {
+        "71207fca_48f49768": "d1526ca83994ed8a01cc5b839e4f421a8bd261a114467bc50f64ab856bb94cf1",
+        "9666ec51_3e4d7b78": "08e636eae66e9d6248a2a7439ed28176cd8389a68e0f847152fc7652cf7b0b7a",
+        "b51090a3_35fa9157": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "9666ec51_3e4d7b78",
+      "source_kind": "patch_set_root",
+      "unresolved": true,
+      "updated": "2026-01-27 09:43:24.000000000"
+    }
+  ]
+}

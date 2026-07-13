@@ -1,0 +1,125 @@
+{
+  "artifact_key": "hgcc-plugin:65757:22:%2FPATCHSET_LEVEL",
+  "change_context": {
+    "commit": "a049cbde34e329e18af2d4da777ccce8cf0bda7b",
+    "comparison_base": null,
+    "parent_commits": [
+      "681c1d23117c2978257172abc44fb70f74de6ad1"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat][chengdu]improve fold-branch for deflate"
+  },
+  "change_number": 65757,
+  "endpoint": "/changes/65757/revisions/22/files",
+  "file": "/PATCHSET_LEVEL",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "patchset",
+  "patch_set": 22,
+  "payload": {
+    "/COMMIT_MSG": {
+      "lines_inserted": 17,
+      "size": 652,
+      "size_delta": 652,
+      "status": "A"
+    },
+    "hcc1/include/tree-fold-branch.h": {
+      "lines_deleted": 1,
+      "lines_inserted": 2,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 459,
+      "size_delta": 39
+    },
+    "hcc1/plugin-with-passes.cc": {
+      "lines_deleted": 1,
+      "lines_inserted": 28,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 25277,
+      "size_delta": 1044
+    },
+    "hcc1/tree-fold-branch.cc": {
+      "lines_deleted": 128,
+      "lines_inserted": 424,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 34785,
+      "size_delta": 9655
+    },
+    "testsuite/gcc.dg/hcc1/fold-branch-3.c": {
+      "lines_deleted": 3,
+      "lines_inserted": 2,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 6083,
+      "size_delta": -39
+    },
+    "testsuite/gcc.dg/hcc1/fold-branch-51.c": {
+      "lines_deleted": 3,
+      "lines_inserted": 3,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 1481,
+      "size_delta": 32
+    },
+    "testsuite/gcc.dg/hcc1/fold-branch-64.c": {
+      "lines_inserted": 48,
+      "new_mode": 33188,
+      "size": 1255,
+      "size_delta": 1255,
+      "status": "A"
+    },
+    "testsuite/gcc.dg/hcc1/fold-branch-65.c": {
+      "lines_inserted": 52,
+      "new_mode": 33188,
+      "size": 1354,
+      "size_delta": 1354,
+      "status": "A"
+    },
+    "testsuite/gcc.dg/hcc1/fold-branch-7.c": {
+      "lines_deleted": 3,
+      "lines_inserted": 2,
+      "new_mode": 33188,
+      "old_mode": 33188,
+      "size": 6230,
+      "size_delta": -39
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "a3dd04679f8c6a0be1db939364bbdf2deea98de8648c0febde10ac8ace0f6dc0",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "fc2df68b_dcc26d3e"
+      ],
+      "comments": [
+        {
+          "commit_id": "a049cbde34e329e18af2d4da777ccce8cf0bda7b",
+          "file": "/PATCHSET_LEVEL",
+          "id": "fc2df68b_dcc26d3e",
+          "message": "另外precheckin bug发现：\n原本excute逻辑为，遍历fun，折叠完所有能折叠的分支后，再统一return TODO_update_ssa | TODO_cleanup_cfg。这在纯标量折叠场景下基本没问题，但支持memory折叠后，涉及 .MEM PHI、memory SSA、原 store 删除、边删除等。memory折叠成功后继续沿用旧的fun遍历往后扫，相当于在未清理的stale CFG / stale memory SSA上继续分析，400等多个课题在这种情况下触发了段错误。\n修改为：\n  - 纯标量折叠：保持原策略\n  - memory 折叠：先清理 CFG/SSA，再重扫当前 function（可能会有些耗时，但memory折叠的场景并不多）",
+          "message_digest": "b1ef5e404ba159737959386b34707a9f71f919f735ecb6f1ca932e61f4adbc18",
+          "patch_set": 22,
+          "unresolved": false,
+          "updated": "2026-06-08 08:33:02.000000000"
+        }
+      ],
+      "commit_id": "a049cbde34e329e18af2d4da777ccce8cf0bda7b",
+      "file": "/PATCHSET_LEVEL",
+      "last_patch_set": 22,
+      "last_updated": "2026-06-08 08:33:02.000000000",
+      "message_digests": {
+        "fc2df68b_dcc26d3e": "b1ef5e404ba159737959386b34707a9f71f919f735ecb6f1ca932e61f4adbc18"
+      },
+      "outcome": "resolved_without_reply",
+      "patch_set": 22,
+      "resolved": true,
+      "root_id": "fc2df68b_dcc26d3e",
+      "source_kind": "patch_set_root",
+      "unresolved": false,
+      "updated": "2026-06-08 08:33:02.000000000"
+    }
+  ]
+}

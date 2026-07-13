@@ -1,0 +1,937 @@
+{
+  "artifact_key": "hgcc:61273:3:plugin%2Fhcc1%2Ftree-mod-elimination.cc",
+  "change_context": {
+    "commit": "a56d5de7acec466d09dcfea9521950629f78c069",
+    "comparison_base": null,
+    "parent_commits": [
+      "55c940c4e7d41e2ff72ca460e0139dbc32035a7f"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] fixup the bug of mod-elim in jira 1194"
+  },
+  "change_number": 61273,
+  "diff_context": 50,
+  "endpoint": "/changes/61273/revisions/3/files/plugin%2Fhcc1%2Ftree-mod-elimination.cc/diff?context=50",
+  "file": "plugin/hcc1/tree-mod-elimination.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Use select statements to replace modulo operation statements",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include \"rtl.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"cfghooks.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"ssa.h\"",
+          "#include \"expmed.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"alias.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"stor-layout.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"gimplify-me.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"tree-ssa.h\"",
+          "#include \"tree-data-ref.h\"",
+          "#include \"tree-scalar-evolution.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"tree-ssa-loop-niter.h\"",
+          "#include \"tree-ssa-loop-ivopts.h\"",
+          "#include \"tree-ssa-address.h\"",
+          "#include \"dbgcnt.h\"",
+          "#include \"tree-hash-traits.h\"",
+          "#include \"varasm.h\"",
+          "#include \"cfganal.h\"",
+          "#include \"internal-fn.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"tree-ssa-sccvn.h\"",
+          "#include \"tree-cfgcleanup.h\"",
+          "#include \"tree-ssa-dse.h\"",
+          "#include \"tree-vectorizer.h\"",
+          "#include \"tree-eh.h\"",
+          "#include \"tree-ssa-genscev.h\"",
+          "#include \"tree-mod-elimination.h\"",
+          "#include \"context.h\"",
+          "#include <set>",
+          "",
+          "/*",
+          "The transformation implemented by this pass is as follows.",
+          "INPUT:",
+          "  <bb 2> [local count: 118111600]:",
+          "  if (n_8(D) > 0)",
+          "    goto <bb 3>; [89.00%]",
+          "  else",
+          "    goto <bb 4>; [11.00%]",
+          "",
+          "  <bb 3> [local count: 955630225]:",
+          "  # i_13 = PHI <i_12(3), 0(2)>",
+          "  _1 = *res_9(D);",
+          "  _2 = x_10(D) + i_13;",
+          "  _3 = _2 % n_8(D);",
+          "  _4 = _1 + _3;",
+          "  *res_9(D) = _4;",
+          "  i_12 = i_13 + 1;",
+          "  if (n_8(D) > i_12)",
+          "    goto <bb 3>; [89.00%]",
+          "  else",
+          "    goto <bb 4>; [11.00%]",
+          "",
+          "  <bb 4> [local count: 118111600]:",
+          "  return;",
+          "",
+          "OUTPUT:",
+          "  <bb 2> [local count: 118111600]:",
+          "  if (n_8(D) > 0)",
+          "    goto <bb 3>; [89.00%]",
+          "  else",
+          "    goto <bb 4>; [11.00%]",
+          "",
+          "  <bb 3> [local count: 955630225]:",
+          "  # i_13 = PHI <i_12(3), 0(2)>",
+          "  _1 = *res_9(D);",
+          "  _2 = x_10(D) + i_13;",
+          "  _6 = x_10(D) / n_8(D);",
+          "  _14 = _6 + 1;",
+          "  _18 = _6 * n_8(D);",
+          "  _21 = n_8(D) * _14;",
+          "  _24 = i_13 - _18;",
+          "  _25 = x_10(D) + _24;",
+          "  _28 = -_18;",
+          "  _29 = _28 - n_8(D);",
+          "  _30 = i_13 + _29;",
+          "  _31 = x_10(D) + _30;",
+          "  _32 = _2 < _21;",
+          "  _33 = _6 < 0;",
+          "  _34 = _32 & _33;",
+          "  _35 = _25 > 0;",
+          "  _36 = _34 & _35;",
+          "  _37 = _32 ^ _36;",
+          "  _38 = _37 ? _25 : _31;",
+          "  _4 = _1 + _38;",
+          "  *res_9(D) = _4;",
+          "  i_12 = i_13 + 1;",
+          "  if (n_8(D) > i_12)",
+          "    goto <bb 3>; [89.00%]",
+          "  else",
+          "    goto <bb 4>; [11.00%]",
+          "",
+          "  <bb 4> [local count: 118111600]:",
+          "  return;",
+          "",
+          "After LIM pass, the following computations will be hoisted outside the loop.",
+          "  _6 = x_10(D) / n_8(D);",
+          "  _14 = _6 + 1;",
+          "  _18 = _6 * n_8(D);",
+          "  _21 = n_8(D) * _14;",
+          "  _28 = -_18;",
+          "  _29 = _28 - n_8(D);",
+          "  _33 = _6 < 0;",
+          "*/",
+          "",
+          "// Get the actual iteration upper limit of the loop",
+          "extern bool",
+          "hae_get_real_niter (class loop *loop, tree &niter);",
+          "",
+          "static void",
+          "print_mod (const char *s = \"\", tree node = NULL, gimple *stmt = NULL)",
+          "{",
+          "  if (!dump_file)",
+          "    return;",
+          "  fprintf (dump_file, \"%s\", s);",
+          "  if (node)",
+          "    print_generic_expr (dump_file, node, TDF_DETAILS);",
+          "  if (stmt)",
+          "    print_gimple_stmt (dump_file, stmt, 0, TDF_DETAILS);",
+          "  fprintf (dump_file, \"\\n\");",
+          "}",
+          "",
+          "// Check if target exists in expr expression - return true if found, false",
+          "// otherwise",
+          "bool",
+          "tree_contains_p (tree expr, tree target)",
+          "{",
+          "  if (!expr)",
+          "    return false;",
+          "  if (expr == target)",
+          "    return true;",
+          "  // Return false directly if not an expression node",
+          "  if (!EXPR_P (expr))",
+          "    return false;",
+          "  // Recursively check all child nodes",
+          "  for (int i = 0; i < TREE_OPERAND_LENGTH (expr); i++)",
+          "    {",
+          "      tree child = TREE_OPERAND (expr, i);",
+          "      if (tree_contains_p (child, target))",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "// Check if target matches the form i+n-2",
+          "static bool",
+          "is_i_plus_n_minus_2 (tree i, tree n, tree target)",
+          "{",
+          "  tree type = TREE_TYPE (i);",
+          "  tree temp",
+          "    = fold_build2 (PLUS_EXPR, type, i,",
+          "\t\t   fold_build2 (PLUS_EXPR, type, n, build_int_cst (type, -2)));",
+          "  tree may_zero = generate_scev (fold_build2 (MINUS_EXPR, type, temp, target));",
+          "  return zerop (may_zero);",
+          "}",
+          "",
+          "// Check if target matches the form i-1",
+          "static bool",
+          "is_i_minus_1 (tree i, tree target)",
+          "{",
+          "  tree type = TREE_TYPE (i);",
+          "  tree temp = fold_build2 (PLUS_EXPR, type, i, build_int_cst (type, -1));",
+          "  tree may_zero = generate_scev (fold_build2 (MINUS_EXPR, type, temp, target));",
+          "  return zerop (may_zero);",
+          "}",
+          "",
+          "// Check if target matches the form i+1",
+          "static bool",
+          "is_i_plus_1 (tree i, tree target)",
+          "{",
+          "  tree type = TREE_TYPE (i);",
+          "  tree temp = fold_build2 (PLUS_EXPR, type, i, build_int_cst (type, 1));",
+          "  tree may_zero = generate_scev (fold_build2 (MINUS_EXPR, type, temp, target));",
+          "  return zerop (may_zero);",
+          "}",
+          "",
+          "// Check if a is a type conversion of b",
+          "static bool",
+          "check_is_type_conv (tree a, tree b)",
+          "{",
+          "  if (!a || !b || TREE_CODE (a) != SSA_NAME || TREE_CODE (b) != SSA_NAME)",
+          "    return false;",
+          "  gimple *stmt = SSA_NAME_DEF_STMT (a);",
+          "  if (!stmt || !is_gimple_assign (stmt)",
+          "      || gimple_assign_rhs_code (stmt) != NOP_EXPR)",
+          "    return false;",
+          "  tree rhs = gimple_assign_rhs1 (stmt);",
+          "  return operand_equal_p (rhs, b);",
+          "}",
+          "",
+          "// Validity check for single-layer modulo elimination",
+          "static bool",
+          "check_valid_mod (tree loop_niter, tree loop_iv, gimple *stmt, tree &x,",
+          "\t\t tree &modl, tree &modr, tree &mod_target)",
+          "{",
+          "  print_mod (\"single-layer check \");",
+          "  // Skip processing if the right operand is not niter",
+          "  if (!operand_equal_p (modr, loop_niter)",
+          "      && !check_is_type_conv (modr, loop_niter))",
+          "    {",
+          "      if (!operand_equal_p (modl, loop_iv)",
+          "\t  || !is_i_plus_1 (loop_niter, generate_scev (modr)))",
+          "\t{",
+          "\t  print_mod (\"modr not valid \", modr);",
+          "\t  return false;",
+          "\t}",
+          "    }",
+          "  tree modl_expand = generate_scev (modl);",
+          "  print_mod (\"modl expand: \", modl_expand);",
+          "  if (!tree_contains_p (modl_expand, loop_iv))",
+          "    {",
+          "      print_mod (\"iv not find \");",
+          "      return false;",
+          "    }",
+          "  x = generate_scev (",
+          "    fold_build2 (MINUS_EXPR, TREE_TYPE (modl), modl_expand,",
+          "\t\t fold_build1 (NOP_EXPR, TREE_TYPE (modl), loop_iv)));",
+          "  print_mod (\"modl - iv: \", x);",
+          "  if (tree_contains_p (x, loop_iv))",
+          "    {",
+          "      print_mod (\"iv not valid \");",
+          "      return false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "/*",
+          " Used to eliminate nested modulo operations",
+          " case1(Valid when i is greater than or equal to 0):",
+          " t1 = i%n+1 ,",
+          " t2 = t1%n ; --->  t2 = (i+1)%n",
+          ""
+        ]
+      },
+      {
+        "a": [
+          " case2(Valid when i is greater than 0):"
+        ],
+        "b": [
+          " case2(Valid when i is greater than or equal to 0):",
+          " t1 = i%n+2 ,",
+          " t2 = t1%n ; --->  t2 = (i+2)%n",
+          "",
+          " case3(Valid when i is greater than 0):"
+        ]
+      },
+      {
+        "ab": [
+          " t1 = (n+i-2)%n+1,",
+          " t2 = t1%n ; --->  t2 = (i-1)%n --> i-1"
+        ]
+      },
+      {
+        "b": [
+          "",
+          " case4(Valid when i is greater than or equal to 0):",
+          " t1 = (n+i-2)%n+2",
+          " t2 = t1%n ; --->  t2 = i%n",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          " Validity check for nested modulo elimination",
+          " */",
+          "static bool",
+          "nested_check_valid_mod (tree base, tree loop_niter, tree loop_iv, gimple *stmt,",
+          "\t\t\ttree &x, tree &modl, tree &modr, tree &mod_target)",
+          "{",
+          "  print_mod (\"nested check \");",
+          "  if (loop_niter != modr || TREE_CODE (modl) != SSA_NAME)",
+          "    return false;",
+          "  gimple *def_mod_0 = SSA_NAME_DEF_STMT (modl);"
+        ]
+      },
+      {
+        "a": [
+          "  // Match +1"
+        ],
+        "b": [
+          "  // Match +1 +2"
+        ]
+      },
+      {
+        "ab": [
+          "  if (!is_gimple_assign (def_mod_0)",
+          "      || gimple_assign_rhs_code (def_mod_0) != PLUS_EXPR)",
+          "    return false;",
+          "  tree def_mod_0_op0 = gimple_assign_rhs1 (def_mod_0);",
+          "  tree def_mod_0_op1 = gimple_assign_rhs2 (def_mod_0);",
+          "  if (TREE_CODE (def_mod_0_op1) != INTEGER_CST"
+        ]
+      },
+      {
+        "a": [
+          "      || int_cst_value (def_mod_0_op1) != 1"
+        ]
+      },
+      {
+        "ab": [
+          "      || TREE_CODE (def_mod_0_op0) != SSA_NAME)",
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "  int def_mod_0_op1_val = int_cst_value (def_mod_0_op1);",
+          "  if (def_mod_0_op1_val != 1 && def_mod_0_op1_val != 2)",
+          "    return false;"
+        ]
+      },
+      {
+        "ab": [
+          "  gimple *pre_mod = SSA_NAME_DEF_STMT (def_mod_0_op0);",
+          "  // Match %",
+          "  if (!is_gimple_assign (pre_mod)",
+          "      || gimple_assign_rhs_code (pre_mod) != TRUNC_MOD_EXPR",
+          "      || gimple_assign_rhs2 (pre_mod) != modr)",
+          "    if (def_mod_0_op0 != loop_iv)",
+          "      return false;",
+          "  tree pre_mod_rhs1 = gimple_assign_rhs1 (pre_mod);",
+          "  tree pre_mod_rhs1_expand = generate_scev (pre_mod_rhs1);"
+        ]
+      },
+      {
+        "a": [
+          "  // case 1: Matched i%n",
+          "  if (pre_mod_rhs1 == loop_iv)"
+        ],
+        "b": [
+          "  // case 1: Matched i%n+1",
+          "  if (pre_mod_rhs1 == loop_iv && def_mod_0_op1_val == 1)"
+        ]
+      },
+      {
+        "ab": [
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      modl = loop_iv;"
+        ],
+        "b": [
+          "      x = build_int_cst (TREE_TYPE (modl), 1);",
+          "      modl = fold_build2 (PLUS_EXPR, TREE_TYPE (loop_iv), loop_iv, x);"
+        ]
+      },
+      {
+        "ab": [
+          "      modr = loop_niter;"
+        ]
+      },
+      {
+        "a": [
+          "      x = build_zero_cst (TREE_TYPE (modl));"
+        ]
+      },
+      {
+        "ab": [
+          "      print_mod (\"new modl: \", modl);",
+          "      print_mod (\"new modr: \", modr);",
+          "      print_mod (\"modl - iv: \", x);",
+          "      return true;",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  // case 2: Match (n+i-2)%n"
+        ],
+        "b": [
+          "  // case 2: Matched i%n+2",
+          "  if (pre_mod_rhs1 == loop_iv && def_mod_0_op1_val == 2)",
+          "    {",
+          "      x = build_int_cst (TREE_TYPE (modl), 1);",
+          "      modl = fold_build2 (PLUS_EXPR, TREE_TYPE (loop_iv), loop_iv, x);",
+          "      modr = loop_niter;",
+          "      print_mod (\"new modl: \", modl);",
+          "      print_mod (\"new modr: \", modr);",
+          "      print_mod (\"modl - iv: \", x);",
+          "      return true;",
+          "    }",
+          "  // case 3: Match (n+i-2)%n+1"
+        ]
+      },
+      {
+        "ab": [
+          "  if (int_cst_value (base) != 0"
+        ]
+      },
+      {
+        "a": [
+          "      && is_i_plus_n_minus_2 (loop_iv, loop_niter, pre_mod_rhs1_expand))"
+        ],
+        "b": [
+          "      && is_i_plus_n_minus_2 (loop_iv, loop_niter, pre_mod_rhs1_expand)",
+          "      && def_mod_0_op1_val == 1)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      x = build_int_cst (TREE_TYPE (modl), -1);",
+          "      modl = fold_build2 (PLUS_EXPR, TREE_TYPE (loop_iv), loop_iv, x);",
+          "      modr = loop_niter;",
+          "      print_mod (\"new modl: \", modl);",
+          "      print_mod (\"new modr: \", modr);",
+          "      print_mod (\"modl - iv: \", x);",
+          "      return true;",
+          "    }"
+        ]
+      },
+      {
+        "b": [
+          "  // case 4: Match (n+i-2)%n+2",
+          "  if (int_cst_value (base) != 0",
+          "      && is_i_plus_n_minus_2 (loop_iv, loop_niter, pre_mod_rhs1_expand)",
+          "      && def_mod_0_op1_val == 2)",
+          "    {",
+          "      x = build_zero_cst (TREE_TYPE (modl));",
+          "      modl = loop_iv;",
+          "      modr = loop_niter;",
+          "      print_mod (\"new modl: \", modl);",
+          "      print_mod (\"new modr: \", modr);",
+          "      print_mod (\"modl - iv: \", x);",
+          "      return true;",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  return false;",
+          "}",
+          "",
+          "/*",
+          "  c = a % b",
+          "  ---->step1:",
+          "  c = (i + x) % N",
+          "  ---->step2:",
+          "  int lower = x / N;",
+          "  int upper = lower + 1;",
+          "  int L = N * lower;",
+          "  int U = N * upper;",
+          "  bool p = a < U;",
+          "  int op0 = a - L;",
+          "  int op1 = a - U;",
+          "  bool real_p = p ^ (p & (lower < 0) & (op0 > 0));",
+          "  c = real_p ? op0 : op1;",
+          "*/",
+          "static void",
+          "mod_elimination_transform (tree base, tree loop_niter, tree loop_iv,",
+          "\t\t\t   gimple *stmt, tree x, tree modl, tree modr,",
+          "\t\t\t   tree mod_target)",
+          "{",
+          "  // Perform the transformation",
+          "  print_mod (\"Perform the transformation\\n\\n\");",
+          "  gimple_stmt_iterator gsi = gsi_for_stmt (stmt);",
+          "  tree N = modr;",
+          "  tree i = loop_iv;",
+          "  tree a = modl;",
+          "  tree lower = NULL, upper = NULL, L = NULL, U = NULL, op0 = NULL, op1 = NULL,",
+          "       p = NULL, real_p = NULL, target = NULL;",
+          "  // Some special elimination rules",
+          "  tree modl_expand = generate_scev (modl);"
+        ]
+      },
+      {
+        "a": [
+          "  // When i>=1 and n>=2, (n-2+i)/n=0"
+        ],
+        "b": [
+          "  // When i>=1 and n>=1, (n-2+i)/n=0"
+        ]
+      },
+      {
+        "ab": [
+          "  if (is_i_plus_n_minus_2 (i, N, modl_expand) && int_cst_value (base) >= 1)",
+          "    {",
+          "      lower = build_zero_cst (TREE_TYPE (i));"
+        ]
+      },
+      {
+        "b": [
+          "      p = fold_build2 (LT_EXPR, boolean_type_node, i,",
+          "\t\t       build_int_cst (TREE_TYPE (i), 2));"
+        ]
+      },
+      {
+        "ab": [
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  // When i>=1 and n>=2, (i-1)%n=i-1"
+        ],
+        "b": [
+          "  // When i>=1 and n>=1, (i-1)%n=i-1"
+        ]
+      },
+      {
+        "ab": [
+          "  if (is_i_minus_1 (i, modl_expand) && int_cst_value (base) >= 1)",
+          "    {",
+          "      target = fold_build2 (PLUS_EXPR, TREE_TYPE (i), i,",
+          "\t\t\t    build_int_cst (TREE_TYPE (i), -1));",
+          "    }",
+          "  bool pass = false;",
+          "  // i%(n+1)=i",
+          "  if (operand_equal_p (modl, i) && is_i_plus_1 (loop_niter, generate_scev (N)))",
+          "    {",
+          "      target = i;",
+          "      pass = true;",
+          "    }",
+          "  // For matching elimination rules, strict judgment of modr is not performed",
+          "  if (!operand_equal_p (N, loop_niter) && !pass)",
+          "    return;",
+          "  if (!lower)",
+          "    lower = fold_build2 (TRUNC_DIV_EXPR, TREE_TYPE (x), x, N);",
+          "  lower",
+          "    = force_gimple_operand_gsi (&gsi, lower, true, NULL, true, GSI_SAME_STMT);",
+          "  if (!upper)",
+          "    upper = fold_build2 (PLUS_EXPR, TREE_TYPE (lower), lower,",
+          "\t\t\t build_int_cst (TREE_TYPE (lower), 1));",
+          "  upper",
+          "    = force_gimple_operand_gsi (&gsi, upper, true, NULL, true, GSI_SAME_STMT);",
+          "  if (!L)",
+          "    L = fold_build2 (MULT_EXPR, TREE_TYPE (N), N, lower);",
+          "  L = force_gimple_operand_gsi (&gsi, L, true, NULL, true, GSI_SAME_STMT);",
+          "  if (!U)",
+          "    U = fold_build2 (MULT_EXPR, TREE_TYPE (N), N, upper);",
+          "  U = force_gimple_operand_gsi (&gsi, U, true, NULL, true, GSI_SAME_STMT);",
+          "  if (!op0)",
+          "    op0 = fold_build2 (MINUS_EXPR, TREE_TYPE (a), a, L);",
+          "  op0 = force_gimple_operand_gsi (&gsi, op0, true, NULL, true, GSI_SAME_STMT);",
+          "  if (!op1)",
+          "    op1 = fold_build2 (MINUS_EXPR, TREE_TYPE (a), a, U);",
+          "  op1 = force_gimple_operand_gsi (&gsi, op1, true, NULL, true, GSI_SAME_STMT);",
+          "  if (!p)",
+          "    p = fold_build2 (LT_EXPR, boolean_type_node, a, U);",
+          "  p = force_gimple_operand_gsi (&gsi, p, true, NULL, true, GSI_SAME_STMT);"
+        ]
+      },
+      {
+        "b": [
+          "  // When lower=0, real_p=p^0, c = p ? op0 : op1",
+          "  if (!target && integer_zerop (lower))",
+          "    target = fold_build3 (COND_EXPR, TREE_TYPE (op0), p, op0, op1);"
+        ]
+      },
+      {
+        "ab": [
+          "  if (!real_p)",
+          "    real_p = fold_build2 (",
+          "      BIT_XOR_EXPR, boolean_type_node, p,",
+          "      fold_build2 (BIT_AND_EXPR, boolean_type_node,",
+          "\t\t   fold_build2 (BIT_AND_EXPR, boolean_type_node, p,",
+          "\t\t\t\tfold_build2 (LT_EXPR, boolean_type_node, lower,",
+          "\t\t\t\t\t     build_zero_cst (",
+          "\t\t\t\t\t       TREE_TYPE (lower)))),",
+          "\t\t   fold_build2 (GT_EXPR, boolean_type_node, op0,",
+          "\t\t\t\tbuild_zero_cst (TREE_TYPE (op0)))));",
+          "  real_p",
+          "    = force_gimple_operand_gsi (&gsi, real_p, true, NULL, true, GSI_SAME_STMT);",
+          "  if (!target)",
+          "    target = fold_build3 (COND_EXPR, TREE_TYPE (op0), real_p, op0, op1);",
+          "  target",
+          "    = force_gimple_operand_gsi (&gsi, target, true, NULL, true, GSI_SAME_STMT);",
+          "",
+          "  gimple *new_stmt = gimple_build_assign (mod_target, target);",
+          "  gsi_replace (&gsi, new_stmt, false);",
+          "  update_stmt (new_stmt);",
+          "}",
+          "",
+          "// Attempt to eliminate a modulo operation statement"
+        ]
+      },
+      {
+        "a": [
+          "static void"
+        ],
+        "b": [
+          "void"
+        ]
+      },
+      {
+        "ab": [
+          "mod_elimination (tree base, tree loop_niter, tree loop_iv, gimple *stmt,",
+          "\t\t bool &changed)",
+          "{",
+          "  tree x, modl, modr, mod_target;",
+          "  print_mod (\"Process this modulo operation statement: \", NULL, stmt);",
+          "  if (!loop_niter || !loop_iv || !stmt || !is_gimple_assign (stmt)",
+          "      || gimple_assign_rhs_code (stmt) != TRUNC_MOD_EXPR",
+          "      || TYPE_SIGN (TREE_TYPE (loop_niter)) != SIGNED)",
+          "    {",
+          "      print_mod (\"Statement is invalid \");",
+          "      return;",
+          "    }",
+          "  mod_target = gimple_assign_lhs (stmt);",
+          "  modl = gimple_assign_rhs1 (stmt);",
+          "  modr = gimple_assign_rhs2 (stmt);",
+          "  if (check_valid_mod (loop_niter, loop_iv, stmt, x, modl, modr, mod_target))",
+          "    {",
+          "      mod_elimination_transform (base, loop_niter, loop_iv, stmt, x, modl, modr,",
+          "\t\t\t\t mod_target);",
+          "      changed = true;",
+          "    }",
+          "  else if (nested_check_valid_mod (base, loop_niter, loop_iv, stmt, x, modl,",
+          "\t\t\t\t   modr, mod_target))",
+          "    {",
+          "      mod_elimination_transform (base, loop_niter, loop_iv, stmt, x, modl, modr,",
+          "\t\t\t\t mod_target);",
+          "      changed = true;",
+          "    }",
+          "  else",
+          "    print_mod (\"Modulo elimination failed \");",
+          "}",
+          "",
+          "// Traverse all innermost loops to find convertible modulo statements",
+          "unsigned int",
+          "tree_mod_elimination (function *func)",
+          "{",
+          "  bool changed = false;",
+          "  for (auto loop : loops_list (func, 0))",
+          "    {",
+          "      print_mod (\"====================LOOP CHECK====================\");",
+          "      basic_block *bbs = get_loop_body (loop);",
+          "      // Loop info",
+          "      tree iv = NULL, lb = NULL, ub = NULL, step = NULL;",
+          "      affine_iv iv_s;",
+          "      if (!(iv = get_single_iv (loop)) || !(lb = get_iv_base (iv))",
+          "\t  || !(ub = get_single_exit_loop_iv_ub (iv))",
+          "\t  || !(step = get_iv_step (iv)))",
+          "\t{",
+          "\t  if (!iv || !lb || !simple_iv (loop, loop, iv, &iv_s, true)",
+          "\t      || iv_s.base != lb || !hae_get_real_niter (loop, ub))",
+          "\t    {",
+          "\t      free (bbs);",
+          "\t      continue;",
+          "\t    }",
+          "\t  step = iv_s.step;",
+          "\t}",
+          "      // Only handle cases where IV is greater than 0",
+          "      if (TREE_CODE (lb) != INTEGER_CST || TREE_CODE (step) != INTEGER_CST",
+          "\t  || int_cst_value (lb) < 0 || int_cst_value (step) < 0)",
+          "\t{",
+          "\t  free (bbs);",
+          "\t  continue;",
+          "\t}",
+          "      print_mod (\"Loop iv: \", iv);",
+          "      print_mod (\"Loop lb: \", lb);",
+          "      print_mod (\"Loop ub: \", ub);",
+          "      print_mod (\"Loop step: \", step);"
+        ]
+      },
+      {
+        "a": [
+          "      basic_block bb;",
+          "      for (int i = 0; i < loop->num_nodes; i++)"
+        ],
+        "b": [
+          "      for (unsigned int i = 0; i < loop->num_nodes; i++)"
+        ]
+      },
+      {
+        "ab": [
+          "\tfor (gimple_stmt_iterator gsi = gsi_last_bb (bbs[i]); !gsi_end_p (gsi);",
+          "\t     gsi_prev (&gsi))",
+          "\t  {",
+          "\t    gimple *stmt = gsi_stmt (gsi);",
+          "\t    // Get a modulo operation statement",
+          "\t    if (gimple_code (stmt) != GIMPLE_ASSIGN",
+          "\t\t|| gimple_assign_rhs_code (stmt) != TRUNC_MOD_EXPR)",
+          "\t      continue;",
+          "\t    mod_elimination (lb, ub, iv, stmt, changed);",
+          "\t  }",
+          "      free (bbs);",
+          "    }",
+          "  if (changed)",
+          "    return do_rpo_vn (func, NULL, NULL, true, true, VN_WALKREWRITE)",
+          "\t   | TODO_cleanup_cfg | TODO_update_ssa;",
+          "  return 0;",
+          "}",
+          "",
+          "namespace {",
+          "const pass_data pass_data_mod_elimination = {",
+          "  GIMPLE_PASS,\t\t /* type */",
+          "  \"mod-elim\",\t\t /* name */",
+          "  OPTGROUP_NONE,\t /* optinfo_flags */",
+          "  TV_NONE,\t\t /* tv_id */",
+          "  (PROP_cfg | PROP_ssa), /* properties_required */",
+          "  0,\t\t\t /* properties_provided */",
+          "  0,\t\t\t /* properties_destroyed */",
+          "  0,\t\t\t /* todo_flags_start */",
+          "  0,\t\t\t /* todo_flags_finish */",
+          "};",
+          "} // namespace",
+          "",
+          "pass_mod_elimination::pass_mod_elimination (gcc::context *ctxt)",
+          "  : gimple_opt_pass (pass_data_mod_elimination, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_mod_elimination::gate (function *)",
+          "{",
+          "  return optimize >= 3;",
+          "}",
+          "",
+          "unsigned int",
+          "pass_mod_elimination::execute (function *)",
+          "{",
+          "  if (number_of_loops (cfun) < 2)",
+          "    return 0;",
+          "  bool init = scev_initialized_p ();",
+          "  unsigned int res = 0;",
+          "  if (!init)",
+          "    {",
+          "      loop_optimizer_init (LOOPS_NORMAL | LOOPS_HAVE_RECORDED_EXITS);",
+          "      scev_initialize ();",
+          "    }",
+          "  res = tree_mod_elimination (cfun);",
+          "  if (!init)",
+          "    {",
+          "      scev_finalize ();",
+          "      loop_optimizer_finalize ();",
+          "    }",
+          "  return res;",
+          "}",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_mod_elimination (gcc::context *ctxt)",
+          "{",
+          "  return new pass_mod_elimination (ctxt);",
+          "}"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/hcc1/tree-mod-elimination.cc b/plugin/hcc1/tree-mod-elimination.cc",
+      "index 39b2106..691613f 100644",
+      "--- a/plugin/hcc1/tree-mod-elimination.cc",
+      "+++ b/plugin/hcc1/tree-mod-elimination.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 560,
+      "name": "plugin/hcc1/tree-mod-elimination.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=55c940c4e7d41e2ff72ca460e0139dbc32035a7f;f=plugin%2Fhcc1%2Ftree-mod-elimination.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/55c940c4e7d41e2ff72ca460e0139dbc32035a7f/plugin/hcc1/tree-mod-elimination.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 600,
+      "name": "plugin/hcc1/tree-mod-elimination.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F73%2F61273%2F3;f=plugin%2Fhcc1%2Ftree-mod-elimination.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/73/61273/3/plugin/hcc1/tree-mod-elimination.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "81882026c15a76cc908ecd5e3cfd32870cbe8937ce4ae4933666772111e10f0c",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "0f5f9c85_9bdb5ebb",
+        "dd8d0602_09e34c19"
+      ],
+      "comments": [
+        {
+          "commit_id": "a56d5de7acec466d09dcfea9521950629f78c069",
+          "file": "plugin/hcc1/tree-mod-elimination.cc",
+          "id": "0f5f9c85_9bdb5ebb",
+          "line": 324,
+          "message": "这里写错了吧？ 1应该是2? 另外如果是写错了 为何没有测试用例报出来问题来?",
+          "message_digest": "66b08391f2a7d7c9e3fafdb29745f9353d3240e985657855930d4d6938c82f35",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-12-01 11:57:51.000000000"
+        },
+        {
+          "commit_id": "a56d5de7acec466d09dcfea9521950629f78c069",
+          "file": "plugin/hcc1/tree-mod-elimination.cc",
+          "id": "dd8d0602_09e34c19",
+          "in_reply_to": "0f5f9c85_9bdb5ebb",
+          "line": 324,
+          "message": "确实写错了。没爆出来是因为case中用的是结果和做校验，因此是对的。\n已修改",
+          "message_digest": "46fc6a3788f33eb710d44c397567d761198b9a736b28ddb5b8bad003b526ea9f",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-12-01 12:47:27.000000000"
+        }
+      ],
+      "commit_id": "a56d5de7acec466d09dcfea9521950629f78c069",
+      "file": "plugin/hcc1/tree-mod-elimination.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-12-01 12:47:27.000000000",
+      "line": 324,
+      "message_digests": {
+        "0f5f9c85_9bdb5ebb": "66b08391f2a7d7c9e3fafdb29745f9353d3240e985657855930d4d6938c82f35",
+        "dd8d0602_09e34c19": "46fc6a3788f33eb710d44c397567d761198b9a736b28ddb5b8bad003b526ea9f"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "0f5f9c85_9bdb5ebb",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-12-01 11:57:51.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2e102625_57cec1bd",
+        "13d35be3_76ac4a6a"
+      ],
+      "comments": [
+        {
+          "commit_id": "a56d5de7acec466d09dcfea9521950629f78c069",
+          "file": "plugin/hcc1/tree-mod-elimination.cc",
+          "id": "2e102625_57cec1bd",
+          "line": 311,
+          "message": "理论上case1/case2 可以合并 里面的区别主要是 x的常量\n同理 case3/case4也是 可以考虑合并起来",
+          "message_digest": "95fe50ae29324acb156d7066dd091e554a0076076e964451e4c04cb73b2b9896",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-12-01 11:57:51.000000000"
+        },
+        {
+          "commit_id": "a56d5de7acec466d09dcfea9521950629f78c069",
+          "file": "plugin/hcc1/tree-mod-elimination.cc",
+          "id": "13d35be3_76ac4a6a",
+          "in_reply_to": "2e102625_57cec1bd",
+          "line": 311,
+          "message": "已合并",
+          "message_digest": "54cf50f7fb4a269201cf6d86e30f42ba48c675502c3d39e842e8950629b45d04",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-12-01 12:47:27.000000000"
+        }
+      ],
+      "commit_id": "a56d5de7acec466d09dcfea9521950629f78c069",
+      "file": "plugin/hcc1/tree-mod-elimination.cc",
+      "last_patch_set": 3,
+      "last_updated": "2025-12-01 12:47:27.000000000",
+      "line": 311,
+      "message_digests": {
+        "13d35be3_76ac4a6a": "54cf50f7fb4a269201cf6d86e30f42ba48c675502c3d39e842e8950629b45d04",
+        "2e102625_57cec1bd": "95fe50ae29324acb156d7066dd091e554a0076076e964451e4c04cb73b2b9896"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "2e102625_57cec1bd",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-12-01 11:57:51.000000000"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "artifact_key": "hgcc:64901:2:%2FCOMMIT_MSG",
+  "change_context": {
+    "commit": "ae72449d7ba13261f4588f21d7de904b0aab1121",
+    "comparison_base": null,
+    "parent_commits": [
+      "c0ac6b6c2ae5b1a1c817f802857560187af74ce2"
+    ],
+    "patch_set_description": null,
+    "subject": "[opt] enable ccache to speed up building."
+  },
+  "change_number": 64901,
+  "diff_context": 50,
+  "endpoint": "/changes/64901/revisions/2/files/%2FCOMMIT_MSG/diff?context=50",
+  "file": "/COMMIT_MSG",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "commit_message",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "Parent:     c0ac6b6c (Jenkins change version to 260409)",
+          "Author:     wanglinjie <wanglinjie@hygon.cn>",
+          "AuthorDate: 2026-04-10 19:14:00 +0800",
+          "Commit:     wanglinjie <wanglinjie@hygon.cn>",
+          "CommitDate: 2026-04-13 11:32:40 +0800",
+          "",
+          "[opt] enable ccache to speed up building.",
+          "",
+          "Change-Id: I126bde33c5785d1895f716d5946baf0f04533b21",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git /dev/null b//COMMIT_MSG",
+      "--- /dev/null",
+      "+++ b//COMMIT_MSG"
+    ],
+    "meta_b": {
+      "content_type": "text/x-gerrit-commit-message",
+      "lines": 10,
+      "name": "/COMMIT_MSG"
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "6c9e6ddc1709278dbff40473a8fec53d0628da25069490fe00d985e91564aca0",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "95c2de1e_d257d2c9",
+        "030b55a5_98f20865"
+      ],
+      "comments": [
+        {
+          "commit_id": "ae72449d7ba13261f4588f21d7de904b0aab1121",
+          "file": "/COMMIT_MSG",
+          "id": "95c2de1e_d257d2c9",
+          "line": 8,
+          "message": "这个可以描述一下使用ccache之后，构建时长可以减少多少？",
+          "message_digest": "9524fd77eb9364508ddabb17f98c84fdf1d5f3ffdaacfa51ccdd2b2011a88d71",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2026-04-14 03:01:19.000000000"
+        },
+        {
+          "commit_id": "ae72449d7ba13261f4588f21d7de904b0aab1121",
+          "file": "/COMMIT_MSG",
+          "id": "030b55a5_98f20865",
+          "in_reply_to": "95c2de1e_d257d2c9",
+          "line": 8,
+          "message": "在一台32core的机器上测试：\n- 未使能ccache构建hgcc：91min\n- 使能ccache后复用缓存构建hgcc：37min\n节省约50%以上时间。\n\n但需要说明一点：ccache是根据patch修改面决定复用多少缓存的。如果patch修改了底层数据结构，影响到了整个编译，就很难看到效果。但如果只改了某一个应用的文件（如加个print），那99%的构建都可复用缓存，速度会很快。",
+          "message_digest": "d5b92f7aff33191c200128839526ead4e26b0309053be7ef7b55e1611ce51a7f",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2026-04-14 03:58:38.000000000"
+        }
+      ],
+      "commit_id": "ae72449d7ba13261f4588f21d7de904b0aab1121",
+      "file": "/COMMIT_MSG",
+      "last_patch_set": 2,
+      "last_updated": "2026-04-14 03:58:38.000000000",
+      "line": 8,
+      "message_digests": {
+        "030b55a5_98f20865": "d5b92f7aff33191c200128839526ead4e26b0309053be7ef7b55e1611ce51a7f",
+        "95c2de1e_d257d2c9": "9524fd77eb9364508ddabb17f98c84fdf1d5f3ffdaacfa51ccdd2b2011a88d71"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "95c2de1e_d257d2c9",
+      "source_kind": "commit_message_root",
+      "unresolved": true,
+      "updated": "2026-04-14 03:01:19.000000000"
+    }
+  ]
+}

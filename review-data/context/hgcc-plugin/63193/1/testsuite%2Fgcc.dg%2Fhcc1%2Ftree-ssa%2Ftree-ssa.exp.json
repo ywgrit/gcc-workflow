@@ -1,0 +1,179 @@
+{
+  "artifact_key": "hgcc-plugin:63193:1:testsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Ftree-ssa.exp",
+  "change_context": {
+    "commit": "5e06c0d48ade8de34330162ce7c67967d3adc1d9",
+    "comparison_base": null,
+    "parent_commits": [
+      "731fd962775adbb3cd5ab64e99ff76952bb6ffcb"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] fix testcase fail in KylinGCC"
+  },
+  "change_number": 63193,
+  "diff_context": 50,
+  "endpoint": "/changes/63193/revisions/1/files/testsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Ftree-ssa.exp/diff?context=50",
+  "file": "testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 1,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "#   Copyright (C) 1997-2022 Free Software Foundation, Inc.",
+          "",
+          "# This program is free software; you can redistribute it and/or modify",
+          "# it under the terms of the GNU General Public License as published by",
+          "# the Free Software Foundation; either version 3 of the License, or",
+          "# (at your option) any later version.",
+          "# ",
+          "# This program is distributed in the hope that it will be useful,",
+          "# but WITHOUT ANY WARRANTY; without even the implied warranty of",
+          "# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the",
+          "# GNU General Public License for more details.",
+          "# ",
+          "# You should have received a copy of the GNU General Public License",
+          "# along with GCC; see the file COPYING3.  If not see",
+          "# <http://www.gnu.org/licenses/>.",
+          "",
+          "# GCC testsuite that uses the `dg.exp' driver.",
+          "",
+          "# Load support procs.",
+          "load_lib gcc-dg.exp",
+          "",
+          "# If a testcase doesn't have special options, use these.",
+          "global DEFAULT_CFLAGS",
+          "if ![info exists DEFAULT_CFLAGS] then {",
+          "    set DEFAULT_CFLAGS \" -ansi -pedantic-errors\"",
+          "}",
+          ""
+        ]
+      },
+      {
+        "b": [
+          "proc check_effective_target_dharma { } {",
+          "  return [check_no_compiler_messages dharma_march assembly {",
+          "    int main(void){return 0;}",
+          "  } \"-march=dharma\"]",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "# Initialize `dg'.",
+          "dg-init",
+          "",
+          "# Main loop.",
+          "dg-runtest [lsort [glob -nocomplain $srcdir/$subdir/*.\\[cS\\]]] \\",
+          "\t\"\" $DEFAULT_CFLAGS",
+          "",
+          "# All done.",
+          "dg-finish"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp b/testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp",
+      "index e5b524f..8a5ae73 100644",
+      "--- a/testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp",
+      "+++ b/testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp"
+    ],
+    "meta_a": {
+      "content_type": "application/octet-stream",
+      "lines": 37,
+      "name": "testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=731fd962775adbb3cd5ab64e99ff76952bb6ffcb;f=testsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Ftree-ssa.exp"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/731fd962775adbb3cd5ab64e99ff76952bb6ffcb/testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "application/octet-stream",
+      "lines": 44,
+      "name": "testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F93%2F63193%2F1;f=testsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Ftree-ssa.exp"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/93/63193/1/testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "cf37a7b9a726bd6739287d391ebcb9852c0651a3df593a4761e1dffb236f8e69",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "37542d64_e46a7e66",
+        "28f0e9b6_a6b2108c"
+      ],
+      "comments": [
+        {
+          "commit_id": "5e06c0d48ade8de34330162ce7c67967d3adc1d9",
+          "file": "testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp",
+          "id": "37542d64_e46a7e66",
+          "line": 28,
+          "message": "有个问题需要看一下 如何hgcc已经定义了这个proc 这里也定义了同名的proc 会是什么行为？\n会后者覆盖前者 或者 取第一个还是？\n\n也可以看一下tcl是否有语法查询已经存在的proc? ps: 它可以查询已经存在的全局变量",
+          "message_digest": "3634961ae8c23feafd91a76e35d025402ac4d48ac74d2827676df0986dfb142c",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-02-09 03:42:18.000000000"
+        },
+        {
+          "commit_id": "5e06c0d48ade8de34330162ce7c67967d3adc1d9",
+          "file": "testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp",
+          "id": "28f0e9b6_a6b2108c",
+          "in_reply_to": "37542d64_e46a7e66",
+          "line": 28,
+          "message": "已修改为先判断是否存在该函数",
+          "message_digest": "6f907c787c90252b043d5150c9638e4194bdd619800aca325287f23d25d06f96",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-02-09 03:54:18.000000000"
+        }
+      ],
+      "commit_id": "5e06c0d48ade8de34330162ce7c67967d3adc1d9",
+      "file": "testsuite/gcc.dg/hcc1/tree-ssa/tree-ssa.exp",
+      "last_patch_set": 1,
+      "last_updated": "2026-02-09 03:54:18.000000000",
+      "line": 28,
+      "message_digests": {
+        "28f0e9b6_a6b2108c": "6f907c787c90252b043d5150c9638e4194bdd619800aca325287f23d25d06f96",
+        "37542d64_e46a7e66": "3634961ae8c23feafd91a76e35d025402ac4d48ac74d2827676df0986dfb142c"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "37542d64_e46a7e66",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-02-09 03:42:18.000000000"
+    }
+  ]
+}

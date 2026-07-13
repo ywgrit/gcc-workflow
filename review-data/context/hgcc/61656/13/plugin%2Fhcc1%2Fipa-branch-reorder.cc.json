@@ -1,0 +1,3259 @@
+{
+  "artifact_key": "hgcc:61656:13:plugin%2Fhcc1%2Fipa-branch-reorder.cc",
+  "change_context": {
+    "commit": "bad39e7759234700a3e0b49c701085fec8b0e5b0",
+    "comparison_base": null,
+    "parent_commits": [
+      "d4df3a06b267f00f60387faa93b79474e4ae78a1"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix] fix up the bug of COMPILER-1194"
+  },
+  "change_number": 61656,
+  "diff_context": 50,
+  "endpoint": "/changes/61656/revisions/13/files/plugin%2Fhcc1%2Fipa-branch-reorder.cc/diff?context=50",
+  "file": "plugin/hcc1/ipa-branch-reorder.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 13,
+  "payload": {
+    "change_type": "RENAMED",
+    "content": [
+      {
+        "ab": [
+          "/* Branch basic block reorder optimization.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "   Contributed by Dian He <hedian@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it under",
+          "the terms of the GNU General Public License as published by the Free",
+          "Software Foundation; either version 3, or (at your option) any later",
+          "version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT ANY",
+          "WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "/* This file implement the feature of branch basic block reorder; it will find",
+          "the chain of consecutive basic block ends with \"gcond\", and then",
+          "reorder the chain by the cost. */",
+          "",
+          "#include \"gcc-plugin.h\""
+        ]
+      },
+      {
+        "a": [
+          "#include \"ipa-bbbro.h\""
+        ],
+        "b": [
+          "#include \"ipa-branch-reorder.h\""
+        ]
+      },
+      {
+        "ab": [
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include <stdint.h>",
+          "#include \"input.h\"",
+          "#include \"target.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"tree-ssa-loop-manip.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"gimple-ssa.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"ssa.h\"",
+          "#include \"ssa-iterators.h\"",
+          "#include \"vec.h\"",
+          "#include \"dominance.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"cgraph.h\"",
+          "#include \"ipa-utils.h\"",
+          "#include \"basic-block.h\"",
+          "#include \"cfghooks.h\"",
+          "#include <string>",
+          "#include <unordered_map>",
+          "#include <vector>",
+          "#include \"awc-utils.h\"",
+          "#include \"math.h\"",
+          "",
+          "using namespace std;",
+          "",
+          "#define UNKNOWN_FUNCTION_BODY_COST 100",
+          "#define GIMPLE_CALL_INIT_COST 5",
+          "",
+          "hash_map<cgraph_node *, uint8_t> cn2ses;",
+          "hash_map<cgraph_node *, hash_set<int_hash<int, -1, -2> > *> cn2lseai;",
+          "hash_map<cgraph_node *, uint64_t> cn2cost;",
+          "",
+          "int new_chain_no = -1;",
+          "// the declaration of basic block reorder struct",
+          "struct bb_info",
+          "{",
+          "  basic_block bb;\t       // the basic block which is to be processed",
+          "  unsigned HOST_WIDE_INT cost; // the cost of basic block",
+          "",
+          "  bb_info () : bb (bb), cost (0) {}",
+          "  bb_info (basic_block bb) : bb (bb), cost (0) {}",
+          "};",
+          "",
+          "// key is the code of builtin function;",
+          "// value is a pair data, first is the boolean which means have global",
+          "// side_effect, second means the indexes of args which result in the local side",
+          "// effect",
+          "unordered_map<int, pair<bool, vector<int8_t> > > side_effect_builtin_funs = {",
+          "  // write",
+          "  {BUILT_IN_PUTC, {true, {0}}},",
+          "  {BUILT_IN_PUTC_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_FPUTC, {true, {0}}},",
+          "  {BUILT_IN_FPUTC_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_FPUTS, {true, {0}}},",
+          "  {BUILT_IN_FPUTS_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_PUTCHAR, {true, {0}}},",
+          "  {BUILT_IN_PUTCHAR_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_PUTS, {true, {0}}},",
+          "  {BUILT_IN_PUTS_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_FWRITE, {true, {0}}},",
+          "  {BUILT_IN_FWRITE_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_FPRINTF, {true, {0}}},",
+          "  {BUILT_IN_FPRINTF_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_PRINTF, {true, {0}}},",
+          "  {BUILT_IN_PRINTF_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_SNPRINTF, {true, {0}}},",
+          "  {BUILT_IN_SPRINTF, {true, {0}}},",
+          "  {BUILT_IN_VFPRINTF, {true, {0}}},",
+          "  {BUILT_IN_VPRINTF, {true, {0}}},",
+          "  {BUILT_IN_VSNPRINTF, {true, {0}}},",
+          "  {BUILT_IN_VSPRINTF, {true, {0}}},",
+          "  {BUILT_IN_ISPRINT, {true, {0}}},",
+          "  {BUILT_IN_ISWPRINT, {true, {0}}},",
+          "  {BUILT_IN_SNPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_SPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_VSNPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_VSPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_FPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_PRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_VFPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_VPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_UNREACHABLE, {true, {0}}},",
+          "",
+          "  // read",
+          "  {BUILT_IN_SCANF, {false, {1, -1}}},",
+          "  {BUILT_IN_FSCANF, {false, {2, -1}}},",
+          "  {BUILT_IN_SSCANF, {false, {2, -1}}},",
+          "  {BUILT_IN_VFSCANF, {false, {2, -1}}},",
+          "  {BUILT_IN_VSCANF, {false, {1, -1}}},",
+          "  {BUILT_IN_VSSCANF, {false, {2, -1}}},",
+          "",
+          "  // exception",
+          "  {BUILT_IN_UNWIND_RESUME, {false, {0}}},",
+          "  {BUILT_IN_CXA_END_CLEANUP, {false, {0}}},",
+          "  {BUILT_IN_EH_POINTER, {false, {0}}},",
+          "  {BUILT_IN_EH_FILTER, {false, {0}}},",
+          "  {BUILT_IN_EH_COPY_VALUES, {false, {0}}},",
+          "",
+          "  // mem str op",
+          "  {BUILT_IN_MEMSET, {false, {0}}},",
+          "  {BUILT_IN_MEMSET_CHK, {false, {0}}},",
+          "  {BUILT_IN_MEMMOVE, {false, {0}}},",
+          "  {BUILT_IN_MEMMOVE_CHK, {false, {0}}},",
+          "  {BUILT_IN_MEMCPY, {false, {0}}},",
+          "  {BUILT_IN_MEMCPY_CHK, {false, {0}}},",
+          "  {BUILT_IN_STRCPY, {false, {0}}},",
+          "  {BUILT_IN_STRCPY_CHK, {false, {0}}},",
+          "  {BUILT_IN_STRNCPY, {false, {0}}},",
+          "  {BUILT_IN_STRNCPY_CHK, {false, {0}}},",
+          "  {BUILT_IN_STRCAT, {false, {0}}},",
+          "  {BUILT_IN_STRCAT_CHK, {false, {0}}},",
+          "  {BUILT_IN_STRNCAT, {false, {0}}},",
+          "  {BUILT_IN_STRNCAT_CHK, {false, {0}}},",
+          "  {BUILT_IN_INIT_TRAMPOLINE, {false, {0}}},",
+          "  {BUILT_IN_TM_MALLOC, {false, {0}}},",
+          "  {BUILT_IN_FREE, {false, {0}}},",
+          "};",
+          "",
+          "// key is the name string of function;",
+          "// value is a pair data, first is the boolean which means have global",
+          "// side_effect, second means the indexes of args which result in the local side",
+          "// effect",
+          "unordered_map<string, pair<bool, vector<int8_t> > > side_effect_customized_funs",
+          "  = {",
+          "    {\"fstat\", {false, {1}}},",
+          "    {\"oeprator delete\", {false, {0}}},",
+          "    {\"oeprator delete []\", {false, {{0}}}},",
+          "    {\"oeprator new\", {false, {{0}}}},",
+          "    {\"oeprator new []\", {false, {0}}},",
+          "    {\"malloc\", {false, {0}}},",
+          "    {\"calloc\", {false, {0}}},",
+          "    {\"free\", {false, {0}}},",
+          "    {\"pthread_once\", {false, {0}}},",
+          "    {\"regexec\", {false, {3}}},",
+          "    {\"putback\", {false, {0}}},",
+          "    {\"__fxstat\", {false, {2}}},",
+          "    {\"getcwd\", {false, {0}}},",
+          "    {\"wcscat\", {false, {0}}},",
+          "};",
+          "",
+          "// information about basic block reorder."
+        ]
+      },
+      {
+        "a": [
+          "struct aggr_bbbro"
+        ],
+        "b": [
+          "struct aggr_branch_reorder"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  function *f;",
+          "  // the processing basic blocks array for reorder",
+          "  auto_vec<bb_info *> reorder_chain;",
+          "  auto_vec<bb_info *> ori_reorder_chain;",
+          "  // the list for the basic blocks which has been processed",
+          "  auto_vec<basic_block> processed_bbs;",
+          "  // return true if the basic_block bb is available for reorder",
+          "  HOST_WIDE_INT num_chain;",
+          "",
+          "  // return true if the basic_block bb is available for reorder"
+        ]
+      },
+      {
+        "a": [
+          "  bool one_bbbro_avail_p (basic_block bb, int mode);"
+        ],
+        "b": [
+          "  bool one_branch_reorder_avail_p (basic_block bb, int mode);"
+        ]
+      },
+      {
+        "ab": [
+          "  // return true if the basic_block chain_cur_bb and chain_next_bb are both",
+          "  // available for reorder"
+        ]
+      },
+      {
+        "a": [
+          "  bool two_bbbro_avail_p (basic_block chain_cur_bb, basic_block chain_next_bb,"
+        ],
+        "b": [
+          "  bool two_branch_reorder_avail_p (basic_block chain_cur_bb, basic_block chain_next_bb,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t  basic_block chain_same_succ, int mode);"
+        ],
+        "b": [
+          "\t\t\tbasic_block chain_same_succ, int mode);"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "  // return true if the basic_block chain_cur_bb and chain_next_bb has no",
+          "  // use-def relationships between each other"
+        ]
+      },
+      {
+        "a": [
+          "  bool two_bbbro_use_def_independence_p (basic_block chain_cur_bb,"
+        ],
+        "b": [
+          "  bool two_branch_reorder_use_def_independence_p (basic_block chain_cur_bb,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t\t basic_block chain_next_bb);"
+        ],
+        "b": [
+          "\t\t\t\t       basic_block chain_next_bb);"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "  // return true if the basic_block chain_cur_bb and chain_next_bb has no data",
+          "  // dependent relationships  between each other"
+        ]
+      },
+      {
+        "a": [
+          "  bool two_bbbro_mem_independence_p (basic_block chain_cur_bb,"
+        ],
+        "b": [
+          "  bool two_branch_reorder_mem_independence_p (basic_block chain_cur_bb,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t     basic_block chain_next_bb);"
+        ],
+        "b": [
+          "\t\t\t\t   basic_block chain_next_bb);"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "  // get the cost for basic block reorder"
+        ]
+      },
+      {
+        "a": [
+          "  void get_bbbro_cost ();"
+        ],
+        "b": [
+          "  void get_branch_reorder_cost ();"
+        ]
+      },
+      {
+        "ab": [
+          "  // set the positions for basic block reorder"
+        ]
+      },
+      {
+        "a": [
+          "  bool set_bbbro_position ();"
+        ],
+        "b": [
+          "  bool set_branch_reorder_position ();"
+        ]
+      },
+      {
+        "ab": [
+          "  // main transform for basic block reorder"
+        ]
+      },
+      {
+        "a": [
+          "  bool bbbro_transform_1 (basic_block chain_pred, basic_block chain_same_succ,"
+        ],
+        "b": [
+          "  bool branch_reorder_transform_1 (basic_block chain_pred, basic_block chain_same_succ,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t  basic_block chain_diff_succ);"
+        ],
+        "b": [
+          "\t\t\tbasic_block chain_diff_succ);"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "  // sink transform for basic block reorder"
+        ]
+      },
+      {
+        "a": [
+          "  void bbbro_sink_transform (basic_block chain_pred,",
+          "\t\t\t     basic_block chain_same_succ,"
+        ],
+        "b": [
+          "  void branch_reorder_sink_transform (basic_block chain_pred, basic_block chain_same_succ,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t     basic_block chain_diff_succ);"
+        ],
+        "b": [
+          "\t\t\t   basic_block chain_diff_succ);"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "  // switch gimple transform for basic block reorder",
+          "  basic_block switch_transform (basic_block chain_last_bb,",
+          "\t\t\t\tbasic_block chain_same_succ);",
+          "  // max numbers of basic_blocks for reorder",
+          "  unsigned HOST_WIDE_INT chain_max_num_bb = 20;",
+          "  // aggr basic_block reorder"
+        ]
+      },
+      {
+        "a": [
+          "  aggr_bbbro (function *fun) : f (fun), num_chain (0) {}"
+        ],
+        "b": [
+          "  aggr_branch_reorder (function *fun) : f (fun), num_chain (0) {}"
+        ]
+      },
+      {
+        "ab": [
+          "  // return true if basic_block reorder successfully"
+        ]
+      },
+      {
+        "a": [
+          "  bool bbbro_successfully_p (basic_block bb);"
+        ],
+        "b": [
+          "  bool branch_reorder_successfully_p (basic_block bb);"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "  void dump_chain (FILE *dump_file, auto_vec<bb_info *> &v)",
+          "  {",
+          "    for (auto i = 0; i < v.length (); ++i)",
+          "      {",
+          "\tfprintf (dump_file, \"#%d bb cost: %lu\\n\", i, v[i]->cost);",
+          "\tdump_bb (dump_file, v[i]->bb, 0, dump_flags);",
+          "      }",
+          "  }",
+          "};",
+          "",
+          "static int8_t",
+          "get_cn_side_effect_state (cgraph_node *n)",
+          "{",
+          "  gcc_assert (n);",
+          "  if (!cn2ses.get (n))",
+          "    cn2ses.put (n, 3);",
+          "  return *cn2ses.get (n);",
+          "}",
+          "",
+          "static hash_set<int_hash<int, -1, -2> > *",
+          "get_cn_local_side_effect_arg_idxes (cgraph_node *n)",
+          "{",
+          "  gcc_assert (n);",
+          "  if (!cn2lseai.get (n))",
+          "    cn2lseai.put (n, new hash_set<int_hash<int, -1, -2> > ());",
+          "  return *cn2lseai.get (n);",
+          "}",
+          "",
+          "static uint64_t",
+          "get_cn_cost (cgraph_node *n)",
+          "{",
+          "  gcc_assert (n);",
+          "  if (!cn2cost.get (n))",
+          "    cn2cost.put (n, 0);",
+          "  return *cn2cost.get (n);",
+          "}",
+          "",
+          "static bool",
+          "bb_has_gphi_p (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return false;",
+          "  for (auto gsi = gsi_start_phis (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      if (g && TREE_CODE (gimple_phi_result (g)) == SSA_NAME)",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static unsigned HOST_WIDE_INT",
+          "get_function_gimple_count (function *fun)",
+          "{",
+          "  if (!fun)",
+          "    return 0;",
+          "  basic_block bb;",
+          "  unsigned HOST_WIDE_INT res = 0;",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next_nondebug (&gsi))",
+          "\t++res;",
+          "    }",
+          "  return res;",
+          "}",
+          "",
+          "static int",
+          "bb_cost_cmp (const void *p0, const void *p1)",
+          "{",
+          "  auto bb_info0 = *(bb_info **) p0;",
+          "  auto bb_info1 = *(bb_info **) p1;",
+          "  auto cost0 = bb_info0->cost;",
+          "  auto cost1 = bb_info1->cost;",
+          "  if (cost0 > cost1)",
+          "    return 1;",
+          "  if (cost0 == cost1)",
+          "    return 0;",
+          "  if (cost0 < cost1)",
+          "    return -1;",
+          "  return -1;",
+          "}",
+          "",
+          "static unsigned HOST_WIDE_INT",
+          "get_bb_num_nonedebug_gimple (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return -1;",
+          "  unsigned HOST_WIDE_INT res = 0;",
+          "  for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      ++res;",
+          "    }",
+          "  return res;",
+          "}",
+          "",
+          "static tree",
+          "find_mem_ref_in_tree (tree t)",
+          "{",
+          "  if (!t || CONSTANT_CLASS_P (t) || VAR_P (t) || DECL_P (t))",
+          "    return NULL_TREE;",
+          "  auto t_code = TREE_CODE (t);",
+          "  switch (t_code)",
+          "    {",
+          "    case MEM_REF:",
+          "      return t;",
+          "    case SSA_NAME:",
+          "      break;",
+          "    default:",
+          "      return find_mem_ref_in_tree (TREE_OPERAND (t, 0));",
+          "    }",
+          "  return NULL_TREE;",
+          "}",
+          "",
+          "static bool",
+          "gimple_has_side_effect_p (gimple *g)",
+          "{",
+          "  if (!g)",
+          "    return false;",
+          "  auto lhs = gimple_get_lhs (g);",
+          "",
+          "  // we conservatively think !SSA_NAME lhs is store gimple, Todo:clear the what",
+          "  // gimple has side effect to discover more optimze chances",
+          "  if (lhs && TREE_CODE (lhs) != SSA_NAME)",
+          "    return true;",
+          "",
+          "  if (!is_gimple_call (g))",
+          "    return false;",
+          "  auto g_call = dyn_cast<gcall *> (g);",
+          "  auto callee_fn = gimple_call_fn (g_call);",
+          "  tree callee_fndecl = gimple_call_fndecl (g_call);",
+          "  if (callee_fndecl)",
+          "    {",
+          "      cgraph_node *n = cgraph_node::get (callee_fndecl);",
+          "      if (n)",
+          "\t{",
+          "\t  n = n->function_symbol ();",
+          "\t  auto side_effect_state = get_cn_side_effect_state (n);",
+          "\t  if (side_effect_state == 0)",
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  else",
+          "    { // gimple_call_fndecl(g) null",
+          "      if (!callee_fn)",
+          "\treturn true;",
+          "      if (virtual_method_call_p (callee_fn))",
+          "\t{",
+          "\t  auto final = false, all_targets_have_no_side_effect = true;",
+          "\t  auto targets",
+          "\t    = possible_polymorphic_call_targets (callee_fn, g, &final, 0);",
+          "\t  for (auto i = 0; i < targets.length (); ++i)",
+          "\t    {",
+          "\t      auto target = targets[i];",
+          "\t      auto rtarget = target->function_symbol ();",
+          "\t      auto side_effect_state = get_cn_side_effect_state (rtarget);",
+          "\t      if (side_effect_state != 0)",
+          "\t\tall_targets_have_no_side_effect = false;",
+          "\t    }",
+          "\t  if (all_targets_have_no_side_effect)",
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "static bool",
+          "bb_succs_have_nonvirtual_gphi_p (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return false;",
+          "  for (auto i = 0; i < EDGE_COUNT (bb->succs); ++i)",
+          "    {",
+          "      auto succ = EDGE_SUCC (bb, i)->dest;",
+          "      for (auto gsi = gsi_start_nonvirtual_phis (succ); !gsi_end_p (gsi);",
+          "\t   gsi_next (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  if (g)",
+          "\t    return true;",
+          "\t}",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "bb_has_side_effect_p (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return false;",
+          "  for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      if (gimple_has_side_effect_p (g))",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "compare_tree_code_p (tree_code t)",
+          "{",
+          "  if (!t)",
+          "    return false;",
+          "  if (t == NE_EXPR || t == EQ_EXPR || t == GE_EXPR || t == GT_EXPR",
+          "      || t == LE_EXPR || t == LT_EXPR)",
+          "    return true;",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "get_data_from_vtable (tree rhs1)",
+          "{",
+          "  if (!rhs1)",
+          "    return false;",
+          "  for (auto type = TREE_TYPE (rhs1); type; type = TREE_TYPE (type))",
+          "    {",
+          "      auto type_name = TYPE_NAME (type);",
+          "      if (!type_name)",
+          "\tcontinue;",
+          "      if (TREE_CODE (type_name) != IDENTIFIER_NODE)",
+          "\tcontinue;",
+          "      auto type_name_str = IDENTIFIER_POINTER (type_name);",
+          "      if (!strcmp (type_name_str, \"__vtbl_ptr_type\"))",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "bool"
+        ]
+      },
+      {
+        "a": [
+          "aggr_bbbro::one_bbbro_avail_p (basic_block bb, int mode)"
+        ],
+        "b": [
+          "aggr_branch_reorder::one_branch_reorder_avail_p (basic_block bb, int mode)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!bb)",
+          "    return true;",
+          "  auto gsi = gsi_last_nondebug_bb (bb);",
+          "  auto g = gsi_stmt (gsi);",
+          "  if (!g)",
+          "    return false;",
+          "  auto g_code = gimple_code (g);",
+          "  if (g_code != GIMPLE_COND && g_code != GIMPLE_SWITCH)",
+          "    return false;",
+          "  if (g_code == GIMPLE_COND && !(mode == 0 && EDGE_COUNT (bb->succs) == 2))",
+          "    return false;",
+          "  if (g_code == GIMPLE_SWITCH)",
+          "    {",
+          "      auto g_swtich = dyn_cast<gswitch *> (g);",
+          "      auto num_labels = gimple_switch_num_labels (g_swtich);",
+          "      if (!(mode == 1 && num_labels == 3))",
+          "\treturn false;",
+          "    }",
+          "  if (!single_pred_p (bb))",
+          "    return false;",
+          "  if (bb_has_gphi_p (bb))",
+          "    return false;",
+          "  if (bb_succs_have_nonvirtual_gphi_p (bb))",
+          "    return false;",
+          "  if (EDGE_COUNT (bb->succs) == 2",
+          "      && EDGE_SUCC (bb, 0)->dest",
+          "\t   == EDGE_SUCC (bb, 1)",
+          "\t\t->dest) // should not have the same successor basic block.",
+          "    return false;",
+          "  if (bb_has_side_effect_p (bb))",
+          "    return false;",
+          "  for (gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      g = gsi_stmt (gsi);",
+          "      g_code = gimple_code (g);",
+          "      auto lhs = gimple_get_lhs (g);",
+          "      if (!lhs || TREE_CODE (lhs) != SSA_NAME)",
+          "\tcontinue;",
+          "      gimple *g_user;",
+          "      imm_use_iterator imm_iter;",
+          "      FOR_EACH_IMM_USE_STMT (g_user, imm_iter, lhs)",
+          "\t{",
+          "\t  // ensure the other bb does not use operand in this bb",
+          "\t  if (gimple_bb (g_user) != bb)",
+          "\t    return false;",
+          "\t  // ensure no overflow compare",
+          "\t  if (is_gimple_assign (g) && gimple_assign_rhs_code (g) == PLUS_EXPR)",
+          "\t    {",
+          "\t      auto rhs1 = gimple_assign_rhs1 (g);",
+          "\t      auto rhs2 = gimple_assign_rhs2 (g);",
+          "\t      if (TREE_CODE (rhs1) != SSA_NAME",
+          "\t\t  || TREE_CODE (rhs2) != INTEGER_CST",
+          "\t\t  || !tree_fits_uhwi_p (rhs2))",
+          "\t\tcontinue;",
+          "\t      auto rhs2_uhwi = tree_to_uhwi (rhs2);",
+          "\t      auto user_code = gimple_code (g_user);",
+          "\t      if (user_code != GIMPLE_ASSIGN && user_code != GIMPLE_COND)",
+          "\t\tcontinue;",
+          "\t      auto assign_p = is_gimple_assign (g_user);",
+          "\t      auto cmp_lhs = assign_p ? gimple_assign_rhs1 (g_user)",
+          "\t\t\t\t      : gimple_cond_lhs (g_user);",
+          "\t      auto cmp_rhs = assign_p ? gimple_assign_rhs2 (g_user)",
+          "\t\t\t\t      : gimple_cond_rhs (g_user);",
+          "\t      auto cmp_code = assign_p ? gimple_assign_rhs_code (g_user)",
+          "\t\t\t\t       : gimple_cond_code (g_user);",
+          "\t      if (cmp_lhs != lhs || !compare_tree_code_p (cmp_code)",
+          "\t\t  || !tree_fits_uhwi_p (cmp_rhs))",
+          "\t\tcontinue;",
+          "\t      auto cmp_rhs_uhwi = tree_to_uhwi (cmp_rhs);",
+          "\t      if (cmp_rhs_uhwi < rhs2_uhwi)",
+          "\t\treturn false;",
+          "\t    }",
+          "\t  // should deference the pointer lhs in same bb but to get data by vptr",
+          "\t  auto type_code = TREE_CODE (TREE_TYPE (lhs));",
+          "\t  if (type_code == POINTER_TYPE",
+          "\t      && gimple_code (g_user) == GIMPLE_ASSIGN)",
+          "\t    {",
+          "\t      auto rhs1 = gimple_assign_rhs1 (g_user);",
+          "\t      auto mem_ref = find_mem_ref_in_tree (rhs1);",
+          "\t      if (!mem_ref)",
+          "\t\tcontinue;",
+          "\t      auto op0 = TREE_OPERAND (mem_ref, 0);",
+          "\t      if (op0 == lhs && !get_data_from_vtable (rhs1))",
+          "\t\treturn false;",
+          "\t    }",
+          "\t} // FOR_EACH_IMM_USE_STMT end",
+          "    }\t  // for end",
+          "  return true;",
+          "}",
+          "",
+          "static tree",
+          "find_virtual_operand_in_bb (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return NULL_TREE;",
+          "  // look for the last lhs virtual operand of gimple except gphi",
+          "  for (auto gsi0 = gsi_last_nondebug_bb (bb); !gsi_end_p (gsi0);",
+          "       gsi_prev (&gsi0))",
+          "    {",
+          "      auto g0 = gsi_stmt (gsi0);",
+          "      auto vdef0 = gimple_vdef (g0);",
+          "      auto vuse0 = gimple_vuse (g0);",
+          "      if (!vdef0 && !vuse0)",
+          "\tcontinue;",
+          "      // find vdef or vuse of a gimple",
+          "      return vdef0 ? vdef0 : vuse0;",
+          "    }",
+          "",
+          "  // look for the last virtual phi result",
+          "  auto vdef = NULL_TREE;",
+          "  for (auto gsi = gsi_start_phis (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      if (!virtual_operand_p (gimple_get_lhs (g)))",
+          "\tcontinue;",
+          "      vdef = gimple_phi_result (g);",
+          "    }",
+          "",
+          "  return vdef;",
+          "}",
+          "",
+          "// main real transform for basic block reorder",
+          "bool"
+        ]
+      },
+      {
+        "a": [
+          "aggr_bbbro::bbbro_transform_1 (basic_block chain_pred,",
+          "\t\t\t       basic_block chain_same_succ,"
+        ],
+        "b": [
+          "aggr_branch_reorder::branch_reorder_transform_1 (basic_block chain_pred, basic_block chain_same_succ,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t       basic_block chain_diff_succ)"
+        ],
+        "b": [
+          "\t\t\t   basic_block chain_diff_succ)"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "{",
+          "  unsigned HOST_WIDE_INT n = reorder_chain.length ();",
+          "  gcc_assert (n > 1 && \"n > 1\");",
+          "  // step1 : split a if from switch.",
+          "  auto last_bb_info = reorder_chain[n - 1];",
+          "  auto gsi = gsi_last_nondebug_bb (last_bb_info->bb);",
+          "  auto g = gsi_stmt (gsi);",
+          "  auto g_code = gimple_code (g);",
+          "  if (g_code == GIMPLE_SWITCH)",
+          "    chain_diff_succ = switch_transform (last_bb_info->bb, chain_same_succ);",
+          "  for (auto i = 0; i < reorder_chain.length (); ++i)",
+          "    {",
+          "      auto bb = reorder_chain[i]->bb;",
+          "      for (gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next_nondebug (&gsi))",
+          "\t{",
+          "\t  g = gsi_stmt (gsi);",
+          "\t  gimple *g_user;",
+          "\t  imm_use_iterator imm_iter;",
+          "\t  tree lhs = gimple_get_lhs (g);",
+          "\t  if (!(lhs && TREE_CODE (lhs) == SSA_NAME))",
+          "\t    continue;",
+          "\t  FOR_EACH_IMM_USE_STMT (g_user, imm_iter, lhs)",
+          "\t    {",
+          "\t      if (gimple_bb (g_user) == chain_same_succ)",
+          "\t\treturn false;",
+          "\t    } // for each gimple user end",
+          "\t}     // for each gimple end",
+          "    }\t      // for each block end",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // step2 : get_bbbro_cost",
+          "  get_bbbro_cost ();"
+        ],
+        "b": [
+          "  // step2 : get_branch_reorder_cost",
+          "  get_branch_reorder_cost ();"
+        ]
+      },
+      {
+        "ab": [
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file, \"after extracting if block from switch block and \"",
+          "\t\t\t  \"getting cost, chain:\\n\");",
+          "      dump_chain (dump_file, reorder_chain);",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // step3 : set_bbbro_position",
+          "  if (!set_bbbro_position ())"
+        ],
+        "b": [
+          "  // step3 : set_branch_reorder_position",
+          "  if (!set_branch_reorder_position ())"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"dont reorder chain\\n\");",
+          "      return false;",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // step4 : bbbro_sink_transform"
+        ],
+        "b": [
+          "  // step4 : branch_reorder_sink_transform"
+        ]
+      },
+      {
+        "ab": [
+          "  ++new_chain_no;"
+        ]
+      },
+      {
+        "a": [
+          "  bbbro_sink_transform (chain_pred, chain_same_succ, chain_diff_succ);"
+        ],
+        "b": [
+          "  branch_reorder_sink_transform (chain_pred, chain_same_succ, chain_diff_succ);"
+        ]
+      },
+      {
+        "ab": [
+          "  if (dump_file)",
+          "    {",
+          "      auto n = cgraph_node::get (current_function_decl);",
+          "      fprintf (dump_file,",
+          "\t       \"successfully reorder function \\\"%s(%s)\\\"'s #%lu chain, the \"",
+          "\t       \"\\\"%s\\\"'s #%d new chain:\\n\",",
+          "\t       n->name (), n->asm_name (), num_chain, dump_file_name,",
+          "\t       new_chain_no);",
+          "      dump_chain (dump_file, reorder_chain);",
+          "      fprintf (dump_file, \"\\n\\n\");",
+          "    }",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "static unsigned HOST_WIDE_INT"
+        ]
+      },
+      {
+        "a": [
+          "gimple_get_bbbro_cost (gimple *g)"
+        ],
+        "b": [
+          "gimple_get_branch_reorder_cost (gimple *g)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!g)",
+          "    return 0;",
+          "  if (!is_gimple_call (g))",
+          "    return 1;",
+          "  auto fun_exec_divisor = 3;",
+          "  auto callee_fn = gimple_call_fn (g);",
+          "  auto callee_fndecl = gimple_call_fndecl (g);",
+          "  if (callee_fndecl)",
+          "    {",
+          "      auto n = cgraph_node::get (callee_fndecl);",
+          "      n->function_symbol ();",
+          "      auto cost = get_cn_cost (n);",
+          "      if (n && cost)",
+          "\treturn cost / fun_exec_divisor;",
+          "    }",
+          "  else",
+          "    { // gimple_call_fndecl(g) null",
+          "      if (!callee_fn)",
+          "\treturn UNKNOWN_FUNCTION_BODY_COST;",
+          "      if (virtual_method_call_p (callee_fn))",
+          "\t{",
+          "\t  bool final = false;",
+          "\t  auto targets",
+          "\t    = possible_polymorphic_call_targets (callee_fn, g, &final, 0);",
+          "\t  unsigned HOST_WIDE_INT polymorphic_call_cost_sum = 0;",
+          "\t  auto n = targets.length ();",
+          "\t  if (n <= 0)",
+          "\t    return UNKNOWN_FUNCTION_BODY_COST;",
+          "\t  for (auto i = 0; i < n; ++i)",
+          "\t    {",
+          "\t      auto target = targets[i];",
+          "\t      auto rtarget = target->function_symbol ();",
+          "\t      auto rtarget_cost = get_cn_cost (rtarget);",
+          "\t      polymorphic_call_cost_sum",
+          "\t\t+= rtarget_cost ? rtarget_cost : UNKNOWN_FUNCTION_BODY_COST;",
+          "\t    }",
+          "\t  auto avg_polymorphic_call_cost = polymorphic_call_cost_sum / n;",
+          "\t  return avg_polymorphic_call_cost / fun_exec_divisor;",
+          "\t}",
+          "      // no virtual method",
+          "      return UNKNOWN_FUNCTION_BODY_COST;",
+          "    }",
+          "  return UNKNOWN_FUNCTION_BODY_COST;",
+          "}",
+          "",
+          "static unsigned HOST_WIDE_INT"
+        ]
+      },
+      {
+        "a": [
+          "bb_get_bbbro_cost (basic_block bb)"
+        ],
+        "b": [
+          "bb_get_branch_reorder_cost (basic_block bb)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!bb)",
+          "    return 0;",
+          "  unsigned HOST_WIDE_INT cost = 0;",
+          "  for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);"
+        ]
+      },
+      {
+        "a": [
+          "      cost += gimple_get_bbbro_cost (g);"
+        ],
+        "b": [
+          "      cost += gimple_get_branch_reorder_cost (g);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "  for (auto gsi = gsi_start_phis (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);"
+        ]
+      },
+      {
+        "a": [
+          "      cost += gimple_get_bbbro_cost (g);"
+        ],
+        "b": [
+          "      cost += gimple_get_branch_reorder_cost (g);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "  return cost;",
+          "}",
+          "",
+          "void"
+        ]
+      },
+      {
+        "a": [
+          "aggr_bbbro::get_bbbro_cost ()"
+        ],
+        "b": [
+          "aggr_branch_reorder::get_branch_reorder_cost ()"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  for (auto i = 0; i < reorder_chain.length (); ++i)",
+          "    {",
+          "      auto bb_info = reorder_chain[i];",
+          "      auto bb = bb_info->bb;"
+        ]
+      },
+      {
+        "a": [
+          "      bb_info->cost = bb_get_bbbro_cost (bb);"
+        ],
+        "b": [
+          "      bb_info->cost = bb_get_branch_reorder_cost (bb);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "}",
+          "",
+          "/* Judge if the reorder chain is compact or increasing with cost. We only",
+          " * reorder when is_compact_or_increasing() returns false. */",
+          "bool",
+          "is_compact_or_increasing (const vec<bb_info *> &reorder_chain,",
+          "\t\t\t  double cv_threshold = 172,",
+          "\t\t\t  double increasing_ratio_threshold = 0.51)",
+          "{",
+          "  auto n = reorder_chain.length ();",
+          "",
+          "  if (n <= 1)",
+          "    return true;",
+          "",
+          "  double sum = 0.0;",
+          "  unsigned long min_val = ULONG_MAX;",
+          "  unsigned long max_val = 0;",
+          "",
+          "  for (auto bbi : reorder_chain)",
+          "    {",
+          "      auto x = bbi->cost;",
+          "      sum += static_cast<double> (x);",
+          "      if (x < min_val)",
+          "\tmin_val = x;",
+          "      if (x > max_val)",
+          "\tmax_val = x;",
+          "    }",
+          "",
+          "  const double mean = sum / n;",
+          "",
+          "  /* Compute the coefficient of variation(CV). */",
+          "  double variance = 0.0;",
+          "  for (auto bbi : reorder_chain)",
+          "    {",
+          "      auto x = bbi->cost;",
+          "      const double diff = static_cast<double> (x) - mean;",
+          "      variance += diff * diff;",
+          "    }",
+          "  variance /= (n - 1);",
+          "",
+          "  const double std_dev = sqrt (variance);",
+          "  const double cv = (std_dev / mean) * 100.0;",
+          "",
+          "  const bool is_compact = (mean == 0) ? (variance < 1e-9) : (cv < cv_threshold);",
+          "",
+          "  /* Compute the increasing trend */",
+          "  size_t increasing_count = 0;",
+          "  for (auto i = 1; i < n; ++i)",
+          "    {",
+          "      if (reorder_chain[i]->cost >= reorder_chain[i - 1]->cost)",
+          "\t++increasing_count;",
+          "    }",
+          "",
+          "  const double increasing_ratio",
+          "    = static_cast<double> (increasing_count) / (n - 1);",
+          "  const bool is_increasing = (increasing_ratio >= increasing_ratio_threshold);",
+          "",
+          "  return (is_compact || is_increasing);",
+          "}",
+          "",
+          "// set the positions for basic block reorder",
+          "bool"
+        ]
+      },
+      {
+        "a": [
+          "aggr_bbbro::set_bbbro_position ()"
+        ],
+        "b": [
+          "aggr_branch_reorder::set_branch_reorder_position ()"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  // reorder the basic blocks by the cost from small to large",
+          "  auto n = reorder_chain.length ();",
+          "  auto cost = reorder_chain[0]->cost;",
+          "  for (auto i = 0; i < n; ++i)",
+          "    {",
+          "      if (cost != reorder_chain[i]->cost)",
+          "\t{",
+          "\t  cost = 0;",
+          "\t  break;",
+          "\t}",
+          "    }",
+          "",
+          "  if (cost != 0 || is_compact_or_increasing (reorder_chain))",
+          "    return false;",
+          "",
+          "  reorder_chain.qsort (bb_cost_cmp);",
+          "  for (auto i = 0; i < n; ++i)",
+          "    {",
+          "      if (reorder_chain[i]->bb != ori_reorder_chain[i]->bb)",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "// sink transform for basic block reorder",
+          "void"
+        ]
+      },
+      {
+        "a": [
+          "aggr_bbbro::bbbro_sink_transform (basic_block chain_pred,"
+        ],
+        "b": [
+          "aggr_branch_reorder::branch_reorder_sink_transform (basic_block chain_pred,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t  basic_block chain_same_succ,",
+          "\t\t\t\t  basic_block chain_diff_succ)"
+        ],
+        "b": [
+          "\t\t\t      basic_block chain_same_succ,",
+          "\t\t\t      basic_block chain_diff_succ)"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "{",
+          "  edge e;",
+          "  edge_iterator ei;",
+          "",
+          "  // redirect the edge of br_reorder chain",
+          "  for (auto i = 0; i < reorder_chain.length (); ++i)",
+          "    {",
+          "      auto bb = reorder_chain[i]->bb;",
+          "      e = EDGE_SUCC (bb, 0)->dest == chain_same_succ ? EDGE_SUCC (bb, 1)",
+          "\t\t\t\t\t\t     : EDGE_SUCC (bb, 0);",
+          "      auto new_dest = i == reorder_chain.length () - 1",
+          "\t\t\t? chain_diff_succ",
+          "\t\t\t: reorder_chain[i + 1]->bb;",
+          "      redirect_edge_and_branch (e, new_dest);",
+          "    }",
+          "  e = EDGE_PRED (ori_reorder_chain[0]->bb, 0);",
+          "  auto new_dest = reorder_chain[0]->bb;",
+          "  redirect_edge_and_branch (e, new_dest);",
+          "",
+          "  fixup_cfun_dominators (CDI_DOMINATORS);",
+          "  mark_virtual_operands_for_renaming (cfun);",
+          "}",
+          "",
+          "// split the bb ends with 'gswitch' into two bbs;",
+          "basic_block"
+        ]
+      },
+      {
+        "a": [
+          "aggr_bbbro::switch_transform (basic_block chain_last_bb,"
+        ],
+        "b": [
+          "aggr_branch_reorder::switch_transform (basic_block chain_last_bb,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t      basic_block chain_same_succ)"
+        ],
+        "b": [
+          "\t\t\t    basic_block chain_same_succ)"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "{",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"extract a if block from switch block.\\n\");",
+          "  auto gsi = gsi_last_nondebug_bb (chain_last_bb);",
+          "  auto g = gsi_stmt (gsi);",
+          "  auto g_code = gimple_code (g);",
+          "  auto g_switch = dyn_cast<gswitch *> (g);",
+          "  auto num_nondebug_gimple = get_bb_num_nonedebug_gimple (chain_last_bb);",
+          "  gsi_prev_nondebug (&gsi);",
+          "  g = gsi_stmt (gsi);",
+          "  auto e = split_block (chain_last_bb, g);",
+          "  auto splited_switch_bb = e->dest;",
+          "  // remove_edge(e);",
+          "  // auto splited_switch_gimple_seq=gsi_split_seq_after(gsi);",
+          "  gimple_seq new_if_gimple_seq = nullptr;",
+          "  unsigned case_num = gimple_switch_num_labels (g_switch);",
+          "  auto g_switch_index = gimple_switch_index (g_switch);",
+          "  tree t_cond = NULL_TREE;",
+          "  gimple *g_cond = nullptr;",
+          "  for (auto i = 1; i < case_num; ++i)",
+          "    { // ignore the default label",
+          "      auto case_label = gimple_switch_label (g_switch, i);",
+          "      auto case_value = CASE_LOW (case_label);",
+          "      auto t_cond_i = make_ssa_name (boolean_type_node);",
+          "      auto g_cond_i",
+          "\t= gimple_build_assign (t_cond_i, EQ_EXPR, g_switch_index, case_value);",
+          "      gimple_seq_add_stmt (&new_if_gimple_seq, g_cond_i);",
+          "      if (i == 1)",
+          "\t{",
+          "\t  t_cond = t_cond_i;",
+          "\t}",
+          "      else if (i > 1)",
+          "\t{",
+          "\t  g_cond = gimple_build_assign (make_ssa_name (boolean_type_node),",
+          "\t\t\t\t\tBIT_IOR_EXPR, t_cond, t_cond_i);",
+          "\t  gimple_seq_add_stmt (&new_if_gimple_seq, g_cond);",
+          "\t  t_cond = gimple_assign_lhs (g_cond);",
+          "\t}",
+          "    }",
+          "  g_cond = gimple_build_cond_from_tree (t_cond, NULL_TREE, NULL_TREE);",
+          "  gimple_seq_add_stmt (&new_if_gimple_seq, g_cond);",
+          "  gsi = gsi_last_nondebug_bb (chain_last_bb);",
+          "  gsi_insert_seq_after (&gsi, new_if_gimple_seq, GSI_LAST_NEW_STMT);",
+          "",
+          "  remove_edge (e);",
+          "  make_edge (chain_last_bb, splited_switch_bb, EDGE_TRUE_VALUE);",
+          "  make_edge (chain_last_bb, chain_same_succ, EDGE_FALSE_VALUE);",
+          "  mark_virtual_operands_for_renaming (cfun);",
+          "",
+          "  return splited_switch_bb;",
+          "}",
+          "",
+          "// analysis the two basic blocks whether has no use-def relationships between",
+          "// each other",
+          "bool"
+        ]
+      },
+      {
+        "a": [
+          "aggr_bbbro::two_bbbro_use_def_independence_p (basic_block chain_cur_bb,"
+        ],
+        "b": [
+          "aggr_branch_reorder::two_branch_reorder_use_def_independence_p (basic_block chain_cur_bb,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t\t      basic_block chain_next_bb)"
+        ],
+        "b": [
+          "\t\t\t\t\t  basic_block chain_next_bb)"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!chain_cur_bb || !chain_next_bb)",
+          "    return false;",
+          "  if (chain_cur_bb == chain_next_bb)",
+          "    return false;",
+          "",
+          "  for (auto gsi = gsi_start_nondebug_bb (chain_cur_bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      imm_use_iterator imm_iter;",
+          "      gimple *g_user;",
+          "      auto lhs = gimple_get_lhs (g);",
+          "      if (lhs && TREE_CODE (lhs) == SSA_NAME)",
+          "\t{",
+          "\t  FOR_EACH_IMM_USE_STMT (g_user, imm_iter, lhs)",
+          "\t    {",
+          "\t      if (gimple_bb (g_user) == chain_next_bb)",
+          "\t\treturn false;",
+          "\t    }",
+          "\t}",
+          "      tree var;",
+          "      ssa_op_iter op_iter;",
+          "      FOR_EACH_SSA_TREE_OPERAND (var, g, op_iter, SSA_OP_USE | SSA_OP_DEF)",
+          "\t{",
+          "\t  auto g0 = SSA_NAME_DEF_STMT (var);",
+          "\t  if (g0 && gimple_bb (g0) == chain_next_bb)",
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "// judge if the MEM_REF tree address is a offset of SSA_NAME tree T, NEG_P is 1",
+          "// means the offset is negative",
+          "static bool",
+          "memref_addr_off_ssa_p (tree mem_ref, tree t, bool neg_p)",
+          "{",
+          "  auto op_len = TREE_OPERAND_LENGTH (mem_ref);",
+          "  if (op_len < 2)",
+          "    return false;",
+          "  auto op0 = TREE_OPERAND (mem_ref, 0);",
+          "  auto op1 = TREE_OPERAND (mem_ref, 1);",
+          "  if (TREE_CODE (op0) != SSA_NAME || TREE_CODE (t) != SSA_NAME",
+          "      || !tree_fits_uhwi_p (op1))",
+          "    return false;",
+          "  auto var0 = SSA_NAME_VAR (op0);",
+          "  auto var1 = SSA_NAME_VAR (t);",
+          "  if (var0 != var1)",
+          "    return false;",
+          "  int64_t off_num = tree_to_uhwi (op1);",
+          "  vec<tree> trees = vNULL;",
+          "  trees.safe_push (op0);",
+          "  trees.safe_push (t);",
+          "  int64_t off_num_diff = 0;",
+          "  for (auto i = 0; i < trees.length (); ++i)",
+          "    {",
+          "      auto t0 = trees[i];",
+          "      auto t1 = (i == 0 ? trees[1] : trees[0]);",
+          "      auto g = SSA_NAME_DEF_STMT (t0);",
+          "      if (!is_gimple_assign (g))",
+          "\tcontinue;",
+          "      auto lhs = gimple_assign_lhs (g);",
+          "      auto rhs1 = gimple_assign_rhs1 (g);",
+          "      auto rhs2 = gimple_assign_rhs2 (g);",
+          "      auto rhs_code = gimple_assign_rhs_code (g);",
+          "      if (rhs1 != t1 || !tree_fits_uhwi_p (rhs2)",
+          "\t  || (rhs_code != PLUS_EXPR && rhs_code != MINUS_EXPR))",
+          "\tcontinue;",
+          "      off_num_diff = tree_to_shwi (rhs2);",
+          "      if (i == 1)",
+          "\toff_num_diff = -off_num_diff;",
+          "      if (rhs_code == MINUS_EXPR)",
+          "\toff_num_diff = -off_num_diff;",
+          "    }",
+          "  off_num += off_num_diff;",
+          "  if ((neg_p && off_num < 0) || (!neg_p && off_num > 0))",
+          "    return true;",
+          "  return false;",
+          "}",
+          "",
+          "// analysis whether the basic_block chain_cur_bb and chain_next_bb has no data",
+          "// dependent relationships between each other",
+          "bool"
+        ]
+      },
+      {
+        "a": [
+          "aggr_bbbro::two_bbbro_mem_independence_p (basic_block chain_bb,"
+        ],
+        "b": [
+          "aggr_branch_reorder::two_branch_reorder_mem_independence_p (basic_block chain_bb,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t\t  basic_block chain_next_bb)"
+        ],
+        "b": [
+          "\t\t\t\t      basic_block chain_next_bb)"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "{",
+          "  for (auto gsi = gsi_start_nondebug_bb (chain_next_bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      auto g_code = gimple_code (g);",
+          "      if (g_code != GIMPLE_ASSIGN)",
+          "\tcontinue;",
+          "      auto rhs1 = gimple_assign_rhs1 (g);",
+          "      auto mem_ref = find_mem_ref_in_tree (rhs1);",
+          "      if (!mem_ref)",
+          "\tcontinue;",
+          "      auto op0 = TREE_OPERAND (mem_ref, 0);",
+          "      if (TREE_CODE (op0) != SSA_NAME",
+          "\t  || TREE_CODE (TREE_TYPE (op0)) != POINTER_TYPE)",
+          "\tcontinue;",
+          "",
+          "      // the current MEM_REF address should not be negative offset of the",
+          "      // previous chain bb cond lhs or cond rhs",
+          "      auto gc = last_stmt (chain_bb);",
+          "      if (gimple_code (gc) == GIMPLE_COND)",
+          "\t{",
+          "\t  auto lhs = gimple_cond_lhs (gc);",
+          "\t  auto rhs = gimple_cond_rhs (gc);",
+          "\t  if (memref_addr_off_ssa_p (mem_ref, lhs, true)",
+          "\t      || memref_addr_off_ssa_p (mem_ref, rhs, true))",
+          "\t    return false;",
+          "\t}",
+          "",
+          "      // if this pointer has been judged in the previous chain bbs, we cannot",
+          "      // put chain_next_bb into the chain",
+          "      gimple *g_user;",
+          "      imm_use_iterator imm_iter;",
+          "      FOR_EACH_IMM_USE_STMT (g_user, imm_iter, op0)",
+          "\t{",
+          "\t  if (gimple_bb (g_user) != chain_bb)",
+          "\t    continue;",
+          "\t  auto user_code = gimple_code (g_user);",
+          "\t  if (user_code != GIMPLE_ASSIGN && user_code != GIMPLE_COND)",
+          "\t    continue;",
+          "\t  auto assign_p = is_gimple_assign (g_user);",
+          "\t  auto cmp_lhs",
+          "\t    = assign_p ? gimple_assign_rhs1 (g_user) : gimple_cond_lhs (g_user);",
+          "\t  auto cmp_rhs",
+          "\t    = assign_p ? gimple_assign_rhs2 (g_user) : gimple_cond_rhs (g_user);",
+          "\t  auto cmp_code = assign_p ? gimple_assign_rhs_code (g_user)",
+          "\t\t\t\t   : gimple_cond_code (g_user);",
+          "\t  if (cmp_lhs == op0 && tree_fits_uhwi_p (cmp_rhs)",
+          "\t      && integer_zerop (cmp_rhs))",
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "static unsigned HOST_WIDE_INT",
+          "get_max_val (unsigned int size)",
+          "{",
+          "  if (size == 0 || size == 1)",
+          "    return size;",
+          "  unsigned HOST_WIDE_INT ret = 1;",
+          "  for (auto i = 0; i < size - 1; ++i)",
+          "    ret |= ret << 1;",
+          "  return ret;",
+          "}",
+          "",
+          "static bool",
+          "two_bbs_both_have_virtual_methods_p (basic_block chain_cur_bb,",
+          "\t\t\t\t     basic_block chain_next_bb)",
+          "{",
+          "  if (!chain_cur_bb || !chain_next_bb)",
+          "    return false;",
+          "  vec<basic_block> bbs = vNULL;",
+          "  bbs.safe_push (chain_cur_bb);",
+          "  bbs.safe_push (chain_next_bb);",
+          "  for (auto i = 0; i < bbs.length (); ++i)",
+          "    {",
+          "      auto bb = bbs[i];",
+          "      vec<gimple *> virtual_methods = vNULL;",
+          "      for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  if (!g || !is_gimple_call (g))",
+          "\t    continue;",
+          "\t  auto fn = gimple_call_fn (g);",
+          "\t  if (!fn || !virtual_method_call_p (fn))",
+          "\t    continue;",
+          "\t  // find the virtual method gimple",
+          "\t  virtual_methods.safe_push (g);",
+          "\t}",
+          "      if (virtual_methods.is_empty ())",
+          "\treturn false;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "// analysis whether the basic_block chain_cur_bb and chain_next_bb are both",
+          "// available for reorder",
+          "bool"
+        ]
+      },
+      {
+        "a": [
+          "aggr_bbbro::two_bbbro_avail_p (basic_block chain_cur_bb,",
+          "\t\t\t       basic_block chain_next_bb,"
+        ],
+        "b": [
+          "aggr_branch_reorder::two_branch_reorder_avail_p (basic_block chain_cur_bb, basic_block chain_next_bb,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t       basic_block chain_same_succ, int mode)"
+        ],
+        "b": [
+          "\t\t\t   basic_block chain_same_succ, int mode)"
+        ],
+        "common": true
+      },
+      {
+        "ab": [
+          "{",
+          "  if (chain_cur_bb == chain_next_bb)",
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "  if (!one_bbbro_avail_p (chain_cur_bb, 0))"
+        ],
+        "b": [
+          "  if (!one_branch_reorder_avail_p (chain_cur_bb, 0))"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "  if (!one_bbbro_avail_p (chain_next_bb, mode))"
+        ],
+        "b": [
+          "  if (!one_branch_reorder_avail_p (chain_next_bb, mode))"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "  if (!two_bbbro_use_def_independence_p (chain_cur_bb, chain_next_bb))"
+        ],
+        "b": [
+          "  if (!two_branch_reorder_use_def_independence_p (chain_cur_bb, chain_next_bb))"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "  if (!two_bbbro_mem_independence_p (chain_cur_bb, chain_next_bb))"
+        ],
+        "b": [
+          "  if (!two_branch_reorder_mem_independence_p (chain_cur_bb, chain_next_bb))"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;",
+          "  if (two_bbs_both_have_virtual_methods_p (chain_cur_bb, chain_next_bb))",
+          "    return false;",
+          "",
+          "  edge e0, e1;",
+          "  edge_iterator ei0, ei1;",
+          "  FOR_EACH_EDGE (e0, ei0, chain_cur_bb->succs)",
+          "    {",
+          "      FOR_EACH_EDGE (e1, ei1, chain_next_bb->succs)",
+          "\t{",
+          "\t  auto chain_cur_bb_succ = e0->dest, chain_next_bb_succ = e1->dest;",
+          "\t  if (chain_cur_bb_succ == chain_next_bb_succ",
+          "\t      && chain_cur_bb_succ == chain_same_succ)",
+          "\t    return true;",
+          "\t}",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "reorder_chain_has_gcall_p (vec<bb_info *> &reorder_chain)",
+          "{",
+          "  for (auto bbi : reorder_chain)",
+          "    {",
+          "      auto bb = bbi->bb;",
+          "      for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  if (is_gimple_call (g))",
+          "\t    return true;",
+          "\t}",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "bool"
+        ]
+      },
+      {
+        "a": [
+          "aggr_bbbro::bbbro_successfully_p (basic_block chain_cur_bb)"
+        ],
+        "b": [
+          "aggr_branch_reorder::branch_reorder_successfully_p (basic_block chain_cur_bb)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!chain_cur_bb)",
+          "    return false;",
+          "  gswitch *g_switch = nullptr;",
+          "  auto transform_successfully = false;",
+          "  unsigned HOST_WIDE_INT n = 0;",
+          "",
+          "  // clear the processing branch reorder chain",
+          "  for (auto i = 0; i < reorder_chain.length (); ++i)",
+          "    delete reorder_chain[i];",
+          "  reorder_chain.release ();",
+          "",
+          "  if (processed_bbs.contains (chain_cur_bb))",
+          "    return false;",
+          "  auto chain_pred = single_pred (chain_cur_bb);",
+          "  auto g = gsi_stmt (gsi_last_nondebug_bb (chain_cur_bb));",
+          "",
+          "  // chain_cur_bb must ends with 'gcond'"
+        ]
+      },
+      {
+        "a": [
+          "  if (!one_bbbro_avail_p (chain_cur_bb, 0))"
+        ],
+        "b": [
+          "  if (!one_branch_reorder_avail_p (chain_cur_bb, 0))"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;",
+          "",
+          "  reorder_chain.safe_push (new bb_info (chain_cur_bb));",
+          "",
+          "  // find the chain_next_bb and chain_same_succ",
+          "  basic_block chain_next_bb = nullptr, chain_same_succ = nullptr;",
+          "  for (auto i = 0; i < 2; ++i)",
+          "    {",
+          "      auto chain_cur_bb_succ0 = EDGE_SUCC (chain_cur_bb, i)->dest;",
+          "      auto chain_cur_bb_succ1 = EDGE_SUCC (chain_cur_bb, i == 0 ? 1 : 0)->dest;",
+          "      for (auto j = 0; j < EDGE_COUNT (chain_cur_bb_succ0->succs); ++j)",
+          "\t{",
+          "\t  auto succ = EDGE_SUCC (chain_cur_bb_succ0, j)->dest;",
+          "\t  if (succ == chain_cur_bb_succ1)",
+          "\t    {",
+          "\t      chain_next_bb = chain_cur_bb_succ0;",
+          "\t      chain_same_succ = chain_cur_bb_succ1;",
+          "\t      break;",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  if (!(chain_next_bb && chain_same_succ))",
+          "    return false;",
+          "",
+          "  // 1.find the the chain bb which ends with 'gcond' as much as possible",
+          "find_longest_chain_ends_with_gcond:",
+          "  while (reorder_chain.length () < chain_max_num_bb)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      if (!one_bbbro_avail_p (chain_next_bb, 0))"
+        ],
+        "b": [
+          "      if (!one_branch_reorder_avail_p (chain_next_bb, 0))"
+        ]
+      },
+      {
+        "ab": [
+          "\tgoto analyze_gswitch_bb;",
+          "      for (auto i = 0; i < reorder_chain.length (); ++i)",
+          "\t{",
+          "\t  auto bb = reorder_chain[i]->bb; // bb0 is the processing basic block"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (!two_bbbro_avail_p (bb, chain_next_bb, chain_same_succ, 0))"
+        ],
+        "b": [
+          "\t  if (!two_branch_reorder_avail_p (bb, chain_next_bb, chain_same_succ, 0))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    goto analyze_gswitch_bb;",
+          "\t}",
+          "      reorder_chain.safe_push (new bb_info (chain_next_bb));",
+          "      chain_next_bb = EDGE_SUCC (chain_next_bb, 0)->dest == chain_same_succ",
+          "\t\t\t? EDGE_SUCC (chain_next_bb, 1)->dest",
+          "\t\t\t: EDGE_SUCC (chain_next_bb, 0)->dest;",
+          "      for (auto j = 0; j < reorder_chain.length (); j++)",
+          "\t{",
+          "\t  if (chain_next_bb == reorder_chain[j]->bb)",
+          "\t    goto analyze_gswitch_bb;",
+          "\t}",
+          "    }",
+          "",
+          "  // 2.the analysis for the basic block endswith 'gswitch'",
+          "analyze_gswitch_bb:",
+          "  g = gsi_stmt (gsi_last_nondebug_bb (chain_next_bb));",
+          "  if (!g || gimple_code (g) != GIMPLE_SWITCH"
+        ]
+      },
+      {
+        "a": [
+          "      || !one_bbbro_avail_p (chain_next_bb, 1))"
+        ],
+        "b": [
+          "      || !one_branch_reorder_avail_p (chain_next_bb, 1))"
+        ]
+      },
+      {
+        "ab": [
+          "    goto transform;",
+          "  for (auto i = 0; i != reorder_chain.length (); ++i)",
+          "    {",
+          "      auto bb = reorder_chain[i]->bb;"
+        ]
+      },
+      {
+        "a": [
+          "      if (!two_bbbro_avail_p (bb, chain_next_bb, chain_same_succ, 1))"
+        ],
+        "b": [
+          "      if (!two_branch_reorder_avail_p (bb, chain_next_bb, chain_same_succ, 1))"
+        ]
+      },
+      {
+        "ab": [
+          "\tgoto transform;",
+          "    }",
+          "  g_switch",
+          "    = dyn_cast<gswitch *> (gsi_stmt (gsi_last_nondebug_bb (chain_next_bb)));",
+          "  if (gimple_switch_default_bb (f, g_switch)",
+          "      != chain_same_succ) // this switch default case bb must be chain_same_bb",
+          "    goto transform;",
+          "  // bb of cases except default must have a single succ==chain_same_bb",
+          "  for (unsigned i = 1; i < gimple_switch_num_labels (g_switch); ++i)",
+          "    {",
+          "      auto case_bb = gimple_switch_label_bb (f, g_switch, i);",
+          "      if (!(single_succ_p (case_bb)",
+          "\t    && single_succ (case_bb) == chain_same_succ))",
+          "\t{",
+          "\t  goto transform;",
+          "\t}",
+          "    }",
+          "  // we find the chain last bb ends with 'gswtich'",
+          "  reorder_chain.safe_push (new bb_info (chain_next_bb));",
+          "",
+          "  // 3.transform",
+          "transform:",
+          "  if (!reorder_chain_has_gcall_p (reorder_chain))",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"reorder chain does not have gcall, skip it\\n\");",
+          "      reorder_chain.release ();",
+          "      return false;",
+          "    }",
+          "  n = reorder_chain.length ();",
+          "  for (auto i = 0; i < n; ++i)",
+          "    processed_bbs.safe_push (reorder_chain[i]->bb);",
+          "  if (n < 2)",
+          "    return false;",
+          "  ori_reorder_chain = reorder_chain.copy ();",
+          "  ++num_chain;",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file,",
+          "\t       \"\\n===find #%d original reorder chain of %d basic blocks:\\n\",",
+          "\t       num_chain - 1, n);",
+          "      dump_chain (dump_file, ori_reorder_chain);",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  return bbbro_transform_1 (chain_pred, chain_same_succ, chain_next_bb);"
+        ],
+        "b": [
+          "  return branch_reorder_transform_1 (chain_pred, chain_same_succ, chain_next_bb);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static int"
+        ]
+      },
+      {
+        "a": [
+          "bbbro_transform ()"
+        ],
+        "b": [
+          "branch_reorder_transform ()"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  auto abbbro = aggr_bbbro (cfun);"
+        ],
+        "b": [
+          "  auto abranch_reorder = aggr_branch_reorder (cfun);"
+        ]
+      },
+      {
+        "ab": [
+          "  basic_block bb;",
+          "  auto cfg_change = false;",
+          "  auto ret = 0;",
+          "  // for debug",
+          "  do",
+          "    {",
+          "      cfg_change = false;",
+          "      FOR_EACH_BB_FN (bb, cfun)",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  if (abbbro.bbbro_successfully_p (bb))"
+        ],
+        "b": [
+          "\t  if (abranch_reorder.branch_reorder_successfully_p (bb))"
+        ]
+      },
+      {
+        "ab": [
+          "\t    {",
+          "\t      cfg_change = true;",
+          "\t      ret = 1;",
+          "\t      break;",
+          "\t    }",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "  } while (cfg_change);"
+        ],
+        "b": [
+          "    }",
+          "  while (cfg_change);"
+        ]
+      },
+      {
+        "ab": [
+          "  return need_ssa_update_p ? TODO_update_ssa : 0;",
+          "}",
+          "",
+          "static bool"
+        ]
+      },
+      {
+        "a": [
+          "cn_bbbro_data_has_been_set_p (cgraph_node *n)"
+        ],
+        "b": [
+          "cn_branch_reorder_data_has_been_set_p (cgraph_node *n)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!n)",
+          "    return false;",
+          "  auto side_effect_state = get_cn_side_effect_state (n);",
+          "  return side_effect_state != 3;",
+          "}",
+          "",
+          "static void",
+          "set_cn_side_effect_state (cgraph_node *n, int state)",
+          "{",
+          "  auto side_effect_state = get_cn_side_effect_state (n);",
+          "  if (side_effect_state == 3 && state != 3)",
+          "    {",
+          "      cn2ses.put (n, state);",
+          "    }",
+          "}",
+          "",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "add_cn_bbbro_cost (cgraph_node *n, unsigned HOST_WIDE_INT cost)"
+        ],
+        "b": [
+          "add_cn_branch_reorder_cost (cgraph_node *n, unsigned HOST_WIDE_INT cost)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!n)",
+          "    return;",
+          "  auto cn_cost = get_cn_cost (n);",
+          "  cn_cost += cost ? cost : UNKNOWN_FUNCTION_BODY_COST;",
+          "  cn2cost.put (n, cn_cost);",
+          "}",
+          "",
+          "static bool",
+          "tree_local_p (tree t)",
+          "{",
+          "  gcc_assert (t);",
+          "  auto lds = cfun->local_decls;",
+          "  if (lds && lds->contains (t))",
+          "    return true;",
+          "  return false;",
+          "}",
+          "",
+          "static void",
+          "set_cn_local_side_effect_arg_idxes (cgraph_node *n, int i)",
+          "{",
+          "  if (!n || i < 0)",
+          "    return;",
+          "  auto local_side_effect_arg_idxes = get_cn_local_side_effect_arg_idxes (n);",
+          "  local_side_effect_arg_idxes->add (i);",
+          "}",
+          "",
+          "static int",
+          "find_cfun_arg_index (tree t)",
+          "{",
+          "  if (!t)",
+          "    return -1;",
+          "  auto args = DECL_ARGUMENTS (current_function_decl);",
+          "  int i = 0;",
+          "  for (tree arg = args; arg; arg = TREE_CHAIN (arg), ++i)",
+          "    {",
+          "      if (t == arg)",
+          "\treturn i;",
+          "    }",
+          "  return -1;",
+          "}",
+          "",
+          "static void",
+          "find_decls_in_tree (tree t, auto_vec<tree> &res, gimple *g = nullptr,",
+          "\t\t    uint64_t depth = 10)",
+          "{",
+          "  if (!t || depth == 0 || res.contains (t))",
+          "    return;",
+          "  depth--;",
+          "  auto t_code = TREE_CODE (t);",
+          "  switch (t_code)",
+          "    {",
+          "    case VAR_DECL:",
+          "    case PARM_DECL:",
+          "      res.safe_push (t);",
+          "      return;"
+        ]
+      },
+      {
+        "a": [
+          "      case SSA_NAME: {"
+        ],
+        "b": [
+          "    case SSA_NAME:",
+          "      {"
+        ]
+      },
+      {
+        "ab": [
+          "\tauto def_stmt = SSA_NAME_DEF_STMT (t);",
+          "\tauto type_code = TREE_CODE (TREE_TYPE (t));",
+          "\tif (def_stmt && type_code == POINTER_TYPE && def_stmt != g)",
+          "\t  {",
+          "\t    auto gc = gimple_code (def_stmt);",
+          "\t    if (gc == GIMPLE_ASSIGN && !gimple_nop_p (def_stmt))",
+          "\t      {",
+          "\t\tauto rhs1 = gimple_assign_rhs1 (def_stmt);",
+          "\t\tfind_decls_in_tree (rhs1, res, def_stmt, depth);",
+          "\t      }",
+          "\t    if (gc == GIMPLE_PHI)",
+          "\t      {",
+          "\t\tfor (auto i = 0; i < gimple_phi_num_args (def_stmt); ++i)",
+          "\t\t  {",
+          "\t\t    auto def = gimple_phi_arg_def (def_stmt, i);",
+          "\t\t    find_decls_in_tree (def, res, def_stmt, depth);",
+          "\t\t  }",
+          "\t      }",
+          "\t  }",
+          "\tauto var = SSA_NAME_VAR (t);",
+          "\tfind_decls_in_tree (var, res, g, depth);",
+          "\treturn;",
+          "      }",
+          "    default:",
+          "      if (TREE_OPERAND_LENGTH (t) < 1)",
+          "\tbreak;",
+          "      auto op0 = TREE_OPERAND (t, 0);",
+          "      find_decls_in_tree (op0, res, g, depth);",
+          "    } // switch end",
+          "}",
+          "",
+          "static void",
+          "analyze_gassign_side_effect (gimple *g, cgraph_node *n)",
+          "{",
+          "  if (!g)",
+          "    return;",
+          "  auto lhs = gimple_get_lhs (g);",
+          "  auto_vec<tree> decls;",
+          "  find_decls_in_tree (lhs, decls, g);",
+          "  auto in_mem_ref = find_mem_ref_in_tree (lhs) ? true : false;",
+          "  for (auto i = 0; i < decls.length (); ++i)",
+          "    {",
+          "      auto decl = decls[i];",
+          "      if (!decl)",
+          "\treturn;",
+          "      auto t_code = TREE_CODE (decl);",
+          "      switch (t_code)",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  case VAR_DECL: {"
+        ],
+        "b": [
+          "\tcase VAR_DECL:",
+          "\t  {"
+        ]
+      },
+      {
+        "ab": [
+          "\t    if (!tree_local_p (decl))",
+          "\t      set_cn_side_effect_state (n, 2);",
+          "\t    break;",
+          "\t  }"
+        ]
+      },
+      {
+        "a": [
+          "\t  case PARM_DECL: {"
+        ],
+        "b": [
+          "\tcase PARM_DECL:",
+          "\t  {"
+        ]
+      },
+      {
+        "ab": [
+          "\t    auto type_code = TREE_CODE (TREE_TYPE (decl));",
+          "\t    if (in_mem_ref",
+          "\t\t&& (type_code == POINTER_TYPE || type_code == REFERENCE_TYPE))",
+          "\t      {",
+          "\t\tset_cn_side_effect_state (n, 1);",
+          "\t\tauto idx = find_cfun_arg_index (decl);",
+          "\t\tif (idx >= 0)",
+          "\t\t  set_cn_local_side_effect_arg_idxes (n, idx);",
+          "\t      }",
+          "\t    break;",
+          "\t  }",
+          "\t} // switch end",
+          "    }\t  // for end",
+          "}",
+          "",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "analyze_bbbro_cost_for_cgraph_edge (cgraph_node *caller, cgraph_node *callee)"
+        ],
+        "b": [
+          "analyze_branch_reorder_cost_for_cgraph_edge (cgraph_node *caller, cgraph_node *callee)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!callee)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      add_cn_bbbro_cost (caller, UNKNOWN_FUNCTION_BODY_COST);"
+        ],
+        "b": [
+          "      add_cn_branch_reorder_cost (caller, UNKNOWN_FUNCTION_BODY_COST);"
+        ]
+      },
+      {
+        "ab": [
+          "      return;",
+          "    }",
+          "  callee = callee->function_symbol ();",
+          "  auto cost = get_cn_cost (callee);"
+        ]
+      },
+      {
+        "a": [
+          "  add_cn_bbbro_cost (caller, cost);"
+        ],
+        "b": [
+          "  add_cn_branch_reorder_cost (caller, cost);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static void",
+          "analyze_side_effect_for_cgraph_edge (cgraph_node *caller, cgraph_node *callee,",
+          "\t\t\t\t     gimple *g)",
+          "{",
+          "  if (!caller || caller == callee)",
+          "    return;",
+          "  auto side_effect_state = get_cn_side_effect_state (caller);",
+          "  if (side_effect_state == 2 || side_effect_state == 0)",
+          "    return;",
+          "  if (!callee) // no definition",
+          "    {",
+          "      set_cn_side_effect_state (caller, 0);",
+          "      return;",
+          "    }",
+          "  // have non-null callee",
+          "  callee = callee->function_symbol ();",
+          "  auto state = get_cn_side_effect_state (callee);",
+          "  switch (state)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      case 1: {"
+        ],
+        "b": [
+          "    case 1:",
+          "      {"
+        ]
+      },
+      {
+        "ab": [
+          "\tauto side_effect_arg_indexs",
+          "\t  = get_cn_local_side_effect_arg_idxes (callee);",
+          "\tfor (auto idx : *side_effect_arg_indexs)",
+          "\t  {",
+          "\t    auto num_args = gimple_call_num_args (g);",
+          "\t    if (idx < 0 || idx >= num_args)",
+          "\t      continue;",
+          "\t    auto arg = gimple_call_arg (g, idx);",
+          "\t    auto_vec<tree> decls;",
+          "\t    find_decls_in_tree (arg, decls);",
+          "\t    for (auto i = 0; i < decls.length (); ++i)",
+          "\t      {",
+          "\t\tauto decl = decls[i];",
+          "\t\tif (!decl)",
+          "\t\t  continue;",
+          "\t\tauto t_code = TREE_CODE (decl);",
+          "\t\tswitch (t_code)",
+          "\t\t  {"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    case VAR_DECL: {"
+        ],
+        "b": [
+          "\t\t  case VAR_DECL:",
+          "\t\t    {"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t      if (!tree_local_p (decl))",
+          "\t\t\tset_cn_side_effect_state (caller, 2);",
+          "\t\t      break;",
+          "\t\t    }"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    case PARM_DECL: {"
+        ],
+        "b": [
+          "\t\t  case PARM_DECL:",
+          "\t\t    {"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t      auto type_code = TREE_CODE (TREE_TYPE (decl));",
+          "\t\t      if (type_code == POINTER_TYPE",
+          "\t\t\t  || type_code == REFERENCE_TYPE)",
+          "\t\t\t{",
+          "\t\t\t  set_cn_side_effect_state (caller, 1);",
+          "\t\t\t  auto idx = find_cfun_arg_index (decl);",
+          "\t\t\t  if (idx >= 0)",
+          "\t\t\t    set_cn_local_side_effect_arg_idxes (caller, idx);",
+          "\t\t\t}",
+          "\t\t      break;",
+          "\t\t    }",
+          "\t\t  } // switch code end",
+          "\t      }",
+          "\t  }",
+          "\tbreak;",
+          "      } // case 1 end",
+          "    case 2:",
+          "      set_cn_side_effect_state (caller, 2);",
+          "      break;",
+          "    default:",
+          "      break;",
+          "    } // swtich end;",
+          "}",
+          "",
+          "static void",
+          "analyze_local_side_effect_arg_idxes (cgraph_node *n, vector<int8_t> &v)",
+          "{",
+          "  if (!n)",
+          "    return;",
+          "  auto local_side_effect_arg_idxes = get_cn_local_side_effect_arg_idxes (n);",
+          "  for (auto i = 0; i < v.size (); ++i)",
+          "    {",
+          "      auto idx = v[i];",
+          "      local_side_effect_arg_idxes->add (idx);",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "analyze_builtin_fun_side_effect (cgraph_node *n)",
+          "{",
+          "  if (!n || !n->decl)",
+          "    return;",
+          "  auto dfc = DECL_FUNCTION_CODE (n->decl);",
+          "  if (dfc == BUILT_IN_NONE)",
+          "    return;",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"this cgraph_node is a builtin function\\n\");",
+          "  if (side_effect_builtin_funs.find (dfc) != side_effect_builtin_funs.end ())",
+          "    {",
+          "      auto side_effect_info = side_effect_builtin_funs[dfc];",
+          "      if (side_effect_info.first)",
+          "\tset_cn_side_effect_state (n, 2);",
+          "      else",
+          "\t{",
+          "\t  set_cn_side_effect_state (n, 1);",
+          "\t  analyze_local_side_effect_arg_idxes (n, side_effect_info.second);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "analyze_customized_fun_side_effect (cgraph_node *n)",
+          "{",
+          "  if (!n || !n->decl)",
+          "    return;",
+          "  auto node_name = n->name ();",
+          "  if (!node_name)",
+          "    return;",
+          "  if (side_effect_customized_funs.find (node_name)",
+          "      != side_effect_customized_funs.end ())",
+          "    {",
+          "      auto side_effect_info = side_effect_customized_funs[node_name];",
+          "      if (side_effect_info.first)",
+          "\tset_cn_side_effect_state (n, 2);",
+          "      else",
+          "\t{",
+          "\t  set_cn_side_effect_state (n, 1);",
+          "\t  analyze_local_side_effect_arg_idxes (n, side_effect_info.second);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "set_cn_bbbro_data_with_fun_body (cgraph_node *n)"
+        ],
+        "b": [
+          "set_cn_branch_reorder_data_with_fun_body (cgraph_node *n)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  // walk the gimple of function body",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, cfun)",
+          "    {",
+          "      for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next_nondebug (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  auto g_code = gimple_code (g);",
+          "\t  if (g_code == GIMPLE_LABEL)",
+          "\t    continue;",
+          "\t  cn2cost.put (n, get_cn_cost (n) + 1);",
+          "\t  auto lhs = gimple_get_lhs (g);",
+          "\t  switch (g_code)",
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      case GIMPLE_ASSIGN: {"
+        ],
+        "b": [
+          "\t    case GIMPLE_ASSIGN:",
+          "\t      {"
+        ]
+      },
+      {
+        "ab": [
+          "\t\tauto in_mem_ref = false;",
+          "\t\tanalyze_gassign_side_effect (g, n);",
+          "\t\tbreak;",
+          "\t      } // GIMPLE_ASSIGN end"
+        ]
+      },
+      {
+        "a": [
+          "\t      case GIMPLE_CALL: {",
+          "\t\tadd_cn_bbbro_cost (n, GIMPLE_CALL_INIT_COST);"
+        ],
+        "b": [
+          "\t    case GIMPLE_CALL:",
+          "\t      {",
+          "\t\tadd_cn_branch_reorder_cost (n, GIMPLE_CALL_INIT_COST);"
+        ]
+      },
+      {
+        "ab": [
+          "\t\tauto g_call = dyn_cast<gcall *> (g);",
+          "\t\tauto callee_fn = gimple_call_fn (g_call);",
+          "\t\tauto callee_fndecl = gimple_call_fndecl (g_call);",
+          "\t\tif (callee_fndecl)",
+          "\t\t  {",
+          "\t\t    auto n0 = cgraph_node::get (callee_fndecl);",
+          "\t\t    analyze_side_effect_for_cgraph_edge (n, n0, g);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    analyze_bbbro_cost_for_cgraph_edge (n, n0);"
+        ],
+        "b": [
+          "\t\t    analyze_branch_reorder_cost_for_cgraph_edge (n, n0);"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t  }",
+          "\t\telse",
+          "\t\t  { // gimple_call_fndecl(g) is null",
+          "\t\t    if (!callee_fn)",
+          "\t\t      {",
+          "\t\t\tset_cn_side_effect_state (n, 2);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\tadd_cn_bbbro_cost (n, UNKNOWN_FUNCTION_BODY_COST);"
+        ],
+        "b": [
+          "\t\t\tadd_cn_branch_reorder_cost (n, UNKNOWN_FUNCTION_BODY_COST);"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\tcontinue;",
+          "\t\t      }",
+          "\t\t    // gimple_call_fn(g) is non-null",
+          "\t\t    if (virtual_method_call_p (callee_fn))",
+          "\t\t      {",
+          "\t\t\tbool final = false;",
+          "\t\t\tauto targets",
+          "\t\t\t  = possible_polymorphic_call_targets (callee_fn, g,",
+          "\t\t\t\t\t\t\t       &final, 0);",
+          "\t\t\tauto len = targets.length ();",
+          "\t\t\t// polymorphic_call_targets num is 0",
+          "\t\t\tif (len == 0)",
+          "\t\t\t  {",
+          "\t\t\t    set_cn_side_effect_state (n, 2);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t    add_cn_bbbro_cost (n, UNKNOWN_FUNCTION_BODY_COST);"
+        ],
+        "b": [
+          "\t\t\t    add_cn_branch_reorder_cost (n, UNKNOWN_FUNCTION_BODY_COST);"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\t    continue;",
+          "\t\t\t  }",
+          "\t\t\t// polymorphic_call_targets num > 0",
+          "\t\t\tunsigned HOST_WIDE_INT polymorphic_call_cost_sum = 0;",
+          "\t\t\tfor (auto i = 0; i < len; ++i)",
+          "\t\t\t  {",
+          "\t\t\t    auto target = targets[i];",
+          "\t\t\t    auto rtarget = target->function_symbol ();",
+          "\t\t\t    analyze_side_effect_for_cgraph_edge (n, rtarget, g);",
+          "\t\t\t    auto rtarget_cost = get_cn_cost (rtarget);",
+          "\t\t\t    polymorphic_call_cost_sum",
+          "\t\t\t      += rtarget_cost ? rtarget_cost",
+          "\t\t\t\t\t      : UNKNOWN_FUNCTION_BODY_COST;",
+          "\t\t\t  }",
+          "\t\t\tunsigned HOST_WIDE_INT avg_polymorphic_call_cost",
+          "\t\t\t  = polymorphic_call_cost_sum / len;"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\tadd_cn_bbbro_cost (n, avg_polymorphic_call_cost);"
+        ],
+        "b": [
+          "\t\t\tadd_cn_branch_reorder_cost (n, avg_polymorphic_call_cost);"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\tcontinue;",
+          "\t\t      }",
+          "\t\t    // no virtual method",
+          "\t\t    set_cn_side_effect_state (n, 2);"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    add_cn_bbbro_cost (n, UNKNOWN_FUNCTION_BODY_COST);"
+        ],
+        "b": [
+          "\t\t    add_cn_branch_reorder_cost (n, UNKNOWN_FUNCTION_BODY_COST);"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t    continue;",
+          "\t\t  }",
+          "\t      } // GIMPLE_CALL",
+          "\t    }\t// switch",
+          "\t}\t// for each gimple",
+          "",
+          "      for (auto gsi = gsi_start_nonvirtual_phis (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next (&gsi))",
+          "\tcn2cost.put (n, get_cn_cost (n) + 1);",
+          "    } // for bb end",
+          "}",
+          "",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "dump_cn_bbbro_data (cgraph_node *n)"
+        ],
+        "b": [
+          "dump_cn_branch_reorder_data (cgraph_node *n)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!n)",
+          "    return;",
+          "  fprintf (dump_file, \"side effect state: \");",
+          "  auto side_effect_state = get_cn_side_effect_state (n);",
+          "  switch (side_effect_state)",
+          "    {",
+          "    case 0:",
+          "      fprintf (dump_file, \"NO_SIDE_EFFECT\\n\");",
+          "      break;"
+        ]
+      },
+      {
+        "a": [
+          "      case 1: {"
+        ],
+        "b": [
+          "    case 1:",
+          "      {"
+        ]
+      },
+      {
+        "ab": [
+          "\tfprintf (dump_file, \"LOCAL_SIDE_EFFECT\\n\");",
+          "\tfprintf (dump_file,",
+          "\t\t \"indexes of parameters which resulted in local side effect:\");",
+          "\tauto local_side_effect_arg_idxes",
+          "\t  = get_cn_local_side_effect_arg_idxes (n);",
+          "\tfor (auto idx : *local_side_effect_arg_idxes)",
+          "\t  fprintf (dump_file, \" %d\", idx);",
+          "\tfprintf (dump_file, \"\\n\");",
+          "\tbreak;",
+          "      }",
+          "    case 2:",
+          "      fprintf (dump_file, \"GLOBAL_SIDE_EFFECT\\n\");",
+          "      break;",
+          "    case 3:",
+          "      fprintf (dump_file, \"PENDING_SIDE_EFFECT\\n\");",
+          "      break;",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  fprintf (dump_file, \"bbbro_cost: %lu\\n\", get_cn_cost (n));"
+        ],
+        "b": [
+          "  fprintf (dump_file, \"branch_reorder_cost: %lu\\n\", get_cn_cost (n));"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "set_cn_bbbro_data (cgraph_node *n)"
+        ],
+        "b": [
+          "set_cn_branch_reorder_data (cgraph_node *n)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!n || !n->decl || n->alias || n->thunk)",
+          "    return;",
+          "  if (dump_file)",
+          "    fprintf (dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "\t     \"\\n===start to set bbbro data of \""
+        ],
+        "b": [
+          "\t     \"\\n===start to set branch_reorder data of \""
+        ]
+      },
+      {
+        "ab": [
+          "\t     \"cgraph_node(name: %s, asm_name: %s, cgraph_uid: %d)\\n\",",
+          "\t     n->name (), n->asm_name (), n->get_uid ());"
+        ]
+      },
+      {
+        "a": [
+          "  if (cn_bbbro_data_has_been_set_p (n))"
+        ],
+        "b": [
+          "  if (cn_branch_reorder_data_has_been_set_p (n))"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\tfprintf (dump_file, \"cgraph_node bbbro data has been set\\n\");"
+        ],
+        "b": [
+          "\tfprintf (dump_file, \"cgraph_node branch_reorder data has been set\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return;",
+          "    }",
+          "  analyze_builtin_fun_side_effect (n);",
+          "  analyze_customized_fun_side_effect (n);",
+          "  if (!n->definition)",
+          "    { // no definition",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"this cgraph_node has no definiton\\n\");",
+          "      set_cn_side_effect_state (n, 0);"
+        ]
+      },
+      {
+        "a": [
+          "      add_cn_bbbro_cost (n, UNKNOWN_FUNCTION_BODY_COST);"
+        ],
+        "b": [
+          "      add_cn_branch_reorder_cost (n, UNKNOWN_FUNCTION_BODY_COST);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "  else",
+          "    { // have definition",
+          "      n->get_untransformed_body ();",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);",
+          "      gcc_assert (fun);",
+          "      push_cfun (fun);",
+          "      if (dump_file)",
+          "\t{",
+          "\t  dump_function_header (dump_file, n->decl, dump_flags);",
+          "\t  dump_function_to_file (n->decl, dump_file, dump_flags);",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "      set_cn_bbbro_data_with_fun_body (n);"
+        ],
+        "b": [
+          "      set_cn_branch_reorder_data_with_fun_body (n);"
+        ]
+      },
+      {
+        "ab": [
+          "      pop_cfun ();",
+          "    }",
+          "  if (dump_file)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      fprintf (dump_file, \"set cgraph_node \\\"%s(%s)\\\" bbbro info:\\n\",",
+          "\t       n->name (), n->asm_name ());",
+          "      dump_cn_bbbro_data (n);"
+        ],
+        "b": [
+          "      fprintf (dump_file, \"set cgraph_node \\\"%s(%s)\\\" branch_reorder info:\\n\", n->name (),",
+          "\t       n->asm_name ());",
+          "      dump_cn_branch_reorder_data (n);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "}",
+          "",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "fixup_cn_bbbro_data_with_fun_body (cgraph_node *n)"
+        ],
+        "b": [
+          "fixup_cn_branch_reorder_data_with_fun_body (cgraph_node *n)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, cfun)",
+          "    {",
+          "      for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next_nondebug (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  if (!is_gimple_call (g))",
+          "\t    continue;",
+          "\t  auto callee_fn = gimple_call_fn (g);",
+          "\t  auto callee_fndecl = gimple_call_fndecl (g);",
+          "\t  if (callee_fndecl)",
+          "\t    {",
+          "\t      auto n0 = cgraph_node::get (callee_fndecl);",
+          "\t      analyze_side_effect_for_cgraph_edge (n, n0, g);",
+          "\t    }",
+          "\t  else",
+          "\t    { // gimple_call_fndecl(g) is null",
+          "\t      if (!callee_fn)",
+          "\t\t{",
+          "\t\t  set_cn_side_effect_state (n, 2);",
+          "\t\t  continue;",
+          "\t\t}",
+          "\t      // gimple_call_fn(g) is non-null",
+          "\t      if (virtual_method_call_p (callee_fn))",
+          "\t\t{",
+          "\t\t  bool final = false;",
+          "\t\t  auto targets",
+          "\t\t    = possible_polymorphic_call_targets (callee_fn, g, &final,",
+          "\t\t\t\t\t\t\t 0);",
+          "\t\t  auto len = targets.length ();",
+          "\t\t  for (auto i = 0; i < len; ++i)",
+          "\t\t    analyze_side_effect_for_cgraph_edge (n, targets[i], g);",
+          "\t\t  continue;",
+          "\t\t}",
+          "\t      // no virtual method",
+          "\t      set_cn_side_effect_state (n, 2);",
+          "\t    }",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "// used to fixup the cgraph_node side_effect info because some cgraph_node",
+          "// side_effect info cannot be decided in the first time while its callee is",
+          "// decided after itself",
+          "static void"
+        ]
+      },
+      {
+        "a": [
+          "fixup_cn_bbbro_data (cgraph_node *n)"
+        ],
+        "b": [
+          "fixup_cn_branch_reorder_data (cgraph_node *n)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  if (!n || !n->decl || n->alias || n->thunk || !n->definition)",
+          "    return;",
+          "  if (dump_file)",
+          "    fprintf (dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "\t     \"\\n===start to fixup bbbro data of \""
+        ],
+        "b": [
+          "\t     \"\\n===start to fixup branch_reorder data of \""
+        ]
+      },
+      {
+        "ab": [
+          "\t     \"cgraph_node(name: %s, asm_name: %s, cgraph_uid: %d)\\n\",",
+          "\t     n->name (), n->asm_name (), n->get_uid ());"
+        ]
+      },
+      {
+        "a": [
+          "  if (cn_bbbro_data_has_been_set_p (n))"
+        ],
+        "b": [
+          "  if (cn_branch_reorder_data_has_been_set_p (n))"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (dump_file)"
+        ]
+      },
+      {
+        "a": [
+          "\tfprintf (dump_file, \"cgraph_node bbbro data has been set\\n\");"
+        ],
+        "b": [
+          "\tfprintf (dump_file, \"cgraph_node branch_reorder data has been set\\n\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return;",
+          "    }",
+          "  auto fndecl = n->decl;",
+          "  n->get_untransformed_body ();",
+          "  // definitely have non-null struct function and cfg info",
+          "  auto fun = DECL_STRUCT_FUNCTION (fndecl);",
+          "  push_cfun (fun);",
+          "  if (dump_file)",
+          "    {",
+          "      dump_function_header (dump_file, fndecl, dump_flags);",
+          "      dump_function_to_file (fndecl, dump_file, dump_flags);",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  fixup_cn_bbbro_data_with_fun_body (n);"
+        ],
+        "b": [
+          "  fixup_cn_branch_reorder_data_with_fun_body (n);"
+        ]
+      },
+      {
+        "ab": [
+          "  pop_cfun ();"
+        ]
+      },
+      {
+        "a": [
+          "  if (!cn_bbbro_data_has_been_set_p (n))"
+        ],
+        "b": [
+          "  if (!cn_branch_reorder_data_has_been_set_p (n))"
+        ]
+      },
+      {
+        "ab": [
+          "    set_cn_side_effect_state (n, 0);",
+          "  if (dump_file)",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      fprintf (dump_file, \"fixup cgraph_node \\\"%s(%s)\\\" bbbro info:\\n\","
+        ],
+        "b": [
+          "      fprintf (dump_file, \"fixup cgraph_node \\\"%s(%s)\\\" branch_reorder info:\\n\","
+        ]
+      },
+      {
+        "ab": [
+          "\t       n->name (), n->asm_name ());"
+        ]
+      },
+      {
+        "a": [
+          "      dump_cn_bbbro_data (n);"
+        ],
+        "b": [
+          "      dump_cn_branch_reorder_data (n);"
+        ]
+      },
+      {
+        "ab": [
+          "    }",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "const pass_data pass_data_ipa_bbbro = {",
+          "  SIMPLE_IPA_PASS,\t /* Type */",
+          "  \"bbbro\",\t\t /* Name */",
+          "  OPTGROUP_OTHER,\t /* Optinfo_flags */",
+          "  TV_NONE,\t\t /* Tv_id */",
+          "  (PROP_ssa | PROP_cfg), /* Properties_required */",
+          "  0,\t\t\t /* Properties_provided */",
+          "  0,\t\t\t /* Properties_destroyed */",
+          "  0,\t\t\t /* Todo_flags_start */",
+          "  0,\t\t\t /* Todo_flags_finish */"
+        ],
+        "b": [
+          "const pass_data pass_data_ipa_branch_reorder = {",
+          "  SIMPLE_IPA_PASS,\t /* type */",
+          "  \"bro\",\t\t /* name */",
+          "  OPTGROUP_OTHER,\t /* optinfo_flags */",
+          "  TV_NONE,\t\t /* tv_id */",
+          "  (PROP_ssa | PROP_cfg), /* properties_required */",
+          "  0,\t\t\t /* properties_provided */",
+          "  0,\t\t\t /* properties_destroyed */",
+          "  0,\t\t\t /* todo_flags_start */",
+          "  0,\t\t\t /* todo_flags_finish */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "};",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "pass_ipa_bbbro::pass_ipa_bbbro (gcc::context *ctxt)",
+          "  : simple_ipa_opt_pass (pass_data_ipa_bbbro, ctxt)"
+        ],
+        "b": [
+          "pass_ipa_branch_reorder::pass_ipa_branch_reorder (gcc::context *ctxt)",
+          "  : simple_ipa_opt_pass (pass_data_ipa_branch_reorder, ctxt)"
+        ]
+      },
+      {
+        "ab": [
+          "{}",
+          "",
+          "bool"
+        ]
+      },
+      {
+        "a": [
+          "pass_ipa_bbbro::gate (function *)"
+        ],
+        "b": [
+          "pass_ipa_branch_reorder::gate (function *)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  return flag_tree_ter && optimize >= 3",
+          "\t && ((in_lto_p",
+          "\t      && (flag_lto_partition == LTO_PARTITION_NONE",
+          "\t\t  || flag_lto_partition == LTO_PARTITION_ONE))",
+          "\t     || flag_whole_program);",
+          "}",
+          "",
+          "unsigned int"
+        ]
+      },
+      {
+        "a": [
+          "pass_ipa_bbbro::execute (function *)"
+        ],
+        "b": [
+          "pass_ipa_branch_reorder::execute (function *)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION (n)",
+          "    {",
+          "      cn2ses.put (n, 3);",
+          "      cn2lseai.put (n, new hash_set<int_hash<int, -1, -2> > ());",
+          "      cn2cost.put (n, 0);",
+          "    }",
+          "  cgraph_node **order = XCNEWVEC (cgraph_node *, symtab->cgraph_count);",
+          "  auto order_pos = ipa_reverse_postorder (order);",
+          "  for (auto i = order_pos - 1; i >= 0; i--)"
+        ]
+      },
+      {
+        "a": [
+          "    set_cn_bbbro_data (order[i]);"
+        ],
+        "b": [
+          "    set_cn_branch_reorder_data (order[i]);"
+        ]
+      },
+      {
+        "ab": [
+          "  for (auto i = order_pos - 1; i >= 0; i--)"
+        ]
+      },
+      {
+        "a": [
+          "    fixup_cn_bbbro_data (order[i]);"
+        ],
+        "b": [
+          "    fixup_cn_branch_reorder_data (order[i]);"
+        ]
+      },
+      {
+        "ab": [
+          "  free (order);",
+          "  return 0;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "const pass_data pass_data_bbbro = {",
+          "  GIMPLE_PASS,\t\t /* Type */",
+          "  \"bbbro\",\t\t /* Name */",
+          "  OPTGROUP_OTHER,\t /* Optinfo_flags */",
+          "  TV_NONE,\t\t /* Tv_id */",
+          "  (PROP_cfg | PROP_ssa), /* Properties_required */",
+          "  0,\t\t\t /* Properties_provided */",
+          "  0,\t\t\t /* Properties_destroyed */",
+          "  0,\t\t\t /* Todo_flags_start */",
+          "  0,\t\t\t /* Todo_flags_finish */"
+        ],
+        "b": [
+          "const pass_data pass_data_branch_reorder = {",
+          "  GIMPLE_PASS,\t\t /* type */",
+          "  \"bro\",\t\t /* name */",
+          "  OPTGROUP_OTHER,\t /* optinfo_flags */",
+          "  TV_NONE,\t\t /* tv_id */",
+          "  (PROP_cfg | PROP_ssa), /* properties_required */",
+          "  0,\t\t\t /* properties_provided */",
+          "  0,\t\t\t /* properties_destroyed */",
+          "  0,\t\t\t /* todo_flags_start */",
+          "  0,\t\t\t /* todo_flags_finish */"
+        ]
+      },
+      {
+        "ab": [
+          "};",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "pass_bbbro::pass_bbbro (gcc::context *ctxt)",
+          "  : gimple_opt_pass (pass_data_bbbro, ctxt)"
+        ],
+        "b": [
+          "pass_branch_reorder::pass_branch_reorder (gcc::context *ctxt) : gimple_opt_pass (pass_data_branch_reorder, ctxt)"
+        ]
+      },
+      {
+        "ab": [
+          "{}",
+          "",
+          "bool"
+        ]
+      },
+      {
+        "a": [
+          "pass_bbbro::gate (function *)"
+        ],
+        "b": [
+          "pass_branch_reorder::gate (function *)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  return flag_tree_ter && optimize >= 3",
+          "\t && ((in_lto_p",
+          "\t      && (flag_lto_partition == LTO_PARTITION_NONE",
+          "\t\t  || flag_lto_partition == LTO_PARTITION_ONE))",
+          "\t     || flag_whole_program);",
+          "}",
+          "",
+          "unsigned int"
+        ]
+      },
+      {
+        "a": [
+          "pass_bbbro::execute (function *)"
+        ],
+        "b": [
+          "pass_branch_reorder::execute (function *)"
+        ]
+      },
+      {
+        "ab": [
+          "{",
+          "  unsigned int todo = 0;"
+        ]
+      },
+      {
+        "a": [
+          "  todo |= bbbro_transform ();"
+        ],
+        "b": [
+          "  todo |= branch_reorder_transform ();"
+        ]
+      },
+      {
+        "ab": [
+          "  todo |= execute_fixup_cfg ();",
+          "  return todo;",
+          "}",
+          "",
+          "simple_ipa_opt_pass *"
+        ]
+      },
+      {
+        "a": [
+          "make_pass_ipa_bbbro (gcc::context *ctxt)"
+        ],
+        "b": [
+          "make_pass_ipa_branch_reorder (gcc::context *ctxt)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  return new pass_ipa_bbbro (ctxt);"
+        ],
+        "b": [
+          "  return new pass_ipa_branch_reorder (ctxt);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "gimple_opt_pass *"
+        ]
+      },
+      {
+        "a": [
+          "make_pass_bbbro (gcc::context *ctxt)"
+        ],
+        "b": [
+          "make_pass_branch_reorder (gcc::context *ctxt)"
+        ]
+      },
+      {
+        "ab": [
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  return new pass_bbbro (ctxt);"
+        ],
+        "b": [
+          "  return new pass_branch_reorder (ctxt);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/hcc1/ipa-bbbro.cc b/plugin/hcc1/ipa-branch-reorder.cc",
+      "similarity index 87%",
+      "rename from plugin/hcc1/ipa-bbbro.cc",
+      "rename to plugin/hcc1/ipa-branch-reorder.cc",
+      "index ef01442..c344834 100644",
+      "--- a/plugin/hcc1/ipa-bbbro.cc",
+      "+++ b/plugin/hcc1/ipa-branch-reorder.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 1922,
+      "name": "plugin/hcc1/ipa-bbbro.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=d4df3a06b267f00f60387faa93b79474e4ae78a1;f=plugin%2Fhcc1%2Fipa-bbbro.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/d4df3a06b267f00f60387faa93b79474e4ae78a1/plugin/hcc1/ipa-bbbro.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 1928,
+      "name": "plugin/hcc1/ipa-branch-reorder.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F56%2F61656%2F13;f=plugin%2Fhcc1%2Fipa-branch-reorder.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/56/61656/13/plugin/hcc1/ipa-branch-reorder.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "137663228ab98042bdd2a7158081b11e1a71fa8f8e76e9ea8c299174b1e48b90",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "71b31f04_31135d2a",
+        "84922f5f_96cb661e",
+        "90923e87_7df3110d"
+      ],
+      "comments": [
+        {
+          "commit_id": "bad39e7759234700a3e0b49c701085fec8b0e5b0",
+          "file": "plugin/hcc1/ipa-branch-reorder.cc",
+          "id": "71b31f04_31135d2a",
+          "line": 903,
+          "message": "nit: 有些名字的替换导致超过80列的限制了 也适用于其他类似的地方",
+          "message_digest": "a3bdf8089a68f5303100d576c8074e8cd273d703e57269ed7c1f4c3b088007f5",
+          "patch_set": 13,
+          "unresolved": true,
+          "updated": "2025-12-18 08:01:54.000000000"
+        },
+        {
+          "commit_id": "bad39e7759234700a3e0b49c701085fec8b0e5b0",
+          "file": "plugin/hcc1/ipa-branch-reorder.cc",
+          "id": "84922f5f_96cb661e",
+          "in_reply_to": "71b31f04_31135d2a",
+          "line": 903,
+          "message": "已将其他.cc及.h文件格式化",
+          "message_digest": "7d8dbee39d91e36133b9f21a120da169dbd86334148524b9e11e119961706cfd",
+          "patch_set": 13,
+          "unresolved": true,
+          "updated": "2025-12-18 09:36:54.000000000"
+        },
+        {
+          "commit_id": "bad39e7759234700a3e0b49c701085fec8b0e5b0",
+          "file": "plugin/hcc1/ipa-branch-reorder.cc",
+          "id": "90923e87_7df3110d",
+          "in_reply_to": "84922f5f_96cb661e",
+          "line": 903,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 13,
+          "unresolved": false,
+          "updated": "2025-12-30 05:43:18.000000000"
+        }
+      ],
+      "commit_id": "bad39e7759234700a3e0b49c701085fec8b0e5b0",
+      "file": "plugin/hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 13,
+      "last_updated": "2025-12-30 05:43:18.000000000",
+      "line": 903,
+      "message_digests": {
+        "71b31f04_31135d2a": "a3bdf8089a68f5303100d576c8074e8cd273d703e57269ed7c1f4c3b088007f5",
+        "84922f5f_96cb661e": "7d8dbee39d91e36133b9f21a120da169dbd86334148524b9e11e119961706cfd",
+        "90923e87_7df3110d": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 13,
+      "resolved": true,
+      "root_id": "71b31f04_31135d2a",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-12-18 08:01:54.000000000"
+    }
+  ]
+}

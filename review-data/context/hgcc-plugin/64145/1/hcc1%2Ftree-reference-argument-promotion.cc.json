@@ -1,0 +1,949 @@
+{
+  "artifact_key": "hgcc-plugin:64145:1:hcc1%2Ftree-reference-argument-promotion.cc",
+  "change_context": {
+    "commit": "0c888670a90ff9b50daec0b01d5e8bed31cb32f7",
+    "comparison_base": null,
+    "parent_commits": [
+      "b3013418621227f42560be5fefe6d81e8197560b"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]Support hclog on rap pass"
+  },
+  "change_number": 64145,
+  "diff_context": 50,
+  "endpoint": "/changes/64145/revisions/1/files/hcc1%2Ftree-reference-argument-promotion.cc/diff?context=50",
+  "file": "hcc1/tree-reference-argument-promotion.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 1,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Reference argument promotion optimization.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it",
+          "under the terms of the GNU General Public License as published by the",
+          "Free Software Foundation; either version 3, or (at your option) any",
+          "later version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT",
+          "ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"ssa.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"cfgloop.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"tree-reference-argument-promotion.h\"",
+          "#include \"gimple-expr.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"tree-ssa-loop-niter.h\"",
+          "#include \"langhooks.h\"",
+          "#include \"plugin-utils.h\"",
+          "#include <map>",
+          "#include <string>",
+          "#include <set>",
+          "#include <vector>"
+        ]
+      },
+      {
+        "b": [
+          "#include \"hygon-logger-gcc.h\""
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "/* This pass promotes reference or pointer-based function arguments into new SSA",
+          "names. This exposes their values to the SSA-based CCP pass, enabling more",
+          "effective constant and copy propagation.",
+          "",
+          "PATTERN1:",
+          "INPUT:",
+          "  shell_ (&nx...)",
+          "",
+          "OUTPUT:",
+          "  nx_new_ssa.24_213 = nx;",
+          "  nx_new_decl.25 = nx_new_ssa.24_213;",
+          "  shell_ (&nx_new_decl.25...)",
+          "  nx_new_ssa.26_234 = nx_new_decl.25;",
+          "  nx = nx_new_ssa.26_234;",
+          "",
+          "  nx TREE_CODE: VAR_DECL",
+          "  nx_new_ssa.24_213 TREE_CODE: SSA_NAME",
+          "  nx_new_decl.25 TREE_CODE: VAR_DECL",
+          "  nx_new_ssa.26_234 TREE_CODE: SSA_NAME",
+          "",
+          "PATTERN2:",
+          "INPUT:",
+          "  cma.cmavt = 11;",
+          "  subrone_(&cma.cmavt);",
+          "",
+          "OUTPUT:",
+          "  cma.cmavt = 11;",
+          "  cmavt_new_ssa.1 = cma.cmavt;",
+          "  cmavt_new_decl.1 = cmavt_new_ssa.1;",
+          "  subrone_(&cmavt_new_decl.1);",
+          "  cmavt_new_ssa.2 = cmavt_new_decl.1;",
+          "  cma.cmavt = cmavt_new_ssa.2;",
+          "",
+          "  cma.cmavt TREE_CODE: COMPONENT_REF",
+          "  cmavt_new_ssa.1 TREE_CODE: SSA_NAME",
+          "  cmavt_new_decl.1 TREE_CODE: VAR_DECL",
+          "  cmavt_new_ssa.2 TREE_CODE: SSA_NAME",
+          "  */",
+          "",
+          "/* Mapping relationship between decl and clobber. */",
+          "static std::map<tree, gimple *> decl_clobber_map;",
+          "/* Mapping relationship between decl and struct decl. */",
+          "static std::map<tree, gimple *> decl_struct_map;",
+          "/* Set of functions unsuitable for transformation. */",
+          "static std::set<gimple *> func_unsuitable;",
+          "",
+          "/* Check basic block validity: skip processing if exceptional edges are",
+          "   present. */",
+          "static bool",
+          "bb_eh_edge_p (basic_block bb)",
+          "{",
+          "  edge e;",
+          "  unsigned int i = 0;",
+          "  while (i < EDGE_COUNT (bb->succs))",
+          "    {",
+          "      e = EDGE_SUCC (bb, i);",
+          "      if (e->flags & EDGE_EH)",
+          "\treturn false;",
+          "      i++;",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "/* Check statement validity: the statement must be a non-builtin call",
+          "   invocation. */",
+          "static bool",
+          "target_call_p (gimple *stmt)",
+          "{",
+          "  if (!is_gimple_call (stmt) || gimple_call_builtin_p (stmt)",
+          "      || !gimple_vdef (stmt)",
+          "      || func_unsuitable.find (stmt) != func_unsuitable.end ())",
+          "    return false;",
+          "  if (!gimple_call_fndecl (stmt)",
+          "      && (gimple_call_fn (stmt) && !gimple_call_fndecl (stmt)",
+          "\t  && TREE_CODE (gimple_call_fn (stmt)) != SSA_NAME))",
+          "    return false;",
+          "  if (gimple_call_fntype (stmt)",
+          "      && (!TREE_TYPE (gimple_call_fntype (stmt))",
+          "\t  || TREE_CODE (TREE_TYPE (gimple_call_fntype (stmt))) != VOID_TYPE))",
+          "    return false;",
+          "  return true;",
+          "}",
+          "",
+          "/* Check function parameter validity:",
+          "   Parameters must be pass-by-reference.",
+          "   Must have corresponding clobber statements.",
+          "   Must have variable names.",
+          "   Cannot be a global variable.",
+          "   Only integer or floating-point types are allowed. */",
+          "static bool",
+          "param_check (gimple *stmt)",
+          "{",
+          "  for (unsigned int i = 0; i < gimple_call_num_args (stmt); i++)",
+          "    {",
+          "      tree arg = gimple_call_arg (stmt, i);",
+          "      enum tree_code arg_code = TREE_CODE (arg);",
+          "      if (arg_code == INTEGER_CST || arg_code == REAL_CST)",
+          "\tcontinue;",
+          "      /* Match pass-by-reference parameters. */",
+          "      if (arg_code != ADDR_EXPR || TREE_CODE (TREE_TYPE (arg)) != POINTER_TYPE",
+          "\t  || !TREE_OPERAND (arg, 0))"
+        ]
+      },
+      {
+        "b": [
+          "\t{",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (stmt, \"Argument is not pass-by-reference\");"
+        ]
+      },
+      {
+        "a": [
+          "\treturn false;"
+        ],
+        "b": [
+          "\t  return false;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      tree decl_arg = NULL;",
+          "      if (TREE_CODE (TREE_OPERAND (arg, 0)) == VAR_DECL)",
+          "\tdecl_arg = TREE_OPERAND (arg, 0);",
+          "      else if (TREE_CODE (TREE_OPERAND (arg, 0)) == COMPONENT_REF)",
+          "\tdecl_arg = TREE_OPERAND (TREE_OPERAND (arg, 0), 1);",
+          "      else"
+        ]
+      },
+      {
+        "b": [
+          "\t{",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (stmt, \"Argument is not VAR_DECL or COMPONENT_REF\");"
+        ]
+      },
+      {
+        "a": [
+          "\treturn false;"
+        ],
+        "b": [
+          "\t  return false;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      /* Must have corresponding clobber statements.",
+          "\t Must have a variable name.",
+          "\t Cannot be a global variable. */",
+          "      if (!decl_arg || !DECL_NAME (decl_arg) || is_global_var (decl_arg)",
+          "\t  || (!decl_clobber_map[decl_arg] && !decl_struct_map[decl_arg]))"
+        ]
+      },
+      {
+        "b": [
+          "\t{",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (stmt, \"decl_arg is invalid or missing clobber\");"
+        ]
+      },
+      {
+        "a": [
+          "\treturn false;"
+        ],
+        "b": [
+          "\t  return false;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      /* Function calls must dominate clobber. */",
+          "      if (decl_clobber_map[decl_arg]",
+          "\t  && !stmt_dominates_stmt_p (stmt, decl_clobber_map[decl_arg]))"
+        ]
+      },
+      {
+        "b": [
+          "\t{",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (stmt, \"Function call does not dominate clobber\");"
+        ]
+      },
+      {
+        "a": [
+          "\treturn false;"
+        ],
+        "b": [
+          "\t  return false;"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "      /* Constant copies must dominate function calls. */",
+          "      if (decl_struct_map[decl_arg]",
+          "\t  && !stmt_dominates_stmt_p (decl_struct_map[decl_arg], stmt))"
+        ]
+      },
+      {
+        "b": [
+          "\t{",
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (stmt, \"Constant copy does not dominate function call\");"
+        ]
+      },
+      {
+        "a": [
+          "\treturn false;",
+          "    }"
+        ],
+        "b": [
+          "\t  return false;",
+          "\t}"
+        ],
+        "common": true
+      },
+      {
+        "b": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  return true;",
+          "}",
+          "",
+          "/* Check VAR_DECL clobber statements.",
+          "   Check assignments to struct parameters. */",
+          "static void",
+          "decl_check (function *fun)",
+          "{",
+          "  basic_block bb;",
+          "  std::set<tree> dup_clobber;",
+          "  std::set<tree> dup_struct;",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  if (!gimple_assign_single_p (stmt))",
+          "\t    continue;",
+          "\t  tree lhs = gimple_assign_lhs (stmt);",
+          "\t  if (gimple_clobber_p (stmt))",
+          "\t    {",
+          "\t      if (TREE_CODE (lhs) == VAR_DECL)",
+          "\t\t{",
+          "\t\t  if (!decl_clobber_map[lhs])",
+          "\t\t    decl_clobber_map[lhs] = stmt;",
+          "\t\t  else",
+          "\t\t    dup_clobber.insert (lhs);",
+          "\t\t}",
+          "\t    }",
+          "\t  if (TREE_CODE (lhs) == COMPONENT_REF)",
+          "\t    {",
+          "\t      tree field = TREE_OPERAND (lhs, 1);",
+          "\t      if (!decl_struct_map[field])",
+          "\t\tdecl_struct_map[field] = stmt;",
+          "\t      else",
+          "\t\tdup_struct.insert (field);",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  /* decl does not allow multiple clobbers, component does not allow multiple",
+          "   * assignments. */",
+          "  for (auto it : dup_clobber)",
+          "    decl_clobber_map.erase (it);",
+          "  for (auto it : dup_struct)",
+          "    decl_struct_map.erase (it);",
+          "}",
+          "",
+          "/* Record read/write statements of DECL, disallow aliasing cases. */",
+          "static void",
+          "alias_check (function *fun)",
+          "{",
+          "  std::map<tree, unsigned int> may_alias;",
+          "  /* Store potential alias counts - consider aliasing present when exceeding",
+          "     threshold. */",
+          "  for (auto it : decl_clobber_map)",
+          "    may_alias[it.first] = 0;",
+          "  for (auto it : decl_struct_map)",
+          "    may_alias[it.first] = 0;",
+          "",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  unsigned int func_may_alias = 0;",
+          "\t  /* If used as function parameter (excluding gfortran",
+          "\t     frontend-generated functions), consider as potential alias case. */",
+          "\t  if (is_gimple_call (stmt))",
+          "\t    {",
+          "\t      if (gimple_call_fndecl (stmt)",
+          "\t\t  && DECL_NAME (gimple_call_fndecl (stmt)))",
+          "\t\t{",
+          "\t\t  std::string name = IDENTIFIER_POINTER (",
+          "\t\t    DECL_NAME (gimple_call_fndecl (stmt)));",
+          "\t\t  std::string lang_name = lang_hooks.name;",
+          "\t\t  std::string gf_name = \"GNU Fortran\";",
+          "\t\t  std::string frontend_prefix = \"_gfortran\";",
+          "\t\t  if (name.find (frontend_prefix) == std::string::npos",
+          "\t\t      || lang_name.find (gf_name) == std::string::npos)",
+          "\t\t    func_may_alias = 1;",
+          "\t\t  else",
+          "\t\t    func_unsuitable.insert (stmt);",
+          "\t\t}",
+          "\t      /* Function pointer form. */",
+          "\t      else if (gimple_call_fn (stmt)",
+          "\t\t       && TREE_CODE (gimple_call_fn (stmt)) == SSA_NAME)",
+          "\t\tfunc_may_alias = 1;",
+          "\t    }",
+          "\t  unsigned int num_ops = gimple_num_ops (stmt);",
+          "\t  for (unsigned int i = 0; i < num_ops; i++)",
+          "\t    {",
+          "\t      tree arg = gimple_op (stmt, i);",
+          "\t      if (!arg)",
+          "\t\tcontinue;",
+          "\t      enum tree_code arg_code = TREE_CODE (arg);",
+          "\t      /* VAR_DECL. */",
+          "\t      if (arg_code == ADDR_EXPR",
+          "\t\t  && TREE_CODE (TREE_TYPE (arg)) == POINTER_TYPE)",
+          "\t\targ = TREE_OPERAND (arg, 0);",
+          "\t      arg_code = TREE_CODE (arg);",
+          "\t      /* FIELD_DECL. */",
+          "\t      if (arg_code == COMPONENT_REF",
+          "\t\t  && TREE_CODE (TREE_OPERAND (arg, 0)) == VAR_DECL)",
+          "\t\targ = TREE_OPERAND (arg, 1);",
+          "",
+          "\t      may_alias[arg] += func_may_alias;",
+          "\t      /* Check if it is a candidate DECL*/",
+          "\t      if (TREE_CODE (arg) == VAR_DECL",
+          "\t\t  && decl_clobber_map.find (arg) != decl_clobber_map.end ())",
+          "\t\t{",
+          "\t\t  /* If it is an assignment statement, treat as alias and",
+          "\t\t     remove corresponding DECL from candidate list. */",
+          "\t\t  if ((is_gimple_assign (stmt) && i == 0)",
+          "\t\t      || gimple_clobber_p (stmt))",
+          "\t\t    continue;",
+          "\t\t  if (!is_gimple_call (stmt) && !func_may_alias)",
+          "\t\t    decl_clobber_map.erase (arg);",
+          "\t\t}",
+          "\t      else if (TREE_CODE (arg) == FIELD_DECL && decl_struct_map[arg])",
+          "\t\t{",
+          "\t\t  /* Only allow one constant copy case to exist. */",
+          "\t\t  if (i == 0",
+          "\t\t      && (gimple_assign_rhs_code (stmt) == INTEGER_CST",
+          "\t\t\t  || gimple_assign_rhs_code (stmt) == REAL_CST))",
+          "\t\t    may_alias[arg]++;",
+          "\t\t  /* Disallow other uses. */",
+          "\t\t  else if (!is_gimple_call (stmt) && !func_may_alias)",
+          "\t\t    decl_struct_map.erase (arg);",
+          "\t\t}",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  /* Exclude cases with two or more non-frontend function calls. */",
+          "  for (auto it : may_alias)",
+          "    {",
+          "      /* VAR_DECL. Only allow one function call. */",
+          "      if (it.second > 1",
+          "\t  && decl_clobber_map.find (it.first) != decl_clobber_map.end ())",
+          "\tdecl_clobber_map.erase (it.first);",
+          "      /* FIELD_DECL. Only allow one function call. */",
+          "      if (it.second != 2",
+          "\t  && decl_struct_map.find (it.first) != decl_struct_map.end ())",
+          "\tdecl_struct_map.erase (it.first);",
+          "    }",
+          "}",
+          "",
+          "/* New parameter generation. */",
+          "static tree",
+          "build_new_param (tree arg, gimple_stmt_iterator gsi)",
+          "{",
+          "  gimple *stmt = gsi_stmt (gsi);",
+          "  tree real_arg = TREE_OPERAND (arg, 0);",
+          "  tree field_decl = NULL;",
+          "  /* FIELD_DECL. */",
+          "  if (TREE_CODE (real_arg) == COMPONENT_REF)",
+          "    field_decl = TREE_OPERAND (real_arg, 1);",
+          "  enum tree_code arg_code = TREE_CODE (real_arg);",
+          "  gcc_assert (arg_code == VAR_DECL || arg_code == COMPONENT_REF);",
+          "  tree real_type = TREE_TYPE (real_arg);",
+          "  /* Only retain replacements for conventional types. */",
+          "  switch (TREE_CODE (real_type))",
+          "    {",
+          "    case INTEGER_TYPE:",
+          "    case REAL_TYPE:",
+          "    case POINTER_TYPE:",
+          "      break;",
+          "    default:",
+          "      return NULL;",
+          "    }",
+          "  /* Construct new names. */",
+          "  std::string t_name;",
+          "  if (field_decl)",
+          "    t_name = IDENTIFIER_POINTER (DECL_NAME (field_decl));",
+          "  else",
+          "    t_name = IDENTIFIER_POINTER (DECL_NAME (real_arg));",
+          "  std::string decl_name = t_name + \"_new_decl\";",
+          "  std::string ssa_name = t_name + \"_new_ssa\";",
+          "  const char *declname = decl_name.c_str ();",
+          "  const char *ssaname = ssa_name.c_str ();",
+          "  /* Create a new VAR_DECL and two SSA_NAMEs. */",
+          "  /* ssa1 = decl. */",
+          "  tree new_ssa1 = make_ssa_name (real_type);",
+          "  SET_SSA_NAME_VAR_OR_IDENTIFIER (new_ssa1, get_identifier (ssaname));",
+          "",
+          "  gimple *new_stmt1 = gimple_build_assign (new_ssa1, real_arg);",
+          "  tree new_decl2;",
+          "  if (field_decl)",
+          "    new_decl2 = copy_var_decl (TREE_OPERAND (real_arg, 0), NULL, real_type);",
+          "  else",
+          "    new_decl2 = copy_var_decl (real_arg, NULL, real_type);",
+          "  DECL_NAME (new_decl2) = create_tmp_var_name (declname);",
+          "  DECL_SEEN_IN_BIND_EXPR_P (new_decl2) = 0;",
+          "  gimple_add_tmp_var (new_decl2);",
+          "",
+          "  /* decl2 = ssa1. */",
+          "  gimple *new_stmt2 = gimple_build_assign (new_decl2, new_ssa1);",
+          "",
+          "  /* ssa3 = decl2. */",
+          "  tree new_ssa3 = make_ssa_name (real_type);",
+          "  SET_SSA_NAME_VAR_OR_IDENTIFIER (new_ssa3, get_identifier (ssaname));",
+          "",
+          "  gimple *new_stmt3 = gimple_build_assign (new_ssa3, new_decl2);",
+          "",
+          "  /* decl = ssa3. */",
+          "  gimple *new_stmt4;",
+          "  if (field_decl)",
+          "    new_stmt4 = gimple_build_assign (build3 (COMPONENT_REF, real_type,",
+          "\t\t\t\t\t     TREE_OPERAND (real_arg, 0),",
+          "\t\t\t\t\t     TREE_OPERAND (real_arg, 1), NULL),",
+          "\t\t\t\t     new_ssa3);",
+          "  else",
+          "    new_stmt4 = gimple_build_assign (real_arg, new_ssa3);",
+          "",
+          "  /* Set vops information. */",
+          "  tree origin_vdef = gimple_vdef (stmt);",
+          "  tree origin_vuse = gimple_vuse (stmt);",
+          "  gimple_set_vuse (new_stmt1, origin_vuse);",
+          "",
+          "  tree vdef2 = make_ssa_name (gimple_vop (cfun));",
+          "  gimple_set_vdef (new_stmt2, vdef2);",
+          "  gimple_set_vuse (new_stmt2, origin_vuse);",
+          "  SSA_NAME_DEF_STMT (gimple_vdef (new_stmt2)) = new_stmt2;",
+          "",
+          "  tree vdef_stmt = make_ssa_name (gimple_vop (cfun));",
+          "  gimple_set_vdef (stmt, vdef_stmt);",
+          "  gimple_set_vuse (stmt, vdef2);",
+          "  SSA_NAME_DEF_STMT (gimple_vdef (stmt)) = stmt;",
+          "",
+          "  gimple_set_vuse (new_stmt3, vdef_stmt);",
+          "",
+          "  gimple_set_vdef (new_stmt4, origin_vdef);",
+          "  gimple_set_vuse (new_stmt4, vdef_stmt);",
+          "  SSA_NAME_DEF_STMT (gimple_vdef (new_stmt4)) = new_stmt4;",
+          "",
+          "  /* Insert new statements. */",
+          "  gsi_insert_before (&gsi, new_stmt1, GSI_SAME_STMT);",
+          "  gsi_insert_before (&gsi, new_stmt2, GSI_SAME_STMT);",
+          "  gsi_insert_after (&gsi, new_stmt4, GSI_SAME_STMT);",
+          "  gsi_insert_after (&gsi, new_stmt3, GSI_SAME_STMT);",
+          "",
+          "  update_stmt (stmt);",
+          "",
+          "  /* For decls, need to additionally add corresponding clobber statements. */",
+          "  if (!field_decl)",
+          "    {",
+          "      /* clobber decl2. */",
+          "      gimple *clobber_stmt = decl_clobber_map[real_arg];",
+          "      gimple *copy = gimple_copy (clobber_stmt);",
+          "      gimple_assign_set_lhs (copy, new_decl2);",
+          "      /* set vops. */",
+          "      gimple_set_vdef (copy, make_ssa_name (gimple_vop (cfun)));",
+          "      gimple_set_vuse (clobber_stmt, gimple_vdef (copy));",
+          "      SSA_NAME_DEF_STMT (gimple_vdef (copy)) = copy;",
+          "      /* Insert new statements. */",
+          "      auto gsi_copy = gsi_for_stmt (clobber_stmt);",
+          "      gsi_insert_before (&gsi_copy, copy, GSI_SAME_STMT);",
+          "      update_stmt (clobber_stmt);",
+          "    }",
+          "",
+          "  return new_decl2;",
+          "}",
+          "",
+          "/* Process a GIMPLE call statement. */",
+          "static bool",
+          "reference_argument_promotion (gimple *stmt)",
+          "{",
+          "  bool change = false;",
+          "  unsigned int num_args = gimple_call_num_args (stmt);",
+          "  auto gsi = gsi_for_stmt (stmt);",
+          "  /* Search for parameters eligible for substitution. */",
+          "  for (unsigned int i = 0; i < num_args; i++)",
+          "    {",
+          "      tree arg = gimple_call_arg (stmt, i);",
+          "      enum tree_code arg_code = TREE_CODE (arg);",
+          "      if (arg_code == INTEGER_CST || arg_code == REAL_CST)",
+          "\tcontinue;",
+          "      tree new_param = build_new_param (arg, gsi);",
+          "      if (!new_param)",
+          "\t{",
+          "\t  if (dump_file)",
+          "\t    fprintf (dump_file, \"Skip %d-th parameter:\\n\", i);",
+          "\t  continue;",
+          "\t}",
+          "      print_info (\"Original parameter:\", arg);",
+          "      TREE_OPERAND (arg, 0) = new_param;",
+          "      update_stmt (stmt);",
+          "      /* Print information. */",
+          "      if (dump_file)",
+          "\tfprintf (dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "\t\t \"opt: Perform replacement for the %d-th parameter:\\n\", i);"
+        ],
+        "b": [
+          "\t\t \"opt: Perform replacement for the %u-th parameter:\\n\", i);"
+        ]
+      },
+      {
+        "ab": [
+          "      print_info (\"New parameter:\", arg);"
+        ]
+      },
+      {
+        "b": [
+          "      HCLOG_LOC_AUTO (stmt, LOG_LEVEL_OPT, \"successfully promoted parameter %u\", i);"
+        ]
+      },
+      {
+        "ab": [
+          "      change = true;",
+          "    }",
+          "  if (change)",
+          "    mark_virtual_operands_for_renaming (cfun);",
+          "  return change;",
+          "}",
+          "",
+          "const pass_data pass_data_reference_argument_promotion = {",
+          "  GIMPLE_PASS,\t\t /* type */",
+          "  \"rap\",\t\t /* name */",
+          "  OPTGROUP_NONE,\t /* optinfo_flags */",
+          "  TV_NONE,\t\t /* tv_id */",
+          "  (PROP_cfg | PROP_ssa), /* properties_required */",
+          "  0,\t\t\t /* properties_provided */",
+          "  0,\t\t\t /* properties_destroyed */",
+          "  0,\t\t\t /* todo_flags_start */",
+          "  0,\t\t\t /* todo_flags_finish */",
+          "};",
+          "",
+          "pass_reference_argument_promotion::pass_reference_argument_promotion (",
+          "  gcc::context *ctxt)",
+          "  : gimple_opt_pass (pass_data_reference_argument_promotion, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_reference_argument_promotion::gate (function *)",
+          "{",
+          "  /* To eliminate redundant SSA or DECL, need to add two elimination pass flags.",
+          "   */",
+          "  return optimize >= 3 && flag_tree_ccp && flag_tree_fre;",
+          "}",
+          "",
+          "unsigned int",
+          "pass_reference_argument_promotion::execute (function *fun)",
+          "{"
+        ]
+      },
+      {
+        "b": [
+          "  HCLOG_SET_LOCATION (fun);"
+        ]
+      },
+      {
+        "ab": [
+          "  calculate_dominance_info (CDI_DOMINATORS);",
+          "  decl_clobber_map.clear ();",
+          "  decl_struct_map.clear ();",
+          "  /* Print function basic information. */",
+          "  print_debug_tree_for_all_stmt (fun);",
+          "  /* Check decl-related statements. */",
+          "  decl_check (fun);",
+          "  /* Check aliasing and read/write status of DECL statements. */",
+          "  alias_check (fun);",
+          "  if (decl_clobber_map.size () == 0 && decl_struct_map.size () == 0)",
+          "    {",
+          "      print_info (\"Miss: No candidate list\");"
+        ]
+      },
+      {
+        "b": [
+          "      HCLOG_MISS_DISTANT (\"No candidate list\");"
+        ]
+      },
+      {
+        "ab": [
+          "      return 0;",
+          "    }",
+          "  basic_block bb;",
+          "  bool change = false;",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      if (!bb_eh_edge_p (bb))",
+          "\t{",
+          "\t  print_info (\"Miss: Basic block check failed\");"
+        ]
+      },
+      {
+        "b": [
+          "\t  HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\t    bb, \"Basic block check failed: EH edge present\");"
+        ]
+      },
+      {
+        "ab": [
+          "\t  continue;",
+          "\t}",
+          "      for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  gimple *stmt = gsi_stmt (gsi);",
+          "\t  if (!target_call_p (stmt))",
+          "\t    {",
+          "\t      print_info (\"Miss: Statement check failed\");"
+        ]
+      },
+      {
+        "b": [
+          "\t      HCLOG_MISS_LOC_DISTANT_AUTO (",
+          "\t\tstmt, \"Statement check failed: not a normal call\");"
+        ]
+      },
+      {
+        "ab": [
+          "\t      continue;",
+          "\t    }",
+          "\t  if (!param_check (stmt))",
+          "\t    {",
+          "\t      print_info (\"Miss: Parameter check failed\");"
+        ]
+      },
+      {
+        "b": [
+          "\t      HCLOG_MISS_LOC_DISTANT_AUTO (stmt, \"Parameter check failed\");"
+        ]
+      },
+      {
+        "ab": [
+          "\t      continue;",
+          "\t    }",
+          "\t  print_info (\"==========GIMPLE CALL==========\\n\", NULL, stmt);",
+          "\t  change |= reference_argument_promotion (stmt);",
+          "\t}",
+          "    }",
+          "  free_dominance_info (CDI_DOMINATORS);",
+          "  if (change)",
+          "    return TODO_update_ssa | TODO_cleanup_cfg;",
+          "  return 0;",
+          "}",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_reference_argument_promotion (gcc::context *ctxt)",
+          "{",
+          "  return new pass_reference_argument_promotion (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/tree-reference-argument-promotion.cc b/hcc1/tree-reference-argument-promotion.cc",
+      "index dcc7c66..9060791 100644",
+      "--- a/hcc1/tree-reference-argument-promotion.cc",
+      "+++ b/hcc1/tree-reference-argument-promotion.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 542,
+      "name": "hcc1/tree-reference-argument-promotion.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=b3013418621227f42560be5fefe6d81e8197560b;f=hcc1%2Ftree-reference-argument-promotion.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/b3013418621227f42560be5fefe6d81e8197560b/hcc1/tree-reference-argument-promotion.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 566,
+      "name": "hcc1/tree-reference-argument-promotion.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F45%2F64145%2F1;f=hcc1%2Ftree-reference-argument-promotion.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/45/64145/1/hcc1/tree-reference-argument-promotion.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "a335e36a2dffc98e9fece78b767705ffb01820ce0d51d58f093d3a28716bdc05",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a94efae9_7075626c",
+        "ad772250_dab05ec1"
+      ],
+      "comments": [
+        {
+          "commit_id": "0c888670a90ff9b50daec0b01d5e8bed31cb32f7",
+          "file": "hcc1/tree-reference-argument-promotion.cc",
+          "id": "a94efae9_7075626c",
+          "line": 540,
+          "message": "ditto",
+          "message_digest": "426bd089d92ad0b1a7f80e0a36ab5c4e66ccb74fa7690292797dadd0509c1f88",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-04-01 02:44:06.000000000"
+        },
+        {
+          "commit_id": "0c888670a90ff9b50daec0b01d5e8bed31cb32f7",
+          "file": "hcc1/tree-reference-argument-promotion.cc",
+          "id": "ad772250_dab05ec1",
+          "in_reply_to": "a94efae9_7075626c",
+          "line": 540,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-04-13 06:43:00.000000000"
+        }
+      ],
+      "commit_id": "0c888670a90ff9b50daec0b01d5e8bed31cb32f7",
+      "file": "hcc1/tree-reference-argument-promotion.cc",
+      "last_patch_set": 1,
+      "last_updated": "2026-04-13 06:43:00.000000000",
+      "line": 540,
+      "message_digests": {
+        "a94efae9_7075626c": "426bd089d92ad0b1a7f80e0a36ab5c4e66ccb74fa7690292797dadd0509c1f88",
+        "ad772250_dab05ec1": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "a94efae9_7075626c",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-01 02:44:06.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b199d283_e8fc378e",
+        "0a75acbf_5e31bbd9"
+      ],
+      "comments": [
+        {
+          "commit_id": "0c888670a90ff9b50daec0b01d5e8bed31cb32f7",
+          "file": "hcc1/tree-reference-argument-promotion.cc",
+          "id": "b199d283_e8fc378e",
+          "line": 530,
+          "message": "Nit: hclog进一步细化了原因 也许之前的dump内容也可以同步更新下?",
+          "message_digest": "8bff50d98c88b6159c63d7bda779a400d842f15b706d464ee950fe78d58c7392",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-04-01 02:44:06.000000000"
+        },
+        {
+          "commit_id": "0c888670a90ff9b50daec0b01d5e8bed31cb32f7",
+          "file": "hcc1/tree-reference-argument-promotion.cc",
+          "id": "0a75acbf_5e31bbd9",
+          "in_reply_to": "b199d283_e8fc378e",
+          "line": 530,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-04-13 06:43:00.000000000"
+        }
+      ],
+      "commit_id": "0c888670a90ff9b50daec0b01d5e8bed31cb32f7",
+      "file": "hcc1/tree-reference-argument-promotion.cc",
+      "last_patch_set": 1,
+      "last_updated": "2026-04-13 06:43:00.000000000",
+      "line": 530,
+      "message_digests": {
+        "0a75acbf_5e31bbd9": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "b199d283_e8fc378e": "8bff50d98c88b6159c63d7bda779a400d842f15b706d464ee950fe78d58c7392"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "b199d283_e8fc378e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-04-01 02:44:06.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "d691992e_73f07a93",
+        "af0c94ca_4cdbe9fb"
+      ],
+      "comments": [
+        {
+          "commit_id": "0c888670a90ff9b50daec0b01d5e8bed31cb32f7",
+          "file": "hcc1/tree-reference-argument-promotion.cc",
+          "id": "d691992e_73f07a93",
+          "line": 153,
+          "message": "长度可能超过80了",
+          "message_digest": "1e8b0a0ad85490ebe676f9595ba27de39103910315a03e4cacbd72a701e88fe0",
+          "patch_set": 1,
+          "unresolved": true,
+          "updated": "2026-03-27 04:40:03.000000000"
+        },
+        {
+          "commit_id": "0c888670a90ff9b50daec0b01d5e8bed31cb32f7",
+          "file": "hcc1/tree-reference-argument-promotion.cc",
+          "id": "af0c94ca_4cdbe9fb",
+          "in_reply_to": "d691992e_73f07a93",
+          "line": 153,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 1,
+          "unresolved": false,
+          "updated": "2026-04-13 06:43:00.000000000"
+        }
+      ],
+      "commit_id": "0c888670a90ff9b50daec0b01d5e8bed31cb32f7",
+      "file": "hcc1/tree-reference-argument-promotion.cc",
+      "last_patch_set": 1,
+      "last_updated": "2026-04-13 06:43:00.000000000",
+      "line": 153,
+      "message_digests": {
+        "af0c94ca_4cdbe9fb": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "d691992e_73f07a93": "1e8b0a0ad85490ebe676f9595ba27de39103910315a03e4cacbd72a701e88fe0"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 1,
+      "resolved": true,
+      "root_id": "d691992e_73f07a93",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-27 04:40:03.000000000"
+    }
+  ]
+}

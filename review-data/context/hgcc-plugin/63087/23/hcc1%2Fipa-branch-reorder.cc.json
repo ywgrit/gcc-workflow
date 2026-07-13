@@ -1,0 +1,5522 @@
+{
+  "artifact_key": "hgcc-plugin:63087:23:hcc1%2Fipa-branch-reorder.cc",
+  "change_context": {
+    "commit": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+    "comparison_base": null,
+    "parent_commits": [
+      "6cc85e8fb1b8dc560256c9356519b13f42369609"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat]: improve array-remap and loop-strip-mining"
+  },
+  "change_number": 63087,
+  "diff_context": 50,
+  "endpoint": "/changes/63087/revisions/23/files/hcc1%2Fipa-branch-reorder.cc/diff?context=50",
+  "file": "hcc1/ipa-branch-reorder.cc",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 23,
+  "payload": {
+    "change_type": "MODIFIED",
+    "content": [
+      {
+        "ab": [
+          "/* Branch basic block reorder optimization.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "   Contributed by Dian He <hedian@hygon.cn>",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it under",
+          "the terms of the GNU General Public License as published by the Free",
+          "Software Foundation; either version 3, or (at your option) any later",
+          "version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT ANY",
+          "WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see"
+        ]
+      },
+      {
+        "a": [
+          "<http://www.gnu.org/licenses/>.  */"
+        ],
+        "b": [
+          "<http://Www.gnu.org/licenses/>.  */"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "/* This file implement the feature of branch basic block reorder; it will find",
+          "the chain of consecutive basic block ends with \"gcond\", and then",
+          "reorder the chain by the cost. */",
+          "",
+          "#include \"gcc-plugin.h\"",
+          "#include \"ipa-branch-reorder.h\"",
+          "#include \"config.h\"",
+          "#include \"system.h\"",
+          "#include \"coretypes.h\"",
+          "#include \"backend.h\"",
+          "#include <stdint.h>",
+          "#include \"input.h\"",
+          "#include \"target.h\"",
+          "#include \"tree.h\"",
+          "#include \"gimple.h\"",
+          "#include \"tree-cfg.h\"",
+          "#include \"tree-pass.h\"",
+          "#include \"tree-pretty-print.h\"",
+          "#include \"tree-ssa-loop-manip.h\"",
+          "#include \"print-tree.h\"",
+          "#include \"gimple-iterator.h\"",
+          "#include \"gimple-ssa.h\"",
+          "#include \"gimple-fold.h\"",
+          "#include \"gimple-pretty-print.h\"",
+          "#include \"gimplify.h\"",
+          "#include \"tree-ssa-loop.h\"",
+          "#include \"tree-into-ssa.h\"",
+          "#include \"ssa.h\"",
+          "#include \"ssa-iterators.h\"",
+          "#include \"vec.h\"",
+          "#include \"dominance.h\"",
+          "#include \"fold-const.h\"",
+          "#include \"cgraph.h\"",
+          "#include \"ipa-utils.h\"",
+          "#include \"basic-block.h\"",
+          "#include \"cfghooks.h\"",
+          "#include <string>",
+          "#include <unordered_map>",
+          "#include <vector>"
+        ]
+      },
+      {
+        "b": [
+          "#include \"awc-utils.h\""
+        ]
+      },
+      {
+        "ab": [
+          "#include \"math.h\""
+        ]
+      },
+      {
+        "a": [
+          "#include \"plugin-utils.h\""
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "using namespace std;",
+          "",
+          "#define UNKNOWN_FUNCTION_BODY_COST 100",
+          "#define GIMPLE_CALL_INIT_COST 5",
+          "",
+          "hash_map<cgraph_node *, uint8_t> cn2ses;",
+          "hash_map<cgraph_node *, hash_set<int_hash<int, -1, -2> > *> cn2lseai;",
+          "hash_map<cgraph_node *, uint64_t> cn2cost;",
+          "",
+          "int new_chain_no = -1;"
+        ]
+      },
+      {
+        "a": [
+          "// the declaration of basic block reorder struct"
+        ],
+        "b": [
+          "/* The declaration of basic block reorder struct. */"
+        ]
+      },
+      {
+        "ab": [
+          "struct bb_info",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  basic_block bb;\t       // the basic block which is to be processed",
+          "  unsigned HOST_WIDE_INT cost; // the cost of basic block"
+        ],
+        "b": [
+          "  /* The basic block which is to be processed. */",
+          "  basic_block bb;",
+          "  /* The cost of basic block. */",
+          "  unsigned HOST_WIDE_INT cost;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  bb_info () : bb (bb), cost (0) {}"
+        ],
+        "b": [
+          "  bb_info () : bb (NULL), cost (0) {}"
+        ]
+      },
+      {
+        "ab": [
+          "  bb_info (basic_block bb) : bb (bb), cost (0) {}",
+          "};",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// key is the code of builtin function;",
+          "// value is a pair data, first is the boolean which means have global",
+          "// side_effect, second means the indexes of args which result in the local side",
+          "// effect"
+        ],
+        "b": [
+          "/* Key is the code of builtin function, value is a pair data, first is the",
+          " boolean which means have global side_effect, second means the indexes of args",
+          " which result in the local side effect. */"
+        ]
+      },
+      {
+        "ab": [
+          "unordered_map<int, pair<bool, vector<int8_t> > > side_effect_builtin_funs = {"
+        ]
+      },
+      {
+        "a": [
+          "  // write"
+        ],
+        "b": [
+          "  /* Write function */"
+        ]
+      },
+      {
+        "ab": [
+          "  {BUILT_IN_PUTC, {true, {0}}},",
+          "  {BUILT_IN_PUTC_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_FPUTC, {true, {0}}},",
+          "  {BUILT_IN_FPUTC_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_FPUTS, {true, {0}}},",
+          "  {BUILT_IN_FPUTS_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_PUTCHAR, {true, {0}}},",
+          "  {BUILT_IN_PUTCHAR_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_PUTS, {true, {0}}},",
+          "  {BUILT_IN_PUTS_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_FWRITE, {true, {0}}},",
+          "  {BUILT_IN_FWRITE_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_FPRINTF, {true, {0}}},",
+          "  {BUILT_IN_FPRINTF_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_PRINTF, {true, {0}}},",
+          "  {BUILT_IN_PRINTF_UNLOCKED, {true, {0}}},",
+          "  {BUILT_IN_SNPRINTF, {true, {0}}},",
+          "  {BUILT_IN_SPRINTF, {true, {0}}},",
+          "  {BUILT_IN_VFPRINTF, {true, {0}}},",
+          "  {BUILT_IN_VPRINTF, {true, {0}}},",
+          "  {BUILT_IN_VSNPRINTF, {true, {0}}},",
+          "  {BUILT_IN_VSPRINTF, {true, {0}}},",
+          "  {BUILT_IN_ISPRINT, {true, {0}}},",
+          "  {BUILT_IN_ISWPRINT, {true, {0}}},",
+          "  {BUILT_IN_SNPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_SPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_VSNPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_VSPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_FPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_PRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_VFPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_VPRINTF_CHK, {true, {0}}},",
+          "  {BUILT_IN_UNREACHABLE, {true, {0}}},",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // read"
+        ],
+        "b": [
+          "  /* Read function. */"
+        ]
+      },
+      {
+        "ab": [
+          "  {BUILT_IN_SCANF, {false, {1, -1}}},",
+          "  {BUILT_IN_FSCANF, {false, {2, -1}}},",
+          "  {BUILT_IN_SSCANF, {false, {2, -1}}},",
+          "  {BUILT_IN_VFSCANF, {false, {2, -1}}},",
+          "  {BUILT_IN_VSCANF, {false, {1, -1}}},",
+          "  {BUILT_IN_VSSCANF, {false, {2, -1}}},",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // exception"
+        ],
+        "b": [
+          "  /* Exception function */"
+        ]
+      },
+      {
+        "ab": [
+          "  {BUILT_IN_UNWIND_RESUME, {false, {0}}},",
+          "  {BUILT_IN_CXA_END_CLEANUP, {false, {0}}},",
+          "  {BUILT_IN_EH_POINTER, {false, {0}}},",
+          "  {BUILT_IN_EH_FILTER, {false, {0}}},",
+          "  {BUILT_IN_EH_COPY_VALUES, {false, {0}}},",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // mem str op"
+        ],
+        "b": [
+          "  /* Mem str op */"
+        ]
+      },
+      {
+        "ab": [
+          "  {BUILT_IN_MEMSET, {false, {0}}},",
+          "  {BUILT_IN_MEMSET_CHK, {false, {0}}},",
+          "  {BUILT_IN_MEMMOVE, {false, {0}}},",
+          "  {BUILT_IN_MEMMOVE_CHK, {false, {0}}},",
+          "  {BUILT_IN_MEMCPY, {false, {0}}},",
+          "  {BUILT_IN_MEMCPY_CHK, {false, {0}}},",
+          "  {BUILT_IN_STRCPY, {false, {0}}},",
+          "  {BUILT_IN_STRCPY_CHK, {false, {0}}},",
+          "  {BUILT_IN_STRNCPY, {false, {0}}},",
+          "  {BUILT_IN_STRNCPY_CHK, {false, {0}}},",
+          "  {BUILT_IN_STRCAT, {false, {0}}},",
+          "  {BUILT_IN_STRCAT_CHK, {false, {0}}},",
+          "  {BUILT_IN_STRNCAT, {false, {0}}},",
+          "  {BUILT_IN_STRNCAT_CHK, {false, {0}}},",
+          "  {BUILT_IN_INIT_TRAMPOLINE, {false, {0}}},",
+          "  {BUILT_IN_TM_MALLOC, {false, {0}}},",
+          "  {BUILT_IN_FREE, {false, {0}}},",
+          "};",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// key is the name string of function;",
+          "// value is a pair data, first is the boolean which means have global",
+          "// side_effect, second means the indexes of args which result in the local side",
+          "// effect"
+        ],
+        "b": [
+          "/* Key is the name string of function;",
+          " value is a pair data, first is the boolean which means have global",
+          " side_effect, second means the indexes of args which result in the local side",
+          " effect. */"
+        ]
+      },
+      {
+        "ab": [
+          "unordered_map<string, pair<bool, vector<int8_t> > > side_effect_customized_funs",
+          "  = {",
+          "    {\"fstat\", {false, {1}}},",
+          "    {\"oeprator delete\", {false, {0}}},",
+          "    {\"oeprator delete []\", {false, {{0}}}},",
+          "    {\"oeprator new\", {false, {{0}}}},",
+          "    {\"oeprator new []\", {false, {0}}},",
+          "    {\"malloc\", {false, {0}}},",
+          "    {\"calloc\", {false, {0}}},",
+          "    {\"free\", {false, {0}}},",
+          "    {\"pthread_once\", {false, {0}}},",
+          "    {\"regexec\", {false, {3}}},",
+          "    {\"putback\", {false, {0}}},",
+          "    {\"__fxstat\", {false, {2}}},",
+          "    {\"getcwd\", {false, {0}}},",
+          "    {\"wcscat\", {false, {0}}},",
+          "};",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// information about basic block reorder."
+        ],
+        "b": [
+          "/* Information about basic block reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "struct aggr_branch_reorder",
+          "{",
+          "  function *f;"
+        ]
+      },
+      {
+        "a": [
+          "  // the processing basic blocks array for reorder"
+        ],
+        "b": [
+          "  /* The processing basic blocks array for reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto_vec<bb_info *> reorder_chain;",
+          "  auto_vec<bb_info *> ori_reorder_chain;"
+        ]
+      },
+      {
+        "a": [
+          "  // the list for the basic blocks which has been processed"
+        ],
+        "b": [
+          "  /*  The list for the basic blocks which has been processed. */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto_vec<basic_block> processed_bbs;"
+        ]
+      },
+      {
+        "a": [
+          "  // return true if the basic_block bb is available for reorder"
+        ],
+        "b": [
+          "  /*  Return true if the basic_block bb is available for reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "  HOST_WIDE_INT num_chain;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // return true if the basic_block bb is available for reorder"
+        ],
+        "b": [
+          "  /*  Return true if the basic_block bb is available for reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "  bool one_branch_reorder_avail_p (basic_block bb, int mode);"
+        ]
+      },
+      {
+        "a": [
+          "  // return true if the basic_block chain_cur_bb and chain_next_bb are both",
+          "  // available for reorder"
+        ],
+        "b": [
+          "  /*  Return true if the basic_block chain_cur_bb and chain_next_bb are both. */",
+          "  /*  Available for reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "  bool two_branch_reorder_avail_p (basic_block chain_cur_bb,",
+          "\t\t\t\t   basic_block chain_next_bb,",
+          "\t\t\t\t   basic_block chain_same_succ, int mode);"
+        ]
+      },
+      {
+        "a": [
+          "  // return true if the basic_block chain_cur_bb and chain_next_bb has no",
+          "  // use-def relationships between each other"
+        ],
+        "b": [
+          "  /*  Return true if the basic_block chain_cur_bb and chain_next_bb has no",
+          "   * use-def relationships between each other. */"
+        ]
+      },
+      {
+        "ab": [
+          "  bool two_branch_reorder_use_def_independence_p (basic_block chain_cur_bb,",
+          "\t\t\t\t\t\t  basic_block chain_next_bb);"
+        ]
+      },
+      {
+        "a": [
+          "  // return true if the basic_block chain_cur_bb and chain_next_bb has no data",
+          "  // dependent relationships  between each other"
+        ],
+        "b": [
+          "  /*  Return true if the basic_block chain_cur_bb and chain_next_bb has no data",
+          "   * dependent relationships  between each other. */"
+        ]
+      },
+      {
+        "ab": [
+          "  bool two_branch_reorder_mem_independence_p (basic_block chain_cur_bb,",
+          "\t\t\t\t\t      basic_block chain_next_bb);"
+        ]
+      },
+      {
+        "a": [
+          "  // get the cost for basic block reorder"
+        ],
+        "b": [
+          "  /*  Get the cost for basic block reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "  void get_branch_reorder_cost ();"
+        ]
+      },
+      {
+        "a": [
+          "  // set the positions for basic block reorder"
+        ],
+        "b": [
+          "  /*  Set the positions for basic block reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "  bool set_branch_reorder_position ();"
+        ]
+      },
+      {
+        "a": [
+          "  // main transform for basic block reorder"
+        ],
+        "b": [
+          "  /*  Main transform for basic block reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "  bool branch_reorder_transform_1 (basic_block chain_pred,",
+          "\t\t\t\t   basic_block chain_same_succ,",
+          "\t\t\t\t   basic_block chain_diff_succ);"
+        ]
+      },
+      {
+        "a": [
+          "  // sink transform for basic block reorder"
+        ],
+        "b": [
+          "  /*  Sink transform for basic block reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "  void branch_reorder_sink_transform (basic_block chain_pred,",
+          "\t\t\t\t      basic_block chain_same_succ,",
+          "\t\t\t\t      basic_block chain_diff_succ);"
+        ]
+      },
+      {
+        "a": [
+          "  // switch gimple transform for basic block reorder"
+        ],
+        "b": [
+          "  /*  Switch gimple transform for basic block reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "  basic_block switch_transform (basic_block chain_last_bb,",
+          "\t\t\t\tbasic_block chain_same_succ);"
+        ]
+      },
+      {
+        "a": [
+          "  // max numbers of basic_blocks for reorder"
+        ],
+        "b": [
+          "  /*  Max numbers of basic_blocks for reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "  unsigned HOST_WIDE_INT chain_max_num_bb = 20;"
+        ]
+      },
+      {
+        "a": [
+          "  // aggr basic_block reorder"
+        ],
+        "b": [
+          "  /*  Aggr basic_block reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "  aggr_branch_reorder (function *fun) : f (fun), num_chain (0) {}"
+        ]
+      },
+      {
+        "a": [
+          "  // return true if basic_block reorder successfully"
+        ],
+        "b": [
+          "  /*  Return true if basic_block reorder successfully. */"
+        ]
+      },
+      {
+        "ab": [
+          "  bool branch_reorder_successfully_p (basic_block bb);",
+          "",
+          "  void dump_chain (FILE *dump_file, auto_vec<bb_info *> &v)",
+          "  {"
+        ]
+      },
+      {
+        "a": [
+          "    for (auto i = 0; i < v.length (); ++i)"
+        ],
+        "b": [
+          "    auto len = v.length ();",
+          "    for (decltype (len) i = 0; i < len; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "      {",
+          "\tfprintf (dump_file, \"#%d bb cost: %lu\\n\", i, v[i]->cost);",
+          "\tdump_bb (dump_file, v[i]->bb, 0, dump_flags);",
+          "      }",
+          "  }",
+          "};",
+          "",
+          "static int8_t",
+          "get_cn_side_effect_state (cgraph_node *n)",
+          "{",
+          "  gcc_assert (n);",
+          "  if (!cn2ses.get (n))",
+          "    cn2ses.put (n, 3);",
+          "  return *cn2ses.get (n);",
+          "}",
+          "",
+          "static hash_set<int_hash<int, -1, -2> > *",
+          "get_cn_local_side_effect_arg_idxes (cgraph_node *n)",
+          "{",
+          "  gcc_assert (n);",
+          "  if (!cn2lseai.get (n))",
+          "    cn2lseai.put (n, new hash_set<int_hash<int, -1, -2> > ());",
+          "  return *cn2lseai.get (n);",
+          "}",
+          "",
+          "static uint64_t",
+          "get_cn_cost (cgraph_node *n)",
+          "{",
+          "  gcc_assert (n);",
+          "  if (!cn2cost.get (n))",
+          "    cn2cost.put (n, 0);",
+          "  return *cn2cost.get (n);",
+          "}",
+          "",
+          "static bool",
+          "bb_has_gphi_p (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return false;",
+          "  for (auto gsi = gsi_start_phis (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      if (g && TREE_CODE (gimple_phi_result (g)) == SSA_NAME)",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static unsigned HOST_WIDE_INT",
+          "get_function_gimple_count (function *fun)",
+          "{",
+          "  if (!fun)",
+          "    return 0;",
+          "  basic_block bb;",
+          "  unsigned HOST_WIDE_INT res = 0;",
+          "  FOR_EACH_BB_FN (bb, fun)",
+          "    {",
+          "      for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next_nondebug (&gsi))",
+          "\t++res;",
+          "    }",
+          "  return res;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "static int",
+          "bb_cost_cmp (const void *p0, const void *p1)",
+          "{",
+          "  auto bb_info0 = *(bb_info **) p0;",
+          "  auto bb_info1 = *(bb_info **) p1;",
+          "  auto cost0 = bb_info0->cost;",
+          "  auto cost1 = bb_info1->cost;",
+          "  if (cost0 > cost1)",
+          "    return 1;",
+          "  if (cost0 == cost1)",
+          "    return 0;",
+          "  if (cost0 < cost1)",
+          "    return -1;",
+          "  return -1;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static unsigned HOST_WIDE_INT",
+          "get_bb_num_nonedebug_gimple (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return -1;",
+          "  unsigned HOST_WIDE_INT res = 0;",
+          "  for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      ++res;",
+          "    }",
+          "  return res;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "static tree",
+          "find_mem_ref_in_tree (tree t)",
+          "{",
+          "  if (!t || CONSTANT_CLASS_P (t) || VAR_P (t) || DECL_P (t))",
+          "    return NULL_TREE;",
+          "  auto t_code = TREE_CODE (t);",
+          "  switch (t_code)",
+          "    {",
+          "    case MEM_REF:",
+          "      return t;",
+          "    case SSA_NAME:",
+          "      break;",
+          "    default:",
+          "      return find_mem_ref_in_tree (TREE_OPERAND (t, 0));",
+          "    }",
+          "  return NULL_TREE;",
+          "}",
+          "",
+          "static bool",
+          "gimple_has_side_effect_p (gimple *g)",
+          "{",
+          "  if (!g)",
+          "    return false;",
+          "  auto lhs = gimple_get_lhs (g);",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // we conservatively think !SSA_NAME lhs is store gimple, Todo:clear the what",
+          "  // gimple has side effect to discover more optimze chances"
+        ],
+        "b": [
+          "  /* We conservatively think !SSA_NAME lhs is store gimple, Todo:clear the what",
+          "   * gimple has side effect to discover more optimze chances. */"
+        ]
+      },
+      {
+        "ab": [
+          "  if (lhs && TREE_CODE (lhs) != SSA_NAME)",
+          "    return true;",
+          "",
+          "  if (!is_gimple_call (g))",
+          "    return false;",
+          "  auto g_call = dyn_cast<gcall *> (g);",
+          "  auto callee_fn = gimple_call_fn (g_call);",
+          "  tree callee_fndecl = gimple_call_fndecl (g_call);",
+          "  if (callee_fndecl)",
+          "    {",
+          "      cgraph_node *n = cgraph_node::get (callee_fndecl);",
+          "      if (n)",
+          "\t{",
+          "\t  n = n->function_symbol ();",
+          "\t  auto side_effect_state = get_cn_side_effect_state (n);",
+          "\t  if (side_effect_state == 0)",
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  else"
+        ]
+      },
+      {
+        "a": [
+          "    { // gimple_call_fndecl(g) null"
+        ],
+        "b": [
+          "    { /* Gimple_call_fndecl(g) null. */"
+        ]
+      },
+      {
+        "ab": [
+          "      if (!callee_fn)",
+          "\treturn true;",
+          "      if (virtual_method_call_p (callee_fn))",
+          "\t{",
+          "\t  auto final = false, all_targets_have_no_side_effect = true;",
+          "\t  auto targets",
+          "\t    = possible_polymorphic_call_targets (callee_fn, g, &final, 0);"
+        ]
+      },
+      {
+        "a": [
+          "\t  for (auto i = 0; i < targets.length (); ++i)"
+        ],
+        "b": [
+          "\t  auto n = targets.length ();",
+          "\t  for (decltype (n) i = 0; i < n; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "\t    {",
+          "\t      auto target = targets[i];",
+          "\t      auto rtarget = target->function_symbol ();",
+          "\t      auto side_effect_state = get_cn_side_effect_state (rtarget);",
+          "\t      if (side_effect_state != 0)",
+          "\t\tall_targets_have_no_side_effect = false;",
+          "\t    }",
+          "\t  if (all_targets_have_no_side_effect)",
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  return true;",
+          "}",
+          "",
+          "static bool",
+          "bb_succs_have_nonvirtual_gphi_p (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return false;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 0; i < EDGE_COUNT (bb->succs); ++i)"
+        ],
+        "b": [
+          "  auto int_num_succs = EDGE_COUNT (bb->succs);",
+          "  for (decltype (int_num_succs) i = 0; i < int_num_succs; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto succ = EDGE_SUCC (bb, i)->dest;",
+          "      for (auto gsi = gsi_start_nonvirtual_phis (succ); !gsi_end_p (gsi);",
+          "\t   gsi_next (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  if (g)",
+          "\t    return true;",
+          "\t}",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "bb_has_side_effect_p (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return false;",
+          "  for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      if (gimple_has_side_effect_p (g))",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "compare_tree_code_p (tree_code t)",
+          "{",
+          "  if (!t)",
+          "    return false;",
+          "  if (t == NE_EXPR || t == EQ_EXPR || t == GE_EXPR || t == GT_EXPR",
+          "      || t == LE_EXPR || t == LT_EXPR)",
+          "    return true;",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "get_data_from_vtable (tree rhs1)",
+          "{",
+          "  if (!rhs1)",
+          "    return false;",
+          "  for (auto type = TREE_TYPE (rhs1); type; type = TREE_TYPE (type))",
+          "    {",
+          "      auto type_name = TYPE_NAME (type);",
+          "      if (!type_name)",
+          "\tcontinue;",
+          "      if (TREE_CODE (type_name) != IDENTIFIER_NODE)",
+          "\tcontinue;",
+          "      auto type_name_str = IDENTIFIER_POINTER (type_name);",
+          "      if (!strcmp (type_name_str, \"__vtbl_ptr_type\"))",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "bool",
+          "aggr_branch_reorder::one_branch_reorder_avail_p (basic_block bb, int mode)",
+          "{",
+          "  if (!bb)",
+          "    return true;",
+          "  auto gsi = gsi_last_nondebug_bb (bb);",
+          "  auto g = gsi_stmt (gsi);",
+          "  if (!g)",
+          "    return false;",
+          "  auto g_code = gimple_code (g);",
+          "  if (g_code != GIMPLE_COND && g_code != GIMPLE_SWITCH)",
+          "    return false;",
+          "  if (g_code == GIMPLE_COND && !(mode == 0 && EDGE_COUNT (bb->succs) == 2))",
+          "    return false;",
+          "  if (g_code == GIMPLE_SWITCH)",
+          "    {",
+          "      auto g_swtich = dyn_cast<gswitch *> (g);",
+          "      auto num_labels = gimple_switch_num_labels (g_swtich);",
+          "      if (!(mode == 1 && num_labels == 3))",
+          "\treturn false;",
+          "    }",
+          "  if (!single_pred_p (bb))",
+          "    return false;",
+          "  if (bb_has_gphi_p (bb))",
+          "    return false;",
+          "  if (bb_succs_have_nonvirtual_gphi_p (bb))",
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          "",
+          "  /*  Should not have the same successor basic block.. */"
+        ]
+      },
+      {
+        "ab": [
+          "  if (EDGE_COUNT (bb->succs) == 2"
+        ]
+      },
+      {
+        "a": [
+          "      && EDGE_SUCC (bb, 0)->dest",
+          "\t   == EDGE_SUCC (bb, 1)",
+          "\t\t->dest) // should not have the same successor basic block."
+        ],
+        "b": [
+          "      && EDGE_SUCC (bb, 0)->dest == EDGE_SUCC (bb, 1)->dest)"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;"
+        ]
+      },
+      {
+        "b": [
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  if (bb_has_side_effect_p (bb))",
+          "    return false;",
+          "  for (gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      g = gsi_stmt (gsi);",
+          "      g_code = gimple_code (g);",
+          "      auto lhs = gimple_get_lhs (g);",
+          "      if (!lhs || TREE_CODE (lhs) != SSA_NAME)",
+          "\tcontinue;",
+          "      gimple *g_user;",
+          "      imm_use_iterator imm_iter;",
+          "      FOR_EACH_IMM_USE_STMT (g_user, imm_iter, lhs)",
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  // ensure the other bb does not use operand in this bb"
+        ],
+        "b": [
+          "\t  /*  Ensure the other bb does not use operand in this bb. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (gimple_bb (g_user) != bb)",
+          "\t    return false;"
+        ]
+      },
+      {
+        "a": [
+          "\t  // ensure no overflow compare"
+        ],
+        "b": [
+          "\t  /*  Ensure no overflow compare. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (is_gimple_assign (g) && gimple_assign_rhs_code (g) == PLUS_EXPR)",
+          "\t    {",
+          "\t      auto rhs1 = gimple_assign_rhs1 (g);",
+          "\t      auto rhs2 = gimple_assign_rhs2 (g);",
+          "\t      if (TREE_CODE (rhs1) != SSA_NAME",
+          "\t\t  || TREE_CODE (rhs2) != INTEGER_CST",
+          "\t\t  || !tree_fits_uhwi_p (rhs2))",
+          "\t\tcontinue;",
+          "\t      auto rhs2_uhwi = tree_to_uhwi (rhs2);",
+          "\t      auto user_code = gimple_code (g_user);",
+          "\t      if (user_code != GIMPLE_ASSIGN && user_code != GIMPLE_COND)",
+          "\t\tcontinue;",
+          "\t      auto assign_p = is_gimple_assign (g_user);",
+          "\t      auto cmp_lhs = assign_p ? gimple_assign_rhs1 (g_user)",
+          "\t\t\t\t      : gimple_cond_lhs (g_user);",
+          "\t      auto cmp_rhs = assign_p ? gimple_assign_rhs2 (g_user)",
+          "\t\t\t\t      : gimple_cond_rhs (g_user);",
+          "\t      auto cmp_code = assign_p ? gimple_assign_rhs_code (g_user)",
+          "\t\t\t\t       : gimple_cond_code (g_user);",
+          "\t      if (cmp_lhs != lhs || !compare_tree_code_p (cmp_code)",
+          "\t\t  || !tree_fits_uhwi_p (cmp_rhs))",
+          "\t\tcontinue;",
+          "\t      auto cmp_rhs_uhwi = tree_to_uhwi (cmp_rhs);",
+          "\t      if (cmp_rhs_uhwi < rhs2_uhwi)",
+          "\t\treturn false;",
+          "\t    }"
+        ]
+      },
+      {
+        "a": [
+          "\t  // should deference the pointer lhs in same bb but to get data by vptr"
+        ],
+        "b": [
+          "\t  /* Should deference the pointer lhs in same bb but to get data by",
+          "\t   * vptr. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t  auto type_code = TREE_CODE (TREE_TYPE (lhs));",
+          "\t  if (type_code == POINTER_TYPE",
+          "\t      && gimple_code (g_user) == GIMPLE_ASSIGN)",
+          "\t    {",
+          "\t      auto rhs1 = gimple_assign_rhs1 (g_user);",
+          "\t      auto mem_ref = find_mem_ref_in_tree (rhs1);",
+          "\t      if (!mem_ref)",
+          "\t\tcontinue;",
+          "\t      auto op0 = TREE_OPERAND (mem_ref, 0);",
+          "\t      if (op0 == lhs && !get_data_from_vtable (rhs1))",
+          "\t\treturn false;",
+          "\t    }"
+        ]
+      },
+      {
+        "a": [
+          "\t} // FOR_EACH_IMM_USE_STMT end",
+          "    }\t  // for end"
+        ],
+        "b": [
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "  return true;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static tree",
+          "find_virtual_operand_in_bb (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return NULL_TREE;",
+          "  // look for the last lhs virtual operand of gimple except gphi",
+          "  for (auto gsi0 = gsi_last_nondebug_bb (bb); !gsi_end_p (gsi0);",
+          "       gsi_prev (&gsi0))",
+          "    {",
+          "      auto g0 = gsi_stmt (gsi0);",
+          "      auto vdef0 = gimple_vdef (g0);",
+          "      auto vuse0 = gimple_vuse (g0);",
+          "      if (!vdef0 && !vuse0)",
+          "\tcontinue;",
+          "      // find vdef or vuse of a gimple",
+          "      return vdef0 ? vdef0 : vuse0;",
+          "    }",
+          "",
+          "  // look for the last virtual phi result",
+          "  auto vdef = NULL_TREE;",
+          "  for (auto gsi = gsi_start_phis (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      if (!virtual_operand_p (gimple_get_lhs (g)))",
+          "\tcontinue;",
+          "      vdef = gimple_phi_result (g);",
+          "    }",
+          "",
+          "  return vdef;",
+          "}",
+          "",
+          "// main real transform for basic block reorder"
+        ],
+        "b": [
+          "/*  Main real transform for basic block reorder. */"
+        ]
+      },
+      {
+        "ab": [
+          "bool",
+          "aggr_branch_reorder::branch_reorder_transform_1 (basic_block chain_pred,",
+          "\t\t\t\t\t\t basic_block chain_same_succ,",
+          "\t\t\t\t\t\t basic_block chain_diff_succ)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  unsigned HOST_WIDE_INT n = reorder_chain.length ();"
+        ],
+        "b": [
+          "  auto n = reorder_chain.length ();"
+        ]
+      },
+      {
+        "ab": [
+          "  gcc_assert (n > 1 && \"n > 1\");"
+        ]
+      },
+      {
+        "a": [
+          "  // step1 : split a if from switch."
+        ],
+        "b": [
+          "  /* Step1 : split a if from switch. */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto last_bb_info = reorder_chain[n - 1];",
+          "  auto gsi = gsi_last_nondebug_bb (last_bb_info->bb);",
+          "  auto g = gsi_stmt (gsi);",
+          "  auto g_code = gimple_code (g);",
+          "  if (g_code == GIMPLE_SWITCH)",
+          "    chain_diff_succ = switch_transform (last_bb_info->bb, chain_same_succ);"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 0; i < reorder_chain.length (); ++i)"
+        ],
+        "b": [
+          "  for (decltype (n) i = 0; i < n; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto bb = reorder_chain[i]->bb;",
+          "      for (gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next_nondebug (&gsi))",
+          "\t{",
+          "\t  g = gsi_stmt (gsi);",
+          "\t  gimple *g_user;",
+          "\t  imm_use_iterator imm_iter;",
+          "\t  tree lhs = gimple_get_lhs (g);",
+          "\t  if (!(lhs && TREE_CODE (lhs) == SSA_NAME))",
+          "\t    continue;",
+          "\t  FOR_EACH_IMM_USE_STMT (g_user, imm_iter, lhs)",
+          "\t    {",
+          "\t      if (gimple_bb (g_user) == chain_same_succ)",
+          "\t\treturn false;"
+        ]
+      },
+      {
+        "a": [
+          "\t    } // for each gimple user end",
+          "\t}     // for each gimple end",
+          "    }\t      // for each block end"
+        ],
+        "b": [
+          "\t    }",
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // step2 : get_branch_reorder_cost"
+        ],
+        "b": [
+          "  /* Step2 : get cost of each bb. */"
+        ]
+      },
+      {
+        "ab": [
+          "  get_branch_reorder_cost ();",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file, \"after extracting if block from switch block and \"",
+          "\t\t\t  \"getting cost, chain:\\n\");",
+          "      dump_chain (dump_file, reorder_chain);",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // step3 : set_branch_reorder_position"
+        ],
+        "b": [
+          "  /* Step3 : set the order of chain bbs. */"
+        ]
+      },
+      {
+        "ab": [
+          "  if (!set_branch_reorder_position ())",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"dont reorder chain\\n\");",
+          "      return false;",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // step4 : branch_reorder_sink_transform"
+        ],
+        "b": [
+          "  /* Step4 : core transform. */"
+        ]
+      },
+      {
+        "ab": [
+          "  ++new_chain_no;",
+          "  branch_reorder_sink_transform (chain_pred, chain_same_succ, chain_diff_succ);",
+          "  if (dump_file)",
+          "    {",
+          "      auto n = cgraph_node::get (current_function_decl);",
+          "      fprintf (dump_file,",
+          "\t       \"successfully reorder function \\\"%s(%s)\\\"'s #%lu chain, the \"",
+          "\t       \"\\\"%s\\\"'s #%d new chain:\\n\",",
+          "\t       n->name (), n->asm_name (), num_chain, dump_file_name,",
+          "\t       new_chain_no);",
+          "      dump_chain (dump_file, reorder_chain);",
+          "      fprintf (dump_file, \"\\n\\n\");",
+          "    }",
+          "",
+          "  return true;",
+          "}",
+          "",
+          "static unsigned HOST_WIDE_INT",
+          "gimple_get_branch_reorder_cost (gimple *g)",
+          "{",
+          "  if (!g)",
+          "    return 0;",
+          "  if (!is_gimple_call (g))",
+          "    return 1;",
+          "  auto fun_exec_divisor = 3;",
+          "  auto callee_fn = gimple_call_fn (g);",
+          "  auto callee_fndecl = gimple_call_fndecl (g);",
+          "  if (callee_fndecl)",
+          "    {",
+          "      auto n = cgraph_node::get (callee_fndecl);",
+          "      n->function_symbol ();",
+          "      auto cost = get_cn_cost (n);",
+          "      if (n && cost)",
+          "\treturn cost / fun_exec_divisor;",
+          "    }",
+          "  else"
+        ]
+      },
+      {
+        "a": [
+          "    { // gimple_call_fndecl(g) null"
+        ],
+        "b": [
+          "    { /*  Gimple_call_fndecl(g) null. */"
+        ]
+      },
+      {
+        "ab": [
+          "      if (!callee_fn)",
+          "\treturn UNKNOWN_FUNCTION_BODY_COST;",
+          "      if (virtual_method_call_p (callee_fn))",
+          "\t{",
+          "\t  bool final = false;",
+          "\t  auto targets",
+          "\t    = possible_polymorphic_call_targets (callee_fn, g, &final, 0);",
+          "\t  unsigned HOST_WIDE_INT polymorphic_call_cost_sum = 0;",
+          "\t  auto n = targets.length ();",
+          "\t  if (n <= 0)",
+          "\t    return UNKNOWN_FUNCTION_BODY_COST;"
+        ]
+      },
+      {
+        "a": [
+          "\t  for (auto i = 0; i < n; ++i)"
+        ],
+        "b": [
+          "\t  for (decltype (n) i = 0; i < n; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "\t    {",
+          "\t      auto target = targets[i];",
+          "\t      auto rtarget = target->function_symbol ();",
+          "\t      auto rtarget_cost = get_cn_cost (rtarget);",
+          "\t      polymorphic_call_cost_sum",
+          "\t\t+= rtarget_cost ? rtarget_cost : UNKNOWN_FUNCTION_BODY_COST;",
+          "\t    }",
+          "\t  auto avg_polymorphic_call_cost = polymorphic_call_cost_sum / n;",
+          "\t  return avg_polymorphic_call_cost / fun_exec_divisor;",
+          "\t}"
+        ]
+      },
+      {
+        "a": [
+          "      // no virtual method"
+        ],
+        "b": [
+          "      /*  No virtual method. */"
+        ]
+      },
+      {
+        "ab": [
+          "      return UNKNOWN_FUNCTION_BODY_COST;",
+          "    }",
+          "  return UNKNOWN_FUNCTION_BODY_COST;",
+          "}",
+          "",
+          "static unsigned HOST_WIDE_INT",
+          "bb_get_branch_reorder_cost (basic_block bb)",
+          "{",
+          "  if (!bb)",
+          "    return 0;",
+          "  unsigned HOST_WIDE_INT cost = 0;",
+          "  for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      cost += gimple_get_branch_reorder_cost (g);",
+          "    }",
+          "  for (auto gsi = gsi_start_phis (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      cost += gimple_get_branch_reorder_cost (g);",
+          "    }",
+          "  return cost;",
+          "}",
+          "",
+          "void",
+          "aggr_branch_reorder::get_branch_reorder_cost ()",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 0; i < reorder_chain.length (); ++i)"
+        ],
+        "b": [
+          "  auto n = reorder_chain.length ();",
+          "  for (decltype (n) i = 0; i < n; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto bb_info = reorder_chain[i];",
+          "      auto bb = bb_info->bb;",
+          "      bb_info->cost = bb_get_branch_reorder_cost (bb);",
+          "    }",
+          "}",
+          "",
+          "/* Judge if the reorder chain is compact or increasing with cost. We only",
+          " * reorder when is_compact_or_increasing() returns false. */",
+          "bool",
+          "is_compact_or_increasing (const vec<bb_info *> &reorder_chain,",
+          "\t\t\t  double cv_threshold = 172,",
+          "\t\t\t  double increasing_ratio_threshold = 0.51)",
+          "{",
+          "  auto n = reorder_chain.length ();",
+          "",
+          "  if (n <= 1)",
+          "    return true;",
+          "",
+          "  double sum = 0.0;",
+          "  unsigned long min_val = ULONG_MAX;",
+          "  unsigned long max_val = 0;",
+          "",
+          "  for (auto bbi : reorder_chain)",
+          "    {",
+          "      auto x = bbi->cost;",
+          "      sum += static_cast<double> (x);",
+          "      if (x < min_val)",
+          "\tmin_val = x;",
+          "      if (x > max_val)",
+          "\tmax_val = x;",
+          "    }",
+          "",
+          "  const double mean = sum / n;",
+          "",
+          "  /* Compute the coefficient of variation(CV). */",
+          "  double variance = 0.0;",
+          "  for (auto bbi : reorder_chain)",
+          "    {",
+          "      auto x = bbi->cost;",
+          "      const double diff = static_cast<double> (x) - mean;",
+          "      variance += diff * diff;",
+          "    }",
+          "  variance /= (n - 1);",
+          "",
+          "  const double std_dev = sqrt (variance);",
+          "  const double cv = (std_dev / mean) * 100.0;",
+          "",
+          "  const bool is_compact = (mean == 0) ? (variance < 1e-9) : (cv < cv_threshold);",
+          "",
+          "  /* Compute the increasing trend */",
+          "  size_t increasing_count = 0;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 1; i < n; ++i)"
+        ],
+        "b": [
+          "  for (decltype (n) i = 1; i < n; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (reorder_chain[i]->cost >= reorder_chain[i - 1]->cost)",
+          "\t++increasing_count;",
+          "    }",
+          "",
+          "  const double increasing_ratio",
+          "    = static_cast<double> (increasing_count) / (n - 1);",
+          "  const bool is_increasing = (increasing_ratio >= increasing_ratio_threshold);",
+          "",
+          "  return (is_compact || is_increasing);",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// set the positions for basic block reorder"
+        ],
+        "b": [
+          "/* Set the positions for basic block reorder, reorder the basic blocks by the",
+          " * cost from small to large. */"
+        ]
+      },
+      {
+        "ab": [
+          "bool",
+          "aggr_branch_reorder::set_branch_reorder_position ()",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  // reorder the basic blocks by the cost from small to large"
+        ]
+      },
+      {
+        "ab": [
+          "  auto n = reorder_chain.length ();",
+          "  auto cost = reorder_chain[0]->cost;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 0; i < n; ++i)"
+        ],
+        "b": [
+          "  for (decltype (n) i = 0; i < n; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (cost != reorder_chain[i]->cost)",
+          "\t{",
+          "\t  cost = 0;",
+          "\t  break;",
+          "\t}",
+          "    }",
+          "",
+          "  if (cost != 0 || is_compact_or_increasing (reorder_chain))",
+          "    return false;",
+          "",
+          "  reorder_chain.qsort (bb_cost_cmp);"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 0; i < n; ++i)"
+        ],
+        "b": [
+          "  for (decltype (n) i = 0; i < n; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      if (reorder_chain[i]->bb != ori_reorder_chain[i]->bb)",
+          "\treturn true;",
+          "    }",
+          "  return false;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// sink transform for basic block reorder"
+        ],
+        "b": [
+          "/* Sink transform for basic block reorder */",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "void",
+          "aggr_branch_reorder::branch_reorder_sink_transform (basic_block chain_pred,",
+          "\t\t\t\t\t\t    basic_block chain_same_succ,",
+          "\t\t\t\t\t\t    basic_block chain_diff_succ)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  edge e;",
+          "  edge_iterator ei;",
+          "",
+          "  // redirect the edge of br_reorder chain",
+          "  for (auto i = 0; i < reorder_chain.length (); ++i)"
+        ],
+        "b": [
+          "  auto n = reorder_chain.length ();",
+          "  for (decltype (n) i = 0; i < n; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto bb = reorder_chain[i]->bb;"
+        ]
+      },
+      {
+        "a": [
+          "      e = EDGE_SUCC (bb, 0)->dest == chain_same_succ ? EDGE_SUCC (bb, 1)"
+        ],
+        "b": [
+          "      auto e = EDGE_SUCC (bb, 0)->dest == chain_same_succ ? EDGE_SUCC (bb, 1)"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t\t\t\t     : EDGE_SUCC (bb, 0);"
+        ],
+        "b": [
+          "\t\t\t\t\t\t\t  : EDGE_SUCC (bb, 0);"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "      auto new_dest = i == reorder_chain.length () - 1",
+          "\t\t\t? chain_diff_succ",
+          "\t\t\t: reorder_chain[i + 1]->bb;"
+        ],
+        "b": [
+          "      auto new_dest = i == n - 1 ? chain_diff_succ : reorder_chain[i + 1]->bb;"
+        ]
+      },
+      {
+        "ab": [
+          "      redirect_edge_and_branch (e, new_dest);",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  e = EDGE_PRED (ori_reorder_chain[0]->bb, 0);"
+        ],
+        "b": [
+          "  auto e = EDGE_PRED (ori_reorder_chain[0]->bb, 0);"
+        ]
+      },
+      {
+        "ab": [
+          "  auto new_dest = reorder_chain[0]->bb;",
+          "  redirect_edge_and_branch (e, new_dest);",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  fixup_cfun_dominators (CDI_DOMINATORS);"
+        ],
+        "b": [
+          "  free_dominance_info (CDI_DOMINATORS);",
+          "  calculate_dominance_info (CDI_DOMINATORS);"
+        ]
+      },
+      {
+        "ab": [
+          "  mark_virtual_operands_for_renaming (cfun);",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// split the bb ends with 'gswitch' into two bbs;"
+        ],
+        "b": [
+          "/* Split the bb ends with 'gswitch' into two bbs. */",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "basic_block",
+          "aggr_branch_reorder::switch_transform (basic_block chain_last_bb,",
+          "\t\t\t\t       basic_block chain_same_succ)",
+          "{",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"extract a if block from switch block.\\n\");",
+          "  auto gsi = gsi_last_nondebug_bb (chain_last_bb);",
+          "  auto g = gsi_stmt (gsi);"
+        ]
+      },
+      {
+        "a": [
+          "  auto g_code = gimple_code (g);"
+        ]
+      },
+      {
+        "ab": [
+          "  auto g_switch = dyn_cast<gswitch *> (g);"
+        ]
+      },
+      {
+        "a": [
+          "  auto num_nondebug_gimple = get_bb_num_nonedebug_gimple (chain_last_bb);"
+        ]
+      },
+      {
+        "ab": [
+          "  gsi_prev_nondebug (&gsi);",
+          "  g = gsi_stmt (gsi);",
+          "  auto e = split_block (chain_last_bb, g);",
+          "  auto splited_switch_bb = e->dest;"
+        ]
+      },
+      {
+        "a": [
+          "  // remove_edge(e);",
+          "  // auto splited_switch_gimple_seq=gsi_split_seq_after(gsi);"
+        ]
+      },
+      {
+        "ab": [
+          "  gimple_seq new_if_gimple_seq = nullptr;",
+          "  unsigned case_num = gimple_switch_num_labels (g_switch);",
+          "  auto g_switch_index = gimple_switch_index (g_switch);",
+          "  tree t_cond = NULL_TREE;",
+          "  gimple *g_cond = nullptr;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 1; i < case_num; ++i)",
+          "    { // ignore the default label"
+        ],
+        "b": [
+          "  for (decltype (case_num) i = 1; i < case_num; ++i)",
+          "    { /*  Ignore the default label. */"
+        ]
+      },
+      {
+        "ab": [
+          "      auto case_label = gimple_switch_label (g_switch, i);",
+          "      auto case_value = CASE_LOW (case_label);",
+          "      auto t_cond_i = make_ssa_name (boolean_type_node);",
+          "      auto g_cond_i",
+          "\t= gimple_build_assign (t_cond_i, EQ_EXPR, g_switch_index, case_value);",
+          "      gimple_seq_add_stmt (&new_if_gimple_seq, g_cond_i);",
+          "      if (i == 1)",
+          "\t{",
+          "\t  t_cond = t_cond_i;",
+          "\t}",
+          "      else if (i > 1)",
+          "\t{",
+          "\t  g_cond = gimple_build_assign (make_ssa_name (boolean_type_node),",
+          "\t\t\t\t\tBIT_IOR_EXPR, t_cond, t_cond_i);",
+          "\t  gimple_seq_add_stmt (&new_if_gimple_seq, g_cond);",
+          "\t  t_cond = gimple_assign_lhs (g_cond);",
+          "\t}",
+          "    }",
+          "  g_cond = gimple_build_cond_from_tree (t_cond, NULL_TREE, NULL_TREE);",
+          "  gimple_seq_add_stmt (&new_if_gimple_seq, g_cond);",
+          "  gsi = gsi_last_nondebug_bb (chain_last_bb);",
+          "  gsi_insert_seq_after (&gsi, new_if_gimple_seq, GSI_LAST_NEW_STMT);",
+          "",
+          "  remove_edge (e);",
+          "  make_edge (chain_last_bb, splited_switch_bb, EDGE_TRUE_VALUE);",
+          "  make_edge (chain_last_bb, chain_same_succ, EDGE_FALSE_VALUE);",
+          "  mark_virtual_operands_for_renaming (cfun);",
+          "",
+          "  return splited_switch_bb;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// analysis the two basic blocks whether has no use-def relationships between",
+          "// each other"
+        ],
+        "b": [
+          "/*  Analysis the two basic blocks whether has no use-def relationships between",
+          " * each other. */"
+        ]
+      },
+      {
+        "ab": [
+          "bool",
+          "aggr_branch_reorder::two_branch_reorder_use_def_independence_p (",
+          "  basic_block chain_cur_bb, basic_block chain_next_bb)",
+          "{",
+          "  if (!chain_cur_bb || !chain_next_bb)",
+          "    return false;",
+          "  if (chain_cur_bb == chain_next_bb)",
+          "    return false;",
+          "",
+          "  for (auto gsi = gsi_start_nondebug_bb (chain_cur_bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      imm_use_iterator imm_iter;",
+          "      gimple *g_user;",
+          "      auto lhs = gimple_get_lhs (g);",
+          "      if (lhs && TREE_CODE (lhs) == SSA_NAME)",
+          "\t{",
+          "\t  FOR_EACH_IMM_USE_STMT (g_user, imm_iter, lhs)",
+          "\t    {",
+          "\t      if (gimple_bb (g_user) == chain_next_bb)",
+          "\t\treturn false;",
+          "\t    }",
+          "\t}",
+          "      tree var;",
+          "      ssa_op_iter op_iter;",
+          "      FOR_EACH_SSA_TREE_OPERAND (var, g, op_iter, SSA_OP_USE | SSA_OP_DEF)",
+          "\t{",
+          "\t  auto g0 = SSA_NAME_DEF_STMT (var);",
+          "\t  if (g0 && gimple_bb (g0) == chain_next_bb)",
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  return true;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// judge if the MEM_REF tree address is a offset of SSA_NAME tree T, NEG_P is 1",
+          "// means the offset is negative"
+        ],
+        "b": [
+          "/*  Judge if the MEM_REF tree address is a offset of SSA_NAME tree T, NEG_P",
+          " * is 1 means the offset is negative. */"
+        ]
+      },
+      {
+        "ab": [
+          "static bool",
+          "memref_addr_off_ssa_p (tree mem_ref, tree t, bool neg_p)",
+          "{",
+          "  auto op_len = TREE_OPERAND_LENGTH (mem_ref);",
+          "  if (op_len < 2)",
+          "    return false;",
+          "  auto op0 = TREE_OPERAND (mem_ref, 0);",
+          "  auto op1 = TREE_OPERAND (mem_ref, 1);",
+          "  if (TREE_CODE (op0) != SSA_NAME || TREE_CODE (t) != SSA_NAME",
+          "      || !tree_fits_uhwi_p (op1))",
+          "    return false;",
+          "  auto var0 = SSA_NAME_VAR (op0);",
+          "  auto var1 = SSA_NAME_VAR (t);",
+          "  if (var0 != var1)",
+          "    return false;",
+          "  int64_t off_num = tree_to_uhwi (op1);",
+          "  vec<tree> trees = vNULL;",
+          "  trees.safe_push (op0);",
+          "  trees.safe_push (t);",
+          "  int64_t off_num_diff = 0;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 0; i < trees.length (); ++i)"
+        ],
+        "b": [
+          "  for (decltype (trees.length ()) i = 0; i < trees.length (); ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto t0 = trees[i];",
+          "      auto t1 = (i == 0 ? trees[1] : trees[0]);",
+          "      auto g = SSA_NAME_DEF_STMT (t0);",
+          "      if (!is_gimple_assign (g))",
+          "\tcontinue;"
+        ]
+      },
+      {
+        "a": [
+          "      auto lhs = gimple_assign_lhs (g);"
+        ]
+      },
+      {
+        "ab": [
+          "      auto rhs1 = gimple_assign_rhs1 (g);",
+          "      auto rhs2 = gimple_assign_rhs2 (g);",
+          "      auto rhs_code = gimple_assign_rhs_code (g);",
+          "      if (rhs1 != t1 || !tree_fits_uhwi_p (rhs2)",
+          "\t  || (rhs_code != PLUS_EXPR && rhs_code != MINUS_EXPR))",
+          "\tcontinue;",
+          "      off_num_diff = tree_to_shwi (rhs2);",
+          "      if (i == 1)",
+          "\toff_num_diff = -off_num_diff;",
+          "      if (rhs_code == MINUS_EXPR)",
+          "\toff_num_diff = -off_num_diff;",
+          "    }",
+          "  off_num += off_num_diff;",
+          "  if ((neg_p && off_num < 0) || (!neg_p && off_num > 0))",
+          "    return true;",
+          "  return false;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// analysis whether the basic_block chain_cur_bb and chain_next_bb has no data",
+          "// dependent relationships between each other"
+        ],
+        "b": [
+          "/*  Analysis whether the basic_block chain_cur_bb and chain_next_bb has no data",
+          " * dependent relationships between each other. */"
+        ]
+      },
+      {
+        "ab": [
+          "bool",
+          "aggr_branch_reorder::two_branch_reorder_mem_independence_p (",
+          "  basic_block chain_bb, basic_block chain_next_bb)",
+          "{",
+          "  for (auto gsi = gsi_start_nondebug_bb (chain_next_bb); !gsi_end_p (gsi);",
+          "       gsi_next_nondebug (&gsi))",
+          "    {",
+          "      auto g = gsi_stmt (gsi);",
+          "      auto g_code = gimple_code (g);",
+          "      if (g_code != GIMPLE_ASSIGN)",
+          "\tcontinue;",
+          "      auto rhs1 = gimple_assign_rhs1 (g);",
+          "      auto mem_ref = find_mem_ref_in_tree (rhs1);",
+          "      if (!mem_ref)",
+          "\tcontinue;",
+          "      auto op0 = TREE_OPERAND (mem_ref, 0);",
+          "      if (TREE_CODE (op0) != SSA_NAME",
+          "\t  || TREE_CODE (TREE_TYPE (op0)) != POINTER_TYPE)",
+          "\tcontinue;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      // the current MEM_REF address should not be negative offset of the",
+          "      // previous chain bb cond lhs or cond rhs"
+        ],
+        "b": [
+          "      /*  The current MEM_REF address should not be negative offset of the",
+          "       * previous chain bb cond lhs or cond rhs. */"
+        ]
+      },
+      {
+        "ab": [
+          "      auto gc = last_stmt (chain_bb);",
+          "      if (gimple_code (gc) == GIMPLE_COND)",
+          "\t{",
+          "\t  auto lhs = gimple_cond_lhs (gc);",
+          "\t  auto rhs = gimple_cond_rhs (gc);",
+          "\t  if (memref_addr_off_ssa_p (mem_ref, lhs, true)",
+          "\t      || memref_addr_off_ssa_p (mem_ref, rhs, true))",
+          "\t    return false;",
+          "\t}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "      // if this pointer has been judged in the previous chain bbs, we cannot",
+          "      // put chain_next_bb into the chain"
+        ],
+        "b": [
+          "      /*  If this pointer has been judged in the previous chain bbs, we cannot",
+          "       * put chain_next_bb into the chain. */"
+        ]
+      },
+      {
+        "ab": [
+          "      gimple *g_user;",
+          "      imm_use_iterator imm_iter;",
+          "      FOR_EACH_IMM_USE_STMT (g_user, imm_iter, op0)",
+          "\t{",
+          "\t  if (gimple_bb (g_user) != chain_bb)",
+          "\t    continue;",
+          "\t  auto user_code = gimple_code (g_user);",
+          "\t  if (user_code != GIMPLE_ASSIGN && user_code != GIMPLE_COND)",
+          "\t    continue;",
+          "\t  auto assign_p = is_gimple_assign (g_user);",
+          "\t  auto cmp_lhs",
+          "\t    = assign_p ? gimple_assign_rhs1 (g_user) : gimple_cond_lhs (g_user);",
+          "\t  auto cmp_rhs",
+          "\t    = assign_p ? gimple_assign_rhs2 (g_user) : gimple_cond_rhs (g_user);"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto cmp_code = assign_p ? gimple_assign_rhs_code (g_user)",
+          "\t\t\t\t   : gimple_cond_code (g_user);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (cmp_lhs == op0 && tree_fits_uhwi_p (cmp_rhs)",
+          "\t      && integer_zerop (cmp_rhs))",
+          "\t    return false;",
+          "\t}",
+          "    }",
+          "  return true;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static unsigned HOST_WIDE_INT",
+          "get_max_val (unsigned int size)",
+          "{",
+          "  if (size == 0 || size == 1)",
+          "    return size;",
+          "  unsigned HOST_WIDE_INT ret = 1;",
+          "  for (auto i = 0; i < size - 1; ++i)",
+          "    ret |= ret << 1;",
+          "  return ret;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "static bool",
+          "two_bbs_both_have_virtual_methods_p (basic_block chain_cur_bb,",
+          "\t\t\t\t     basic_block chain_next_bb)",
+          "{",
+          "  if (!chain_cur_bb || !chain_next_bb)",
+          "    return false;",
+          "  vec<basic_block> bbs = vNULL;",
+          "  bbs.safe_push (chain_cur_bb);",
+          "  bbs.safe_push (chain_next_bb);"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 0; i < bbs.length (); ++i)"
+        ],
+        "b": [
+          "  for (decltype (bbs.length ()) i = 0; i < bbs.length (); ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto bb = bbs[i];",
+          "      vec<gimple *> virtual_methods = vNULL;",
+          "      for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  if (!g || !is_gimple_call (g))",
+          "\t    continue;",
+          "\t  auto fn = gimple_call_fn (g);",
+          "\t  if (!fn || !virtual_method_call_p (fn))",
+          "\t    continue;"
+        ]
+      },
+      {
+        "a": [
+          "\t  // find the virtual method gimple"
+        ],
+        "b": [
+          "\t  /*  Find the virtual method gimple. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t  virtual_methods.safe_push (g);",
+          "\t}",
+          "      if (virtual_methods.is_empty ())",
+          "\treturn false;",
+          "    }",
+          "  return true;",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// analysis whether the basic_block chain_cur_bb and chain_next_bb are both",
+          "// available for reorder"
+        ],
+        "b": [
+          "/*  Analysis whether the basic_block chain_cur_bb and chain_next_bb are both",
+          " * available for reorder. */",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "bool",
+          "aggr_branch_reorder::two_branch_reorder_avail_p (basic_block chain_cur_bb,",
+          "\t\t\t\t\t\t basic_block chain_next_bb,",
+          "\t\t\t\t\t\t basic_block chain_same_succ,",
+          "\t\t\t\t\t\t int mode)",
+          "{",
+          "  if (chain_cur_bb == chain_next_bb)",
+          "    return false;",
+          "  if (!one_branch_reorder_avail_p (chain_cur_bb, 0))",
+          "    return false;",
+          "  if (!one_branch_reorder_avail_p (chain_next_bb, mode))",
+          "    return false;",
+          "  if (!two_branch_reorder_use_def_independence_p (chain_cur_bb, chain_next_bb))",
+          "    return false;",
+          "  if (!two_branch_reorder_mem_independence_p (chain_cur_bb, chain_next_bb))",
+          "    return false;",
+          "  if (two_bbs_both_have_virtual_methods_p (chain_cur_bb, chain_next_bb))",
+          "    return false;",
+          "",
+          "  edge e0, e1;",
+          "  edge_iterator ei0, ei1;",
+          "  FOR_EACH_EDGE (e0, ei0, chain_cur_bb->succs)",
+          "    {",
+          "      FOR_EACH_EDGE (e1, ei1, chain_next_bb->succs)",
+          "\t{",
+          "\t  auto chain_cur_bb_succ = e0->dest, chain_next_bb_succ = e1->dest;",
+          "\t  if (chain_cur_bb_succ == chain_next_bb_succ",
+          "\t      && chain_cur_bb_succ == chain_same_succ)",
+          "\t    return true;",
+          "\t}",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "static bool",
+          "reorder_chain_has_gcall_p (vec<bb_info *> &reorder_chain)",
+          "{",
+          "  for (auto bbi : reorder_chain)",
+          "    {",
+          "      auto bb = bbi->bb;",
+          "      for (auto gsi = gsi_start_bb (bb); !gsi_end_p (gsi); gsi_next (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  if (is_gimple_call (g))",
+          "\t    return true;",
+          "\t}",
+          "    }",
+          "  return false;",
+          "}",
+          "",
+          "bool",
+          "aggr_branch_reorder::branch_reorder_successfully_p (basic_block chain_cur_bb)",
+          "{"
+        ]
+      },
+      {
+        "b": [
+          "  unsigned nlabels = 0;",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "  if (!chain_cur_bb)",
+          "    return false;",
+          "  gswitch *g_switch = nullptr;"
+        ]
+      },
+      {
+        "a": [
+          "  auto transform_successfully = false;",
+          "  unsigned HOST_WIDE_INT n = 0;"
+        ]
+      },
+      {
+        "ab": [
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // clear the processing branch reorder chain",
+          "  for (auto i = 0; i < reorder_chain.length (); ++i)"
+        ],
+        "b": [
+          "  /* Clear the processing branch reorder chain. */",
+          "  auto len = reorder_chain.length ();",
+          "  for (decltype (len) i = 0; i < len; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    delete reorder_chain[i];",
+          "  reorder_chain.release ();",
+          "",
+          "  if (processed_bbs.contains (chain_cur_bb))",
+          "    return false;",
+          "  auto chain_pred = single_pred (chain_cur_bb);",
+          "  auto g = gsi_stmt (gsi_last_nondebug_bb (chain_cur_bb));",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // chain_cur_bb must ends with 'gcond'"
+        ],
+        "b": [
+          "  /* Chain_cur_bb must ends with 'gcond'. */"
+        ]
+      },
+      {
+        "ab": [
+          "  if (!one_branch_reorder_avail_p (chain_cur_bb, 0))",
+          "    return false;",
+          "",
+          "  reorder_chain.safe_push (new bb_info (chain_cur_bb));",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // find the chain_next_bb and chain_same_succ",
+          "  basic_block chain_next_bb = nullptr, chain_same_succ = nullptr;"
+        ],
+        "b": [
+          "  /* Find the chain_next_bb and chain_same_succ. */",
+          "  basic_block chain_next_bb = NULL, chain_same_succ = NULL;"
+        ]
+      },
+      {
+        "ab": [
+          "  for (auto i = 0; i < 2; ++i)",
+          "    {",
+          "      auto chain_cur_bb_succ0 = EDGE_SUCC (chain_cur_bb, i)->dest;",
+          "      auto chain_cur_bb_succ1 = EDGE_SUCC (chain_cur_bb, i == 0 ? 1 : 0)->dest;"
+        ]
+      },
+      {
+        "a": [
+          "      for (auto j = 0; j < EDGE_COUNT (chain_cur_bb_succ0->succs); ++j)"
+        ],
+        "b": [
+          "      auto int_num_succs = EDGE_COUNT (chain_cur_bb_succ0->succs);",
+          "      for (decltype (int_num_succs) j = 0; j < int_num_succs; ++j)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  auto succ = EDGE_SUCC (chain_cur_bb_succ0, j)->dest;",
+          "\t  if (succ == chain_cur_bb_succ1)",
+          "\t    {",
+          "\t      chain_next_bb = chain_cur_bb_succ0;",
+          "\t      chain_same_succ = chain_cur_bb_succ1;",
+          "\t      break;",
+          "\t    }",
+          "\t}",
+          "    }",
+          "  if (!(chain_next_bb && chain_same_succ))",
+          "    return false;",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // 1.find the the chain bb which ends with 'gcond' as much as possible",
+          "find_longest_chain_ends_with_gcond:"
+        ]
+      },
+      {
+        "ab": [
+          "  while (reorder_chain.length () < chain_max_num_bb)",
+          "    {",
+          "      if (!one_branch_reorder_avail_p (chain_next_bb, 0))",
+          "\tgoto analyze_gswitch_bb;"
+        ]
+      },
+      {
+        "a": [
+          "      for (auto i = 0; i < reorder_chain.length (); ++i)"
+        ],
+        "b": [
+          "      for (decltype (reorder_chain.length ()) i = 0;",
+          "\t   i < reorder_chain.length (); ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto bb = reorder_chain[i]->bb; // bb0 is the processing basic block"
+        ],
+        "b": [
+          "\t  auto bb = reorder_chain[i]->bb;"
+        ]
+      },
+      {
+        "ab": [
+          "\t  if (!two_branch_reorder_avail_p (bb, chain_next_bb, chain_same_succ,",
+          "\t\t\t\t\t   0))",
+          "\t    goto analyze_gswitch_bb;",
+          "\t}",
+          "      reorder_chain.safe_push (new bb_info (chain_next_bb));",
+          "      chain_next_bb = EDGE_SUCC (chain_next_bb, 0)->dest == chain_same_succ",
+          "\t\t\t? EDGE_SUCC (chain_next_bb, 1)->dest",
+          "\t\t\t: EDGE_SUCC (chain_next_bb, 0)->dest;"
+        ]
+      },
+      {
+        "a": [
+          "      for (auto j = 0; j < reorder_chain.length (); j++)"
+        ],
+        "b": [
+          "      auto j = reorder_chain.length ();",
+          "      for (j = 0; j < reorder_chain.length (); j++)"
+        ]
+      },
+      {
+        "ab": [
+          "\t{",
+          "\t  if (chain_next_bb == reorder_chain[j]->bb)",
+          "\t    goto analyze_gswitch_bb;",
+          "\t}",
+          "    }",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // 2.the analysis for the basic block endswith 'gswitch'"
+        ]
+      },
+      {
+        "ab": [
+          "analyze_gswitch_bb:",
+          "  g = gsi_stmt (gsi_last_nondebug_bb (chain_next_bb));",
+          "  if (!g || gimple_code (g) != GIMPLE_SWITCH",
+          "      || !one_branch_reorder_avail_p (chain_next_bb, 1))",
+          "    goto transform;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 0; i != reorder_chain.length (); ++i)"
+        ],
+        "b": [
+          "  len = reorder_chain.length ();",
+          "  for (decltype (len) i = 0; i < reorder_chain.length (); ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto bb = reorder_chain[i]->bb;",
+          "      if (!two_branch_reorder_avail_p (bb, chain_next_bb, chain_same_succ, 1))",
+          "\tgoto transform;",
+          "    }",
+          "  g_switch",
+          "    = dyn_cast<gswitch *> (gsi_stmt (gsi_last_nondebug_bb (chain_next_bb)));"
+        ]
+      },
+      {
+        "a": [
+          "  if (gimple_switch_default_bb (f, g_switch)",
+          "      != chain_same_succ) // this switch default case bb must be chain_same_bb"
+        ],
+        "b": [
+          "  if (gimple_switch_default_bb (f, g_switch) != chain_same_succ)"
+        ]
+      },
+      {
+        "ab": [
+          "    goto transform;"
+        ]
+      },
+      {
+        "a": [
+          "  // bb of cases except default must have a single succ==chain_same_bb",
+          "  for (unsigned i = 1; i < gimple_switch_num_labels (g_switch); ++i)"
+        ],
+        "b": [
+          "  /* Bb of cases except default must have a single succ==chain_same_bb */",
+          "  nlabels = gimple_switch_num_labels (g_switch);",
+          "  for (decltype (nlabels) i = 1; i < nlabels; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto case_bb = gimple_switch_label_bb (f, g_switch, i);",
+          "      if (!(single_succ_p (case_bb)",
+          "\t    && single_succ (case_bb) == chain_same_succ))"
+        ]
+      },
+      {
+        "a": [
+          "\t{"
+        ]
+      },
+      {
+        "a": [
+          "\t  goto transform;",
+          "\t}"
+        ],
+        "b": [
+          "\tgoto transform;",
+          "    }"
+        ],
+        "common": true
+      },
+      {
+        "a": [
+          "    }",
+          "  // we find the chain last bb ends with 'gswtich'"
+        ],
+        "b": [
+          "  /* We find the chain last bb ends with 'gswtich'. */"
+        ]
+      },
+      {
+        "ab": [
+          "  reorder_chain.safe_push (new bb_info (chain_next_bb));",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "  // 3.transform"
+        ]
+      },
+      {
+        "ab": [
+          "transform:",
+          "  if (!reorder_chain_has_gcall_p (reorder_chain))",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"reorder chain does not have gcall, skip it\\n\");",
+          "      reorder_chain.release ();",
+          "      return false;",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  n = reorder_chain.length ();",
+          "  for (auto i = 0; i < n; ++i)"
+        ],
+        "b": [
+          "  len = reorder_chain.length ();",
+          "  for (decltype (len) i = 0; i < len; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    processed_bbs.safe_push (reorder_chain[i]->bb);"
+        ]
+      },
+      {
+        "a": [
+          "  if (n < 2)"
+        ],
+        "b": [
+          "  if (len < 2)"
+        ]
+      },
+      {
+        "ab": [
+          "    return false;",
+          "  ori_reorder_chain = reorder_chain.copy ();",
+          "  ++num_chain;",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file,"
+        ]
+      },
+      {
+        "a": [
+          "\t       \"\\n===find #%d original reorder chain of %d basic blocks:\\n\",",
+          "\t       num_chain - 1, n);"
+        ],
+        "b": [
+          "\t       \"\\n===find #%u original reorder chain of %lu basic blocks:\\n\",",
+          "\t       num_chain - 1, len);"
+        ]
+      },
+      {
+        "ab": [
+          "      dump_chain (dump_file, ori_reorder_chain);",
+          "    }",
+          "  return branch_reorder_transform_1 (chain_pred, chain_same_succ,",
+          "\t\t\t\t     chain_next_bb);",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "static int"
+        ],
+        "b": [
+          "static void"
+        ]
+      },
+      {
+        "ab": [
+          "branch_reorder_transform ()",
+          "{",
+          "  auto abranch_reorder = aggr_branch_reorder (cfun);",
+          "  basic_block bb;"
+        ]
+      },
+      {
+        "a": [
+          "  auto cfg_change = false;",
+          "  auto ret = 0;",
+          "  // for debug"
+        ],
+        "b": [
+          "  auto cfg_changed = false;"
+        ]
+      },
+      {
+        "ab": [
+          "  do",
+          "    {"
+        ]
+      },
+      {
+        "a": [
+          "      cfg_change = false;"
+        ],
+        "b": [
+          "      cfg_changed = false;"
+        ]
+      },
+      {
+        "ab": [
+          "      FOR_EACH_BB_FN (bb, cfun)",
+          "\t{",
+          "\t  if (abranch_reorder.branch_reorder_successfully_p (bb))",
+          "\t    {"
+        ]
+      },
+      {
+        "a": [
+          "\t      cfg_change = true;",
+          "\t      ret = 1;"
+        ],
+        "b": [
+          "\t      cfg_changed = true;"
+        ]
+      },
+      {
+        "ab": [
+          "\t      break;",
+          "\t    }",
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  while (cfg_change);",
+          "  return need_ssa_update_p ? TODO_update_ssa : 0;"
+        ],
+        "b": [
+          "  while (cfg_changed);",
+          "  mark_virtual_operands_for_renaming (cfun);",
+          "  update_ssa (TODO_update_ssa);"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static bool",
+          "cn_branch_reorder_data_has_been_set_p (cgraph_node *n)",
+          "{",
+          "  if (!n)",
+          "    return false;",
+          "  auto side_effect_state = get_cn_side_effect_state (n);",
+          "  return side_effect_state != 3;",
+          "}",
+          "",
+          "static void",
+          "set_cn_side_effect_state (cgraph_node *n, int state)",
+          "{",
+          "  auto side_effect_state = get_cn_side_effect_state (n);",
+          "  if (side_effect_state == 3 && state != 3)",
+          "    {",
+          "      cn2ses.put (n, state);",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "add_cn_branch_reorder_cost (cgraph_node *n, unsigned HOST_WIDE_INT cost)",
+          "{",
+          "  if (!n)",
+          "    return;",
+          "  auto cn_cost = get_cn_cost (n);",
+          "  cn_cost += cost ? cost : UNKNOWN_FUNCTION_BODY_COST;",
+          "  cn2cost.put (n, cn_cost);",
+          "}",
+          "",
+          "static bool",
+          "tree_local_p (tree t)",
+          "{",
+          "  gcc_assert (t);",
+          "  auto lds = cfun->local_decls;",
+          "  if (lds && lds->contains (t))",
+          "    return true;",
+          "  return false;",
+          "}",
+          "",
+          "static void",
+          "set_cn_local_side_effect_arg_idxes (cgraph_node *n, int i)",
+          "{",
+          "  if (!n || i < 0)",
+          "    return;",
+          "  auto local_side_effect_arg_idxes = get_cn_local_side_effect_arg_idxes (n);",
+          "  local_side_effect_arg_idxes->add (i);",
+          "}",
+          "",
+          "static int",
+          "find_cfun_arg_index (tree t)",
+          "{",
+          "  if (!t)",
+          "    return -1;",
+          "  auto args = DECL_ARGUMENTS (current_function_decl);",
+          "  int i = 0;",
+          "  for (tree arg = args; arg; arg = TREE_CHAIN (arg), ++i)",
+          "    {",
+          "      if (t == arg)",
+          "\treturn i;",
+          "    }",
+          "  return -1;",
+          "}",
+          "",
+          "static void",
+          "find_decls_in_tree (tree t, auto_vec<tree> &res, gimple *g = nullptr,",
+          "\t\t    uint64_t depth = 10)",
+          "{",
+          "  if (!t || depth == 0 || res.contains (t))",
+          "    return;",
+          "  depth--;",
+          "  auto t_code = TREE_CODE (t);",
+          "  switch (t_code)",
+          "    {",
+          "    case VAR_DECL:",
+          "    case PARM_DECL:",
+          "      res.safe_push (t);",
+          "      return;",
+          "    case SSA_NAME:",
+          "      {",
+          "\tauto def_stmt = SSA_NAME_DEF_STMT (t);",
+          "\tauto type_code = TREE_CODE (TREE_TYPE (t));",
+          "\tif (def_stmt && type_code == POINTER_TYPE && def_stmt != g)",
+          "\t  {",
+          "\t    auto gc = gimple_code (def_stmt);",
+          "\t    if (gc == GIMPLE_ASSIGN && !gimple_nop_p (def_stmt))",
+          "\t      {",
+          "\t\tauto rhs1 = gimple_assign_rhs1 (def_stmt);",
+          "\t\tfind_decls_in_tree (rhs1, res, def_stmt, depth);",
+          "\t      }",
+          "\t    if (gc == GIMPLE_PHI)",
+          "\t      {"
+        ]
+      },
+      {
+        "a": [
+          "\t\tfor (auto i = 0; i < gimple_phi_num_args (def_stmt); ++i)"
+        ],
+        "b": [
+          "\t\tauto int_nargs = gimple_phi_num_args (def_stmt);",
+          "\t\tfor (decltype (int_nargs) i = 0; i < int_nargs; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t  {",
+          "\t\t    auto def = gimple_phi_arg_def (def_stmt, i);",
+          "\t\t    find_decls_in_tree (def, res, def_stmt, depth);",
+          "\t\t  }",
+          "\t      }",
+          "\t  }",
+          "\tauto var = SSA_NAME_VAR (t);",
+          "\tfind_decls_in_tree (var, res, g, depth);",
+          "\treturn;",
+          "      }",
+          "    default:",
+          "      if (TREE_OPERAND_LENGTH (t) < 1)",
+          "\tbreak;",
+          "      auto op0 = TREE_OPERAND (t, 0);",
+          "      find_decls_in_tree (op0, res, g, depth);"
+        ]
+      },
+      {
+        "a": [
+          "    } // switch end"
+        ],
+        "b": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static void",
+          "analyze_gassign_side_effect (gimple *g, cgraph_node *n)",
+          "{",
+          "  if (!g)",
+          "    return;",
+          "  auto lhs = gimple_get_lhs (g);",
+          "  auto_vec<tree> decls;",
+          "  find_decls_in_tree (lhs, decls, g);",
+          "  auto in_mem_ref = find_mem_ref_in_tree (lhs) ? true : false;"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 0; i < decls.length (); ++i)"
+        ],
+        "b": [
+          "  auto len = decls.length ();",
+          "  for (decltype (len) i = 0; i < decls.length (); ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto decl = decls[i];",
+          "      if (!decl)",
+          "\treturn;",
+          "      auto t_code = TREE_CODE (decl);",
+          "      switch (t_code)",
+          "\t{"
+        ]
+      },
+      {
+        "b": [
+          "\tdefault:",
+          "\t  break;"
+        ]
+      },
+      {
+        "ab": [
+          "\tcase VAR_DECL:",
+          "\t  {",
+          "\t    if (!tree_local_p (decl))",
+          "\t      set_cn_side_effect_state (n, 2);",
+          "\t    break;",
+          "\t  }",
+          "\tcase PARM_DECL:",
+          "\t  {",
+          "\t    auto type_code = TREE_CODE (TREE_TYPE (decl));",
+          "\t    if (in_mem_ref",
+          "\t\t&& (type_code == POINTER_TYPE || type_code == REFERENCE_TYPE))",
+          "\t      {",
+          "\t\tset_cn_side_effect_state (n, 1);",
+          "\t\tauto idx = find_cfun_arg_index (decl);",
+          "\t\tif (idx >= 0)",
+          "\t\t  set_cn_local_side_effect_arg_idxes (n, idx);",
+          "\t      }",
+          "\t    break;",
+          "\t  }"
+        ]
+      },
+      {
+        "a": [
+          "\t} // switch end",
+          "    }\t  // for end"
+        ],
+        "b": [
+          "\t}",
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static void",
+          "analyze_branch_reorder_cost_for_cgraph_edge (cgraph_node *caller,",
+          "\t\t\t\t\t     cgraph_node *callee)",
+          "{",
+          "  if (!callee)",
+          "    {",
+          "      add_cn_branch_reorder_cost (caller, UNKNOWN_FUNCTION_BODY_COST);",
+          "      return;",
+          "    }",
+          "  callee = callee->function_symbol ();",
+          "  auto cost = get_cn_cost (callee);",
+          "  add_cn_branch_reorder_cost (caller, cost);",
+          "}",
+          "",
+          "static void",
+          "analyze_side_effect_for_cgraph_edge (cgraph_node *caller, cgraph_node *callee,",
+          "\t\t\t\t     gimple *g)",
+          "{",
+          "  if (!caller || caller == callee)",
+          "    return;",
+          "  auto side_effect_state = get_cn_side_effect_state (caller);",
+          "  if (side_effect_state == 2 || side_effect_state == 0)",
+          "    return;"
+        ]
+      },
+      {
+        "a": [
+          "  if (!callee) // no definition"
+        ],
+        "b": [
+          "",
+          "  /* No definition. */",
+          "  if (!callee) /*  No definition. */"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      set_cn_side_effect_state (caller, 0);",
+          "      return;",
+          "    }"
+        ]
+      },
+      {
+        "a": [
+          "  // have non-null callee"
+        ],
+        "b": [
+          "",
+          "  /* Have non-null callee. */"
+        ]
+      },
+      {
+        "ab": [
+          "  callee = callee->function_symbol ();",
+          "  auto state = get_cn_side_effect_state (callee);",
+          "  switch (state)",
+          "    {"
+        ]
+      },
+      {
+        "b": [
+          "    default:",
+          "      break;"
+        ]
+      },
+      {
+        "ab": [
+          "    case 1:",
+          "      {",
+          "\tauto side_effect_arg_indexs",
+          "\t  = get_cn_local_side_effect_arg_idxes (callee);",
+          "\tfor (auto idx : *side_effect_arg_indexs)",
+          "\t  {"
+        ]
+      },
+      {
+        "a": [
+          "\t    auto num_args = gimple_call_num_args (g);",
+          "\t    if (idx < 0 || idx >= num_args)"
+        ],
+        "b": [
+          "\t    auto int_args = gimple_call_num_args (g);",
+          "\t    if (idx < 0 || idx >= (int) int_args)"
+        ]
+      },
+      {
+        "ab": [
+          "\t      continue;",
+          "\t    auto arg = gimple_call_arg (g, idx);",
+          "\t    auto_vec<tree> decls;",
+          "\t    find_decls_in_tree (arg, decls);"
+        ]
+      },
+      {
+        "a": [
+          "\t    for (auto i = 0; i < decls.length (); ++i)"
+        ],
+        "b": [
+          "\t    auto len = decls.length ();",
+          "\t    for (decltype (len) i = 0; i < len; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "\t      {",
+          "\t\tauto decl = decls[i];",
+          "\t\tif (!decl)",
+          "\t\t  continue;",
+          "\t\tauto t_code = TREE_CODE (decl);",
+          "\t\tswitch (t_code)",
+          "\t\t  {"
+        ]
+      },
+      {
+        "b": [
+          "\t\t  default:",
+          "\t\t    break;"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t  case VAR_DECL:",
+          "\t\t    {",
+          "\t\t      if (!tree_local_p (decl))",
+          "\t\t\tset_cn_side_effect_state (caller, 2);",
+          "\t\t      break;",
+          "\t\t    }",
+          "\t\t  case PARM_DECL:",
+          "\t\t    {",
+          "\t\t      auto type_code = TREE_CODE (TREE_TYPE (decl));",
+          "\t\t      if (type_code == POINTER_TYPE",
+          "\t\t\t  || type_code == REFERENCE_TYPE)",
+          "\t\t\t{",
+          "\t\t\t  set_cn_side_effect_state (caller, 1);",
+          "\t\t\t  auto idx = find_cfun_arg_index (decl);",
+          "\t\t\t  if (idx >= 0)",
+          "\t\t\t    set_cn_local_side_effect_arg_idxes (caller, idx);",
+          "\t\t\t}",
+          "\t\t      break;",
+          "\t\t    }"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  } // switch code end"
+        ],
+        "b": [
+          "\t\t  }"
+        ]
+      },
+      {
+        "ab": [
+          "\t      }",
+          "\t  }",
+          "\tbreak;"
+        ]
+      },
+      {
+        "a": [
+          "      } // case 1 end"
+        ],
+        "b": [
+          "      }"
+        ]
+      },
+      {
+        "ab": [
+          "    case 2:",
+          "      set_cn_side_effect_state (caller, 2);",
+          "      break;"
+        ]
+      },
+      {
+        "a": [
+          "    default:",
+          "      break;",
+          "    } // swtich end;"
+        ],
+        "b": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static void",
+          "analyze_local_side_effect_arg_idxes (cgraph_node *n, vector<int8_t> &v)",
+          "{",
+          "  if (!n)",
+          "    return;",
+          "  auto local_side_effect_arg_idxes = get_cn_local_side_effect_arg_idxes (n);"
+        ]
+      },
+      {
+        "a": [
+          "  for (auto i = 0; i < v.size (); ++i)"
+        ],
+        "b": [
+          "  auto size = v.size ();",
+          "  for (decltype (size) i = 0; i < size; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "    {",
+          "      auto idx = v[i];",
+          "      local_side_effect_arg_idxes->add (idx);",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "analyze_builtin_fun_side_effect (cgraph_node *n)",
+          "{",
+          "  if (!n || !n->decl)",
+          "    return;",
+          "  auto dfc = DECL_FUNCTION_CODE (n->decl);",
+          "  if (dfc == BUILT_IN_NONE)",
+          "    return;",
+          "  if (dump_file)",
+          "    fprintf (dump_file, \"this cgraph_node is a builtin function\\n\");",
+          "  if (side_effect_builtin_funs.find (dfc) != side_effect_builtin_funs.end ())",
+          "    {",
+          "      auto side_effect_info = side_effect_builtin_funs[dfc];",
+          "      if (side_effect_info.first)",
+          "\tset_cn_side_effect_state (n, 2);",
+          "      else",
+          "\t{",
+          "\t  set_cn_side_effect_state (n, 1);",
+          "\t  analyze_local_side_effect_arg_idxes (n, side_effect_info.second);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "analyze_customized_fun_side_effect (cgraph_node *n)",
+          "{",
+          "  if (!n || !n->decl)",
+          "    return;",
+          "  auto node_name = n->name ();",
+          "  if (!node_name)",
+          "    return;",
+          "  if (side_effect_customized_funs.find (node_name)",
+          "      != side_effect_customized_funs.end ())",
+          "    {",
+          "      auto side_effect_info = side_effect_customized_funs[node_name];",
+          "      if (side_effect_info.first)",
+          "\tset_cn_side_effect_state (n, 2);",
+          "      else",
+          "\t{",
+          "\t  set_cn_side_effect_state (n, 1);",
+          "\t  analyze_local_side_effect_arg_idxes (n, side_effect_info.second);",
+          "\t}",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "set_cn_branch_reorder_data_with_fun_body (cgraph_node *n)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  // walk the gimple of function body"
+        ],
+        "b": [
+          "  /* Walk the gimple of function body. */"
+        ]
+      },
+      {
+        "ab": [
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, cfun)",
+          "    {",
+          "      for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next_nondebug (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  auto g_code = gimple_code (g);",
+          "\t  if (g_code == GIMPLE_LABEL)",
+          "\t    continue;",
+          "\t  cn2cost.put (n, get_cn_cost (n) + 1);"
+        ]
+      },
+      {
+        "a": [
+          "\t  auto lhs = gimple_get_lhs (g);"
+        ]
+      },
+      {
+        "ab": [
+          "\t  switch (g_code)",
+          "\t    {"
+        ]
+      },
+      {
+        "b": [
+          "\t    default:",
+          "\t      break;"
+        ]
+      },
+      {
+        "ab": [
+          "\t    case GIMPLE_ASSIGN:",
+          "\t      {"
+        ]
+      },
+      {
+        "a": [
+          "\t\tauto in_mem_ref = false;"
+        ]
+      },
+      {
+        "ab": [
+          "\t\tanalyze_gassign_side_effect (g, n);",
+          "\t\tbreak;"
+        ]
+      },
+      {
+        "a": [
+          "\t      } // GIMPLE_ASSIGN end"
+        ],
+        "b": [
+          "\t      }",
+          "\t      /* GIMPLE_ASSIGN end. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t    case GIMPLE_CALL:",
+          "\t      {",
+          "\t\tadd_cn_branch_reorder_cost (n, GIMPLE_CALL_INIT_COST);",
+          "\t\tauto g_call = dyn_cast<gcall *> (g);",
+          "\t\tauto callee_fn = gimple_call_fn (g_call);",
+          "\t\tauto callee_fndecl = gimple_call_fndecl (g_call);",
+          "\t\tif (callee_fndecl)",
+          "\t\t  {",
+          "\t\t    auto n0 = cgraph_node::get (callee_fndecl);",
+          "\t\t    analyze_side_effect_for_cgraph_edge (n, n0, g);",
+          "\t\t    analyze_branch_reorder_cost_for_cgraph_edge (n, n0);",
+          "\t\t  }",
+          "\t\telse"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  { // gimple_call_fndecl(g) is null"
+        ],
+        "b": [
+          "\t\t  { /* Gimple_call_fndecl(g) is null */"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t    if (!callee_fn)",
+          "\t\t      {",
+          "\t\t\tset_cn_side_effect_state (n, 2);",
+          "\t\t\tadd_cn_branch_reorder_cost (n,",
+          "\t\t\t\t\t\t    UNKNOWN_FUNCTION_BODY_COST);",
+          "\t\t\tcontinue;",
+          "\t\t      }"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    // gimple_call_fn(g) is non-null"
+        ],
+        "b": [
+          "\t\t    /* Gimple_call_fn(g) is non-null. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t    if (virtual_method_call_p (callee_fn))",
+          "\t\t      {",
+          "\t\t\tbool final = false;",
+          "\t\t\tauto targets",
+          "\t\t\t  = possible_polymorphic_call_targets (callee_fn, g,",
+          "\t\t\t\t\t\t\t       &final, 0);",
+          "\t\t\tauto len = targets.length ();"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t// polymorphic_call_targets num is 0"
+        ],
+        "b": [
+          "\t\t\t/* Polymorphic_call_targets num is 0. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\tif (len == 0)",
+          "\t\t\t  {",
+          "\t\t\t    set_cn_side_effect_state (n, 2);",
+          "\t\t\t    add_cn_branch_reorder_cost (",
+          "\t\t\t      n, UNKNOWN_FUNCTION_BODY_COST);",
+          "\t\t\t    continue;",
+          "\t\t\t  }"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\t// polymorphic_call_targets num > 0"
+        ],
+        "b": [
+          "\t\t\t/* Polymorphic_call_targets num > 0. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\tunsigned HOST_WIDE_INT polymorphic_call_cost_sum = 0;"
+        ]
+      },
+      {
+        "a": [
+          "\t\t\tfor (auto i = 0; i < len; ++i)"
+        ],
+        "b": [
+          "\t\t\tfor (decltype (len) i = 0; i < len; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t\t  {",
+          "\t\t\t    auto target = targets[i];",
+          "\t\t\t    auto rtarget = target->function_symbol ();",
+          "\t\t\t    analyze_side_effect_for_cgraph_edge (n, rtarget, g);",
+          "\t\t\t    auto rtarget_cost = get_cn_cost (rtarget);",
+          "\t\t\t    polymorphic_call_cost_sum",
+          "\t\t\t      += rtarget_cost ? rtarget_cost",
+          "\t\t\t\t\t      : UNKNOWN_FUNCTION_BODY_COST;",
+          "\t\t\t  }",
+          "\t\t\tunsigned HOST_WIDE_INT avg_polymorphic_call_cost",
+          "\t\t\t  = polymorphic_call_cost_sum / len;",
+          "\t\t\tadd_cn_branch_reorder_cost (n,",
+          "\t\t\t\t\t\t    avg_polymorphic_call_cost);",
+          "\t\t\tcontinue;",
+          "\t\t      }"
+        ]
+      },
+      {
+        "a": [
+          "\t\t    // no virtual method"
+        ],
+        "b": [
+          "\t\t    /* No virtual method. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t    set_cn_side_effect_state (n, 2);",
+          "\t\t    add_cn_branch_reorder_cost (n, UNKNOWN_FUNCTION_BODY_COST);",
+          "\t\t    continue;",
+          "\t\t  }"
+        ]
+      },
+      {
+        "a": [
+          "\t      } // GIMPLE_CALL",
+          "\t    }\t// switch",
+          "\t}\t// for each gimple"
+        ],
+        "b": [
+          "\t      }",
+          "\t    }",
+          "\t}"
+        ]
+      },
+      {
+        "ab": [
+          "",
+          "      for (auto gsi = gsi_start_nonvirtual_phis (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next (&gsi))",
+          "\tcn2cost.put (n, get_cn_cost (n) + 1);"
+        ]
+      },
+      {
+        "a": [
+          "    } // for bb end"
+        ],
+        "b": [
+          "    }"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "static void",
+          "dump_cn_branch_reorder_data (cgraph_node *n)",
+          "{",
+          "  if (!n)",
+          "    return;",
+          "  fprintf (dump_file, \"side effect state: \");",
+          "  auto side_effect_state = get_cn_side_effect_state (n);",
+          "  switch (side_effect_state)",
+          "    {",
+          "    case 0:",
+          "      fprintf (dump_file, \"NO_SIDE_EFFECT\\n\");",
+          "      break;",
+          "    case 1:",
+          "      {",
+          "\tfprintf (dump_file, \"LOCAL_SIDE_EFFECT\\n\");",
+          "\tfprintf (dump_file,",
+          "\t\t \"indexes of parameters which resulted in local side effect:\");",
+          "\tauto local_side_effect_arg_idxes",
+          "\t  = get_cn_local_side_effect_arg_idxes (n);",
+          "\tfor (auto idx : *local_side_effect_arg_idxes)",
+          "\t  fprintf (dump_file, \" %d\", idx);",
+          "\tfprintf (dump_file, \"\\n\");",
+          "\tbreak;",
+          "      }",
+          "    case 2:",
+          "      fprintf (dump_file, \"GLOBAL_SIDE_EFFECT\\n\");",
+          "      break;",
+          "    case 3:",
+          "      fprintf (dump_file, \"PENDING_SIDE_EFFECT\\n\");",
+          "      break;",
+          "    }",
+          "  fprintf (dump_file, \"branch_reorder_cost: %lu\\n\", get_cn_cost (n));",
+          "}",
+          "",
+          "static void",
+          "set_cn_branch_reorder_data (cgraph_node *n)",
+          "{",
+          "  if (!n || !n->decl || n->alias || n->thunk)",
+          "    return;",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"\\n===start to set branch_reorder data of \"",
+          "\t     \"cgraph_node(name: %s, asm_name: %s, cgraph_uid: %d)\\n\",",
+          "\t     n->name (), n->asm_name (), n->get_uid ());",
+          "  if (cn_branch_reorder_data_has_been_set_p (n))",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"cgraph_node branch_reorder data has been set\\n\");",
+          "      return;",
+          "    }",
+          "  analyze_builtin_fun_side_effect (n);",
+          "  analyze_customized_fun_side_effect (n);",
+          "  if (!n->definition)"
+        ]
+      },
+      {
+        "a": [
+          "    { // no definition"
+        ],
+        "b": [
+          "    {"
+        ]
+      },
+      {
+        "ab": [
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"this cgraph_node has no definiton\\n\");",
+          "      set_cn_side_effect_state (n, 0);",
+          "      add_cn_branch_reorder_cost (n, UNKNOWN_FUNCTION_BODY_COST);",
+          "    }",
+          "  else"
+        ]
+      },
+      {
+        "a": [
+          "    { // have definition"
+        ],
+        "b": [
+          "    { /* Have definition. */"
+        ]
+      },
+      {
+        "ab": [
+          "      n->get_untransformed_body ();",
+          "      auto fun = DECL_STRUCT_FUNCTION (n->decl);",
+          "      gcc_assert (fun);",
+          "      push_cfun (fun);",
+          "      if (dump_file)",
+          "\t{",
+          "\t  dump_function_header (dump_file, n->decl, dump_flags);",
+          "\t  dump_function_to_file (n->decl, dump_file, dump_flags);",
+          "\t}",
+          "      set_cn_branch_reorder_data_with_fun_body (n);",
+          "      pop_cfun ();",
+          "    }",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file, \"set cgraph_node \\\"%s(%s)\\\" branch_reorder info:\\n\",",
+          "\t       n->name (), n->asm_name ());",
+          "      dump_cn_branch_reorder_data (n);",
+          "    }",
+          "}",
+          "",
+          "static void",
+          "fixup_cn_branch_reorder_data_with_fun_body (cgraph_node *n)",
+          "{",
+          "  basic_block bb;",
+          "  FOR_EACH_BB_FN (bb, cfun)",
+          "    {",
+          "      for (auto gsi = gsi_start_nondebug_bb (bb); !gsi_end_p (gsi);",
+          "\t   gsi_next_nondebug (&gsi))",
+          "\t{",
+          "\t  auto g = gsi_stmt (gsi);",
+          "\t  if (!is_gimple_call (g))",
+          "\t    continue;",
+          "\t  auto callee_fn = gimple_call_fn (g);",
+          "\t  auto callee_fndecl = gimple_call_fndecl (g);",
+          "\t  if (callee_fndecl)",
+          "\t    {",
+          "\t      auto n0 = cgraph_node::get (callee_fndecl);",
+          "\t      analyze_side_effect_for_cgraph_edge (n, n0, g);",
+          "\t    }",
+          "\t  else"
+        ]
+      },
+      {
+        "a": [
+          "\t    { // gimple_call_fndecl(g) is null"
+        ],
+        "b": [
+          "\t    { /* Gimple_call_fndecl(g) is null. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t      if (!callee_fn)",
+          "\t\t{",
+          "\t\t  set_cn_side_effect_state (n, 2);",
+          "\t\t  continue;",
+          "\t\t}"
+        ]
+      },
+      {
+        "a": [
+          "\t      // gimple_call_fn(g) is non-null"
+        ],
+        "b": [
+          "\t      /* Gimple_call_fn(g) is non-null. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t      if (virtual_method_call_p (callee_fn))",
+          "\t\t{",
+          "\t\t  bool final = false;",
+          "\t\t  auto targets",
+          "\t\t    = possible_polymorphic_call_targets (callee_fn, g, &final,",
+          "\t\t\t\t\t\t\t 0);",
+          "\t\t  auto len = targets.length ();"
+        ]
+      },
+      {
+        "a": [
+          "\t\t  for (auto i = 0; i < len; ++i)"
+        ],
+        "b": [
+          "\t\t  for (decltype (len) i = 0; i < len; ++i)"
+        ]
+      },
+      {
+        "ab": [
+          "\t\t    analyze_side_effect_for_cgraph_edge (n, targets[i], g);",
+          "\t\t  continue;",
+          "\t\t}"
+        ]
+      },
+      {
+        "a": [
+          "\t      // no virtual method"
+        ],
+        "b": [
+          "\t      /* No virtual method. */"
+        ]
+      },
+      {
+        "ab": [
+          "\t      set_cn_side_effect_state (n, 2);",
+          "\t    }",
+          "\t}",
+          "    }",
+          "}",
+          ""
+        ]
+      },
+      {
+        "a": [
+          "// used to fixup the cgraph_node side_effect info because some cgraph_node",
+          "// side_effect info cannot be decided in the first time while its callee is",
+          "// decided after itself"
+        ],
+        "b": [
+          "/* Used to fixup the cgraph_node side_effect info because some cgraph_node",
+          " side_effect info cannot be decided in the first time while its callee is",
+          " decided after itself. */",
+          ""
+        ]
+      },
+      {
+        "ab": [
+          "static void",
+          "fixup_cn_branch_reorder_data (cgraph_node *n)",
+          "{",
+          "  if (!n || !n->decl || n->alias || n->thunk || !n->definition)",
+          "    return;",
+          "  if (dump_file)",
+          "    fprintf (dump_file,",
+          "\t     \"\\n===start to fixup branch_reorder data of \"",
+          "\t     \"cgraph_node(name: %s, asm_name: %s, cgraph_uid: %d)\\n\",",
+          "\t     n->name (), n->asm_name (), n->get_uid ());",
+          "  if (cn_branch_reorder_data_has_been_set_p (n))",
+          "    {",
+          "      if (dump_file)",
+          "\tfprintf (dump_file, \"cgraph_node branch_reorder data has been set\\n\");",
+          "      return;",
+          "    }",
+          "  auto fndecl = n->decl;",
+          "  n->get_untransformed_body ();"
+        ]
+      },
+      {
+        "a": [
+          "  // definitely have non-null struct function and cfg info"
+        ],
+        "b": [
+          "  /* Definitely have non-null struct function and cfg info. */"
+        ]
+      },
+      {
+        "ab": [
+          "  auto fun = DECL_STRUCT_FUNCTION (fndecl);",
+          "  push_cfun (fun);",
+          "  if (dump_file)",
+          "    {",
+          "      dump_function_header (dump_file, fndecl, dump_flags);",
+          "      dump_function_to_file (fndecl, dump_file, dump_flags);",
+          "    }",
+          "  fixup_cn_branch_reorder_data_with_fun_body (n);",
+          "  pop_cfun ();",
+          "  if (!cn_branch_reorder_data_has_been_set_p (n))",
+          "    set_cn_side_effect_state (n, 0);",
+          "  if (dump_file)",
+          "    {",
+          "      fprintf (dump_file, \"fixup cgraph_node \\\"%s(%s)\\\" branch_reorder info:\\n\",",
+          "\t       n->name (), n->asm_name ());",
+          "      dump_cn_branch_reorder_data (n);",
+          "    }",
+          "}",
+          "",
+          "const pass_data pass_data_ipa_branch_reorder = {",
+          "  SIMPLE_IPA_PASS,\t /* type */",
+          "  \"bro\",\t\t /* name */",
+          "  OPTGROUP_OTHER,\t /* optinfo_flags */",
+          "  TV_NONE,\t\t /* tv_id */",
+          "  (PROP_ssa | PROP_cfg), /* properties_required */",
+          "  0,\t\t\t /* properties_provided */",
+          "  0,\t\t\t /* properties_destroyed */",
+          "  0,\t\t\t /* todo_flags_start */",
+          "  0,\t\t\t /* todo_flags_finish */",
+          "",
+          "};",
+          "",
+          "pass_ipa_branch_reorder::pass_ipa_branch_reorder (gcc::context *ctxt)",
+          "  : simple_ipa_opt_pass (pass_data_ipa_branch_reorder, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_ipa_branch_reorder::gate (function *)",
+          "{",
+          "  return flag_tree_ter && optimize >= 3",
+          "\t && ((in_lto_p",
+          "\t      && (flag_lto_partition == LTO_PARTITION_NONE",
+          "\t\t  || flag_lto_partition == LTO_PARTITION_ONE))",
+          "\t     || flag_whole_program);",
+          "}",
+          "",
+          "unsigned int",
+          "pass_ipa_branch_reorder::execute (function *)",
+          "{",
+          "  cgraph_node *n;",
+          "  FOR_EACH_FUNCTION (n)",
+          "    {",
+          "      cn2ses.put (n, 3);",
+          "      cn2lseai.put (n, new hash_set<int_hash<int, -1, -2> > ());",
+          "      cn2cost.put (n, 0);",
+          "    }",
+          "  cgraph_node **order = XCNEWVEC (cgraph_node *, symtab->cgraph_count);",
+          "  auto order_pos = ipa_reverse_postorder (order);",
+          "  for (auto i = order_pos - 1; i >= 0; i--)",
+          "    set_cn_branch_reorder_data (order[i]);",
+          "  for (auto i = order_pos - 1; i >= 0; i--)",
+          "    fixup_cn_branch_reorder_data (order[i]);",
+          "  free (order);",
+          "  return 0;",
+          "}",
+          "",
+          "const pass_data pass_data_branch_reorder = {",
+          "  GIMPLE_PASS,\t\t /* type */",
+          "  \"bro\",\t\t /* name */",
+          "  OPTGROUP_OTHER,\t /* optinfo_flags */",
+          "  TV_NONE,\t\t /* tv_id */",
+          "  (PROP_cfg | PROP_ssa), /* properties_required */",
+          "  0,\t\t\t /* properties_provided */",
+          "  0,\t\t\t /* properties_destroyed */",
+          "  0,\t\t\t /* todo_flags_start */",
+          "  0,\t\t\t /* todo_flags_finish */",
+          "};",
+          "",
+          "pass_branch_reorder::pass_branch_reorder (gcc::context *ctxt)",
+          "  : gimple_opt_pass (pass_data_branch_reorder, ctxt)",
+          "{}",
+          "",
+          "bool",
+          "pass_branch_reorder::gate (function *)",
+          "{",
+          "  return flag_tree_ter && optimize >= 3",
+          "\t && ((in_lto_p",
+          "\t      && (flag_lto_partition == LTO_PARTITION_NONE",
+          "\t\t  || flag_lto_partition == LTO_PARTITION_ONE))",
+          "\t     || flag_whole_program);",
+          "}",
+          "",
+          "unsigned int",
+          "pass_branch_reorder::execute (function *)",
+          "{"
+        ]
+      },
+      {
+        "a": [
+          "  unsigned int todo = 0;",
+          "  todo |= branch_reorder_transform ();",
+          "  todo |= execute_fixup_cfg ();",
+          "  return todo;"
+        ],
+        "b": [
+          "  branch_reorder_transform ();",
+          "  return 0;"
+        ]
+      },
+      {
+        "ab": [
+          "}",
+          "",
+          "simple_ipa_opt_pass *",
+          "make_pass_ipa_branch_reorder (gcc::context *ctxt)",
+          "{",
+          "  return new pass_ipa_branch_reorder (ctxt);",
+          "}",
+          "",
+          "gimple_opt_pass *",
+          "make_pass_branch_reorder (gcc::context *ctxt)",
+          "{",
+          "  return new pass_branch_reorder (ctxt);",
+          "}",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/hcc1/ipa-branch-reorder.cc b/hcc1/ipa-branch-reorder.cc",
+      "index 90145c3..a0756d1 100644",
+      "--- a/hcc1/ipa-branch-reorder.cc",
+      "+++ b/hcc1/ipa-branch-reorder.cc"
+    ],
+    "meta_a": {
+      "content_type": "text/x-c",
+      "lines": 1941,
+      "name": "hcc1/ipa-branch-reorder.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=6cc85e8fb1b8dc560256c9356519b13f42369609;f=hcc1%2Fipa-branch-reorder.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/6cc85e8fb1b8dc560256c9356519b13f42369609/hcc1/ipa-branch-reorder.cc"
+        }
+      ]
+    },
+    "meta_b": {
+      "content_type": "text/x-c",
+      "lines": 1876,
+      "name": "hcc1/ipa-branch-reorder.cc",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F87%2F63087%2F23;f=hcc1%2Fipa-branch-reorder.cc"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/87/63087/23/hcc1/ipa-branch-reorder.cc"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "1c7ea6eaa304da070a8732ba0eedf53306be1a79893fdadab17e5ac4bc04378e",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "001227d2_981cc573",
+        "cf1bf644_4b397e1c",
+        "ead2da2c_5104155a",
+        "dea5b98e_c07d617d",
+        "0f2e6293_832a6ea0"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "001227d2_981cc573",
+          "line": 324,
+          "message": "optimze-->optimize",
+          "message_digest": "bd801c9bf1806cbdb4627e3ed7c0dbbfe9c998c7b8ebfd07cc239216a93414d3",
+          "patch_set": 23,
+          "range": {
+            "end_character": 64,
+            "end_line": 324,
+            "start_character": 60,
+            "start_line": 323
+          },
+          "unresolved": true,
+          "updated": "2026-03-16 07:48:31.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "cf1bf644_4b397e1c",
+          "in_reply_to": "001227d2_981cc573",
+          "line": 324,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 23,
+          "range": {
+            "end_character": 64,
+            "end_line": 324,
+            "start_character": 60,
+            "start_line": 323
+          },
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "ead2da2c_5104155a",
+          "in_reply_to": "cf1bf644_4b397e1c",
+          "line": 324,
+          "message": "漏了？还是optimze",
+          "message_digest": "f155e01a78ddbacc8729a1efd145f4effa04479ad4dc69b378eb45cb1312d75b",
+          "patch_set": 23,
+          "range": {
+            "end_character": 64,
+            "end_line": 324,
+            "start_character": 60,
+            "start_line": 323
+          },
+          "unresolved": true,
+          "updated": "2026-03-24 03:29:31.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "dea5b98e_c07d617d",
+          "in_reply_to": "ead2da2c_5104155a",
+          "line": 324,
+          "message": "已修改，可能是在几个机器切环境整乱了",
+          "message_digest": "240eaa9344c8904dc635f8cc5d089b2395ddea9c81bfa24c253643ac9928f805",
+          "patch_set": 23,
+          "range": {
+            "end_character": 64,
+            "end_line": 324,
+            "start_character": 60,
+            "start_line": 323
+          },
+          "unresolved": true,
+          "updated": "2026-03-25 13:02:34.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "0f2e6293_832a6ea0",
+          "in_reply_to": "dea5b98e_c07d617d",
+          "line": 324,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "range": {
+            "end_character": 64,
+            "end_line": 324,
+            "start_character": 60,
+            "start_line": 323
+          },
+          "unresolved": false,
+          "updated": "2026-03-26 00:59:38.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-26 00:59:38.000000000",
+      "line": 324,
+      "message_digests": {
+        "001227d2_981cc573": "bd801c9bf1806cbdb4627e3ed7c0dbbfe9c998c7b8ebfd07cc239216a93414d3",
+        "0f2e6293_832a6ea0": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "cf1bf644_4b397e1c": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "dea5b98e_c07d617d": "240eaa9344c8904dc635f8cc5d089b2395ddea9c81bfa24c253643ac9928f805",
+        "ead2da2c_5104155a": "f155e01a78ddbacc8729a1efd145f4effa04479ad4dc69b378eb45cb1312d75b"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "range": {
+        "end_character": 64,
+        "end_line": 324,
+        "start_character": 60,
+        "start_line": 323
+      },
+      "resolved": true,
+      "root_id": "001227d2_981cc573",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 07:48:31.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "0adc1892_276de590",
+        "bd86ad91_37fb9916",
+        "168ded48_26c74a57",
+        "9ea6adbe_df4e5492"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "0adc1892_276de590",
+          "line": 1087,
+          "message": "chain_cur_bb一定只有一个pred?",
+          "message_digest": "7f183a9c0c151c6f4a71ad48916716ab89ae72670f2279909b67b74523220531",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "bd86ad91_37fb9916",
+          "in_reply_to": "0adc1892_276de590",
+          "line": 1087,
+          "message": "在之前的合法性校验函数aggr_branch_reorder::one_branch_reorder_avail_p中有是否是single_pred_p的限制。",
+          "message_digest": "6f351d1bd63131341e28c1cc095234f3446605855d8f3601c4bbd8c0ac3f7d64",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "168ded48_26c74a57",
+          "in_reply_to": "bd86ad91_37fb9916",
+          "line": 1087,
+          "message": "已添加single_pred_p限制",
+          "message_digest": "d0e6364822f22354067c5b0a87b6b1d1c667191fd56e5ab86dda6dbccf2bd8dc",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-30 06:44:18.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "9ea6adbe_df4e5492",
+          "in_reply_to": "168ded48_26c74a57",
+          "line": 1087,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-30 07:10:13.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-30 07:10:13.000000000",
+      "line": 1087,
+      "message_digests": {
+        "0adc1892_276de590": "7f183a9c0c151c6f4a71ad48916716ab89ae72670f2279909b67b74523220531",
+        "168ded48_26c74a57": "d0e6364822f22354067c5b0a87b6b1d1c667191fd56e5ab86dda6dbccf2bd8dc",
+        "9ea6adbe_df4e5492": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "bd86ad91_37fb9916": "6f351d1bd63131341e28c1cc095234f3446605855d8f3601c4bbd8c0ac3f7d64"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "0adc1892_276de590",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "0e523fb1_9f8957aa",
+        "fb950726_a778a3c9",
+        "9ce58e0a_64e27752"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "0e523fb1_9f8957aa",
+          "line": 900,
+          "message": "没有释放\nvec<tree> => auto_vec<tree>",
+          "message_digest": "8c9f03b3fc471c1a446ad1ad4ab9ffe2d56b011727af65b9b459111d5aa6ff35",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "fb950726_a778a3c9",
+          "in_reply_to": "0e523fb1_9f8957aa",
+          "line": 900,
+          "message": "已修改为auto_vec",
+          "message_digest": "709204f393a3ee0eac9bbd686401bfb275d50bee2b2308d18e89028e947ff5b4",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "9ce58e0a_64e27752",
+          "in_reply_to": "fb950726_a778a3c9",
+          "line": 900,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 900,
+      "message_digests": {
+        "0e523fb1_9f8957aa": "8c9f03b3fc471c1a446ad1ad4ab9ffe2d56b011727af65b9b459111d5aa6ff35",
+        "9ce58e0a_64e27752": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "fb950726_a778a3c9": "709204f393a3ee0eac9bbd686401bfb275d50bee2b2308d18e89028e947ff5b4"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "0e523fb1_9f8957aa",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "23a2e538_623fe30d",
+        "3861915d_7b82bcb1",
+        "bae2a0f7_d3aa151e"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "23a2e538_623fe30d",
+          "line": 522,
+          "message": "如果op0是从一个DECL_VIRTUAL_P()为true的fied读出来，那rhs1就是从虚表取数据，不要通过类型名字比较\n\nop0 = MEM[*this].vptr_base",
+          "message_digest": "80455c159f9e3b3219f05f6596b629d36bef9a5f0af3f3b4de706e0492478dd1",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "3861915d_7b82bcb1",
+          "in_reply_to": "23a2e538_623fe30d",
+          "line": 522,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "bae2a0f7_d3aa151e",
+          "in_reply_to": "3861915d_7b82bcb1",
+          "line": 522,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 522,
+      "message_digests": {
+        "23a2e538_623fe30d": "80455c159f9e3b3219f05f6596b629d36bef9a5f0af3f3b4de706e0492478dd1",
+        "3861915d_7b82bcb1": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "bae2a0f7_d3aa151e": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "23a2e538_623fe30d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "2abe019a_c96212e9",
+        "9caa4eae_deba49cb",
+        "6863bf10_44fc5e75"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "2abe019a_c96212e9",
+          "line": 1339,
+          "message": "冗余",
+          "message_digest": "a36e45384d00707b43b6f3f19e8fb49677f67d2f9c47258d746e7b0d30ce5fd7",
+          "patch_set": 23,
+          "range": {
+            "end_character": 48,
+            "end_line": 1339,
+            "start_character": 33,
+            "start_line": 1339
+          },
+          "unresolved": true,
+          "updated": "2026-03-16 07:48:31.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "9caa4eae_deba49cb",
+          "in_reply_to": "2abe019a_c96212e9",
+          "line": 1339,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 23,
+          "range": {
+            "end_character": 48,
+            "end_line": 1339,
+            "start_character": 33,
+            "start_line": 1339
+          },
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "6863bf10_44fc5e75",
+          "in_reply_to": "9caa4eae_deba49cb",
+          "line": 1339,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "range": {
+            "end_character": 48,
+            "end_line": 1339,
+            "start_character": 33,
+            "start_line": 1339
+          },
+          "unresolved": false,
+          "updated": "2026-03-24 03:29:31.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-24 03:29:31.000000000",
+      "line": 1339,
+      "message_digests": {
+        "2abe019a_c96212e9": "a36e45384d00707b43b6f3f19e8fb49677f67d2f9c47258d746e7b0d30ce5fd7",
+        "6863bf10_44fc5e75": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "9caa4eae_deba49cb": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "range": {
+        "end_character": 48,
+        "end_line": 1339,
+        "start_character": 33,
+        "start_line": 1339
+      },
+      "resolved": true,
+      "root_id": "2abe019a_c96212e9",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 07:48:31.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "38bda281_337b1d5f",
+        "03260680_7599e6c3",
+        "cf1079cf_5a670462"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "38bda281_337b1d5f",
+          "line": 1147,
+          "message": "冗余",
+          "message_digest": "a36e45384d00707b43b6f3f19e8fb49677f67d2f9c47258d746e7b0d30ce5fd7",
+          "patch_set": 23,
+          "range": {
+            "end_character": 56,
+            "end_line": 1147,
+            "start_character": 33,
+            "start_line": 1147
+          },
+          "unresolved": true,
+          "updated": "2026-03-16 07:48:31.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "03260680_7599e6c3",
+          "in_reply_to": "38bda281_337b1d5f",
+          "line": 1147,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 23,
+          "range": {
+            "end_character": 56,
+            "end_line": 1147,
+            "start_character": 33,
+            "start_line": 1147
+          },
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "cf1079cf_5a670462",
+          "in_reply_to": "03260680_7599e6c3",
+          "line": 1147,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "range": {
+            "end_character": 56,
+            "end_line": 1147,
+            "start_character": 33,
+            "start_line": 1147
+          },
+          "unresolved": false,
+          "updated": "2026-03-24 03:29:31.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-24 03:29:31.000000000",
+      "line": 1147,
+      "message_digests": {
+        "03260680_7599e6c3": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "38bda281_337b1d5f": "a36e45384d00707b43b6f3f19e8fb49677f67d2f9c47258d746e7b0d30ce5fd7",
+        "cf1079cf_5a670462": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "range": {
+        "end_character": 56,
+        "end_line": 1147,
+        "start_character": 33,
+        "start_line": 1147
+      },
+      "resolved": true,
+      "root_id": "38bda281_337b1d5f",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 07:48:31.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "3c67e197_ae0eff98",
+        "eb059c97_e879c140",
+        "1f52734f_580135a6"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "3c67e197_ae0eff98",
+          "line": 354,
+          "message": "没有必要用类型推断，可以直接定义unsigned i\n\n或者\n```\n1. for (auto i = targets.length (); i > 0; i--)\n\n2. for (auto target ：targets)\n```",
+          "message_digest": "756cd223978b108fa74a7b454ed9a5153ec61157790ecb7ab03728ceca3d329a",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "eb059c97_e879c140",
+          "in_reply_to": "3c67e197_ae0eff98",
+          "line": 354,
+          "message": "已修改为第二种方法",
+          "message_digest": "4b97e96085a7db868491a704d01226f757591f527b774d00db6b3fa2c889a1da",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "1f52734f_580135a6",
+          "in_reply_to": "eb059c97_e879c140",
+          "line": 354,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 354,
+      "message_digests": {
+        "1f52734f_580135a6": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "3c67e197_ae0eff98": "756cd223978b108fa74a7b454ed9a5153ec61157790ecb7ab03728ceca3d329a",
+        "eb059c97_e879c140": "4b97e96085a7db868491a704d01226f757591f527b774d00db6b3fa2c889a1da"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "3c67e197_ae0eff98",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "4eb8ae76_b2ee0d41",
+        "75206b65_f04a42d4",
+        "d756e545_97f62600"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "4eb8ae76_b2ee0d41",
+          "line": 545,
+          "message": "```\nfor (auto chain : reorder_chain)\n```\n后面一些类似代码都可以改成这种for-ranged循环",
+          "message_digest": "0efa5e3a7a46121610eff3aa8142f460e3a0b9e1d01a0b63accb81aef8d4299e",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "75206b65_f04a42d4",
+          "in_reply_to": "4eb8ae76_b2ee0d41",
+          "line": 545,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "d756e545_97f62600",
+          "in_reply_to": "75206b65_f04a42d4",
+          "line": 545,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 545,
+      "message_digests": {
+        "4eb8ae76_b2ee0d41": "0efa5e3a7a46121610eff3aa8142f460e3a0b9e1d01a0b63accb81aef8d4299e",
+        "75206b65_f04a42d4": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "d756e545_97f62600": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "4eb8ae76_b2ee0d41",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "50e3aa54_2a47ef7e",
+        "8e8d8891_54217664",
+        "bfe1be1b_ecfb9de7"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "50e3aa54_2a47ef7e",
+          "line": 999,
+          "message": "vec<basic_block> => auto_vec<basic_block>",
+          "message_digest": "566c998ae58ff9fbed7ca4f002cc82d083d1f57df4a4becb93e4c49324106118",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "8e8d8891_54217664",
+          "in_reply_to": "50e3aa54_2a47ef7e",
+          "line": 999,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "bfe1be1b_ecfb9de7",
+          "in_reply_to": "8e8d8891_54217664",
+          "line": 999,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 999,
+      "message_digests": {
+        "50e3aa54_2a47ef7e": "566c998ae58ff9fbed7ca4f002cc82d083d1f57df4a4becb93e4c49324106118",
+        "8e8d8891_54217664": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "bfe1be1b_ecfb9de7": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "50e3aa54_2a47ef7e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5191a4d7_c23a2392",
+        "01a0b1a2_56e5fb74",
+        "b0f543f3_a0e58948",
+        "96c685b8_94c72e59",
+        "672e5dd1_8060f179"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "5191a4d7_c23a2392",
+          "line": 999,
+          "message": "没有release",
+          "message_digest": "6f6fe7c3cd73df92aa57b833365867ac862634a8e0a7be0a7993f40cf8c373bf",
+          "patch_set": 23,
+          "range": {
+            "end_character": 36,
+            "end_line": 999,
+            "start_character": 20,
+            "start_line": 999
+          },
+          "unresolved": true,
+          "updated": "2026-03-16 07:48:31.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "01a0b1a2_56e5fb74",
+          "in_reply_to": "5191a4d7_c23a2392",
+          "line": 999,
+          "message": "改为了auto_vec实现",
+          "message_digest": "4c072b8cdc5b2338f8f26a7cb58f68db0bee8a58e52c8e380baf074f2fd66491",
+          "patch_set": 23,
+          "range": {
+            "end_character": 36,
+            "end_line": 999,
+            "start_character": 20,
+            "start_line": 999
+          },
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "b0f543f3_a0e58948",
+          "in_reply_to": "01a0b1a2_56e5fb74",
+          "line": 999,
+          "message": "漏了？",
+          "message_digest": "ac514fa53136e627f0243765a3ebe727630c2f72ebe9dd5e79e9336fff76393d",
+          "patch_set": 23,
+          "range": {
+            "end_character": 36,
+            "end_line": 999,
+            "start_character": 20,
+            "start_line": 999
+          },
+          "unresolved": true,
+          "updated": "2026-03-24 03:29:31.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "96c685b8_94c72e59",
+          "in_reply_to": "b0f543f3_a0e58948",
+          "line": 999,
+          "message": "已修改，原因同上",
+          "message_digest": "99a698d862befa1c9bbc526560d0fd5a2679996a80f36f6cd733f3fcba35caaf",
+          "patch_set": 23,
+          "range": {
+            "end_character": 36,
+            "end_line": 999,
+            "start_character": 20,
+            "start_line": 999
+          },
+          "unresolved": true,
+          "updated": "2026-03-25 13:02:34.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "672e5dd1_8060f179",
+          "in_reply_to": "96c685b8_94c72e59",
+          "line": 999,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "range": {
+            "end_character": 36,
+            "end_line": 999,
+            "start_character": 20,
+            "start_line": 999
+          },
+          "unresolved": false,
+          "updated": "2026-03-26 00:59:38.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-26 00:59:38.000000000",
+      "line": 999,
+      "message_digests": {
+        "01a0b1a2_56e5fb74": "4c072b8cdc5b2338f8f26a7cb58f68db0bee8a58e52c8e380baf074f2fd66491",
+        "5191a4d7_c23a2392": "6f6fe7c3cd73df92aa57b833365867ac862634a8e0a7be0a7993f40cf8c373bf",
+        "672e5dd1_8060f179": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "96c685b8_94c72e59": "99a698d862befa1c9bbc526560d0fd5a2679996a80f36f6cd733f3fcba35caaf",
+        "b0f543f3_a0e58948": "ac514fa53136e627f0243765a3ebe727630c2f72ebe9dd5e79e9336fff76393d"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "range": {
+        "end_character": 36,
+        "end_line": 999,
+        "start_character": 20,
+        "start_line": 999
+      },
+      "resolved": true,
+      "root_id": "5191a4d7_c23a2392",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 07:48:31.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "60938462_dc4b916b",
+        "2c9a635c_1fff800d",
+        "3baaf3ae_1328ee41"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "60938462_dc4b916b",
+          "line": 845,
+          "message": "这里以及下面的函数注释都没有对齐",
+          "message_digest": "93e887a37f2f62bb2f4f3651f9399c35be14475e79694fc70e6a585b23ae167c",
+          "patch_set": 23,
+          "range": {
+            "end_character": 17,
+            "end_line": 845,
+            "start_character": 3,
+            "start_line": 845
+          },
+          "unresolved": true,
+          "updated": "2026-03-16 07:48:31.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "2c9a635c_1fff800d",
+          "in_reply_to": "60938462_dc4b916b",
+          "line": 845,
+          "message": "已对齐",
+          "message_digest": "fa8965c183c7ebcfad7e98d934aa697a0cfddf4fe318811b2f2f00e1d3cd0122",
+          "patch_set": 23,
+          "range": {
+            "end_character": 17,
+            "end_line": 845,
+            "start_character": 3,
+            "start_line": 845
+          },
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "3baaf3ae_1328ee41",
+          "in_reply_to": "2c9a635c_1fff800d",
+          "line": 845,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "range": {
+            "end_character": 17,
+            "end_line": 845,
+            "start_character": 3,
+            "start_line": 845
+          },
+          "unresolved": false,
+          "updated": "2026-03-24 03:29:31.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-24 03:29:31.000000000",
+      "line": 845,
+      "message_digests": {
+        "2c9a635c_1fff800d": "fa8965c183c7ebcfad7e98d934aa697a0cfddf4fe318811b2f2f00e1d3cd0122",
+        "3baaf3ae_1328ee41": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "60938462_dc4b916b": "93e887a37f2f62bb2f4f3651f9399c35be14475e79694fc70e6a585b23ae167c"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "range": {
+        "end_character": 17,
+        "end_line": 845,
+        "start_character": 3,
+        "start_line": 845
+      },
+      "resolved": true,
+      "root_id": "60938462_dc4b916b",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 07:48:31.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "6a9e1fe8_1a65576c",
+        "7934908f_5098749b",
+        "9af839a7_c450caf3"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "6a9e1fe8_1a65576c",
+          "line": 631,
+          "message": "```\nfor (auto target : targets)\n```",
+          "message_digest": "546b612df1d3c7c3925623d71be2374c9947ef9d6831b626d7eb09a603b6d7ce",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "7934908f_5098749b",
+          "in_reply_to": "6a9e1fe8_1a65576c",
+          "line": 631,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "9af839a7_c450caf3",
+          "in_reply_to": "7934908f_5098749b",
+          "line": 631,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 631,
+      "message_digests": {
+        "6a9e1fe8_1a65576c": "546b612df1d3c7c3925623d71be2374c9947ef9d6831b626d7eb09a603b6d7ce",
+        "7934908f_5098749b": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "9af839a7_c450caf3": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "6a9e1fe8_1a65576c",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "6dc1ddf6_e8726413",
+        "3d3a702b_a60e4d81",
+        "42524f6d_7745f140",
+        "351f4acb_5c5e2e73"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "6dc1ddf6_e8726413",
+          "line": 1134,
+          "message": "冗余代码",
+          "message_digest": "d3f34dad53a16f09d8bdb5af9cda5b41d0797172df1cd805112f2d37aaeeafcc",
+          "patch_set": 23,
+          "range": {
+            "end_character": 51,
+            "end_line": 1134,
+            "start_character": 6,
+            "start_line": 1133
+          },
+          "unresolved": true,
+          "updated": "2026-03-16 07:48:31.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "3d3a702b_a60e4d81",
+          "in_reply_to": "6dc1ddf6_e8726413",
+          "line": 1134,
+          "message": "已改为get_gcd，减少对库的依赖。最开始想的是觉得在分析cache collison会用到，但后面改变了算法，但我觉得这里可以作为公共接口保留，之后可能会用到",
+          "message_digest": "3307491848ec6655c08971122ca3bc245b6b7b44a160fcb9e234d241c264e71b",
+          "patch_set": 23,
+          "range": {
+            "end_character": 51,
+            "end_line": 1134,
+            "start_character": 6,
+            "start_line": 1133
+          },
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "42524f6d_7745f140",
+          "in_reply_to": "3d3a702b_a60e4d81",
+          "line": 1134,
+          "message": "根据薛老师的意见去掉了get_gcd函数，hwint.h中有现成的gcd函数",
+          "message_digest": "a7f3b1949d49209d9603119df36b35be705aa7838b5c5147d145d237b618f330",
+          "patch_set": 23,
+          "range": {
+            "end_character": 51,
+            "end_line": 1134,
+            "start_character": 6,
+            "start_line": 1133
+          },
+          "unresolved": true,
+          "updated": "2026-03-18 12:29:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "351f4acb_5c5e2e73",
+          "in_reply_to": "42524f6d_7745f140",
+          "line": 1134,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "range": {
+            "end_character": 51,
+            "end_line": 1134,
+            "start_character": 6,
+            "start_line": 1133
+          },
+          "unresolved": false,
+          "updated": "2026-03-23 03:58:21.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-23 03:58:21.000000000",
+      "line": 1134,
+      "message_digests": {
+        "351f4acb_5c5e2e73": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "3d3a702b_a60e4d81": "3307491848ec6655c08971122ca3bc245b6b7b44a160fcb9e234d241c264e71b",
+        "42524f6d_7745f140": "a7f3b1949d49209d9603119df36b35be705aa7838b5c5147d145d237b618f330",
+        "6dc1ddf6_e8726413": "d3f34dad53a16f09d8bdb5af9cda5b41d0797172df1cd805112f2d37aaeeafcc"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "range": {
+        "end_character": 51,
+        "end_line": 1134,
+        "start_character": 6,
+        "start_line": 1133
+      },
+      "resolved": true,
+      "root_id": "6dc1ddf6_e8726413",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 07:48:31.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "6f301538_c91ca95f",
+        "ee366085_0f88c594"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "6f301538_c91ca95f",
+          "line": 1213,
+          "message": "这里为什么用while?也没有修改cfg_changed值啊？下面两句需要加{}?",
+          "message_digest": "58f987cc369b8594787f86c8c45444abe81ae66eff49489884fe1104cab10343",
+          "patch_set": 23,
+          "range": {
+            "end_character": 22,
+            "end_line": 1213,
+            "start_character": 2,
+            "start_line": 1213
+          },
+          "unresolved": true,
+          "updated": "2026-03-16 07:48:31.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "ee366085_0f88c594",
+          "in_reply_to": "6f301538_c91ca95f",
+          "line": 1213,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "range": {
+            "end_character": 22,
+            "end_line": 1213,
+            "start_character": 2,
+            "start_line": 1213
+          },
+          "unresolved": false,
+          "updated": "2026-03-24 03:29:31.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-24 03:29:31.000000000",
+      "line": 1213,
+      "message_digests": {
+        "6f301538_c91ca95f": "58f987cc369b8594787f86c8c45444abe81ae66eff49489884fe1104cab10343",
+        "ee366085_0f88c594": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "range": {
+        "end_character": 22,
+        "end_line": 1213,
+        "start_character": 2,
+        "start_line": 1213
+      },
+      "resolved": true,
+      "root_id": "6f301538_c91ca95f",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 07:48:31.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "87df614d_118eac9d",
+        "8477b765_52dd2aab",
+        "4b99811c_a0666f2a",
+        "2183bbf5_e2212d78",
+        "2fd2f61d_dec03654"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "87df614d_118eac9d",
+          "line": 328,
+          "message": "汇编语句，间接跳转，OMP语句，还有一些可能会trap的操作？",
+          "message_digest": "dd9ebb841744ba5e3fdd8fc91b89e90a053a559ffae84213e04327cdd3cc1904",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "8477b765_52dd2aab",
+          "in_reply_to": "87df614d_118eac9d",
+          "line": 328,
+          "message": "这里有现成的接口gimple_could_trap_p可以判断，但当时为了适配523课题的场景，副作用的分析没有借用gcc已有的框架，因为会分析不过，这里还无法确定gimple_could_trap_p是否会导致优化失效。由于这个优化比较特定只会用来构建SPEC，后续产品化的可能性也比较小，所以先维持现状不修改了？",
+          "message_digest": "351cf2f5189e750477e56ffbcbf718aa02dca6613a9f626fab28e24ee3b7d6ea",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "4b99811c_a0666f2a",
+          "in_reply_to": "8477b765_52dd2aab",
+          "line": 328,
+          "message": "可以加个TODO，后面再看。",
+          "message_digest": "1314b990620d46e1b238fb85c6d07d4409a2c1bb45dde41b82561f25326c749e",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-18 02:38:40.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "2183bbf5_e2212d78",
+          "in_reply_to": "4b99811c_a0666f2a",
+          "line": 328,
+          "message": "已加TODO",
+          "message_digest": "c10b777238cb29f67c2ba2f0290831cc171ac9ace0cc5808c4b6f747f6b17417",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-18 12:29:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "2fd2f61d_dec03654",
+          "in_reply_to": "2183bbf5_e2212d78",
+          "line": 328,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-23 03:58:21.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-23 03:58:21.000000000",
+      "line": 328,
+      "message_digests": {
+        "2183bbf5_e2212d78": "c10b777238cb29f67c2ba2f0290831cc171ac9ace0cc5808c4b6f747f6b17417",
+        "2fd2f61d_dec03654": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "4b99811c_a0666f2a": "1314b990620d46e1b238fb85c6d07d4409a2c1bb45dde41b82561f25326c749e",
+        "8477b765_52dd2aab": "351cf2f5189e750477e56ffbcbf718aa02dca6613a9f626fab28e24ee3b7d6ea",
+        "87df614d_118eac9d": "dd9ebb841744ba5e3fdd8fc91b89e90a053a559ffae84213e04327cdd3cc1904"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "87df614d_118eac9d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9aff5a73_6c1ff19f",
+        "dbf00372_c93f5571",
+        "12e2a75d_fda560cb"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "9aff5a73_6c1ff19f",
+          "line": 68,
+          "message": "加static\n\n这些最后不释放吗？",
+          "message_digest": "cc4f753ae6a95c50c4bd3d4dc641ff695f7ab1ac9e1995f12f0888668a5c5c76",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "dbf00372_c93f5571",
+          "in_reply_to": "9aff5a73_6c1ff19f",
+          "line": 68,
+          "message": "已加static.\n最后释放这里由于这些数据结构要在后续的all_passes中的GIMPLE_PASS中使用。找不到一个好的方法确定当前处理的函数是最后一个cgraoh_node。之前想过使用main函数名称作为判断但感觉可能会有问题？",
+          "message_digest": "9f2448dec519137896949e6b0531aca37d0e7782749793ab98367030058fa577",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "12e2a75d_fda560cb",
+          "in_reply_to": "dbf00372_c93f5571",
+          "line": 68,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-30 07:10:13.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-30 07:10:13.000000000",
+      "line": 68,
+      "message_digests": {
+        "12e2a75d_fda560cb": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "9aff5a73_6c1ff19f": "cc4f753ae6a95c50c4bd3d4dc641ff695f7ab1ac9e1995f12f0888668a5c5c76",
+        "dbf00372_c93f5571": "9f2448dec519137896949e6b0531aca37d0e7782749793ab98367030058fa577"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "9aff5a73_6c1ff19f",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a0958cbd_5d9d09e7",
+        "21b16d63_485238c9",
+        "9a27d53f_62c645d3"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "a0958cbd_5d9d09e7",
+          "line": 888,
+          "message": "如果是MEMREF,不需要做这个检查",
+          "message_digest": "b349144f3fb70ecbf1dbb29030ff70cf7f0d98f8c92f12bc4af04760a1c3e012",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "21b16d63_485238c9",
+          "in_reply_to": "a0958cbd_5d9d09e7",
+          "line": 888,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "9a27d53f_62c645d3",
+          "in_reply_to": "21b16d63_485238c9",
+          "line": 888,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 888,
+      "message_digests": {
+        "21b16d63_485238c9": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+        "9a27d53f_62c645d3": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a0958cbd_5d9d09e7": "b349144f3fb70ecbf1dbb29030ff70cf7f0d98f8c92f12bc4af04760a1c3e012"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "a0958cbd_5d9d09e7",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "a9131357_6cb779a9",
+        "3be375f3_b3cc009f",
+        "c7a7d6e8_d76eca6e"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "a9131357_6cb779a9",
+          "line": 1103,
+          "message": "```\nFOR_EACH_EDGE (e, ei, chain_cur_bb_succ0->succs)\n```",
+          "message_digest": "2fd66530ed70761acfa26fe83ced045c91d5da8dfc7e55e9774cafffe4bd2b44",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "3be375f3_b3cc009f",
+          "in_reply_to": "a9131357_6cb779a9",
+          "line": 1103,
+          "message": "修改为了unsigned形式",
+          "message_digest": "5494e250e62fef5f9d19420aea69ffd3ac3762c81d5878e526ab80c623e92053",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "c7a7d6e8_d76eca6e",
+          "in_reply_to": "3be375f3_b3cc009f",
+          "line": 1103,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 1103,
+      "message_digests": {
+        "3be375f3_b3cc009f": "5494e250e62fef5f9d19420aea69ffd3ac3762c81d5878e526ab80c623e92053",
+        "a9131357_6cb779a9": "2fd66530ed70761acfa26fe83ced045c91d5da8dfc7e55e9774cafffe4bd2b44",
+        "c7a7d6e8_d76eca6e": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "a9131357_6cb779a9",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "aa1dfda5_576fb39c",
+        "6c739630_d2312539",
+        "7548031a_5031140e"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "aa1dfda5_576fb39c",
+          "line": 895,
+          "message": "准确性检查，不要依赖SSA_NAME_VAR，这不是很可靠，除非是PARM_DECL对应的SSA",
+          "message_digest": "4eaa2d6200ecccc9a02a490daeea137a232cf1f4bbf6bcb95eb5ffeb14babb29",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "6c739630_d2312539",
+          "in_reply_to": "aa1dfda5_576fb39c",
+          "line": 895,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "7548031a_5031140e",
+          "in_reply_to": "6c739630_d2312539",
+          "line": 895,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 895,
+      "message_digests": {
+        "6c739630_d2312539": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+        "7548031a_5031140e": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "aa1dfda5_576fb39c": "4eaa2d6200ecccc9a02a490daeea137a232cf1f4bbf6bcb95eb5ffeb14babb29"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "aa1dfda5_576fb39c",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "bdbfdab9_ead8b46e",
+        "7a3060f4_ce2c749c",
+        "092fc257_da9a9a3a"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "bdbfdab9_ead8b46e",
+          "line": 1397,
+          "message": "可删除",
+          "message_digest": "65f3eb89e270602d060276272001ee206d551b66130d22e562dc8e93d2756f24",
+          "patch_set": 23,
+          "range": {
+            "end_character": 36,
+            "end_line": 1397,
+            "start_character": 15,
+            "start_line": 1397
+          },
+          "unresolved": true,
+          "updated": "2026-03-16 07:48:31.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "7a3060f4_ce2c749c",
+          "in_reply_to": "bdbfdab9_ead8b46e",
+          "line": 1397,
+          "message": "已删除",
+          "message_digest": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+          "patch_set": 23,
+          "range": {
+            "end_character": 36,
+            "end_line": 1397,
+            "start_character": 15,
+            "start_line": 1397
+          },
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "092fc257_da9a9a3a",
+          "in_reply_to": "7a3060f4_ce2c749c",
+          "line": 1397,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "range": {
+            "end_character": 36,
+            "end_line": 1397,
+            "start_character": 15,
+            "start_line": 1397
+          },
+          "unresolved": false,
+          "updated": "2026-03-24 03:29:31.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-24 03:29:31.000000000",
+      "line": 1397,
+      "message_digests": {
+        "092fc257_da9a9a3a": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "7a3060f4_ce2c749c": "077a6d37719a0e21e68abe1bf3ec7b83cd05069cec86570c16de88640ffc519f",
+        "bdbfdab9_ead8b46e": "65f3eb89e270602d060276272001ee206d551b66130d22e562dc8e93d2756f24"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "range": {
+        "end_character": 36,
+        "end_line": 1397,
+        "start_character": 15,
+        "start_line": 1397
+      },
+      "resolved": true,
+      "root_id": "bdbfdab9_ead8b46e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 07:48:31.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "c23e0eae_352d747d",
+        "98d26ffb_bf93f9ac",
+        "751ae69a_0626a771"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "c23e0eae_352d747d",
+          "line": 462,
+          "message": "格式",
+          "message_digest": "0e8b1c78c5f335ba3c2e5ac0e42fc8975a1a67177de43299e8b94f1677a626b0",
+          "patch_set": 23,
+          "range": {
+            "end_character": 57,
+            "end_line": 462,
+            "start_character": 52,
+            "start_line": 462
+          },
+          "unresolved": true,
+          "updated": "2026-03-16 07:48:31.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "98d26ffb_bf93f9ac",
+          "in_reply_to": "c23e0eae_352d747d",
+          "line": 462,
+          "message": "已去掉一个句号",
+          "message_digest": "e20c864ff5c0cac34331678eb6c35ee9a7343bea6c78f4a701212fcf8bf28378",
+          "patch_set": 23,
+          "range": {
+            "end_character": 57,
+            "end_line": 462,
+            "start_character": 52,
+            "start_line": 462
+          },
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "751ae69a_0626a771",
+          "in_reply_to": "98d26ffb_bf93f9ac",
+          "line": 462,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "range": {
+            "end_character": 57,
+            "end_line": 462,
+            "start_character": 52,
+            "start_line": 462
+          },
+          "unresolved": false,
+          "updated": "2026-03-24 03:29:31.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-24 03:29:31.000000000",
+      "line": 462,
+      "message_digests": {
+        "751ae69a_0626a771": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "98d26ffb_bf93f9ac": "e20c864ff5c0cac34331678eb6c35ee9a7343bea6c78f4a701212fcf8bf28378",
+        "c23e0eae_352d747d": "0e8b1c78c5f335ba3c2e5ac0e42fc8975a1a67177de43299e8b94f1677a626b0"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "range": {
+        "end_character": 57,
+        "end_line": 462,
+        "start_character": 52,
+        "start_line": 462
+      },
+      "resolved": true,
+      "root_id": "c23e0eae_352d747d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 07:48:31.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "d833bebe_ba134930",
+        "d0e94576_d8951c4b",
+        "e0bbb3bf_1ffc1e14"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "d833bebe_ba134930",
+          "line": 786,
+          "message": "每处理一个bb，都要需要算dominance，能优化结束后只做一次吗？",
+          "message_digest": "5f93c7927314dce106536df0f68b5ec2c1d46082e0591588273b804499688b2e",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "d0e94576_d8951c4b",
+          "in_reply_to": "d833bebe_ba134930",
+          "line": 786,
+          "message": "我理解只有在处理完一条链的重排之后才会更新支配树，而在实际的SPEC构建中只会重排一条链，所以开销还可以接受？ 因为这里如果不在重排完一条链之后及时更新支配树可能会对后续其他链的分析造成一些影响甚至错误",
+          "message_digest": "1f7a16e6e01e037f0501f24d4b933d44b7668ae626039c0ba1231420c803803f",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "e0bbb3bf_1ffc1e14",
+          "in_reply_to": "d0e94576_d8951c4b",
+          "line": 786,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-27 11:08:54.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-27 11:08:54.000000000",
+      "line": 786,
+      "message_digests": {
+        "d0e94576_d8951c4b": "1f7a16e6e01e037f0501f24d4b933d44b7668ae626039c0ba1231420c803803f",
+        "d833bebe_ba134930": "5f93c7927314dce106536df0f68b5ec2c1d46082e0591588273b804499688b2e",
+        "e0bbb3bf_1ffc1e14": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "d833bebe_ba134930",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "dd18e5ff_d2ab61a9",
+        "46ac48d3_22f17ce7",
+        "6ff7fe67_acf69252",
+        "bb8bdfef_0675a8f0",
+        "31129c7e_b182e156"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "dd18e5ff_d2ab61a9",
+          "line": 362,
+          "message": "这个还需要检查final的值，如果final为false的话，那意味着可能还有LTO无法知道的外部定义的成员函数，只是没有被加到targets列表里。这样的话，实际上是绕开了specutive devirt的检查框架，缺省认为所有虚函数调用都满足fully devirt的要求。大的应用可能会有问题，或者至少需要加一个选项控制",
+          "message_digest": "12dcae34a816191236643a1ee199e2eb2c1f07ea0fc3d3cd29563ee85f3597ad",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "46ac48d3_22f17ce7",
+          "in_reply_to": "dd18e5ff_d2ab61a9",
+          "line": 362,
+          "message": "这里也是和上面328的trap的原因一样先不做修改？我可以先把薛老师提到这几个有缺陷的点记录到conf上作为以后如果要产品化的一个TODO list",
+          "message_digest": "4fce498b851fef9e171b0c3c732649530328821a14b80a0bd1d4c11ad29dffba",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "6ff7fe67_acf69252",
+          "in_reply_to": "46ac48d3_22f17ce7",
+          "line": 362,
+          "message": "可以加个TODO",
+          "message_digest": "1b8f784e2452f6136e9294b8cfec805b58657243966f2e7ddbf8fb858fe17022",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-18 02:38:40.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "bb8bdfef_0675a8f0",
+          "in_reply_to": "6ff7fe67_acf69252",
+          "line": 362,
+          "message": "已加TODO",
+          "message_digest": "c10b777238cb29f67c2ba2f0290831cc171ac9ace0cc5808c4b6f747f6b17417",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-18 12:29:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "31129c7e_b182e156",
+          "in_reply_to": "bb8bdfef_0675a8f0",
+          "line": 362,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-23 03:58:21.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-23 03:58:21.000000000",
+      "line": 362,
+      "message_digests": {
+        "31129c7e_b182e156": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "46ac48d3_22f17ce7": "4fce498b851fef9e171b0c3c732649530328821a14b80a0bd1d4c11ad29dffba",
+        "6ff7fe67_acf69252": "1b8f784e2452f6136e9294b8cfec805b58657243966f2e7ddbf8fb858fe17022",
+        "bb8bdfef_0675a8f0": "c10b777238cb29f67c2ba2f0290831cc171ac9ace0cc5808c4b6f747f6b17417",
+        "dd18e5ff_d2ab61a9": "12dcae34a816191236643a1ee199e2eb2c1f07ea0fc3d3cd29563ee85f3597ad"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "dd18e5ff_d2ab61a9",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "ed3fc117_1a8a32c5",
+        "b1817c98_2991de6d",
+        "844cfa7d_0dbabfde"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "ed3fc117_1a8a32c5",
+          "line": 382,
+          "message": "g不会为空，可简化为下面代码:\n\n```\nif (!gsi_end_p (gsi_start_nonvirtual_phis (succ)))\n  return true;\n```",
+          "message_digest": "743cc2dde054b93dd14ef29265339c39ecf9dac8dbc63a4df6a1a863a0f06ccb",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "b1817c98_2991de6d",
+          "in_reply_to": "ed3fc117_1a8a32c5",
+          "line": 382,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "844cfa7d_0dbabfde",
+          "in_reply_to": "b1817c98_2991de6d",
+          "line": 382,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 382,
+      "message_digests": {
+        "844cfa7d_0dbabfde": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "b1817c98_2991de6d": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "ed3fc117_1a8a32c5": "743cc2dde054b93dd14ef29265339c39ecf9dac8dbc63a4df6a1a863a0f06ccb"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "ed3fc117_1a8a32c5",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f8a00093_ace1fca2",
+        "55045a15_801e4e2b",
+        "a7b51c09_7f275675"
+      ],
+      "comments": [
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "f8a00093_ace1fca2",
+          "line": 376,
+          "message": "这样用类型推理，代码显得有些冗余\n\n或者\n```\nFOR_EACH_EDGE (e, ei, bb->succs)\n```",
+          "message_digest": "421c9d9d2003e4ee426b3f3fb472f87a4dcd14a6434eac25e117b35ca589ff18",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-16 02:43:35.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "55045a15_801e4e2b",
+          "in_reply_to": "f8a00093_ace1fca2",
+          "line": 376,
+          "message": "已改为unsigned i",
+          "message_digest": "2e4c4d92881a0022da28da797b2f694189c6722152178183d79f8f4797ab4b67",
+          "patch_set": 23,
+          "unresolved": true,
+          "updated": "2026-03-17 13:07:42.000000000"
+        },
+        {
+          "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+          "file": "hcc1/ipa-branch-reorder.cc",
+          "id": "a7b51c09_7f275675",
+          "in_reply_to": "55045a15_801e4e2b",
+          "line": 376,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 23,
+          "unresolved": false,
+          "updated": "2026-03-18 02:38:40.000000000"
+        }
+      ],
+      "commit_id": "7216d95a4863e99cad7d2c9efb1c44eb3f789c69",
+      "file": "hcc1/ipa-branch-reorder.cc",
+      "last_patch_set": 23,
+      "last_updated": "2026-03-18 02:38:40.000000000",
+      "line": 376,
+      "message_digests": {
+        "55045a15_801e4e2b": "2e4c4d92881a0022da28da797b2f694189c6722152178183d79f8f4797ab4b67",
+        "a7b51c09_7f275675": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "f8a00093_ace1fca2": "421c9d9d2003e4ee426b3f3fb472f87a4dcd14a6434eac25e117b35ca589ff18"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 23,
+      "resolved": true,
+      "root_id": "f8a00093_ace1fca2",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-03-16 02:43:35.000000000"
+    }
+  ]
+}

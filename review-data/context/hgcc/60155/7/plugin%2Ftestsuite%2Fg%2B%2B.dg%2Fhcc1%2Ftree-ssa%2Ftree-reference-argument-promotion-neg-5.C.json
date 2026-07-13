@@ -1,0 +1,137 @@
+{
+  "artifact_key": "hgcc:60155:7:plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-neg-5.C",
+  "change_context": {
+    "commit": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+    "comparison_base": null,
+    "parent_commits": [
+      "80038f9f53b6f0261fb59b530ffed78781098e28"
+    ],
+    "patch_set_description": "Rebase",
+    "subject": "[testsuite]Add reference-argument-promotion tets case"
+  },
+  "change_number": 60155,
+  "diff_context": 50,
+  "endpoint": "/changes/60155/revisions/7/files/plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-neg-5.C/diff?context=50",
+  "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-5.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 7,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: reference-argument-promotion",
+          " *- Case Name: tree-reference-argument-promotion-neg-5.C",
+          " *- Description: The test examines the impact of writing parameters",
+          " *- before function calls on the reference-argument-promotion pass.",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-tree-all-details -fplugin=libhcc1plugin\" } */",
+          "/* { dg-final { scan-tree-dump-not \"Perform replacement for\" \"rap\" } } */",
+          "",
+          "int ret;",
+          "",
+          "__attribute__ ((noinline)) void",
+          "foo (int &val)",
+          "{",
+          "  ret = val;",
+          "}",
+          "",
+          "int",
+          "main (void)",
+          "{",
+          "  int val = 10;",
+          "  val--;",
+          "",
+          "  foo (val);",
+          "",
+          "  if (ret != 9)",
+          "    __builtin_abort ();",
+          "",
+          "  return 0;",
+          "}"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-5.C b/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-5.C",
+      "new file mode 100644",
+      "index 0000000..3370f26",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-5.C"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 33,
+      "name": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-5.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F55%2F60155%2F7;f=plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Ftree-ssa%2Ftree-reference-argument-promotion-neg-5.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/55/60155/7/plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-5.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "3a0053308b77211c8f8fbd49200142b3fa8f871b75f942eee55c6aadae672f53",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "d18db7c0_3beb0a40",
+        "0fc66ab5_0794e93a"
+      ],
+      "comments": [
+        {
+          "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+          "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-5.C",
+          "id": "d18db7c0_3beb0a40",
+          "line": 27,
+          "message": "@wangzhen@hygon.cn这个也做不了啊？",
+          "message_digest": "58f0c4f30b8d73b32e1bfe302c38bd321beb7ba69b291bdbf6080ca47edab8ed",
+          "patch_set": 7,
+          "unresolved": true,
+          "updated": "2025-11-06 02:05:31.000000000"
+        },
+        {
+          "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+          "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-5.C",
+          "id": "0fc66ab5_0794e93a",
+          "in_reply_to": "d18db7c0_3beb0a40",
+          "line": 27,
+          "message": "在foo()函数调用前/后修改参数的值都无法触发",
+          "message_digest": "1ededee3d7b42ae5dc6242e452c217235672d5bc57319a0063148e41cbb8851c",
+          "patch_set": 7,
+          "unresolved": false,
+          "updated": "2025-11-06 08:33:45.000000000"
+        }
+      ],
+      "commit_id": "2fa8095dbcd1432949c7f95830958d64ffd6ff96",
+      "file": "plugin/testsuite/g++.dg/hcc1/tree-ssa/tree-reference-argument-promotion-neg-5.C",
+      "last_patch_set": 7,
+      "last_updated": "2025-11-06 08:33:45.000000000",
+      "line": 27,
+      "message_digests": {
+        "0fc66ab5_0794e93a": "1ededee3d7b42ae5dc6242e452c217235672d5bc57319a0063148e41cbb8851c",
+        "d18db7c0_3beb0a40": "58f0c4f30b8d73b32e1bfe302c38bd321beb7ba69b291bdbf6080ca47edab8ed"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 7,
+      "resolved": true,
+      "root_id": "d18db7c0_3beb0a40",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-06 02:05:31.000000000"
+    }
+  ]
+}

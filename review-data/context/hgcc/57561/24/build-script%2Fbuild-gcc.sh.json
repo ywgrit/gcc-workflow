@@ -1,0 +1,155 @@
+{
+  "artifact_key": "hgcc:57561:24:build-script%2Fbuild-gcc.sh",
+  "change_context": {
+    "commit": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+    "comparison_base": null,
+    "parent_commits": [
+      "8f77ef87d447e218bc5305803b1e6e569267709f"
+    ],
+    "patch_set_description": null,
+    "subject": "[script] optimize the hgcc repository."
+  },
+  "change_number": 57561,
+  "diff_context": 50,
+  "endpoint": "/changes/57561/revisions/24/files/build-script%2Fbuild-gcc.sh/diff?context=50",
+  "file": "build-script/build-gcc.sh",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 24,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "#!/bin/bash",
+          "",
+          "# build-hygon-gcc.sh - build and install hygon gcc",
+          "# this installation script is only used internally by Hygon",
+          "extra_configure_option=\"--with-arch=dhyana --with-tune=dhyana\"",
+          "build_script_path=\"$(cd \"$(dirname \"$0\")\" && pwd)\"",
+          "",
+          "source $build_script_path/build-setup.sh $@",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/build-script/build-gcc.sh b/build-script/build-gcc.sh",
+      "new file mode 100755",
+      "index 0000000..d8534cf",
+      "--- /dev/null",
+      "+++ b/build-script/build-gcc.sh"
+    ],
+    "meta_b": {
+      "content_type": "text/x-sh",
+      "lines": 9,
+      "name": "build-script/build-gcc.sh",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F61%2F57561%2F24;f=build-script%2Fbuild-gcc.sh"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/61/57561/24/build-script/build-gcc.sh"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "a105d306b62e81cc40554af3300228e775ea84e0f2a1d5f249be851591ca4649",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "f6d01c30_11120a21",
+        "6f18a82c_db2177d8",
+        "9459c96d_2c15953d",
+        "d3ca7347_f9911e30",
+        "c16c7a1a_e0d897ee"
+      ],
+      "comments": [
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-gcc.sh",
+          "id": "f6d01c30_11120a21",
+          "line": 1,
+          "message": "这个文件名修改成build-hgcc.sh\n后面应该还会补充一个脚本，build-gcc.sh，用于构建public gcc",
+          "message_digest": "464fb242ba5e5875b750c9eb6d90e4ee9655f0c01ecd990c266bcf423c117267",
+          "patch_set": 24,
+          "unresolved": true,
+          "updated": "2025-09-25 09:23:28.000000000"
+        },
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-gcc.sh",
+          "id": "6f18a82c_db2177d8",
+          "in_reply_to": "f6d01c30_11120a21",
+          "line": 1,
+          "message": "建议这里不做修改，公版gcc切换到master分支进行构建。也就是我们决定同步社区gcc的分支。\n 理由：1.hgcc下添加公版的构建脚本，比较奇怪，而且本身编译脚本就不兼容\n      2.hgcc下公版只到12.3.0。而master分支后续会持续同步社区gcc，可以做到公版的长期支持",
+          "message_digest": "1e1c97e8f478e2ec043ab320671846b275223da755fab41b970f423aa014bd45",
+          "patch_set": 24,
+          "unresolved": true,
+          "updated": "2025-09-26 03:01:31.000000000"
+        },
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-gcc.sh",
+          "id": "9459c96d_2c15953d",
+          "in_reply_to": "6f18a82c_db2177d8",
+          "line": 1,
+          "message": "好，忠杰，后面你来做这事情吧，写在master分支上构建公版gcc12.3的脚本\n@guozhongjie@hygon.cn",
+          "message_digest": "6550db6de965faf4e09950a3967aea80ae04d355c6ad99ca7fef9f4b45e5dcb2",
+          "patch_set": 24,
+          "unresolved": false,
+          "updated": "2025-09-26 08:40:14.000000000"
+        },
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-gcc.sh",
+          "id": "d3ca7347_f9911e30",
+          "in_reply_to": "6f18a82c_db2177d8",
+          "line": 1,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 24,
+          "unresolved": true,
+          "updated": "2025-09-28 07:15:35.000000000"
+        },
+        {
+          "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+          "file": "build-script/build-gcc.sh",
+          "id": "c16c7a1a_e0d897ee",
+          "in_reply_to": "d3ca7347_f9911e30",
+          "line": 1,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 24,
+          "unresolved": false,
+          "updated": "2025-09-28 07:27:00.000000000"
+        }
+      ],
+      "commit_id": "30c1a983b6d8e4ffc433548f3869cb5679333298",
+      "file": "build-script/build-gcc.sh",
+      "last_patch_set": 24,
+      "last_updated": "2025-09-28 07:27:00.000000000",
+      "line": 1,
+      "message_digests": {
+        "6f18a82c_db2177d8": "1e1c97e8f478e2ec043ab320671846b275223da755fab41b970f423aa014bd45",
+        "9459c96d_2c15953d": "6550db6de965faf4e09950a3967aea80ae04d355c6ad99ca7fef9f4b45e5dcb2",
+        "c16c7a1a_e0d897ee": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "d3ca7347_f9911e30": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "f6d01c30_11120a21": "464fb242ba5e5875b750c9eb6d90e4ee9655f0c01ecd990c266bcf423c117267"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 24,
+      "resolved": true,
+      "root_id": "f6d01c30_11120a21",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-09-25 09:23:28.000000000"
+    }
+  ]
+}

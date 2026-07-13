@@ -1,0 +1,223 @@
+{
+  "artifact_key": "hgcc-plugin:65308:9:testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_16.c",
+  "change_context": {
+    "commit": "8715621d8b971572c93f728214f9430ac413f46a",
+    "comparison_base": null,
+    "parent_commits": [
+      "1f247af52a32bcaa761cc004f8c338038536b069"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite][gcc][plugin]: add testcase for memcpy/memset/memcmp specialization feature Assisted-by: none"
+  },
+  "change_number": 65308,
+  "diff_context": 50,
+  "endpoint": "/changes/65308/revisions/9/files/testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_16.c/diff?context=50",
+  "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_16.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 9,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-tree-all-details -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-specialize-mem\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "#include <string.h>",
+          "",
+          "#define ALIGN 32",
+          "",
+          "volatile int dummy;",
+          "",
+          "int builtin_memcmp(const char * restrict s1, const char * restrict s2, size_t n) {",
+          "    return memcmp(s1, s2, n);",
+          "}",
+          "",
+          "void test_memcmp_func(const char * restrict src, const char * restrict dst, size_t n, int expect, size_t repeat_times) {",
+          "    for (int i = 0; i < repeat_times; ++i) {",
+          "        int r = builtin_memcmp(src, dst, n);",
+          "        if ((r < 0 && expect >= 0) ||",
+          "            (r > 0 && expect <= 0) ||",
+          "            (r == 0 && expect != 0)) {",
+          "            fprintf(stderr, \"FAIL: n=%zu, got=%d, expect=%d\\n\", n, r, expect);",
+          "            exit(1);",
+          "        }",
+          "        dummy = r;",
+          "    }",
+          "}",
+          "",
+          "int main(void)",
+          "{",
+          "    size_t repeat1 = 10;",
+          "    size_t repeat2 = 9;",
+          "    size_t sizes[256 + 2];",
+          "",
+          "    for (size_t i = 0; i < 256; ++i)",
+          "        sizes[i] = i + 1;",
+          "",
+          "    sizes[256] = 280;",
+          "    sizes[257] = 1001;",
+          "    size_t num_sizes = sizeof(sizes) / sizeof(sizes[0]);",
+          "",
+          "    for (int s = 0; s < num_sizes; ++s) {",
+          "        size_t n = sizes[s];",
+          "",
+          "        char * restrict src = aligned_alloc(ALIGN, n);",
+          "        char * restrict dst = aligned_alloc(ALIGN, n);",
+          "",
+          "        if (!src || !dst) {",
+          "            fprintf(stderr, \"alloc failed\\n\");",
+          "            return 1;",
+          "        }",
+          "",
+          "        for (size_t i = 0; i < n; ++i) {",
+          "            src[i] = (char)((i + 1) * 2);",
+          "            dst[i] = (char)(i + 1);",
+          "        }",
+          "",
+          "        /* data1 > data2 */",
+          "        test_memcmp_func(src, dst, n, 1, repeat1);",
+          "",
+          "        /* data1 < data2 */",
+          "        test_memcmp_func(dst, src, n, -1, repeat2);",
+          "",
+          "        free(src);",
+          "        free(dst);",
+          "    }",
+          "",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump \"specialize-mem\" \"specialize-mem\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/testsuite/gcc.dg/hcc1/memcmp_specialization_16.c b/testsuite/gcc.dg/hcc1/memcmp_specialization_16.c",
+      "new file mode 100644",
+      "index 0000000..2c041e8",
+      "--- /dev/null",
+      "+++ b/testsuite/gcc.dg/hcc1/memcmp_specialization_16.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 71,
+      "name": "testsuite/gcc.dg/hcc1/memcmp_specialization_16.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc-plugin.git;hb=refs%2Fchanges%2F08%2F65308%2F9;f=testsuite%2Fgcc.dg%2Fhcc1%2Fmemcmp_specialization_16.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc-plugin/+/refs/changes/08/65308/9/testsuite/gcc.dg/hcc1/memcmp_specialization_16.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc-plugin",
+  "schema_version": 1,
+  "source_digest": "a0ae00104d734f0013e3d8bf75c47923f3c9b0e7679b03dcd33426583eea0eed",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "5da2782d_ed3a5961",
+        "ce6068c1_7855fffb"
+      ],
+      "comments": [
+        {
+          "commit_id": "8715621d8b971572c93f728214f9430ac413f46a",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_16.c",
+          "id": "5da2782d_ed3a5961",
+          "line": 16,
+          "message": "```\n加上__attribute__((noipa)) 以免test_memcp_func被优化\n```",
+          "message_digest": "85e6e332e5f3e52d510dd5e48c300df96828fe8372ab43175d9129e661a0ca98",
+          "patch_set": 9,
+          "unresolved": true,
+          "updated": "2026-05-28 09:20:29.000000000"
+        },
+        {
+          "commit_id": "8715621d8b971572c93f728214f9430ac413f46a",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_16.c",
+          "id": "ce6068c1_7855fffb",
+          "in_reply_to": "5da2782d_ed3a5961",
+          "line": 16,
+          "message": "done",
+          "message_digest": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211",
+          "patch_set": 9,
+          "unresolved": false,
+          "updated": "2026-05-29 06:32:52.000000000"
+        }
+      ],
+      "commit_id": "8715621d8b971572c93f728214f9430ac413f46a",
+      "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_16.c",
+      "last_patch_set": 9,
+      "last_updated": "2026-05-29 06:32:52.000000000",
+      "line": 16,
+      "message_digests": {
+        "5da2782d_ed3a5961": "85e6e332e5f3e52d510dd5e48c300df96828fe8372ab43175d9129e661a0ca98",
+        "ce6068c1_7855fffb": "a4c3ed04a95a3da14a9d235c83d868bed7c0f45cf7f3faa751ee8f50598d2211"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 9,
+      "resolved": true,
+      "root_id": "5da2782d_ed3a5961",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-28 09:20:29.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b05fe515_79366f6d",
+        "77351f30_a6e3a84a"
+      ],
+      "comments": [
+        {
+          "commit_id": "8715621d8b971572c93f728214f9430ac413f46a",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_16.c",
+          "id": "b05fe515_79366f6d",
+          "line": 18,
+          "message": "直接调用memcmp?",
+          "message_digest": "cdbcf309ae700ea9e2b9065cb1ab59629cfbebe158108654e154e0744d2504e5",
+          "patch_set": 9,
+          "unresolved": true,
+          "updated": "2026-05-28 09:20:29.000000000"
+        },
+        {
+          "commit_id": "8715621d8b971572c93f728214f9430ac413f46a",
+          "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_16.c",
+          "id": "77351f30_a6e3a84a",
+          "in_reply_to": "b05fe515_79366f6d",
+          "line": 18,
+          "message": "已修改为直接调用",
+          "message_digest": "2ab566b1e4f7af3846f623b4c8cba199e142b59288b58fa75d0f2003ea1e2950",
+          "patch_set": 9,
+          "unresolved": false,
+          "updated": "2026-05-29 06:32:52.000000000"
+        }
+      ],
+      "commit_id": "8715621d8b971572c93f728214f9430ac413f46a",
+      "file": "testsuite/gcc.dg/hcc1/memcmp_specialization_16.c",
+      "last_patch_set": 9,
+      "last_updated": "2026-05-29 06:32:52.000000000",
+      "line": 18,
+      "message_digests": {
+        "77351f30_a6e3a84a": "2ab566b1e4f7af3846f623b4c8cba199e142b59288b58fa75d0f2003ea1e2950",
+        "b05fe515_79366f6d": "cdbcf309ae700ea9e2b9065cb1ab59629cfbebe158108654e154e0744d2504e5"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 9,
+      "resolved": true,
+      "root_id": "b05fe515_79366f6d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2026-05-28 09:20:29.000000000"
+    }
+  ]
+}

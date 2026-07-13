@@ -1,0 +1,486 @@
+{
+  "artifact_key": "hgcc:59464:5:gcc%2Fipa-branch-outline.h",
+  "change_context": {
+    "commit": "91cc53371c2178d1c29693745971c13b49eddf5a",
+    "comparison_base": null,
+    "parent_commits": [
+      "5c990b4490a22bd19adfc6fcff6b1fefef711a4f"
+    ],
+    "patch_set_description": null,
+    "subject": "[feat][gcc]: Add ipa-branch-outline pass"
+  },
+  "change_number": 59464,
+  "diff_context": 50,
+  "endpoint": "/changes/59464/revisions/5/files/gcc%2Fipa-branch-outline.h/diff?context=50",
+  "file": "gcc/ipa-branch-outline.h",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 5,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* Header file for branch outline.",
+          "   Copyright (C) 2025 Free Software Foundation, Inc.",
+          "",
+          "This file is part of GCC.",
+          "",
+          "GCC is free software; you can redistribute it and/or modify it under",
+          "the terms of the GNU General Public License as published by the Free",
+          "Software Foundation; either version 3, or (at your option) any later",
+          "version.",
+          "",
+          "GCC is distributed in the hope that it will be useful, but WITHOUT ANY",
+          "WARRANTY; without even the implied warranty of MERCHANTABILITY or",
+          "FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License",
+          "for more details.",
+          "",
+          "You should have received a copy of the GNU General Public License",
+          "along with GCC; see the file COPYING3.  If not see",
+          "<http://www.gnu.org/licenses/>.  */",
+          "",
+          "#ifndef IPA_BRANCH_OUTLINE_H",
+          "#define IPA_BRANCH_OUTLINE_H",
+          "",
+          "struct GTY(()) gty_tree_code",
+          "{",
+          "   enum tree_code x;",
+          "};",
+          "",
+          "/* Structure to store global variable information for rebuilding branches at",
+          " * hoist point */",
+          "struct GTY (()) branch_info",
+          "{",
+          "  /* Global variable on the left side of the branch */",
+          "  vec<tree, va_gc> *global_branch_lhs;",
+          "",
+          "  /* Global variable on the right side of the branch */",
+          "  vec<tree, va_gc> *global_branch_rhs;",
+          "",
+          "  /* Branch condition type (EQ, NE, GT, LT, etc.) */",
+          "  vec<gty_tree_code, va_gc> *global_branch_code;",
+          "",
+          "  /* Indicates the number of global branches extracted. */",
+          "  unsigned num = 0;",
+          "",
+          "  vec<tree, va_gc> *return_val;",
+          "",
+          "  /* loop bound info. */",
+          "  tree lbound = NULL;",
+          "  tree ubound = NULL;",
+          "",
+          "  /* Function node that can be specialized */",
+          "  cgraph_node *node = NULL;",
+          "};",
+          "typedef struct branch_info *branch_info_p;",
+          "",
+          "struct GTY(()) ipbo_transformation",
+          "{",
+          "  /* The node corresponding to the specific instance node. */",
+          "  cgraph_node *clone_node;",
+          "  vec<cgraph_node *, va_gc> *callees;",
+          "  vec<cgraph_node *, va_gc> *intermediate_call;",
+          "  vec<tree, va_gc> *global_branch_lhs;",
+          "  vec<tree, va_gc> *global_branch_rhs;",
+          "  vec<gty_tree_code, va_gc> *global_branch_code;",
+          "  tree lbound;",
+          "  tree ubound;",
+          "  unsigned cost;",
+          "  unsigned bb_count;",
+          "  bool has_better_caller;",
+          "  bool has_hoist_info;",
+          "  bool remove_p;",
+          "  /* Is pruning required? */",
+          "  bool prune_node_p;",
+          "  /* Is it necessary to redirect the callee to the pruning function? */",
+          "  bool clone_p;",
+          "",
+          "  /* Default constructor.  */",
+          "  ipbo_transformation ()",
+          "    : clone_node (NULL), callees (NULL), intermediate_call (NULL),",
+          "      global_branch_lhs (NULL), global_branch_rhs (NULL),",
+          "      global_branch_code (NULL), lbound (NULL), ubound (NULL), cost (0), ",
+          "      bb_count (0), has_better_caller (false), has_hoist_info (false), ",
+          "      remove_p (true), prune_node_p (false), clone_p (false)",
+          "  {}",
+          "",
+          "  /* Default destructor.  */",
+          "  ~ipbo_transformation ()",
+          "  {",
+          "    vec_free (intermediate_call);",
+          "    vec_free (global_branch_lhs);",
+          "    vec_free (global_branch_rhs);",
+          "    vec_free (global_branch_code);",
+          "  }",
+          "};",
+          "",
+          "/* Function summary for IPA-BO transformation.  */",
+          "class ipbo_transformation_t : public function_summary<ipbo_transformation *>",
+          "{",
+          "public:",
+          "  ipbo_transformation_t (symbol_table *table, bool ggc)",
+          "    : function_summary<ipbo_transformation *> (table, ggc)",
+          "  {}",
+          "",
+          "  ~ipbo_transformation_t () {}",
+          "",
+          "  static ipbo_transformation_t *create_ggc (symbol_table *symtab)",
+          "  {",
+          "    ipbo_transformation_t *summary",
+          "      = new (ggc_alloc_no_dtor<ipbo_transformation_t> ())",
+          "\tipbo_transformation_t (symtab, true);",
+          "    return summary;",
+          "  }",
+          "};",
+          "",
+          "/* Function summary where the IPA BO transformations are actually stored.  */",
+          "extern GTY(())",
+          "  function_summary <ipbo_transformation *> *ipbo_transformation_sum;",
+          "",
+          "extern void ipbo_cc_finalize (void);",
+          "#endif /* IPA_BRANCH_OUTLINE_H */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/ipa-branch-outline.h b/gcc/ipa-branch-outline.h",
+      "new file mode 100644",
+      "index 0000000..9628df8",
+      "--- /dev/null",
+      "+++ b/gcc/ipa-branch-outline.h"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 120,
+      "name": "gcc/ipa-branch-outline.h",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F64%2F59464%2F5;f=gcc%2Fipa-branch-outline.h"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/64/59464/5/gcc/ipa-branch-outline.h"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "29525ae40cd095ea7a8cd3bbe9f06a7f3d6bf55e333ca9c9cdd61125a7d27533",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "3b669610_c05be5b5",
+        "a2ee9c05_11dbda89",
+        "4ec7a0d7_06f09259"
+      ],
+      "comments": [
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "3b669610_c05be5b5",
+          "line": 69,
+          "message": "Nit: 可以跟下面的remove_p统一 都以_p为后缀 或者都不带_p",
+          "message_digest": "b080923df27a00fff6038f83921599b61eead0aa3bef7a4f76fe289c91223c44",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-10-30 08:19:47.000000000"
+        },
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "a2ee9c05_11dbda89",
+          "in_reply_to": "3b669610_c05be5b5",
+          "line": 69,
+          "message": "已修改，一些无用的变量已删除",
+          "message_digest": "ff4eb721038b16d7484adbfa7d533362e24cf4f507dd6cf3fd2e7175fdf8cc5a",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-11-06 08:15:30.000000000"
+        },
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "4ec7a0d7_06f09259",
+          "in_reply_to": "a2ee9c05_11dbda89",
+          "line": 69,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2025-11-07 01:57:23.000000000"
+        }
+      ],
+      "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+      "file": "gcc/ipa-branch-outline.h",
+      "last_patch_set": 5,
+      "last_updated": "2025-11-07 01:57:23.000000000",
+      "line": 69,
+      "message_digests": {
+        "3b669610_c05be5b5": "b080923df27a00fff6038f83921599b61eead0aa3bef7a4f76fe289c91223c44",
+        "4ec7a0d7_06f09259": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "a2ee9c05_11dbda89": "ff4eb721038b16d7484adbfa7d533362e24cf4f507dd6cf3fd2e7175fdf8cc5a"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "3b669610_c05be5b5",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-30 08:19:47.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "57dc8083_703dd95d",
+        "796cea77_01c1037c",
+        "a282304f_f3ecf714"
+      ],
+      "comments": [
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "57dc8083_703dd95d",
+          "line": 39,
+          "message": "这三个跟branch相关的成员是否可以再合并成一个数据结构，也可以用于下面的transformation数据结构。",
+          "message_digest": "ad6863346083e0bc780da042c19ecfa2dc66a9f937f12be3c64ea5ec502ad7f1",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-10-30 08:19:47.000000000"
+        },
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "796cea77_01c1037c",
+          "in_reply_to": "57dc8083_703dd95d",
+          "line": 39,
+          "message": "已修改",
+          "message_digest": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-11-06 08:15:30.000000000"
+        },
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "a282304f_f3ecf714",
+          "in_reply_to": "796cea77_01c1037c",
+          "line": 39,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2025-11-07 01:57:23.000000000"
+        }
+      ],
+      "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+      "file": "gcc/ipa-branch-outline.h",
+      "last_patch_set": 5,
+      "last_updated": "2025-11-07 01:57:23.000000000",
+      "line": 39,
+      "message_digests": {
+        "57dc8083_703dd95d": "ad6863346083e0bc780da042c19ecfa2dc66a9f937f12be3c64ea5ec502ad7f1",
+        "796cea77_01c1037c": "682d211b7142758a2655363b0aa593e47af92ebdb63517372601d8e43d2636ac",
+        "a282304f_f3ecf714": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "57dc8083_703dd95d",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-30 08:19:47.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "76769858_64cc1674",
+        "5d4f1262_3f349b95",
+        "ff7d9645_6a1324f3"
+      ],
+      "comments": [
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "76769858_64cc1674",
+          "line": 70,
+          "message": "Nit: 如果可以的话 为每个域添加下简短的注释说明",
+          "message_digest": "e3d4eda049dd434d641d371ef8d386ba1d1a4248ed43444ba33dd23b8b1fc74c",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-10-30 08:19:47.000000000"
+        },
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "5d4f1262_3f349b95",
+          "in_reply_to": "76769858_64cc1674",
+          "line": 70,
+          "message": "已增加",
+          "message_digest": "ddeca1022188bd5bd9339bb1bf5aa0e39e8fcec4878bfa7c903c6b82f655d4c6",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-11-06 08:15:30.000000000"
+        },
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "ff7d9645_6a1324f3",
+          "in_reply_to": "5d4f1262_3f349b95",
+          "line": 70,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2025-11-07 01:57:23.000000000"
+        }
+      ],
+      "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+      "file": "gcc/ipa-branch-outline.h",
+      "last_patch_set": 5,
+      "last_updated": "2025-11-07 01:57:23.000000000",
+      "line": 70,
+      "message_digests": {
+        "5d4f1262_3f349b95": "ddeca1022188bd5bd9339bb1bf5aa0e39e8fcec4878bfa7c903c6b82f655d4c6",
+        "76769858_64cc1674": "e3d4eda049dd434d641d371ef8d386ba1d1a4248ed43444ba33dd23b8b1fc74c",
+        "ff7d9645_6a1324f3": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "76769858_64cc1674",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-30 08:19:47.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "9503b9cd_6ce9dcde",
+        "efa504f4_077f6df9",
+        "9e753c58_ca267d15"
+      ],
+      "comments": [
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "9503b9cd_6ce9dcde",
+          "line": 44,
+          "message": "Nit: 少一个注释，如何可以的话描述下这几个域跟branch之类的关系 这个关系不是很直观。",
+          "message_digest": "81560c0874165cc75cdabc1f1f54a2430c64dda31b7d4a7eb3fa80d9306ddac2",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-10-30 08:19:47.000000000"
+        },
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "efa504f4_077f6df9",
+          "in_reply_to": "9503b9cd_6ce9dcde",
+          "line": 44,
+          "message": "已增加",
+          "message_digest": "ddeca1022188bd5bd9339bb1bf5aa0e39e8fcec4878bfa7c903c6b82f655d4c6",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-11-06 08:15:30.000000000"
+        },
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "9e753c58_ca267d15",
+          "in_reply_to": "efa504f4_077f6df9",
+          "line": 44,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2025-11-07 01:57:23.000000000"
+        }
+      ],
+      "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+      "file": "gcc/ipa-branch-outline.h",
+      "last_patch_set": 5,
+      "last_updated": "2025-11-07 01:57:23.000000000",
+      "line": 44,
+      "message_digests": {
+        "9503b9cd_6ce9dcde": "81560c0874165cc75cdabc1f1f54a2430c64dda31b7d4a7eb3fa80d9306ddac2",
+        "9e753c58_ca267d15": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "efa504f4_077f6df9": "ddeca1022188bd5bd9339bb1bf5aa0e39e8fcec4878bfa7c903c6b82f655d4c6"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "9503b9cd_6ce9dcde",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-30 08:19:47.000000000"
+    },
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "d572da72_a6765406",
+        "1d569453_747bf5cc",
+        "4cea313b_e7e4442c"
+      ],
+      "comments": [
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "d572da72_a6765406",
+          "line": 23,
+          "message": "Nit: 添加一个注释解释为何添加这个特殊的struct。",
+          "message_digest": "d1c3bc2a511c2b679ae108a4eaeb97cd196665723ef33f3eb826fe7c799746e1",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-10-30 08:19:47.000000000"
+        },
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "1d569453_747bf5cc",
+          "in_reply_to": "d572da72_a6765406",
+          "line": 23,
+          "message": "已添加",
+          "message_digest": "889839915c3f4b8da43889be3c455496945c601ae38e669873f688c736486949",
+          "patch_set": 5,
+          "unresolved": true,
+          "updated": "2025-11-06 08:15:30.000000000"
+        },
+        {
+          "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+          "file": "gcc/ipa-branch-outline.h",
+          "id": "4cea313b_e7e4442c",
+          "in_reply_to": "1d569453_747bf5cc",
+          "line": 23,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 5,
+          "unresolved": false,
+          "updated": "2025-11-07 01:57:23.000000000"
+        }
+      ],
+      "commit_id": "91cc53371c2178d1c29693745971c13b49eddf5a",
+      "file": "gcc/ipa-branch-outline.h",
+      "last_patch_set": 5,
+      "last_updated": "2025-11-07 01:57:23.000000000",
+      "line": 23,
+      "message_digests": {
+        "1d569453_747bf5cc": "889839915c3f4b8da43889be3c455496945c601ae38e669873f688c736486949",
+        "4cea313b_e7e4442c": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+        "d572da72_a6765406": "d1c3bc2a511c2b679ae108a4eaeb97cd196665723ef33f3eb826fe7c799746e1"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 5,
+      "resolved": true,
+      "root_id": "d572da72_a6765406",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-30 08:19:47.000000000"
+    }
+  ]
+}

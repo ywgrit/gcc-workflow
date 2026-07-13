@@ -1,0 +1,152 @@
+{
+  "artifact_key": "hgcc:60127:2:plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop-distribute-math-patterns-run-neg-1.c",
+  "change_context": {
+    "commit": "21750408e4f3747c8771968183856aeb98ee1c1f",
+    "comparison_base": null,
+    "parent_commits": [
+      "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite][gcc]:add testcases of loop-distribute-math-patterns"
+  },
+  "change_number": 60127,
+  "diff_context": 50,
+  "endpoint": "/changes/60127/revisions/2/files/plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop-distribute-math-patterns-run-neg-1.c/diff?context=50",
+  "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-neg-1.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -fdump-tree-all-all -fplugin=libhcc1plugin -fplugin-arg-libhcc1plugin-enable-ldist-math -ffast-math\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <math.h>",
+          "#include <assert.h>",
+          "",
+          "__attribute__((noinline)) double",
+          "distribute_math (double x, double t, int edge, int var)",
+          "{",
+          "    for (int i = 0; i < edge - var++; i++){",
+          "        x = sqrt (exp (log (x) / t));",
+          "    }",
+          "    return x;",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "    double x = 7046.5832;",
+          "    double t = 0.5132;",
+          "    int a = 1;",
+          "    double result = distribute_math(x, t, 30, a);",
+          "    printf (\"%f\\n\", result);",
+          "    //assert(result < 57.662642 && 57.662642 - result < 0.0000005);",
+          "",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-tree-dump-times \"Success replace loop to math formula.\" 1 \"ldist-math\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-neg-1.c b/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-neg-1.c",
+      "new file mode 100644",
+      "index 0000000..0cabcca",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-neg-1.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 30,
+      "name": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-neg-1.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F27%2F60127%2F2;f=plugin%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Ftree-ssa%2Floop-distribute-math-patterns-run-neg-1.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/27/60127/2/plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-neg-1.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "e3ebdc43a81d831bc61ace4202af029661ed4703135b1bde136e9492e0c1c297",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "b61ae2a7_cb5df258",
+        "c7520078_0c7e7195"
+      ],
+      "comments": [
+        {
+          "commit_id": "21750408e4f3747c8771968183856aeb98ee1c1f",
+          "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-neg-1.c",
+          "id": "b61ae2a7_cb5df258",
+          "line": 30,
+          "message": "反向用例应该是scan-tree-dump-not， 其他的反向用例一样",
+          "message_digest": "53adc87548614746f8cedfb35363fbb0110d85d01b206e1388f9fbc5ea77bcb8",
+          "patch_set": 2,
+          "range": {
+            "end_character": 91,
+            "end_line": 30,
+            "start_character": 16,
+            "start_line": 30
+          },
+          "unresolved": true,
+          "updated": "2025-11-04 05:48:49.000000000"
+        },
+        {
+          "commit_id": "21750408e4f3747c8771968183856aeb98ee1c1f",
+          "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-neg-1.c",
+          "id": "c7520078_0c7e7195",
+          "in_reply_to": "b61ae2a7_cb5df258",
+          "line": 30,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "range": {
+            "end_character": 91,
+            "end_line": 30,
+            "start_character": 16,
+            "start_line": 30
+          },
+          "unresolved": false,
+          "updated": "2025-11-10 05:41:02.000000000"
+        }
+      ],
+      "commit_id": "21750408e4f3747c8771968183856aeb98ee1c1f",
+      "file": "plugin/testsuite/gcc.dg/hcc1/tree-ssa/loop-distribute-math-patterns-run-neg-1.c",
+      "last_patch_set": 2,
+      "last_updated": "2025-11-10 05:41:02.000000000",
+      "line": 30,
+      "message_digests": {
+        "b61ae2a7_cb5df258": "53adc87548614746f8cedfb35363fbb0110d85d01b206e1388f9fbc5ea77bcb8",
+        "c7520078_0c7e7195": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "range": {
+        "end_character": 91,
+        "end_line": 30,
+        "start_character": 16,
+        "start_line": 30
+      },
+      "resolved": true,
+      "root_id": "b61ae2a7_cb5df258",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-04 05:48:49.000000000"
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "artifact_key": "hgcc:61069:4:plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-11.C",
+  "change_context": {
+    "commit": "0725c86d2181adaa586bae7b965b8a7aa56f9cf1",
+    "comparison_base": null,
+    "parent_commits": [
+      "872bc0945a87ec5c26e1e24ecf36f21965d8468f"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]:add testcases of ipa-ifcombine"
+  },
+  "change_number": 61069,
+  "diff_context": 50,
+  "endpoint": "/changes/61069/revisions/4/files/plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-11.C/diff?context=50",
+  "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-11.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 4,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: ipa-if-combine",
+          " *- Case Name: ipa-if-combine-11.C",
+          " *- Test factor:",
+          " *  1. the number of nested levels of branches: 2",
+          " *  2. the number of nested branches: 1",
+          " *  3. inner branch form: if (A->d != A->c)",
+          " *  4. others: none",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *",
+          " *- Expect: PASS.",
+          " */",
+          "/* { dg-do run } */",
+          "/* { dg-options \"-O3 -flto -fdump-ipa-all-details -fplugin=libhcc1plugin -ffast-math -fplugin-arg-libhcc1plugin-ipa-ifcombine-cost-model-unlimited=true\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <math.h>",
+          "#include <assert.h>",
+          "#include <stdlib.h>",
+          "",
+          "struct DataSet {",
+          "    int a;",
+          "    float b[10];",
+          "    int *c;",
+          "    int d[20];",
+          "};",
+          "",
+          "__attribute__((noinline)) int",
+          "test_if_combine (struct DataSet *A)",
+          "{",
+          "    int res = 0;",
+          "    if (A->d[5] + A->a > A->d[7])",
+          "        if (A->d != A->c)",
+          "            res += A->a;",
+          "    return res;",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "    struct DataSet dataA;",
+          "    int a = 13;",
+          "    dataA.a = 2;",
+          "    dataA.c = &a;",
+          "    for (int i = 0; i < 20; i++) {",
+          "        dataA.b[(int)(i/2)] = i * 0.7125;",
+          "        dataA.d[i] = i - 10;",
+          "    }",
+          "    int result = test_if_combine(&dataA);",
+          "    assert(result == 0);",
+          "",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-wpa-ipa-dump-times \"combining inner_cond_bb which cannot pass gimple_could_trap check\" 1 \"ipa_plugin_driver\" } } */",
+          ""
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-11.C b/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-11.C",
+      "new file mode 100644",
+      "index 0000000..587a9a6",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-11.C"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 59,
+      "name": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-11.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F69%2F61069%2F4;f=plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-11.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/69/61069/4/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-11.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "a4c587b8d1f702cfaf22cafc806d0153a98d2b5fdbae4a8899b615bdd05d5017",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "c00564d9_3711de72",
+        "7b0f4e5f_4d259d17"
+      ],
+      "comments": [
+        {
+          "commit_id": "0725c86d2181adaa586bae7b965b8a7aa56f9cf1",
+          "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-11.C",
+          "id": "c00564d9_3711de72",
+          "line": 36,
+          "message": "我觉得可以再测试一下fplugin-arg-libhcc1plugin-ipa-ifcombine-cost-threshold=num这个选项，比如num设置得小一点，分支是多层的，使内层的访存次数超过num，再看看是否会做合并",
+          "message_digest": "47b088ef19e9766d2ae129de0cbc493ec4264450fff7d7709fd47477368166f3",
+          "patch_set": 4,
+          "range": {
+            "end_character": 25,
+            "end_line": 36,
+            "start_character": 0,
+            "start_line": 35
+          },
+          "unresolved": true,
+          "updated": "2025-11-28 09:07:27.000000000"
+        },
+        {
+          "commit_id": "0725c86d2181adaa586bae7b965b8a7aa56f9cf1",
+          "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-11.C",
+          "id": "7b0f4e5f_4d259d17",
+          "in_reply_to": "c00564d9_3711de72",
+          "line": 36,
+          "message": "Done，添加正向用例17.C，因设置num为4，只触发3次优化，符合预期",
+          "message_digest": "87aae374c23ab7f98c058cbf19317786b3951ea0e1dbc1a6c7f0ca81a988edd5",
+          "patch_set": 4,
+          "range": {
+            "end_character": 25,
+            "end_line": 36,
+            "start_character": 0,
+            "start_line": 35
+          },
+          "unresolved": false,
+          "updated": "2025-11-28 10:02:47.000000000"
+        }
+      ],
+      "commit_id": "0725c86d2181adaa586bae7b965b8a7aa56f9cf1",
+      "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-11.C",
+      "last_patch_set": 4,
+      "last_updated": "2025-11-28 10:02:47.000000000",
+      "line": 36,
+      "message_digests": {
+        "7b0f4e5f_4d259d17": "87aae374c23ab7f98c058cbf19317786b3951ea0e1dbc1a6c7f0ca81a988edd5",
+        "c00564d9_3711de72": "47b088ef19e9766d2ae129de0cbc493ec4264450fff7d7709fd47477368166f3"
+      },
+      "outcome": "resolved_after_discussion",
+      "patch_set": 4,
+      "range": {
+        "end_character": 25,
+        "end_line": 36,
+        "start_character": 0,
+        "start_line": 35
+      },
+      "resolved": true,
+      "root_id": "c00564d9_3711de72",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-28 09:07:27.000000000"
+    }
+  ]
+}

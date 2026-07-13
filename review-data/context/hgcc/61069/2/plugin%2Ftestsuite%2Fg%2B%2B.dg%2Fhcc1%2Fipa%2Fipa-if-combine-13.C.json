@@ -1,0 +1,148 @@
+{
+  "artifact_key": "hgcc:61069:2:plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-13.C",
+  "change_context": {
+    "commit": "4e711230314b335db39b02ed77acb01cb3935a71",
+    "comparison_base": null,
+    "parent_commits": [
+      "872bc0945a87ec5c26e1e24ecf36f21965d8468f"
+    ],
+    "patch_set_description": null,
+    "subject": "[testsuite]:add testcases of ipa-ifcombine"
+  },
+  "change_number": 61069,
+  "diff_context": 50,
+  "endpoint": "/changes/61069/revisions/2/files/plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-13.C/diff?context=50",
+  "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-13.C",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 2,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/* { dg-do run } */",
+          "/* { dg-options \" -flto -fdump-ipa-all-details -fplugin=libhcc1plugin -ffast-math -fplugin-arg-libhcc1plugin-combine-cost-model-unlimited=true\" } */",
+          "",
+          "#include <stdio.h>",
+          "#include <math.h>",
+          "#include <assert.h>",
+          "#include <stdlib.h>",
+          "",
+          "struct DataSet {",
+          "    int a;",
+          "    float b[10];",
+          "    double *c;",
+          "    int d[20];",
+          "};",
+          "",
+          "__attribute__((noinline)) int",
+          "test_if_combine (struct DataSet A)",
+          "{",
+          "    int res = 0;",
+          "    if (A.d[5] + A.a > A.d[7])",
+          "        if (A.d[9] > A.d[5])",
+          "            res += A.a;",
+          "    return res;",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "    struct DataSet dataA;",
+          "    double a = 13 / 0.425;",
+          "    dataA.a = 2;",
+          "    dataA.c = &a;",
+          "    for (int i = 0; i < 20; i++) {",
+          "        dataA.b[(int)(i/2)] = i * 0.7125;",
+          "        dataA.d[i] = i - 10;",
+          "    }",
+          "    int result = test_if_combine(dataA);",
+          "    printf (\"%d\\n\", result);",
+          "    //assert(result == 5);",
+          "",
+          "    return 0;",
+          "}",
+          "",
+          "/* { dg-final { scan-wpa-ipa-dump-times \"combining inner_cond_bb which cannot pass gimple_could_trap check\" 1 \"ipa_plugin_driver\" } } */"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-13.C b/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-13.C",
+      "new file mode 100644",
+      "index 0000000..571f2f5",
+      "--- /dev/null",
+      "+++ b/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-13.C"
+    ],
+    "meta_b": {
+      "content_type": "text/x-c++src",
+      "lines": 44,
+      "name": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-13.C",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F69%2F61069%2F2;f=plugin%2Ftestsuite%2Fg%2B%2B.dg%2Fhcc1%2Fipa%2Fipa-if-combine-13.C"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/69/61069/2/plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-13.C"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "451a79879477b465f0d229059017878997e90509f5fd9d6777e3aaf7ba290971",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "c1407c06_1fbd704e",
+        "dbde02db_7c57247b"
+      ],
+      "comments": [
+        {
+          "commit_id": "4e711230314b335db39b02ed77acb01cb3935a71",
+          "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-13.C",
+          "id": "c1407c06_1fbd704e",
+          "line": 39,
+          "message": "nit:检查result",
+          "message_digest": "e9bb0c024a6fd388ac74c815cdf8d6058418dc4d5b64f207cb3277a4076ba04d",
+          "patch_set": 2,
+          "unresolved": true,
+          "updated": "2025-11-21 09:32:42.000000000"
+        },
+        {
+          "commit_id": "4e711230314b335db39b02ed77acb01cb3935a71",
+          "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-13.C",
+          "id": "dbde02db_7c57247b",
+          "in_reply_to": "c1407c06_1fbd704e",
+          "line": 39,
+          "message": "Done",
+          "message_digest": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516",
+          "patch_set": 2,
+          "unresolved": false,
+          "updated": "2025-11-28 05:58:06.000000000"
+        }
+      ],
+      "commit_id": "4e711230314b335db39b02ed77acb01cb3935a71",
+      "file": "plugin/testsuite/g++.dg/hcc1/ipa/ipa-if-combine-13.C",
+      "last_patch_set": 2,
+      "last_updated": "2025-11-28 05:58:06.000000000",
+      "line": 39,
+      "message_digests": {
+        "c1407c06_1fbd704e": "e9bb0c024a6fd388ac74c815cdf8d6058418dc4d5b64f207cb3277a4076ba04d",
+        "dbde02db_7c57247b": "11a6767d5674c7e45f7e00dc525762275b3a48491ad6045427d2609cc496c516"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 2,
+      "resolved": true,
+      "root_id": "c1407c06_1fbd704e",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-11-21 09:32:42.000000000"
+    }
+  ]
+}

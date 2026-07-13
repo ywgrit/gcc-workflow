@@ -1,0 +1,161 @@
+{
+  "artifact_key": "hgcc:60147:3:gcc%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fstruct_split-bug1.c",
+  "change_context": {
+    "commit": "593825d653c73eadc341a23a069a3a3f943e7f3b",
+    "comparison_base": null,
+    "parent_commits": [
+      "8d23a957692aa42d7ccc9e63cc7d5198ea7082a8"
+    ],
+    "patch_set_description": null,
+    "subject": "[fix][gcc] Fix bug of rewriting complex comref in struct split."
+  },
+  "change_number": 60147,
+  "diff_context": 50,
+  "endpoint": "/changes/60147/revisions/3/files/gcc%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fstruct_split-bug1.c/diff?context=50",
+  "file": "gcc/testsuite/gcc.dg/hcc1/struct/struct_split-bug1.c",
+  "gerrit_origin": "https://gerrit.hygon.cn",
+  "kind": "file_diff",
+  "patch_set": 3,
+  "payload": {
+    "change_type": "ADDED",
+    "content": [
+      {
+        "b": [
+          "/*",
+          " *- Test Type: feature test",
+          " *- Feature Name: ipa-struct-reorg",
+          " *- Description:",
+          " *  1. Use 'dg-do run' and 'dg-options' to run case.",
+          " *  2. Use 'dg-final' to check Optimization success or not.",
+          " *  3. Test whether the memory allocation function can be triggered when malloc is used.",
+          " *  4. Verify correctness after STRUCT_SPLIT optimization.",
+          " */",
+          "",
+          "/* { dg-do run } */",
+          "/* { dg-final { scan-ipa-dump \"Number of structures to transform in struct split is 1\" \"struct_reorg\" } } */",
+          "",
+          "#include <stdio.h>",
+          "#include <stdlib.h>",
+          "#include <assert.h>",
+          "",
+          "struct TwoFields",
+          "{",
+          "  int hot_field;",
+          "  int cold_field;",
+          "};",
+          "",
+          "__attribute__((noinline)) int",
+          "process_data ()",
+          "{",
+          "  struct TwoFields *arr",
+          "      = (struct TwoFields *)malloc (100 * sizeof (struct TwoFields));",
+          "  assert(arr != NULL);",
+          "",
+          "  for (int i = 0; i < 100; ++i)",
+          "    {",
+          "      arr[i].hot_field = i;",
+          "      arr[i].cold_field = i * 2;",
+          "    }",
+          "",
+          "  int sum = 0;",
+          "  for (int i = 0; i < 100; ++i)",
+          "    {",
+          "      sum += arr[i].hot_field;",
+          "  }",
+          "  sum += arr[99].cold_field;",
+          "",
+          "  const int expected = 4950 + 198;",
+          " // assert(sum == expected);",
+          "",
+          "  free (arr);",
+          "  return sum;",
+          "}",
+          "",
+          "int",
+          "main ()",
+          "{",
+          "  int result = process_data ();",
+          "  printf (\"Result: %d\\n\", result);",
+          "  return 0;",
+          "}"
+        ]
+      }
+    ],
+    "diff_header": [
+      "diff --git a/gcc/testsuite/gcc.dg/hcc1/struct/struct_split-bug1.c b/gcc/testsuite/gcc.dg/hcc1/struct/struct_split-bug1.c",
+      "new file mode 100644",
+      "index 0000000..0d56a1a",
+      "--- /dev/null",
+      "+++ b/gcc/testsuite/gcc.dg/hcc1/struct/struct_split-bug1.c"
+    ],
+    "meta_b": {
+      "content_type": "text/x-csrc",
+      "lines": 57,
+      "name": "gcc/testsuite/gcc.dg/hcc1/struct/struct_split-bug1.c",
+      "web_links": [
+        {
+          "name": "gitweb",
+          "tooltip": "Open in GitWeb",
+          "url": "/gitweb?p=hgcc.git;hb=refs%2Fchanges%2F47%2F60147%2F3;f=gcc%2Ftestsuite%2Fgcc.dg%2Fhcc1%2Fstruct%2Fstruct_split-bug1.c"
+        },
+        {
+          "name": "browse",
+          "url": "/plugins/gitiles/hgcc/+/refs/changes/47/60147/3/gcc/testsuite/gcc.dg/hcc1/struct/struct_split-bug1.c"
+        }
+      ]
+    }
+  },
+  "project": "hgcc",
+  "schema_version": 1,
+  "source_digest": "54cc359f31f410a62083a6ce4b74617e68b464472bc0fa19b2cda493c78ab9d6",
+  "sources": [
+    {
+      "change_status": "MERGED",
+      "comment_ids": [
+        "43fd6543_c66de42a",
+        "a846a408_5e93707b"
+      ],
+      "comments": [
+        {
+          "commit_id": "593825d653c73eadc341a23a069a3a3f943e7f3b",
+          "file": "gcc/testsuite/gcc.dg/hcc1/struct/struct_split-bug1.c",
+          "id": "43fd6543_c66de42a",
+          "line": 45,
+          "message": "这里的assert是不是应该打开?",
+          "message_digest": "d2cb044a3152e3c1e1b8b40167f87c602f3e268358585e0fd03bbeeeb7d56958",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2025-10-30 08:25:12.000000000"
+        },
+        {
+          "commit_id": "593825d653c73eadc341a23a069a3a3f943e7f3b",
+          "file": "gcc/testsuite/gcc.dg/hcc1/struct/struct_split-bug1.c",
+          "id": "a846a408_5e93707b",
+          "in_reply_to": "43fd6543_c66de42a",
+          "line": 45,
+          "message": "已修复",
+          "message_digest": "747529355117259398565d7b5237f323ceef7578b79b769af57884aa1f7b10ee",
+          "patch_set": 3,
+          "unresolved": false,
+          "updated": "2025-11-05 02:24:02.000000000"
+        }
+      ],
+      "commit_id": "593825d653c73eadc341a23a069a3a3f943e7f3b",
+      "file": "gcc/testsuite/gcc.dg/hcc1/struct/struct_split-bug1.c",
+      "last_patch_set": 3,
+      "last_updated": "2025-11-05 02:24:02.000000000",
+      "line": 45,
+      "message_digests": {
+        "43fd6543_c66de42a": "d2cb044a3152e3c1e1b8b40167f87c602f3e268358585e0fd03bbeeeb7d56958",
+        "a846a408_5e93707b": "747529355117259398565d7b5237f323ceef7578b79b769af57884aa1f7b10ee"
+      },
+      "outcome": "accepted_acknowledged",
+      "patch_set": 3,
+      "resolved": true,
+      "root_id": "43fd6543_c66de42a",
+      "source_kind": "inline_root",
+      "unresolved": true,
+      "updated": "2025-10-30 08:25:12.000000000"
+    }
+  ]
+}
