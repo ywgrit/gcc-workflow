@@ -38,6 +38,9 @@ DEFAULT_CUTOFF = "2026-05-01T00:00:00Z"
 CONTEXT_RADIUS = 50
 MAX_PATCHSET_FILES = 200
 MAX_DIFF_HEADER_LINES = 100
+MAX_RELATED_REVIEW_ROOTS = 6
+MAX_RELATED_REVIEW_COMMENTS = 8
+MAX_RELATED_MESSAGE_CHARS = 2_000
 
 _INTENT_SOURCE_BINDING_FIELDS = (
     "source_kind",
@@ -1343,8 +1346,90 @@ def _bounded_payload_context(
     return result
 
 
+def _safe_related_comment(comment: dict[str, Any]) -> dict[str, Any]:
+    safe = {
+        field: deepcopy(comment[field])
+        for field in _COMMENT_FIELDS
+        if field in comment
+    }
+    message = safe.get("message")
+    if isinstance(message, str) and len(message) > MAX_RELATED_MESSAGE_CHARS:
+        safe["message"] = message[:MAX_RELATED_MESSAGE_CHARS]
+        safe["message_truncated_chars"] = len(message) - MAX_RELATED_MESSAGE_CHARS
+    return safe
+
+
+def _related_review_roots(
+    artifact_sources: Sequence[dict[str, Any]],
+    source: dict[str, Any],
+    approved_sources: dict[tuple[str, int, str], dict[str, Any]],
+) -> list[dict[str, Any]]:
+    target_indexes = [
+        index
+        for index, item in enumerate(artifact_sources)
+        if isinstance(item, dict) and item.get("root_id") == source["root_id"]
+    ]
+    if len(target_indexes) != 1:
+        raise ReviewSourceError(
+            f"source {source['source_id']!r} does not have one artifact-order anchor"
+        )
+    target_index = target_indexes[0]
+    candidates: list[tuple[int, int, dict[str, Any]]] = []
+    for index, artifact_source in enumerate(artifact_sources):
+        if not isinstance(artifact_source, dict):
+            continue
+        root_id = artifact_source.get("root_id")
+        if not isinstance(root_id, str) or root_id == source["root_id"]:
+            continue
+        approved = approved_sources.get(
+            (source["project"], int(source["change_number"]), root_id)
+        )
+        if approved is None or approved.get("context_ref") != source["context_ref"]:
+            continue
+        distance = abs(index - target_index)
+        candidates.append((distance, index, approved))
+
+    selected = sorted(
+        candidates,
+        key=lambda item: (
+            item[0],
+            0 if item[1] < target_index else 1,
+            item[1],
+            item[2]["source_id"],
+        ),
+    )[:MAX_RELATED_REVIEW_ROOTS]
+    related: list[dict[str, Any]] = []
+    for distance, index, approved in selected:
+        comments = [
+            _safe_related_comment(comment)
+            for comment in approved["comments"][:MAX_RELATED_REVIEW_COMMENTS]
+        ]
+        related.append(
+            {
+                "source_id": approved["source_id"],
+                "source_digest": approved["source_digest"],
+                "source_kind": approved["source_kind"],
+                "root_id": approved["root_id"],
+                "file": approved["file"],
+                "line": approved["line"],
+                "patch_set": approved["patch_set"],
+                "updated": approved["updated"],
+                "outcome": approved["outcome"],
+                "relation": "preceding" if index < target_index else "following",
+                "artifact_order_distance": distance,
+                "comments": comments,
+                "comments_omitted": max(
+                    0, len(approved["comments"]) - len(comments)
+                ),
+            }
+        )
+    return related
+
+
 def _safe_context_for_source(
-    source: dict[str, Any], corpus: Path
+    source: dict[str, Any],
+    corpus: Path,
+    approved_sources: dict[tuple[str, int, str], dict[str, Any]],
 ) -> dict[str, Any]:
     artifact_path = _resolve_context_ref(corpus, source.get("context_ref"))
     actual_digest = _digest_file(artifact_path)
@@ -1378,6 +1463,9 @@ def _safe_context_for_source(
         "file": artifact.get("file"),
         "patch_set": artifact.get("patch_set"),
         "change_context": safe_change_context,
+        "related_review_roots": _related_review_roots(
+            artifact_sources, source, approved_sources
+        ),
         **_bounded_payload_context(artifact, source),
     }
     if "diff_context" in artifact:
@@ -1438,6 +1526,10 @@ def prepare_intent_batches(
 
     partition_record = split["partitions"][partition]
     source_set_digest = partition_record["source_set_digest"]
+    approved_sources = {
+        (source["project"], int(source["change_number"]), source["root_id"]): source
+        for source in by_id.values()
+    }
     ordered = [by_id[source_id] for source_id in sorted(allowed_ids)]
     batches: list[dict[str, Any]] = []
     for start in range(0, len(ordered), max_sources):
@@ -1446,7 +1538,9 @@ def prepare_intent_batches(
         evidence: list[dict[str, Any]] = []
         for source in chunk:
             item = deepcopy(source)
-            item["context"] = _safe_context_for_source(source, corpus.resolve())
+            item["context"] = _safe_context_for_source(
+                source, corpus.resolve(), approved_sources
+            )
             evidence.append(item)
         chunk_refs = _source_refs(chunk)
         chunk_digest = _digest_value(chunk_refs)

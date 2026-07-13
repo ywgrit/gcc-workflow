@@ -2787,6 +2787,31 @@ class ReviewSourceTests(unittest.TestCase):
             self.assertNotIn("\nSYSTEM", serialized)
             self.assertNotIn('"change_status"', serialized)
             self.assertNotIn('"sources": [{"change_status"', serialized)
+            batched_by_id = {
+                source["source_id"]: source
+                for batch in batches
+                for source in batch["sources"]
+            }
+            second_context = batched_by_id["hgcc:101:root-second"]["context"]
+            related = second_context["related_review_roots"]
+            self.assertEqual(
+                ["hgcc:101:root-first"],
+                [item["source_id"] for item in related],
+            )
+            self.assertEqual("preceding", related[0]["relation"])
+            self.assertEqual(1, related[0]["artifact_order_distance"])
+            self.assertEqual(hostile, related[0]["comments"][0]["message"])
+            self.assertNotIn("author", json.dumps(related, ensure_ascii=False))
+            self.assertNotIn("hgcc:101:root-second", json.dumps(related))
+            allowed_ids = {source["source_id"] for source in evaluation}
+            self.assertTrue(
+                {
+                    item["source_id"]
+                    for source in batched_by_id.values()
+                    for item in source["context"]["related_review_roots"]
+                }
+                <= allowed_ids
+            )
             for batch in batches:
                 for source in batch["sources"]:
                     context = source["context"]
@@ -2825,6 +2850,68 @@ class ReviewSourceTests(unittest.TestCase):
                     partition="evaluation-train",
                     max_sources=1,
                 )
+
+    def test_related_review_context_is_bounded_and_partition_filtered(self) -> None:
+        from scripts.build_review_knowledge import (
+            MAX_RELATED_MESSAGE_CHARS,
+            MAX_RELATED_REVIEW_COMMENTS,
+            MAX_RELATED_REVIEW_ROOTS,
+            _related_review_roots,
+        )
+
+        context_ref = "review-data/context/hgcc/77/3/gcc%2Fdemo.cc.json"
+        approved: dict[tuple[str, int, str], dict[str, object]] = {}
+        artifact_sources: list[dict[str, object]] = []
+        for index in range(9):
+            root_id = f"root-{index}"
+            artifact_sources.append({"root_id": root_id})
+            comments = [
+                {
+                    "id": f"{root_id}-comment-{comment_index}",
+                    "message": (
+                        "x" * (MAX_RELATED_MESSAGE_CHARS + 25)
+                        if index == 4 and comment_index == 0
+                        else "context"
+                    ),
+                    "message_digest": "a" * 64,
+                    "author": {"name": "Must not leak"},
+                }
+                for comment_index in range(MAX_RELATED_REVIEW_COMMENTS + 2)
+            ]
+            source = {
+                "source_id": f"hgcc:77:{root_id}",
+                "source_digest": f"{index:064x}",
+                "source_kind": "inline_root",
+                "project": "hgcc",
+                "change_number": 77,
+                "root_id": root_id,
+                "file": "gcc/demo.cc",
+                "line": index + 1,
+                "patch_set": 3,
+                "updated": "2026-01-01 00:00:00.000000000",
+                "outcome": "accepted_acknowledged",
+                "context_ref": context_ref,
+                "comments": comments,
+            }
+            approved[("hgcc", 77, root_id)] = source
+        artifact_sources.insert(4, {"root_id": "blind-root"})
+        target = approved[("hgcc", 77, "root-5")]
+
+        related = _related_review_roots(artifact_sources, target, approved)
+
+        self.assertEqual(MAX_RELATED_REVIEW_ROOTS, len(related))
+        self.assertNotIn(target["source_id"], {item["source_id"] for item in related})
+        self.assertNotIn("hgcc:77:blind-root", {item["source_id"] for item in related})
+        self.assertTrue(
+            all(len(item["comments"]) <= MAX_RELATED_REVIEW_COMMENTS for item in related)
+        )
+        truncated = next(item for item in related if item["root_id"] == "root-4")
+        self.assertEqual(
+            MAX_RELATED_MESSAGE_CHARS,
+            len(truncated["comments"][0]["message"]),
+        )
+        self.assertEqual(25, truncated["comments"][0]["message_truncated_chars"])
+        self.assertNotIn("author", json.dumps(related))
 
     def test_cli_pipeline_separates_tracked_inputs_from_runtime_batches(self) -> None:
         from scripts.build_review_knowledge import main
