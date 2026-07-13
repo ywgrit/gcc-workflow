@@ -4,6 +4,7 @@ import datetime
 import hashlib
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -3914,6 +3915,688 @@ else:
                 self.assertRegex(
                     _curation_event_failure(event(command)) or "",
                     "^forbidden_command:",
+                )
+
+
+class ExperienceConsolidationTests(unittest.TestCase):
+    @staticmethod
+    def _intent(
+        intent_id: str,
+        *,
+        draft_count: int = 1,
+        concern: str,
+        reviewer_intent: str,
+        desired_quality: str,
+        applicability: str,
+        file: str = "gcc/tree-ssa.cc",
+        conflicts: list[str] | None = None,
+    ) -> dict[str, object]:
+        intent = mapped_intent(
+            intent_id,
+            [
+                f"DRAFT:{intent_id}:{ordinal}"
+                for ordinal in range(1, draft_count + 1)
+            ],
+            conflicting_intent_ids=conflicts,
+            project=intent_id.split(":", 1)[0],
+            change_number=int(intent_id.split(":", 2)[1]),
+            root_id=intent_id.rsplit(":", 1)[-1],
+            file=file,
+        )
+        intent["concern"] = concern
+        intent["reviewer_intent"] = reviewer_intent
+        intent["desired_quality"] = desired_quality
+        intent["applicability"] = applicability
+        return intent
+
+    @classmethod
+    def _ssa_intent(
+        cls,
+        intent_id: str,
+        *,
+        draft_count: int = 1,
+        conflicts: list[str] | None = None,
+    ) -> dict[str, object]:
+        return cls._intent(
+            intent_id,
+            draft_count=draft_count,
+            concern=(
+                "The pass downcasts SSA_NAME_DEF_STMT to gassign without proving "
+                "the defining GIMPLE statement kind."
+            ),
+            reviewer_intent=(
+                "Require an explicit SSA definition invariant before a GIMPLE "
+                "downcast."
+            ),
+            desired_quality=(
+                "Explicit, verifiable IR preconditions for every SSA definition "
+                "downcast."
+            ),
+            applicability=(
+                "GIMPLE SSA passes that inspect SSA_NAME_DEF_STMT and cast the "
+                "result to gassign."
+            ),
+            conflicts=conflicts,
+        )
+
+    @staticmethod
+    def _draft_cards(candidates: dict[str, object]) -> list[dict[str, object]]:
+        cards: list[dict[str, object]] = []
+        for cluster in candidates["clusters"]:
+            card = active_experience(
+                f"DRAFT-CARD:{cluster['candidate_id']}:1",
+                source_intents=cluster["intent_ids"],
+            )
+            card["status"] = "draft"
+            cards.append(card)
+        return cards
+
+    @staticmethod
+    def _resolution(
+        draft_card: dict[str, object], experience_id: str
+    ) -> dict[str, object]:
+        return {
+            "draft_card_id": draft_card["id"],
+            "decision": "canonicalized",
+            "targets": [
+                {
+                    "experience_id": experience_id,
+                    "source_intents": list(draft_card["source_intents"]),
+                }
+            ],
+            "rationale": "The final card preserves this distinct reviewer intent.",
+            "scope_justification": (
+                "The recorded scope is the narrowest boundary supported by the "
+                "cited intent and current-source verification."
+            ),
+        }
+
+    def test_candidate_clusters_are_deterministic_and_merge_compatible_intents(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import build_experience_candidates
+
+        first = self._ssa_intent("hgcc:101:ssa-root-a")
+        second = self._ssa_intent("hgcc:102:ssa-root-b")
+
+        forward = build_experience_candidates([first, second])
+        reverse = build_experience_candidates([second, first])
+
+        self.assertEqual(forward, reverse)
+        self.assertEqual(1, len(forward["clusters"]))
+        self.assertEqual(
+            [first["intent_id"], second["intent_id"]],
+            forward["clusters"][0]["intent_ids"],
+        )
+        self.assertEqual("candidate_only", forward["clusters"][0]["status"])
+        features = forward["clusters"][0]["features"]
+        self.assertIn("correctness_legality", features["categories"])
+        self.assertIn("ssa", features["gcc_domains"])
+        self.assertIn("SSA_NAME_DEF_STMT", features["apis"])
+        self.assertIn("explicit_invariants", features["taste_dimensions"])
+        self.assertTrue(features["desired_quality_terms"])
+        self.assertTrue(features["lexical_terms"])
+
+    def test_singletons_and_multiple_lessons_from_one_intent_are_never_lost(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import build_experience_candidates
+
+        singleton = self._intent(
+            "hgcc-plugin:201:mode-root",
+            draft_count=2,
+            concern="A directly launched build script is missing executable mode.",
+            reviewer_intent="Record executable mode for a directly launched script.",
+            desired_quality="Repository file modes that match invocation semantics.",
+            applicability="Build scripts intended to be executed directly.",
+            file="scripts/build-plugin.sh",
+        )
+
+        result = build_experience_candidates([singleton])
+
+        self.assertEqual(2, len(result["clusters"]))
+        lesson_refs = [
+            lesson
+            for cluster in result["clusters"]
+            for lesson in cluster["lesson_refs"]
+        ]
+        self.assertEqual(
+            [
+                {
+                    "draft_experience_id": (
+                        "DRAFT:hgcc-plugin:201:mode-root:1"
+                    ),
+                    "intent_id": "hgcc-plugin:201:mode-root",
+                },
+                {
+                    "draft_experience_id": (
+                        "DRAFT:hgcc-plugin:201:mode-root:2"
+                    ),
+                    "intent_id": "hgcc-plugin:201:mode-root",
+                },
+            ],
+            lesson_refs,
+        )
+        self.assertTrue(all(cluster["singleton"] for cluster in result["clusters"]))
+
+    def test_conflicting_intents_stay_separate_and_link_their_candidates(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import build_experience_candidates
+
+        first_id = "hgcc:301:ssa-root-strict"
+        second_id = "hgcc:302:ssa-root-caller"
+        first = self._ssa_intent(first_id, conflicts=[second_id])
+        second = self._ssa_intent(second_id, conflicts=[first_id])
+        second["reviewer_intent"] = (
+            "Rely on a documented caller-proven gassign invariant and avoid a "
+            "duplicate check."
+        )
+        second["desired_quality"] = (
+            "Focused code that does not repeat an already proven IR precondition."
+        )
+
+        result = build_experience_candidates([second, first])
+
+        self.assertEqual(2, len(result["clusters"]))
+        by_intent = {
+            cluster["intent_ids"][0]: cluster for cluster in result["clusters"]
+        }
+        self.assertEqual(
+            [by_intent[second_id]["candidate_id"]],
+            by_intent[first_id]["conflict_candidate_ids"],
+        )
+        self.assertEqual(
+            [by_intent[first_id]["candidate_id"]],
+            by_intent[second_id]["conflict_candidate_ids"],
+        )
+
+    def test_experience_batches_are_deterministic_and_cover_every_candidate(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import (
+            build_experience_candidates,
+            prepare_experience_batches,
+        )
+
+        first = self._ssa_intent("hgcc:401:ssa-root")
+        second = self._intent(
+            "hgcc-plugin:402:script-mode-root",
+            concern="A directly launched build script is missing executable mode.",
+            reviewer_intent="Record executable mode for a directly launched script.",
+            desired_quality="Repository file modes that match invocation semantics.",
+            applicability="Build scripts intended to be executed directly.",
+            file="scripts/build-plugin.sh",
+        )
+        candidates = build_experience_candidates([first, second])
+
+        forward = prepare_experience_batches(
+            [first, second], candidates, max_candidates=2
+        )
+        reverse = prepare_experience_batches(
+            [second, first], candidates, max_candidates=2
+        )
+
+        self.assertEqual(forward, reverse)
+        self.assertEqual(1, len(forward))
+        batch = forward[0]
+        self.assertEqual(
+            [cluster["candidate_id"] for cluster in candidates["clusters"]],
+            batch["candidate_ids"],
+        )
+        self.assertEqual(
+            sorted([first["intent_id"], second["intent_id"]]),
+            [intent["intent_id"] for intent in batch["intents"]],
+        )
+        self.assertEqual(
+            candidates["candidate_set_digest"], batch["candidate_set_digest"]
+        )
+
+    def test_experience_output_is_full_draft_and_exactly_covers_candidates(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            build_experience_candidates,
+            prepare_experience_batches,
+            validate_experience_output_for_batch,
+        )
+
+        first = self._ssa_intent("hgcc:501:ssa-root")
+        second = self._intent(
+            "hgcc:502:indent-root",
+            concern="A nested statement lost indentation relative to nearby code.",
+            reviewer_intent="Restore indentation that communicates block structure.",
+            desired_quality="Locally consistent, readable C++ indentation.",
+            applicability="Modified C++ statements nested in an existing block.",
+        )
+        candidates = build_experience_candidates([first, second])
+        batch = prepare_experience_batches(
+            [first, second], candidates, max_candidates=2
+        )[0]
+        cards: list[dict[str, object]] = []
+        for cluster in batch["candidates"]:
+            card = active_experience(
+                f"DRAFT-CARD:{cluster['candidate_id']}:1",
+                source_intents=cluster["intent_ids"],
+            )
+            card["status"] = "draft"
+            cards.append(card)
+
+        validated = validate_experience_output_for_batch(
+            batch, {"experiences": cards}
+        )
+
+        self.assertEqual(cards, validated)
+
+        with self.assertRaisesRegex(ReviewSourceError, "candidate coverage"):
+            validate_experience_output_for_batch(
+                batch, {"experiences": cards[:-1]}
+            )
+
+        active = deepcopy(cards)
+        active[0]["status"] = "active"
+        with self.assertRaisesRegex(ReviewSourceError, "must remain draft"):
+            validate_experience_output_for_batch(batch, {"experiences": active})
+
+        wrong_source = deepcopy(cards)
+        wrong_source[0]["source_intents"] = [second["intent_id"]]
+        with self.assertRaisesRegex(ReviewSourceError, "outside candidate"):
+            validate_experience_output_for_batch(
+                batch, {"experiences": wrong_source}
+            )
+
+    def test_reconciliation_merges_only_explicit_drafts_and_rewrites_intents(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            build_experience_candidates,
+            reconcile_experience_snapshot,
+        )
+
+        first = self._ssa_intent("hgcc:601:ssa-root-a")
+        second = self._ssa_intent("hgcc:602:ssa-root-b")
+        candidates = build_experience_candidates(
+            [first, second], max_cluster_size=1
+        )
+        drafts = self._draft_cards(candidates)
+        canonical = active_experience(
+            "HG-SSA-DEFINITION-SHAPE",
+            kind="invariant",
+            generality="gcc_domain",
+            source_intents=[first["intent_id"], second["intent_id"]],
+        )
+        resolutions = [
+            self._resolution(draft, canonical["id"]) for draft in drafts
+        ]
+
+        result = reconcile_experience_snapshot(
+            [second, first],
+            candidates,
+            drafts,
+            {
+                "schema_version": 1,
+                "draft_resolutions": resolutions,
+                "experiences": [canonical],
+            },
+        )
+
+        self.assertEqual([canonical], result["experiences"])
+        self.assertEqual(
+            [canonical["id"], canonical["id"]],
+            [intent["experience_ids"][0] for intent in result["intents"]],
+        )
+        self.assertEqual(
+            sorted(draft["id"] for draft in drafts),
+            [item["draft_card_id"] for item in result["lineage"]],
+        )
+        validate_snapshot(result["intents"], result["experiences"])
+
+        fabricated = {
+            "schema_version": 1,
+            "draft_resolutions": deepcopy(resolutions),
+            "experiences": [deepcopy(canonical)],
+        }
+        fabricated["experiences"][0]["verification"]["current_source"] = [
+            "upstream-gcc:invented-evidence"
+        ]
+        with self.assertRaisesRegex(ReviewSourceError, "draft verification lineage"):
+            reconcile_experience_snapshot(
+                [first, second], candidates, drafts, fabricated
+            )
+
+    def test_reconciliation_preserves_multiple_lessons_and_rejects_a_lost_singleton(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            build_experience_candidates,
+            reconcile_experience_snapshot,
+        )
+
+        intent = self._ssa_intent("hgcc:701:ssa-root", draft_count=2)
+        candidates = build_experience_candidates([intent])
+        drafts = self._draft_cards(candidates)
+        first_card = active_experience(
+            "HG-SSA-SHAPE-CHECK",
+            source_intents=[intent["intent_id"]],
+        )
+        second_card = active_experience(
+            "HG-SSA-CALLER-PROOF",
+            kind="review_question",
+            source_intents=[intent["intent_id"]],
+        )
+        resolutions = [
+            self._resolution(drafts[0], first_card["id"]),
+            self._resolution(drafts[1], second_card["id"]),
+        ]
+        reconciliation = {
+            "schema_version": 1,
+            "draft_resolutions": resolutions,
+            "experiences": [first_card, second_card],
+        }
+
+        result = reconcile_experience_snapshot(
+            [intent], candidates, drafts, reconciliation
+        )
+
+        self.assertEqual(
+            sorted([first_card["id"], second_card["id"]]),
+            result["intents"][0]["experience_ids"],
+        )
+
+        lost = deepcopy(reconciliation)
+        lost["draft_resolutions"] = lost["draft_resolutions"][:-1]
+        lost["experiences"] = lost["experiences"][:-1]
+        with self.assertRaisesRegex(ReviewSourceError, "draft coverage"):
+            reconcile_experience_snapshot([intent], candidates, drafts, lost)
+
+    def test_reconciliation_requires_historical_conflicts_to_remain_linked(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            build_experience_candidates,
+            reconcile_experience_snapshot,
+        )
+
+        first_id = "hgcc:801:ssa-root-strict"
+        second_id = "hgcc:802:ssa-root-caller"
+        first = self._ssa_intent(first_id, conflicts=[second_id])
+        second = self._ssa_intent(second_id, conflicts=[first_id])
+        candidates = build_experience_candidates([first, second])
+        drafts = self._draft_cards(candidates)
+        first_card = canonical_experience(
+            "HG-SSA-STRICT",
+            status="conflicted",
+            source_intents=[first_id],
+            conflicts=["HG-SSA-CALLER-PROOF"],
+        )
+        second_card = canonical_experience(
+            "HG-SSA-CALLER-PROOF",
+            status="conflicted",
+            source_intents=[second_id],
+            conflicts=["HG-SSA-STRICT"],
+        )
+        card_by_intent = {
+            first_id: first_card,
+            second_id: second_card,
+        }
+        reconciliation = {
+            "schema_version": 1,
+            "draft_resolutions": [
+                self._resolution(
+                    draft, card_by_intent[draft["source_intents"][0]]["id"]
+                )
+                for draft in drafts
+            ],
+            "experiences": [first_card, second_card],
+        }
+
+        result = reconcile_experience_snapshot(
+            [first, second], candidates, drafts, reconciliation
+        )
+        self.assertEqual(2, len(result["experiences"]))
+
+        unlinked = deepcopy(reconciliation)
+        for card in unlinked["experiences"]:
+            card["status"] = "active"
+            card["conflicts"] = []
+        with self.assertRaisesRegex(ReviewSourceError, "historical conflict"):
+            reconcile_experience_snapshot(
+                [first, second], candidates, drafts, unlinked
+            )
+
+    def test_rendered_taste_and_topics_are_exact_derivatives_of_canonical_json(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            render_experience_knowledge,
+            validate_rendered_experience_knowledge,
+        )
+
+        first_intent = mapped_intent(
+            "hgcc:901:root-ssa",
+            ["HG-SSA-INVARIANT"],
+            change_number=901,
+            root_id="root-ssa",
+        )
+        second_intent = mapped_intent(
+            "hgcc-plugin:902:root-style",
+            ["HG-LOCAL-CONSISTENCY"],
+            project="hgcc-plugin",
+            change_number=902,
+            root_id="root-style",
+            file="scripts/build.sh",
+        )
+        first_card = active_experience(
+            "HG-SSA-INVARIANT",
+            kind="invariant",
+            generality="gcc_domain",
+            source_intents=[first_intent["intent_id"]],
+        )
+        second_card = active_experience(
+            "HG-LOCAL-CONSISTENCY",
+            source_intents=[second_intent["intent_id"]],
+        )
+        second_card["title"] = "Follow the established local idiom"
+        second_card["category"] = "style_consistency"
+        second_card["taste_dimensions"] = ["local_consistency"]
+        intents = [first_intent, second_intent]
+        experiences = [first_card, second_card]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            stale = output / "topics" / "stale.md"
+            stale.parent.mkdir(parents=True)
+            stale.write_text("stale\n", encoding="utf-8")
+
+            manifest = render_experience_knowledge(intents, experiences, output)
+            summary = validate_rendered_experience_knowledge(
+                intents, experiences, output
+            )
+
+            self.assertFalse(stale.exists())
+            self.assertEqual(2, summary["topic_count"])
+            self.assertTrue(summary["valid"])
+            document_paths = [item["path"] for item in manifest["documents"]]
+            self.assertEqual(
+                [
+                    "taste-profile.md",
+                    "topics/correctness-legality.md",
+                    "topics/style-consistency.md",
+                ],
+                document_paths,
+            )
+            taste = (output / "taste-profile.md").read_text(encoding="utf-8")
+            self.assertIn("## explicit_invariants", taste)
+            self.assertIn("`HG-SSA-INVARIANT`", taste)
+            self.assertIn("## local_consistency", taste)
+            self.assertIn("`HG-LOCAL-CONSISTENCY`", taste)
+            for document in manifest["documents"]:
+                text = (output / document["path"]).read_text(encoding="utf-8")
+                for experience_id in document["experience_ids"]:
+                    self.assertIn(f"`{experience_id}`", text)
+
+            topic = output / "topics" / "style-consistency.md"
+            topic.write_text(
+                topic.read_text(encoding="utf-8") + "manual divergence\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ReviewSourceError, "differs from canonical"):
+                validate_rendered_experience_knowledge(
+                    intents, experiences, output
+                )
+
+    def test_snapshot_rejects_source_ids_inside_judgment_or_triggers(self) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            validate_complete_experience_snapshot,
+        )
+
+        intent = mapped_intent(
+            "hgcc:903:root-leak",
+            ["HG-NO-TARGET-LEAK"],
+            change_number=903,
+            root_id="root-leak",
+        )
+        card = active_experience(
+            "HG-NO-TARGET-LEAK",
+            source_intents=[intent["intent_id"]],
+        )
+        card["applicability"]["keywords"] = [intent["intent_id"]]
+
+        with self.assertRaisesRegex(ReviewSourceError, "source identifier"):
+            validate_complete_experience_snapshot([intent], [card])
+
+    def test_verification_evidence_is_cutoff_frozen_and_card_references_are_bound(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            build_experience_candidates,
+            build_experience_verification_evidence,
+            prepare_experience_batches,
+            validate_experience_output_for_batch,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gcc = root / "gcc-upstream"
+            gcc.mkdir()
+
+            def git(*arguments: str, date: str | None = None) -> str:
+                environment = None
+                if date is not None:
+                    environment = {
+                        **os.environ,
+                        "GIT_AUTHOR_DATE": date,
+                        "GIT_COMMITTER_DATE": date,
+                    }
+                completed = subprocess.run(
+                    ["git", "-C", str(gcc), *arguments],
+                    check=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    env=environment,
+                )
+                return completed.stdout.strip()
+
+            git("init", "-q")
+            git("config", "user.name", "Evidence Test")
+            git("config", "user.email", "evidence@example.com")
+            git(
+                "remote",
+                "add",
+                "origin",
+                "https://github.com/gcc-mirror/gcc.git",
+            )
+            source = gcc / "gcc" / "tree-ssa-test.cc"
+            source.parent.mkdir()
+            source.write_text(
+                "tree def = SSA_NAME_DEF_STMT (name);\n"
+                "if (is_gimple_assign (def))\n"
+                "  use_as_a<gassign *> (def);\n",
+                encoding="utf-8",
+            )
+            git("add", "gcc/tree-ssa-test.cc")
+            git("commit", "-q", "-m", "old evidence", date="2026-04-20T00:00:00Z")
+            frozen_commit = git("rev-parse", "HEAD")
+            source.write_text(
+                "tree def = FUTURE_ONLY_API (name);\n",
+                encoding="utf-8",
+            )
+            git("add", "gcc/tree-ssa-test.cc")
+            git("commit", "-q", "-m", "future evidence", date="2026-06-01T00:00:00Z")
+
+            gccwiki = root / "gccwiki"
+            page = gccwiki / "wiki" / "components" / "ssa.md"
+            page.parent.mkdir(parents=True)
+            page.write_text(
+                "---\n"
+                "id: component-ssa\n"
+                "title: SSA\n"
+                "confidence: verified\n"
+                "---\n"
+                "SSA_NAME_DEF_STMT may designate different GIMPLE statement kinds.\n",
+                encoding="utf-8",
+            )
+
+            intent = self._ssa_intent("hgcc:1001:ssa-evidence-root")
+            candidates = build_experience_candidates([intent])
+            evidence = build_experience_verification_evidence(
+                [intent],
+                candidates,
+                gcc_repo=gcc,
+                gcc_commit=frozen_commit,
+                gccwiki_root=gccwiki,
+                cutoff="2026-05-01T00:00:00Z",
+                verified_on="2026-05-01",
+                max_source_hits=4,
+                max_wiki_pages=4,
+            )
+
+            self.assertEqual(frozen_commit, evidence["upstream_gcc"]["commit"])
+            entry = evidence["candidate_evidence"][0]
+            current_text = json.dumps(entry["current_source"], sort_keys=True)
+            self.assertIn("SSA_NAME_DEF_STMT", current_text)
+            self.assertNotIn("FUTURE_ONLY_API", current_text)
+            self.assertTrue(entry["authoritative_sources"])
+            self.assertTrue(all(item["evidence_id"] for item in entry["current_source"]))
+
+            batch = prepare_experience_batches([intent], candidates)[0]
+            cluster = batch["candidates"][0]
+            card = active_experience(
+                f"DRAFT-CARD:{cluster['candidate_id']}:1",
+                source_intents=[intent["intent_id"]],
+            )
+            card["status"] = "draft"
+            card["verification"] = {
+                "current_source": [entry["current_source"][0]["evidence_id"]],
+                "authoritative_sources": [
+                    entry["authoritative_sources"][0]["evidence_id"]
+                ],
+                "last_verified": "2026-05-01",
+            }
+
+            validate_experience_output_for_batch(
+                batch,
+                {"experiences": [card]},
+                verification_evidence=evidence,
+            )
+
+            fabricated = deepcopy(card)
+            fabricated["verification"]["current_source"] = [
+                "upstream-gcc:invented.cc:1"
+            ]
+            with self.assertRaisesRegex(ReviewSourceError, "verification evidence"):
+                validate_experience_output_for_batch(
+                    batch,
+                    {"experiences": [fabricated]},
+                    verification_evidence=evidence,
                 )
 
 

@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -17,7 +18,12 @@ from typing import Any, Iterable, Iterator, Sequence
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.review_knowledge import KnowledgeValidationError, validate_intent_batch
+from scripts.review_knowledge import (
+    KnowledgeValidationError,
+    validate_experience_batch,
+    validate_intent_batch,
+    validate_snapshot,
+)
 
 
 SCHEMA_VERSION = 1
@@ -94,6 +100,222 @@ _SOURCE_DIGEST_FIELDS = (
     "context_source_digest",
     "context_kind",
 )
+
+_CANDIDATE_SEMANTIC_FIELDS = (
+    "concern",
+    "reviewer_intent",
+    "desired_quality",
+    "rationale",
+    "applicability",
+)
+_CANDIDATE_STOP_WORDS = frozenset(
+    {
+        "about",
+        "after",
+        "against",
+        "already",
+        "also",
+        "before",
+        "being",
+        "between",
+        "change",
+        "changes",
+        "code",
+        "could",
+        "does",
+        "every",
+        "from",
+        "have",
+        "implementation",
+        "into",
+        "more",
+        "must",
+        "only",
+        "other",
+        "rather",
+        "review",
+        "should",
+        "that",
+        "their",
+        "there",
+        "these",
+        "this",
+        "through",
+        "when",
+        "where",
+        "which",
+        "while",
+        "with",
+        "without",
+    }
+)
+_CATEGORY_TERMS = {
+    "build_configuration": (
+        "build",
+        "cmake",
+        "configure",
+        "configuration",
+        "option",
+        "script",
+    ),
+    "correctness_legality": (
+        "correct",
+        "crash",
+        "downcast",
+        "invariant",
+        "invalid",
+        "legality",
+        "miscompile",
+        "precondition",
+        "semantic",
+        "unsafe",
+    ),
+    "diagnostics_ux": (
+        "diagnostic",
+        "error message",
+        "warning",
+        "user visible",
+    ),
+    "interface_api": (
+        "api",
+        "caller",
+        "contract",
+        "interface",
+        "parameter",
+    ),
+    "maintainability_clarity": (
+        "clarity",
+        "document",
+        "maintain",
+        "readable",
+        "understand",
+    ),
+    "patch_scope_history": (
+        "commit",
+        "migration",
+        "patch",
+        "repository",
+        "subject",
+        "trailer",
+    ),
+    "performance_cost": (
+        "benchmark",
+        "compile time",
+        "cost",
+        "memory",
+        "performance",
+    ),
+    "reuse_architecture": (
+        "duplicate",
+        "existing",
+        "helper",
+        "ownership",
+        "reuse",
+    ),
+    "style_consistency": (
+        "format",
+        "indent",
+        "local style",
+        "naming",
+        "whitespace",
+    ),
+    "tests_validation": (
+        "assert",
+        "coverage",
+        "expect",
+        "oracle",
+        "test",
+        "verify",
+    ),
+}
+_GCC_DOMAIN_TERMS = {
+    "build": ("build", "cmake", "configure", "makefile"),
+    "cfg": ("cfg", "basic block", "edge"),
+    "diagnostics": ("diagnostic", "warning", "error message"),
+    "gimple": ("gimple", "gassign", "gcall"),
+    "ipa": ("ipa", "interprocedural"),
+    "loop": ("loop", "ivopts", "vectoriz"),
+    "lto": ("lto", "ltrans", "wpa"),
+    "plugin": ("plugin", "hcc1"),
+    "rtl": ("rtl", "rtx", "insn"),
+    "ssa": ("ssa", "ssa_name", "phi"),
+    "target": ("backend", "machine description", "target"),
+    "testsuite": ("dejagnu", "dg-", "testsuite"),
+}
+_TASTE_TERMS = {
+    "complete_migrations": ("companion", "migration", "repository split"),
+    "deterministic_configuration": (
+        "configuration",
+        "deterministic",
+        "supported value",
+    ),
+    "diagnostic_precision": ("diagnostic", "error message", "warning"),
+    "evidence_for_cost_decisions": (
+        "benchmark",
+        "compile time",
+        "cost",
+        "measure",
+        "performance",
+    ),
+    "explicit_invariants": (
+        "explicit",
+        "invariant",
+        "precondition",
+        "prove",
+        "validate",
+    ),
+    "focused_patches": ("focused", "patch scope", "unrelated"),
+    "local_consistency": (
+        "consistent",
+        "indent",
+        "local style",
+        "nearby",
+        "whitespace",
+    ),
+    "ownership_clarity": ("authoritative", "ownership", "repository boundary"),
+    "reuse_existing_abstractions": (
+        "duplicate",
+        "existing",
+        "helper",
+        "reuse",
+    ),
+    "test_oracle_quality": ("assert", "expected", "oracle", "test"),
+}
+_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{2,}")
+_API_RE = re.compile(
+    r"\b(?:[A-Z][A-Z0-9_]{2,}|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+)\b"
+)
+_MAX_CANDIDATE_CLUSTER_SIZE = 12
+_EXPERIENCE_JUDGMENT_FIELDS = frozenset(
+    {
+        "reviewer_intent",
+        "desired_quality",
+        "statement",
+        "rationale",
+        "applicability",
+        "checks",
+        "counterexamples",
+        "taste_dimensions",
+        "examples",
+        "verification",
+    }
+)
+_DRAFT_CARD_ID_RE = re.compile(
+    r"^DRAFT-CARD:(?P<candidate>CAND-[0-9A-F]{16}):(?P<ordinal>[1-9][0-9]*)$"
+)
+_RECONCILIATION_DECISIONS = frozenset(
+    {
+        "canonicalized",
+        "merged_semantic_duplicate",
+        "split_distinct_lessons",
+        "preserved_conflict",
+        "retired_obsolete",
+    }
+)
+_UPSTREAM_GCC_REMOTE_RE = re.compile(
+    r"(?:gcc\.gnu\.org/.*/gcc(?:\.git)?|github\.com[:/]gcc-mirror/gcc(?:\.git)?)$"
+)
+_MAX_VERIFICATION_EXCERPT_CHARS = 12_000
 
 
 class ReviewSourceError(ValueError):
@@ -1518,6 +1740,1670 @@ def validate_intent_ledger(
         "source_count": len(sources),
         "intent_count": len(intents),
         **counts,
+        "valid": True,
+    }
+
+
+def _candidate_tokens(text: str) -> set[str]:
+    return {
+        token.lower()
+        for token in _TOKEN_RE.findall(text)
+        if token.lower() not in _CANDIDATE_STOP_WORDS
+    }
+
+
+def _candidate_hints(
+    text: str, vocabulary: dict[str, tuple[str, ...]]
+) -> set[str]:
+    lowered = text.lower()
+    return {
+        label
+        for label, terms in vocabulary.items()
+        if any(term in lowered for term in terms)
+    }
+
+
+def _candidate_features(intent: dict[str, Any]) -> dict[str, list[str]]:
+    semantic_text = "\n".join(
+        str(intent[field]) for field in _CANDIDATE_SEMANTIC_FIELDS
+    )
+    searchable_text = f"{intent['file']}\n{semantic_text}"
+    return {
+        "categories": sorted(_candidate_hints(searchable_text, _CATEGORY_TERMS)),
+        "gcc_domains": sorted(_candidate_hints(searchable_text, _GCC_DOMAIN_TERMS)),
+        "apis": sorted(set(_API_RE.findall(semantic_text))),
+        "desired_quality_terms": sorted(
+            _candidate_tokens(str(intent["desired_quality"]))
+        ),
+        "taste_dimensions": sorted(
+            _candidate_hints(searchable_text, _TASTE_TERMS)
+        ),
+        "lexical_terms": sorted(_candidate_tokens(semantic_text)),
+    }
+
+
+def _jaccard(first: set[str], second: set[str]) -> float:
+    union = first | second
+    if not union:
+        return 0.0
+    return len(first & second) / len(union)
+
+
+def _candidate_affinity(
+    first: dict[str, list[str]], second: dict[str, list[str]]
+) -> float | None:
+    fields = {
+        name: (set(first[name]), set(second[name]))
+        for name in (
+            "categories",
+            "gcc_domains",
+            "apis",
+            "desired_quality_terms",
+            "taste_dimensions",
+            "lexical_terms",
+        )
+    }
+    overlaps = {
+        name: _jaccard(*values) for name, values in fields.items()
+    }
+    structural_overlap = sum(
+        bool(left & right)
+        for name, (left, right) in fields.items()
+        if name not in {"desired_quality_terms", "lexical_terms"}
+    )
+    score = (
+        0.15 * overlaps["categories"]
+        + 0.15 * overlaps["gcc_domains"]
+        + 0.15 * overlaps["apis"]
+        + 0.15 * overlaps["desired_quality_terms"]
+        + 0.10 * overlaps["taste_dimensions"]
+        + 0.30 * overlaps["lexical_terms"]
+    )
+    exact_api_signal = bool(fields["apis"][0] & fields["apis"][1])
+    compatible = (
+        overlaps["lexical_terms"] >= 0.28
+        and structural_overlap >= 2
+        and score >= 0.48
+    ) or (
+        exact_api_signal
+        and overlaps["lexical_terms"] >= 0.18
+        and score >= 0.40
+    )
+    return round(score, 6) if compatible else None
+
+
+def _combined_candidate_features(
+    nodes: Sequence[dict[str, Any]], indexes: Sequence[int]
+) -> dict[str, list[str]]:
+    return {
+        field: sorted(
+            {
+                value
+                for index in indexes
+                for value in nodes[index]["features"][field]
+            }
+        )
+        for field in (
+            "categories",
+            "gcc_domains",
+            "apis",
+            "desired_quality_terms",
+            "taste_dimensions",
+            "lexical_terms",
+        )
+    }
+
+
+def build_experience_candidates(
+    intents: Sequence[dict[str, Any]],
+    *,
+    max_cluster_size: int = _MAX_CANDIDATE_CLUSTER_SIZE,
+) -> dict[str, Any]:
+    """Propose deterministic semantic review sets without activating cards."""
+    if (
+        isinstance(max_cluster_size, bool)
+        or not isinstance(max_cluster_size, int)
+        or max_cluster_size < 1
+    ):
+        raise ReviewSourceError("max_cluster_size must be a positive integer")
+    try:
+        validate_intent_batch({"intents": list(intents)})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"intent candidates are invalid: {exc}") from exc
+
+    mapped = sorted(
+        (intent for intent in intents if intent["disposition"] == "mapped"),
+        key=lambda intent: intent["intent_id"],
+    )
+    mapped_by_id = {intent["intent_id"]: intent for intent in mapped}
+    conflict_pairs: set[frozenset[str]] = set()
+    for intent in mapped:
+        for conflict_id in intent["conflicting_intent_ids"]:
+            if conflict_id not in mapped_by_id:
+                raise ReviewSourceError(
+                    f"intent {intent['intent_id']!r} conflicts with missing or "
+                    f"unmapped intent {conflict_id!r}"
+                )
+            conflict_pairs.add(frozenset({intent["intent_id"], conflict_id}))
+
+    nodes: list[dict[str, Any]] = []
+    for intent in mapped:
+        expected_ids = [
+            f"DRAFT:{intent['intent_id']}:{ordinal}"
+            for ordinal in range(1, len(intent["experience_ids"]) + 1)
+        ]
+        if intent["experience_ids"] != expected_ids:
+            raise ReviewSourceError(
+                f"intent {intent['intent_id']!r} must use ordered temporary "
+                "experience IDs before consolidation"
+            )
+        features = _candidate_features(intent)
+        for draft_id in intent["experience_ids"]:
+            nodes.append(
+                {
+                    "draft_experience_id": draft_id,
+                    "intent_id": intent["intent_id"],
+                    "features": features,
+                }
+            )
+    nodes.sort(key=lambda node: node["draft_experience_id"])
+
+    parents = list(range(len(nodes)))
+    members: dict[int, set[int]] = {index: {index} for index in range(len(nodes))}
+
+    def find(index: int) -> int:
+        while parents[index] != index:
+            parents[index] = parents[parents[index]]
+            index = parents[index]
+        return index
+
+    def cluster_intents(root: int) -> set[str]:
+        return {nodes[index]["intent_id"] for index in members[root]}
+
+    edges: list[tuple[float, str, str, int, int]] = []
+    for first_index, first in enumerate(nodes):
+        for second_index in range(first_index + 1, len(nodes)):
+            second = nodes[second_index]
+            if first["intent_id"] == second["intent_id"]:
+                continue
+            if frozenset({first["intent_id"], second["intent_id"]}) in conflict_pairs:
+                continue
+            affinity = _candidate_affinity(first["features"], second["features"])
+            if affinity is not None:
+                edges.append(
+                    (
+                        -affinity,
+                        first["draft_experience_id"],
+                        second["draft_experience_id"],
+                        first_index,
+                        second_index,
+                    )
+                )
+
+    for _, _, _, first_index, second_index in sorted(edges):
+        first_root = find(first_index)
+        second_root = find(second_index)
+        if first_root == second_root:
+            continue
+        first_intents = cluster_intents(first_root)
+        second_intents = cluster_intents(second_root)
+        if first_intents & second_intents:
+            continue
+        if len(members[first_root]) + len(members[second_root]) > max_cluster_size:
+            continue
+        if any(
+            frozenset({first_id, second_id}) in conflict_pairs
+            for first_id in first_intents
+            for second_id in second_intents
+        ):
+            continue
+        keep, merge = sorted((first_root, second_root))
+        parents[merge] = keep
+        members[keep].update(members.pop(merge))
+
+    grouped = [
+        sorted(indexes, key=lambda index: nodes[index]["draft_experience_id"])
+        for _, indexes in sorted(
+            members.items(),
+            key=lambda item: min(
+                nodes[index]["draft_experience_id"] for index in item[1]
+            ),
+        )
+    ]
+    clusters: list[dict[str, Any]] = []
+    for indexes in grouped:
+        lesson_refs = [
+            {
+                "draft_experience_id": nodes[index]["draft_experience_id"],
+                "intent_id": nodes[index]["intent_id"],
+            }
+            for index in indexes
+        ]
+        candidate_id = f"CAND-{_digest_value(lesson_refs)[:16].upper()}"
+        clusters.append(
+            {
+                "candidate_id": candidate_id,
+                "status": "candidate_only",
+                "singleton": len(lesson_refs) == 1,
+                "lesson_refs": lesson_refs,
+                "intent_ids": sorted({item["intent_id"] for item in lesson_refs}),
+                "features": _combined_candidate_features(nodes, indexes),
+                "conflict_candidate_ids": [],
+            }
+        )
+
+    candidate_ids_by_intent: dict[str, set[str]] = {}
+    for cluster in clusters:
+        for intent_id in cluster["intent_ids"]:
+            candidate_ids_by_intent.setdefault(intent_id, set()).add(
+                cluster["candidate_id"]
+            )
+    for cluster in clusters:
+        linked: set[str] = set()
+        for intent_id in cluster["intent_ids"]:
+            for pair in conflict_pairs:
+                if intent_id not in pair:
+                    continue
+                for conflict_id in pair - {intent_id}:
+                    linked.update(candidate_ids_by_intent.get(conflict_id, set()))
+        linked.discard(cluster["candidate_id"])
+        cluster["conflict_candidate_ids"] = sorted(linked)
+
+    payload: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "mapped_intent_count": len(mapped),
+        "lesson_count": len(nodes),
+        "cluster_count": len(clusters),
+        "clusters": clusters,
+    }
+    payload["candidate_set_digest"] = _digest_value(payload)
+    return payload
+
+
+def _validate_candidate_set(
+    candidates: dict[str, Any], intents_by_id: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    required = {
+        "schema_version",
+        "mapped_intent_count",
+        "lesson_count",
+        "cluster_count",
+        "clusters",
+        "candidate_set_digest",
+    }
+    if set(candidates) != required:
+        raise ReviewSourceError("candidate set fields differ from contract")
+    digest = candidates.get("candidate_set_digest")
+    if not isinstance(digest, str) or _SHA256_RE.fullmatch(digest) is None:
+        raise ReviewSourceError("candidate set digest is invalid")
+    payload = {key: value for key, value in candidates.items() if key != "candidate_set_digest"}
+    if _digest_value(payload) != digest:
+        raise ReviewSourceError("candidate set digest mismatch")
+    clusters = candidates.get("clusters")
+    if not isinstance(clusters, list):
+        raise ReviewSourceError("candidate set clusters must be an array")
+    if candidates.get("cluster_count") != len(clusters):
+        raise ReviewSourceError("candidate cluster count mismatch")
+    expected_fields = {
+        "candidate_id",
+        "status",
+        "singleton",
+        "lesson_refs",
+        "intent_ids",
+        "features",
+        "conflict_candidate_ids",
+    }
+    candidate_ids: list[str] = []
+    lesson_ids: list[str] = []
+    mapped_ids: set[str] = set()
+    for index, cluster in enumerate(clusters, 1):
+        if not isinstance(cluster, dict) or set(cluster) != expected_fields:
+            raise ReviewSourceError(
+                f"candidate cluster {index} fields differ from contract"
+            )
+        candidate_id = cluster.get("candidate_id")
+        if (
+            not isinstance(candidate_id, str)
+            or re.fullmatch(r"CAND-[0-9A-F]{16}", candidate_id) is None
+        ):
+            raise ReviewSourceError(f"candidate cluster {index} has invalid ID")
+        if cluster.get("status") != "candidate_only":
+            raise ReviewSourceError(
+                f"candidate cluster {candidate_id!r} is not proposal-only"
+            )
+        lessons = cluster.get("lesson_refs")
+        intent_ids = cluster.get("intent_ids")
+        if not isinstance(lessons, list) or not lessons:
+            raise ReviewSourceError(
+                f"candidate cluster {candidate_id!r} has no lesson refs"
+            )
+        if not isinstance(intent_ids, list) or intent_ids != sorted(set(intent_ids)):
+            raise ReviewSourceError(
+                f"candidate cluster {candidate_id!r} intent IDs are invalid"
+            )
+        actual_intent_ids: set[str] = set()
+        for lesson in lessons:
+            if not isinstance(lesson, dict) or set(lesson) != {
+                "draft_experience_id",
+                "intent_id",
+            }:
+                raise ReviewSourceError(
+                    f"candidate cluster {candidate_id!r} has invalid lesson ref"
+                )
+            intent_id = lesson.get("intent_id")
+            draft_id = lesson.get("draft_experience_id")
+            intent = intents_by_id.get(intent_id) if isinstance(intent_id, str) else None
+            if intent is None or intent.get("disposition") != "mapped":
+                raise ReviewSourceError(
+                    f"candidate cluster {candidate_id!r} references unmapped intent"
+                )
+            if draft_id not in intent["experience_ids"]:
+                raise ReviewSourceError(
+                    f"candidate cluster {candidate_id!r} references unknown lesson"
+                )
+            actual_intent_ids.add(intent_id)
+            lesson_ids.append(draft_id)
+        if intent_ids != sorted(actual_intent_ids):
+            raise ReviewSourceError(
+                f"candidate cluster {candidate_id!r} intent coverage mismatch"
+            )
+        if cluster.get("singleton") is not (len(lessons) == 1):
+            raise ReviewSourceError(
+                f"candidate cluster {candidate_id!r} singleton marker mismatch"
+            )
+        expected_id = f"CAND-{_digest_value(lessons)[:16].upper()}"
+        if candidate_id != expected_id:
+            raise ReviewSourceError(
+                f"candidate cluster {candidate_id!r} identity mismatch"
+            )
+        candidate_ids.append(candidate_id)
+        mapped_ids.update(actual_intent_ids)
+    if len(candidate_ids) != len(set(candidate_ids)):
+        raise ReviewSourceError("candidate set repeats a candidate ID")
+    if len(lesson_ids) != len(set(lesson_ids)):
+        raise ReviewSourceError("candidate set repeats a draft lesson")
+    expected_lessons = {
+        draft_id
+        for intent in intents_by_id.values()
+        if intent["disposition"] == "mapped"
+        for draft_id in intent["experience_ids"]
+    }
+    if set(lesson_ids) != expected_lessons:
+        raise ReviewSourceError("candidate set does not cover every draft lesson")
+    expected_mapped = {
+        intent_id
+        for intent_id, intent in intents_by_id.items()
+        if intent["disposition"] == "mapped"
+    }
+    if mapped_ids != expected_mapped:
+        raise ReviewSourceError("candidate set does not cover every mapped intent")
+    if candidates.get("lesson_count") != len(lesson_ids):
+        raise ReviewSourceError("candidate lesson count mismatch")
+    if candidates.get("mapped_intent_count") != len(mapped_ids):
+        raise ReviewSourceError("candidate mapped-intent count mismatch")
+    all_candidate_ids = set(candidate_ids)
+    for cluster in clusters:
+        conflicts = cluster.get("conflict_candidate_ids")
+        if (
+            not isinstance(conflicts, list)
+            or conflicts != sorted(set(conflicts))
+            or not set(conflicts) <= all_candidate_ids - {cluster["candidate_id"]}
+        ):
+            raise ReviewSourceError(
+                f"candidate cluster {cluster['candidate_id']!r} conflict links are invalid"
+            )
+    return clusters
+
+
+def _git_command(
+    repo: Path,
+    arguments: Sequence[str],
+    *,
+    allowed_statuses: frozenset[int] = frozenset({0}),
+    binary: bool = False,
+) -> bytes | str:
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(repo), *arguments],
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except OSError as exc:
+        raise ReviewSourceError(f"cannot run Git for verification: {exc}") from exc
+    if completed.returncode not in allowed_statuses:
+        diagnostic = completed.stderr.decode("utf-8", "replace").strip()[:400]
+        raise ReviewSourceError(
+            f"Git verification command failed ({completed.returncode}): {diagnostic}"
+        )
+    if binary:
+        return completed.stdout
+    try:
+        return completed.stdout.decode("utf-8").strip()
+    except UnicodeDecodeError as exc:
+        raise ReviewSourceError("Git verification output is not UTF-8") from exc
+
+
+def _upstream_source_hits(
+    repo: Path,
+    commit: str,
+    candidate: dict[str, Any],
+    *,
+    max_hits: int,
+) -> list[dict[str, Any]]:
+    terms = candidate["features"]["apis"][:12]
+    if not terms:
+        return []
+    arguments = ["grep", "-n", "-z", "-I", "-F"]
+    for term in terms:
+        arguments.extend(("-e", term))
+    arguments.extend((commit, "--", "gcc"))
+    raw = _git_command(
+        repo,
+        arguments,
+        allowed_statuses=frozenset({0, 1}),
+        binary=True,
+    )
+    assert isinstance(raw, bytes)
+    matches: dict[tuple[str, int], dict[str, Any]] = {}
+    prefix = f"{commit}:"
+    for record in raw.splitlines():
+        parts = record.split(b"\0", 2)
+        if len(parts) != 3:
+            continue
+        try:
+            location = parts[0].decode("utf-8")
+            line = int(parts[1].decode("ascii"))
+            matched_line = parts[2].decode("utf-8", "replace")
+        except (UnicodeDecodeError, ValueError):
+            continue
+        if not location.startswith(prefix):
+            continue
+        path = location[len(prefix) :]
+        if (
+            not path.startswith("gcc/")
+            or "ChangeLog" in Path(path).name
+            or any(ord(character) < 32 for character in path)
+        ):
+            continue
+        matched_terms = sorted(term for term in terms if term in matched_line)
+        if not matched_terms:
+            continue
+        key = (path, line)
+        item = matches.setdefault(
+            key,
+            {
+                "path": path,
+                "line": line,
+                "matched_terms": set(),
+            },
+        )
+        item["matched_terms"].update(matched_terms)
+    hits: list[dict[str, Any]] = []
+    for (path, line), match in sorted(matches.items())[:max_hits]:
+        content = _git_command(repo, ["show", f"{commit}:{path}"], binary=True)
+        assert isinstance(content, bytes)
+        lines = content.decode("utf-8", "replace").splitlines()
+        start = max(1, line - 3)
+        end = min(len(lines), line + 3)
+        excerpt = "\n".join(
+            f"{number}: {lines[number - 1]}" for number in range(start, end + 1)
+        )
+        blob_id = _git_command(repo, ["rev-parse", f"{commit}:{path}"])
+        assert isinstance(blob_id, str)
+        hits.append(
+            {
+                "evidence_id": f"upstream-gcc:{commit[:12]}:{path}:{line}",
+                "kind": "exact_api_hit",
+                "commit": commit,
+                "path": path,
+                "line": line,
+                "matched_terms": sorted(match["matched_terms"]),
+                "blob_id": blob_id,
+                "excerpt": excerpt[:_MAX_VERIFICATION_EXCERPT_CHARS],
+            }
+        )
+    return hits
+
+
+def _gccwiki_pages(gccwiki_root: Path) -> tuple[list[dict[str, Any]], str]:
+    wiki_dir = gccwiki_root / "wiki"
+    if not wiki_dir.is_dir():
+        raise ReviewSourceError(f"GCCWiki wiki directory does not exist: {wiki_dir}")
+    pages: list[dict[str, Any]] = []
+    snapshot_refs: list[dict[str, str]] = []
+    for path in sorted(wiki_dir.rglob("*.md")):
+        try:
+            content = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            raise ReviewSourceError(f"cannot read GCCWiki page {path}: {exc}") from exc
+        relative = path.relative_to(gccwiki_root).as_posix()
+        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        pages.append(
+            {
+                "path": relative,
+                "content": content,
+                "digest": digest,
+            }
+        )
+        snapshot_refs.append({"path": relative, "sha256": digest})
+    if not pages:
+        raise ReviewSourceError("GCCWiki contains no wiki pages")
+    return pages, _digest_value(snapshot_refs)
+
+
+def _gccwiki_evidence(
+    pages: Sequence[dict[str, Any]],
+    candidate: dict[str, Any],
+    *,
+    max_pages: int,
+) -> list[dict[str, Any]]:
+    features = candidate["features"]
+    weighted_signals: dict[str, int] = {}
+    for value in features["apis"][:12]:
+        weighted_signals[value.lower()] = max(weighted_signals.get(value.lower(), 0), 50)
+    for value in features["gcc_domains"]:
+        weighted_signals[value.lower()] = max(weighted_signals.get(value.lower(), 0), 15)
+    for value in features["categories"]:
+        for part in value.lower().split("_"):
+            weighted_signals[part] = max(weighted_signals.get(part, 0), 8)
+    for value in features["taste_dimensions"]:
+        for part in value.lower().split("_"):
+            weighted_signals[part] = max(weighted_signals.get(part, 0), 5)
+    for value in features["desired_quality_terms"][:20]:
+        if len(value) >= 4:
+            weighted_signals[value.lower()] = max(weighted_signals.get(value.lower(), 0), 1)
+
+    scored: list[tuple[int, str, dict[str, Any], list[str]]] = []
+    for page in pages:
+        searchable = f"{page['path']}\n{page['content']}".lower()
+        matches = sorted(
+            signal for signal in weighted_signals if signal and signal in searchable
+        )
+        score = sum(weighted_signals[signal] for signal in matches)
+        if score:
+            scored.append((-score, page["path"], page, matches))
+    selected: list[dict[str, Any]] = []
+    for _, _, page, matches in sorted(scored)[:max_pages]:
+        content = page["content"]
+        selected.append(
+            {
+                "evidence_id": f"gccwiki:{page['path']}:{page['digest'][:12]}",
+                "kind": "gccwiki_page",
+                "path": page["path"],
+                "page_digest": page["digest"],
+                "matched_signals": matches,
+                "excerpt": content[:_MAX_VERIFICATION_EXCERPT_CHARS],
+                "truncated": len(content) > _MAX_VERIFICATION_EXCERPT_CHARS,
+            }
+        )
+    return selected
+
+
+def build_experience_verification_evidence(
+    intents: Sequence[dict[str, Any]],
+    candidates: dict[str, Any],
+    *,
+    gcc_repo: Path,
+    gcc_commit: str,
+    gccwiki_root: Path,
+    cutoff: str,
+    verified_on: str,
+    max_source_hits: int = 12,
+    max_wiki_pages: int = 6,
+) -> dict[str, Any]:
+    """Freeze leakage-resistant upstream GCC and GCCWiki evidence per candidate."""
+    for value, label in (
+        (max_source_hits, "max_source_hits"),
+        (max_wiki_pages, "max_wiki_pages"),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ReviewSourceError(f"{label} must be a positive integer")
+    try:
+        validate_intent_batch({"intents": list(intents)})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"verification intents are invalid: {exc}") from exc
+    intents_by_id = {intent["intent_id"]: intent for intent in intents}
+    clusters = _validate_candidate_set(candidates, intents_by_id)
+
+    gcc_repo = gcc_repo.resolve()
+    if not (gcc_repo / ".git").exists():
+        raise ReviewSourceError(f"upstream GCC repository is invalid: {gcc_repo}")
+    remote = _git_command(gcc_repo, ["remote", "get-url", "origin"])
+    assert isinstance(remote, str)
+    if _UPSTREAM_GCC_REMOTE_RE.search(remote) is None:
+        raise ReviewSourceError(
+            "verification source must be the upstream GCC repository or gcc-mirror"
+        )
+    if re.fullmatch(r"[0-9a-f]{40}", gcc_commit) is None:
+        raise ReviewSourceError("upstream GCC commit must be a full object ID")
+    resolved_commit = _git_command(
+        gcc_repo, ["rev-parse", "--verify", f"{gcc_commit}^{{commit}}"]
+    )
+    assert isinstance(resolved_commit, str)
+    if resolved_commit != gcc_commit:
+        raise ReviewSourceError("upstream GCC commit did not resolve exactly")
+    commit_timestamp = _git_command(gcc_repo, ["show", "-s", "--format=%cI", gcc_commit])
+    assert isinstance(commit_timestamp, str)
+    commit_key, canonical_commit_timestamp = _parse_timestamp(
+        commit_timestamp, "upstream GCC commit timestamp"
+    )
+    cutoff_key, canonical_cutoff = _parse_timestamp(cutoff, "verification cutoff")
+    if commit_key > cutoff_key:
+        raise ReviewSourceError("upstream GCC verification commit is after cutoff")
+    try:
+        verification_date = datetime.fromisoformat(verified_on).date()
+    except ValueError as exc:
+        raise ReviewSourceError("verified_on must use a real YYYY-MM-DD date") from exc
+    if verification_date.isoformat() != verified_on:
+        raise ReviewSourceError("verified_on must use YYYY-MM-DD")
+    cutoff_date = datetime.fromtimestamp(
+        cutoff_key / 1_000_000_000, timezone.utc
+    ).date()
+    if verification_date > cutoff_date:
+        raise ReviewSourceError("verified_on is after the evidence cutoff")
+    tree = _git_command(gcc_repo, ["rev-parse", f"{gcc_commit}^{{tree}}"])
+    assert isinstance(tree, str)
+    pages, wiki_snapshot_digest = _gccwiki_pages(gccwiki_root.resolve())
+
+    candidate_evidence: list[dict[str, Any]] = []
+    for candidate in clusters:
+        current = _upstream_source_hits(
+            gcc_repo,
+            gcc_commit,
+            candidate,
+            max_hits=max_source_hits,
+        )
+        limitations: list[str] = []
+        if not current:
+            current = [
+                {
+                    "evidence_id": (
+                        f"upstream-gcc:no-exact-hit:{candidate['candidate_id']}"
+                    ),
+                    "kind": "no_exact_api_hit",
+                    "commit": gcc_commit,
+                    "path": None,
+                    "line": None,
+                    "matched_terms": [],
+                    "blob_id": None,
+                    "excerpt": (
+                        "No exact candidate API was found in the frozen upstream "
+                        "GCC commit; this does not prove the Hygon-specific claim."
+                    ),
+                }
+            ]
+            limitations.append("no_exact_upstream_gcc_api_hit")
+        authoritative = _gccwiki_evidence(
+            pages, candidate, max_pages=max_wiki_pages
+        )
+        if not authoritative:
+            authoritative = [
+                {
+                    "evidence_id": f"gccwiki:no-match:{candidate['candidate_id']}",
+                    "kind": "no_matching_page",
+                    "path": None,
+                    "page_digest": None,
+                    "matched_signals": [],
+                    "excerpt": (
+                        "No task-relevant GCCWiki page matched the deterministic "
+                        "candidate signals."
+                    ),
+                    "truncated": False,
+                }
+            ]
+            limitations.append("no_matching_gccwiki_page")
+        candidate_evidence.append(
+            {
+                "candidate_id": candidate["candidate_id"],
+                "current_source": current,
+                "authoritative_sources": authoritative,
+                "limitations": limitations,
+            }
+        )
+    payload: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "cutoff": canonical_cutoff,
+        "verified_on": verified_on,
+        "candidate_set_digest": candidates["candidate_set_digest"],
+        "upstream_gcc": {
+            "remote": remote,
+            "commit": gcc_commit,
+            "commit_timestamp": canonical_commit_timestamp,
+            "tree": tree,
+        },
+        "gccwiki": {
+            "root": gccwiki_root.resolve().as_posix(),
+            "page_count": len(pages),
+            "snapshot_digest": wiki_snapshot_digest,
+        },
+        "candidate_evidence": candidate_evidence,
+    }
+    payload["evidence_digest"] = _digest_value(payload)
+    return payload
+
+
+def _verification_evidence_by_candidate(
+    evidence: dict[str, Any], candidate_set_digest: str
+) -> dict[str, dict[str, Any]]:
+    required = {
+        "schema_version",
+        "cutoff",
+        "verified_on",
+        "candidate_set_digest",
+        "upstream_gcc",
+        "gccwiki",
+        "candidate_evidence",
+        "evidence_digest",
+    }
+    if not isinstance(evidence, dict) or set(evidence) != required:
+        raise ReviewSourceError("verification evidence fields differ from contract")
+    digest = evidence.get("evidence_digest")
+    if not isinstance(digest, str) or _SHA256_RE.fullmatch(digest) is None:
+        raise ReviewSourceError("verification evidence digest is invalid")
+    if _digest_value(
+        {key: value for key, value in evidence.items() if key != "evidence_digest"}
+    ) != digest:
+        raise ReviewSourceError("verification evidence digest mismatch")
+    if evidence.get("candidate_set_digest") != candidate_set_digest:
+        raise ReviewSourceError("verification evidence candidate-set mismatch")
+    entries = evidence.get("candidate_evidence")
+    if not isinstance(entries, list):
+        raise ReviewSourceError("verification candidate evidence must be an array")
+    by_candidate: dict[str, dict[str, Any]] = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != {
+            "candidate_id",
+            "current_source",
+            "authoritative_sources",
+            "limitations",
+        }:
+            raise ReviewSourceError("verification candidate evidence is malformed")
+        candidate_id = entry.get("candidate_id")
+        if not isinstance(candidate_id, str) or candidate_id in by_candidate:
+            raise ReviewSourceError("verification candidate IDs are invalid")
+        for field in ("current_source", "authoritative_sources"):
+            records = entry.get(field)
+            if not isinstance(records, list) or not records:
+                raise ReviewSourceError(
+                    f"verification evidence {candidate_id!r} has no {field}"
+                )
+            ids = [
+                item.get("evidence_id") if isinstance(item, dict) else None
+                for item in records
+            ]
+            if (
+                not all(isinstance(item, str) and item for item in ids)
+                or len(ids) != len(set(ids))
+            ):
+                raise ReviewSourceError(
+                    f"verification evidence {candidate_id!r} has invalid IDs"
+                )
+        if not isinstance(entry.get("limitations"), list):
+            raise ReviewSourceError(
+                f"verification evidence {candidate_id!r} limitations are invalid"
+            )
+        by_candidate[candidate_id] = entry
+    return by_candidate
+
+
+def prepare_experience_batches(
+    intents: Sequence[dict[str, Any]],
+    candidates: dict[str, Any],
+    *,
+    max_candidates: int = 4,
+) -> list[dict[str, Any]]:
+    """Prepare bounded proposal-only batches for semantic experience curation."""
+    if (
+        isinstance(max_candidates, bool)
+        or not isinstance(max_candidates, int)
+        or max_candidates < 1
+    ):
+        raise ReviewSourceError("max_candidates must be a positive integer")
+    try:
+        validate_intent_batch({"intents": list(intents)})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"experience batch intents are invalid: {exc}") from exc
+    ordered_intents = sorted(intents, key=lambda intent: intent["intent_id"])
+    intents_by_id = {intent["intent_id"]: intent for intent in ordered_intents}
+    if len(intents_by_id) != len(ordered_intents):
+        raise ReviewSourceError("experience batch intents repeat an ID")
+    clusters = _validate_candidate_set(candidates, intents_by_id)
+
+    batches: list[dict[str, Any]] = []
+    for start in range(0, len(clusters), max_candidates):
+        chunk = deepcopy(clusters[start : start + max_candidates])
+        candidate_ids = [cluster["candidate_id"] for cluster in chunk]
+        intent_ids = sorted(
+            {
+                intent_id
+                for cluster in chunk
+                for intent_id in cluster["intent_ids"]
+            }
+        )
+        batch_key = {
+            "candidate_set_digest": candidates["candidate_set_digest"],
+            "candidate_ids": candidate_ids,
+        }
+        batches.append(
+            {
+                "schema_version": SCHEMA_VERSION,
+                "batch_id": f"experience-{len(batches) + 1:04d}-{_digest_value(batch_key)[:12]}",
+                "candidate_set_digest": candidates["candidate_set_digest"],
+                "candidate_ids": candidate_ids,
+                "candidates": chunk,
+                "intents": [deepcopy(intents_by_id[intent_id]) for intent_id in intent_ids],
+            }
+        )
+    return batches
+
+
+def validate_experience_output_for_batch(
+    batch: dict[str, Any],
+    output: dict[str, Any],
+    *,
+    verification_evidence: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Bind full draft cards to every candidate in one experience batch."""
+    required = {
+        "schema_version",
+        "batch_id",
+        "candidate_set_digest",
+        "candidate_ids",
+        "candidates",
+        "intents",
+    }
+    if set(batch) != required:
+        raise ReviewSourceError("experience batch fields differ from contract")
+    candidates = batch.get("candidates")
+    candidate_ids = batch.get("candidate_ids")
+    if not isinstance(candidates, list) or not candidates:
+        raise ReviewSourceError("experience batch has no candidates")
+    if (
+        not isinstance(candidate_ids, list)
+        or candidate_ids != [item.get("candidate_id") for item in candidates]
+        or len(candidate_ids) != len(set(candidate_ids))
+    ):
+        raise ReviewSourceError("experience batch candidate IDs are invalid")
+    try:
+        validate_experience_batch(output)
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"experience output is invalid: {exc}") from exc
+    cards = output["experiences"]
+    candidates_by_id = {item["candidate_id"]: item for item in candidates}
+    evidence_by_candidate = (
+        _verification_evidence_by_candidate(
+            verification_evidence, batch["candidate_set_digest"]
+        )
+        if verification_evidence is not None
+        else None
+    )
+    if evidence_by_candidate is not None:
+        missing_evidence = sorted(set(candidate_ids) - set(evidence_by_candidate))
+        if missing_evidence:
+            raise ReviewSourceError(
+                "verification evidence is missing batch candidate(s): "
+                f"{missing_evidence!r}"
+            )
+    cards_by_candidate: dict[str, list[dict[str, Any]]] = {
+        candidate_id: [] for candidate_id in candidate_ids
+    }
+    parsed: list[tuple[dict[str, Any], str, int]] = []
+    for card in cards:
+        match = _DRAFT_CARD_ID_RE.fullmatch(card["id"])
+        if match is None or match.group("candidate") not in candidates_by_id:
+            raise ReviewSourceError(
+                f"experience card {card['id']!r} is not bound to a batch candidate"
+            )
+        if card["status"] != "draft":
+            raise ReviewSourceError(
+                f"experience card {card['id']!r} must remain draft before reconciliation"
+            )
+        missing = sorted(_EXPERIENCE_JUDGMENT_FIELDS - card.keys())
+        if missing:
+            raise ReviewSourceError(
+                f"experience card {card['id']!r} is not a full draft; missing={missing!r}"
+            )
+        candidate_id = match.group("candidate")
+        candidate_intents = set(candidates_by_id[candidate_id]["intent_ids"])
+        outside = sorted(set(card["source_intents"]) - candidate_intents)
+        if outside:
+            raise ReviewSourceError(
+                f"experience card {card['id']!r} references intent outside candidate: "
+                f"{outside!r}"
+            )
+        if evidence_by_candidate is not None:
+            evidence = evidence_by_candidate[candidate_id]
+            allowed_current = {
+                item["evidence_id"] for item in evidence["current_source"]
+            }
+            allowed_authoritative = {
+                item["evidence_id"]
+                for item in evidence["authoritative_sources"]
+            }
+            verification = card["verification"]
+            if (
+                not set(verification["current_source"]) <= allowed_current
+                or not set(verification["authoritative_sources"])
+                <= allowed_authoritative
+                or verification["last_verified"]
+                != verification_evidence["verified_on"]
+            ):
+                raise ReviewSourceError(
+                    f"experience card {card['id']!r} cites verification evidence "
+                    "outside its frozen candidate evidence"
+                )
+        cards_by_candidate[candidate_id].append(card)
+        parsed.append((card, candidate_id, int(match.group("ordinal"))))
+
+    missing_candidates = sorted(
+        candidate_id
+        for candidate_id, candidate_cards in cards_by_candidate.items()
+        if not candidate_cards
+    )
+    if missing_candidates:
+        raise ReviewSourceError(
+            f"experience output candidate coverage mismatch; missing={missing_candidates!r}"
+        )
+    all_card_ids = {card["id"] for card in cards}
+    for candidate_id, candidate_cards in cards_by_candidate.items():
+        ordinals = sorted(
+            ordinal
+            for _, parsed_candidate_id, ordinal in parsed
+            if parsed_candidate_id == candidate_id
+        )
+        if ordinals != list(range(1, len(candidate_cards) + 1)):
+            raise ReviewSourceError(
+                f"experience output for {candidate_id!r} has noncanonical ordinals"
+            )
+        covered = {
+            intent_id
+            for card in candidate_cards
+            for intent_id in card["source_intents"]
+        }
+        expected = set(candidates_by_id[candidate_id]["intent_ids"])
+        if covered != expected:
+            raise ReviewSourceError(
+                f"experience output for {candidate_id!r} source coverage mismatch"
+            )
+        for card in candidate_cards:
+            dangling = sorted(
+                (set(card["related_ids"]) | set(card["conflicts"])) - all_card_ids
+            )
+            if dangling:
+                raise ReviewSourceError(
+                    f"experience card {card['id']!r} references non-batch draft cards: "
+                    f"{dangling!r}"
+                )
+    return cards
+
+
+def _validate_draft_card_set(
+    intents: Sequence[dict[str, Any]],
+    candidates: dict[str, Any],
+    draft_cards: Sequence[dict[str, Any]],
+) -> None:
+    intents_by_id = {intent["intent_id"]: intent for intent in intents}
+    clusters = _validate_candidate_set(candidates, intents_by_id)
+    batch = {
+        "schema_version": SCHEMA_VERSION,
+        "batch_id": "experience-reconciliation-input",
+        "candidate_set_digest": candidates["candidate_set_digest"],
+        "candidate_ids": [cluster["candidate_id"] for cluster in clusters],
+        "candidates": clusters,
+        "intents": list(intents),
+    }
+    validate_experience_output_for_batch(
+        batch, {"experiences": list(draft_cards)}
+    )
+
+
+def reconcile_experience_snapshot(
+    intents: Sequence[dict[str, Any]],
+    candidates: dict[str, Any],
+    draft_cards: Sequence[dict[str, Any]],
+    reconciliation: dict[str, Any],
+) -> dict[str, Any]:
+    """Apply explicit draft lineage and produce a complete canonical snapshot."""
+    try:
+        validate_intent_batch({"intents": list(intents)})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"reconciliation intents are invalid: {exc}") from exc
+    ordered_intents = sorted(
+        (deepcopy(intent) for intent in intents),
+        key=lambda intent: intent["intent_id"],
+    )
+    if len({intent["intent_id"] for intent in ordered_intents}) != len(ordered_intents):
+        raise ReviewSourceError("reconciliation intents repeat an ID")
+    _validate_draft_card_set(ordered_intents, candidates, draft_cards)
+    drafts_by_id = {card["id"]: card for card in draft_cards}
+    if len(drafts_by_id) != len(draft_cards):
+        raise ReviewSourceError("reconciliation draft cards repeat an ID")
+
+    required = {"schema_version", "draft_resolutions", "experiences"}
+    if not isinstance(reconciliation, dict) or set(reconciliation) != required:
+        raise ReviewSourceError("reconciliation fields differ from contract")
+    if reconciliation.get("schema_version") != SCHEMA_VERSION:
+        raise ReviewSourceError("reconciliation schema version is unsupported")
+    resolutions = reconciliation.get("draft_resolutions")
+    experiences = reconciliation.get("experiences")
+    if not isinstance(resolutions, list):
+        raise ReviewSourceError("draft_resolutions must be an array")
+    try:
+        validate_experience_batch({"experiences": experiences})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(
+            f"canonical reconciliation experiences are invalid: {exc}"
+        ) from exc
+    assert isinstance(experiences, list)
+    canonical = [deepcopy(experience) for experience in experiences]
+    experiences_by_id = {experience["id"]: experience for experience in canonical}
+    if len(experiences_by_id) != len(canonical):
+        raise ReviewSourceError("canonical reconciliation experiences repeat an ID")
+    for experience in canonical:
+        if experience["status"] == "draft":
+            raise ReviewSourceError(
+                f"canonical experience {experience['id']!r} must not remain draft"
+            )
+        if experience["id"].startswith(("DRAFT", "CAND-")):
+            raise ReviewSourceError(
+                f"canonical experience {experience['id']!r} uses a temporary ID"
+            )
+
+    resolution_fields = {
+        "draft_card_id",
+        "decision",
+        "targets",
+        "rationale",
+        "scope_justification",
+    }
+    target_fields = {"experience_id", "source_intents"}
+    seen_drafts: set[str] = set()
+    lineage: list[dict[str, Any]] = []
+    mapped_sources_by_experience: dict[str, set[str]] = {
+        experience_id: set() for experience_id in experiences_by_id
+    }
+    verification_by_experience: dict[str, dict[str, set[str]]] = {
+        experience_id: {
+            "current_source": set(),
+            "authoritative_sources": set(),
+            "last_verified": set(),
+        }
+        for experience_id in experiences_by_id
+    }
+    for index, resolution in enumerate(resolutions, 1):
+        if not isinstance(resolution, dict) or set(resolution) != resolution_fields:
+            raise ReviewSourceError(
+                f"draft resolution {index} fields differ from contract"
+            )
+        draft_id = resolution.get("draft_card_id")
+        if not isinstance(draft_id, str) or draft_id not in drafts_by_id:
+            raise ReviewSourceError(
+                f"draft resolution {index} references an unknown draft card"
+            )
+        if draft_id in seen_drafts:
+            raise ReviewSourceError(
+                f"draft resolution repeats draft card {draft_id!r}"
+            )
+        seen_drafts.add(draft_id)
+        decision = resolution.get("decision")
+        if decision not in _RECONCILIATION_DECISIONS:
+            raise ReviewSourceError(
+                f"draft resolution {draft_id!r} has unsupported decision"
+            )
+        for field in ("rationale", "scope_justification"):
+            value = resolution.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ReviewSourceError(
+                    f"draft resolution {draft_id!r} has blank {field}"
+                )
+        targets = resolution.get("targets")
+        if not isinstance(targets, list) or not targets:
+            raise ReviewSourceError(
+                f"draft resolution {draft_id!r} has no canonical targets"
+            )
+        draft_sources = set(drafts_by_id[draft_id]["source_intents"])
+        covered_sources: set[str] = set()
+        seen_target_pairs: set[tuple[str, tuple[str, ...]]] = set()
+        copied_targets: list[dict[str, Any]] = []
+        for target_index, target in enumerate(targets, 1):
+            if not isinstance(target, dict) or set(target) != target_fields:
+                raise ReviewSourceError(
+                    f"draft resolution {draft_id!r} target {target_index} is invalid"
+                )
+            experience_id = target.get("experience_id")
+            source_intents = target.get("source_intents")
+            if experience_id not in experiences_by_id:
+                raise ReviewSourceError(
+                    f"draft resolution {draft_id!r} references missing canonical "
+                    f"experience {experience_id!r}"
+                )
+            if (
+                not isinstance(source_intents, list)
+                or not source_intents
+                or not all(isinstance(item, str) and item for item in source_intents)
+                or len(source_intents) != len(set(source_intents))
+            ):
+                raise ReviewSourceError(
+                    f"draft resolution {draft_id!r} target source intents are invalid"
+                )
+            source_set = set(source_intents)
+            outside = sorted(source_set - draft_sources)
+            if outside:
+                raise ReviewSourceError(
+                    f"draft resolution {draft_id!r} maps source intent outside its "
+                    f"draft card: {outside!r}"
+                )
+            pair = (experience_id, tuple(sorted(source_set)))
+            if pair in seen_target_pairs:
+                raise ReviewSourceError(
+                    f"draft resolution {draft_id!r} repeats a canonical target"
+                )
+            seen_target_pairs.add(pair)
+            covered_sources.update(source_set)
+            mapped_sources_by_experience[experience_id].update(source_set)
+            draft_verification = drafts_by_id[draft_id]["verification"]
+            verification_by_experience[experience_id]["current_source"].update(
+                draft_verification["current_source"]
+            )
+            verification_by_experience[experience_id][
+                "authoritative_sources"
+            ].update(draft_verification["authoritative_sources"])
+            verification_by_experience[experience_id]["last_verified"].add(
+                draft_verification["last_verified"]
+            )
+            copied_targets.append(
+                {
+                    "experience_id": experience_id,
+                    "source_intents": sorted(source_set),
+                }
+            )
+        if covered_sources != draft_sources:
+            raise ReviewSourceError(
+                f"draft resolution {draft_id!r} source coverage mismatch"
+            )
+        lineage.append(
+            {
+                "draft_card_id": draft_id,
+                "decision": decision,
+                "targets": sorted(
+                    copied_targets,
+                    key=lambda target: (
+                        target["experience_id"], target["source_intents"]
+                    ),
+                ),
+                "rationale": resolution["rationale"],
+                "scope_justification": resolution["scope_justification"],
+            }
+        )
+
+    missing_drafts = sorted(set(drafts_by_id) - seen_drafts)
+    extra_drafts = sorted(seen_drafts - set(drafts_by_id))
+    if missing_drafts or extra_drafts:
+        raise ReviewSourceError(
+            "reconciliation draft coverage mismatch; "
+            f"missing={missing_drafts!r}, extra={extra_drafts!r}"
+        )
+    for experience in canonical:
+        mapped_sources = mapped_sources_by_experience[experience["id"]]
+        if not mapped_sources:
+            raise ReviewSourceError(
+                f"canonical experience {experience['id']!r} has no draft lineage"
+            )
+        if set(experience["source_intents"]) != mapped_sources:
+            raise ReviewSourceError(
+                f"canonical experience {experience['id']!r} source lineage mismatch"
+            )
+        allowed_verification = verification_by_experience[experience["id"]]
+        verification = experience["verification"]
+        if (
+            not set(verification["current_source"])
+            <= allowed_verification["current_source"]
+            or not set(verification["authoritative_sources"])
+            <= allowed_verification["authoritative_sources"]
+            or verification["last_verified"]
+            not in allowed_verification["last_verified"]
+        ):
+            raise ReviewSourceError(
+                f"canonical experience {experience['id']!r} cites evidence outside "
+                "its draft verification lineage"
+            )
+
+    experience_ids_by_intent: dict[str, list[str]] = {}
+    for experience in canonical:
+        for intent_id in experience["source_intents"]:
+            experience_ids_by_intent.setdefault(intent_id, []).append(experience["id"])
+    for intent in ordered_intents:
+        if intent["disposition"] == "mapped":
+            final_ids = sorted(set(experience_ids_by_intent.get(intent["intent_id"], [])))
+            if not final_ids:
+                raise ReviewSourceError(
+                    f"mapped intent {intent['intent_id']!r} has no canonical experience"
+                )
+            intent["experience_ids"] = final_ids
+
+    cards_by_intent = {
+        intent_id: {
+            experience["id"]
+            for experience in canonical
+            if intent_id in experience["source_intents"]
+        }
+        for intent_id in {intent["intent_id"] for intent in ordered_intents}
+    }
+    conflict_pairs = {
+        frozenset({intent["intent_id"], conflict_id})
+        for intent in ordered_intents
+        if intent["disposition"] == "mapped"
+        for conflict_id in intent["conflicting_intent_ids"]
+    }
+    for pair in conflict_pairs:
+        if len(pair) != 2:
+            continue
+        first_intent, second_intent = sorted(pair)
+        preserved = False
+        for first_card_id in cards_by_intent.get(first_intent, set()):
+            for second_card_id in cards_by_intent.get(second_intent, set()):
+                if first_card_id == second_card_id:
+                    continue
+                first_card = experiences_by_id[first_card_id]
+                second_card = experiences_by_id[second_card_id]
+                if (
+                    first_card["status"] == "conflicted"
+                    and second_card["status"] == "conflicted"
+                    and second_card_id in first_card["conflicts"]
+                    and first_card_id in second_card["conflicts"]
+                ):
+                    preserved = True
+                    break
+            if preserved:
+                break
+        if not preserved:
+            raise ReviewSourceError(
+                "historical conflict is not preserved by mutually linked "
+                f"conflicted cards for intents {sorted(pair)!r}"
+            )
+
+    canonical.sort(key=lambda experience: experience["id"])
+    lineage.sort(key=lambda item: item["draft_card_id"])
+    try:
+        validate_snapshot(ordered_intents, canonical)
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"reconciled snapshot is invalid: {exc}") from exc
+    return {
+        "intents": ordered_intents,
+        "experiences": canonical,
+        "lineage": lineage,
+        "intent_digest": _digest_value(ordered_intents),
+        "experience_digest": _digest_value(canonical),
+        "lineage_digest": _digest_value(lineage),
+    }
+
+
+def _experience_judgment_strings(experience: dict[str, Any]) -> Iterator[str]:
+    for field in (
+        "title",
+        "reviewer_intent",
+        "desired_quality",
+        "statement",
+        "rationale",
+        "scope",
+    ):
+        value = experience.get(field)
+        if isinstance(value, str):
+            yield value
+    applicability = experience.get("applicability")
+    if isinstance(applicability, dict):
+        for values in applicability.values():
+            if isinstance(values, list):
+                yield from (value for value in values if isinstance(value, str))
+    for field in ("checks", "counterexamples", "taste_dimensions"):
+        values = experience.get(field)
+        if isinstance(values, list):
+            yield from (value for value in values if isinstance(value, str))
+    examples = experience.get("examples")
+    if isinstance(examples, dict):
+        for values in examples.values():
+            if isinstance(values, list):
+                yield from (value for value in values if isinstance(value, str))
+
+
+def validate_complete_experience_snapshot(
+    intents: Sequence[dict[str, Any]], experiences: Sequence[dict[str, Any]]
+) -> dict[str, int | bool]:
+    """Validate canonical cross-links and prohibit source-specific judgments."""
+    try:
+        validate_snapshot(list(intents), list(experiences))
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"complete experience snapshot is invalid: {exc}") from exc
+    intents_by_id = {intent["intent_id"]: intent for intent in intents}
+    experiences_by_id = {experience["id"]: experience for experience in experiences}
+
+    source_identifiers: set[str] = set()
+    for intent in intents:
+        source_identifiers.add(intent["intent_id"])
+        source_identifiers.add(f"{intent['project']}:{int(intent['change_number'])}")
+        root_id = intent["root_id"]
+        if len(root_id) >= 8:
+            source_identifiers.add(root_id)
+        source_identifiers.add(intent["context_ref"])
+    temporary_markers = ("DRAFT:", "DRAFT-CARD:", "CAND-")
+    for experience in experiences:
+        for value in _experience_judgment_strings(experience):
+            leaked = sorted(
+                identifier for identifier in source_identifiers if identifier in value
+            )
+            if leaked or any(marker in value for marker in temporary_markers):
+                raise ReviewSourceError(
+                    f"experience {experience['id']!r} embeds a source identifier "
+                    "inside judgment or applicability triggers"
+                )
+        for conflict_id in experience["conflicts"]:
+            conflict = experiences_by_id[conflict_id]
+            if (
+                experience["status"] != "conflicted"
+                or conflict["status"] != "conflicted"
+                or experience["id"] not in conflict["conflicts"]
+            ):
+                raise ReviewSourceError(
+                    f"experience conflict {experience['id']!r} -> {conflict_id!r} "
+                    "must be symmetric between conflicted cards"
+                )
+
+    historical_pairs = {
+        frozenset({intent["intent_id"], conflict_id})
+        for intent in intents
+        if intent["disposition"] == "mapped"
+        for conflict_id in intent["conflicting_intent_ids"]
+    }
+    cards_by_intent = {
+        intent_id: {
+            experience["id"]
+            for experience in experiences
+            if intent_id in experience["source_intents"]
+        }
+        for intent_id in intents_by_id
+    }
+    for pair in historical_pairs:
+        if len(pair) != 2:
+            continue
+        first_intent, second_intent = sorted(pair)
+        if not any(
+            second_card_id in experiences_by_id[first_card_id]["conflicts"]
+            and first_card_id in experiences_by_id[second_card_id]["conflicts"]
+            for first_card_id in cards_by_intent[first_intent]
+            for second_card_id in cards_by_intent[second_intent]
+            if first_card_id != second_card_id
+        ):
+            raise ReviewSourceError(
+                f"historical conflict between {first_intent!r} and "
+                f"{second_intent!r} is not represented in canonical cards"
+            )
+    return {
+        "intent_count": len(intents),
+        "experience_count": len(experiences),
+        "mapped_intent_count": sum(
+            intent["disposition"] == "mapped" for intent in intents
+        ),
+        "valid": True,
+    }
+
+
+def _markdown_text(value: object) -> str:
+    text = " ".join(str(value).split())
+    return re.sub(r"([\\`*[\]<>#])", r"\\\1", text)
+
+
+def _markdown_code(value: object) -> str:
+    return f"`{str(value).replace('`', '')}`"
+
+
+def _render_topic(category: str, experiences: Sequence[dict[str, Any]]) -> str:
+    lines = [
+        f"# {_markdown_text(category)}",
+        "",
+        "Generated from the canonical experience JSON. Do not edit by hand.",
+    ]
+    for experience in sorted(experiences, key=lambda item: item["id"]):
+        lines.extend(
+            [
+                "",
+                f"## {_markdown_code(experience['id'])} - {_markdown_text(experience['title'])}",
+                "",
+                (
+                    f"- Lifecycle: {_markdown_code(experience['status'])}; kind: "
+                    f"{_markdown_code(experience['kind'])}; generality: "
+                    f"{_markdown_code(experience['generality'])}; enforcement: "
+                    f"{_markdown_code(experience['enforcement'])}."
+                ),
+                f"- Judgment: {_markdown_text(experience['statement'])}",
+                f"- Reviewer intent: {_markdown_text(experience['reviewer_intent'])}",
+                f"- Desired quality: {_markdown_text(experience['desired_quality'])}",
+                f"- Rationale: {_markdown_text(experience['rationale'])}",
+                f"- Scope: {_markdown_text(experience['scope'])}",
+            ]
+        )
+        applicability = experience["applicability"]
+        for field in ("paths", "languages", "ir", "keywords", "change_kinds"):
+            rendered = ", ".join(
+                _markdown_code(value) for value in applicability[field]
+            )
+            lines.append(f"- Applies by {field}: {rendered}")
+        lines.append("- Checks:")
+        lines.extend(
+            f"  - {_markdown_text(check)}" for check in experience["checks"]
+        )
+        lines.append("- Counterexamples:")
+        lines.extend(
+            f"  - {_markdown_text(item)}"
+            for item in experience["counterexamples"]
+        )
+        lines.append(
+            "- Taste dimensions: "
+            + ", ".join(
+                _markdown_code(item) for item in experience["taste_dimensions"]
+            )
+        )
+        lines.append(
+            "- Source intents: "
+            + ", ".join(
+                _markdown_code(item) for item in experience["source_intents"]
+            )
+        )
+        if experience["related_ids"]:
+            lines.append(
+                "- Related cards: "
+                + ", ".join(
+                    _markdown_code(item) for item in experience["related_ids"]
+                )
+            )
+        if experience["conflicts"]:
+            lines.append(
+                "- Conflicting cards: "
+                + ", ".join(
+                    _markdown_code(item) for item in experience["conflicts"]
+                )
+            )
+    return "\n".join(lines) + "\n"
+
+
+def _render_taste_profile(experiences: Sequence[dict[str, Any]]) -> str:
+    by_dimension: dict[str, list[dict[str, Any]]] = {}
+    for experience in experiences:
+        for dimension in experience["taste_dimensions"]:
+            by_dimension.setdefault(dimension, []).append(experience)
+    lines = [
+        "# Project Review Taste",
+        "",
+        "Generated from the canonical experience JSON. Do not edit by hand.",
+    ]
+    for dimension in sorted(by_dimension):
+        lines.extend(["", f"## {_markdown_text(dimension)}", ""])
+        for experience in sorted(
+            by_dimension[dimension], key=lambda item: item["id"]
+        ):
+            sources = ", ".join(
+                _markdown_code(item) for item in experience["source_intents"]
+            )
+            lines.append(
+                f"- {_markdown_code(experience['id'])} "
+                f"[{_markdown_code(experience['status'])}, "
+                f"{_markdown_code(experience['generality'])}]: "
+                f"{_markdown_text(experience['desired_quality'])} Sources: {sources}."
+            )
+    return "\n".join(lines) + "\n"
+
+
+def _category_topic_paths(categories: Sequence[str]) -> dict[str, str]:
+    result: dict[str, str] = {}
+    used: set[str] = set()
+    for category in sorted(categories):
+        slug = re.sub(r"[^a-z0-9]+", "-", category.lower()).strip("-") or "topic"
+        if slug in used:
+            slug = f"{slug}-{_digest_value(category)[:8]}"
+        used.add(slug)
+        result[category] = f"topics/{slug}.md"
+    return result
+
+
+def _experience_documents(
+    experiences: Sequence[dict[str, Any]],
+) -> dict[str, tuple[str, list[str], list[str]]]:
+    ordered = sorted(experiences, key=lambda item: item["id"])
+    documents: dict[str, tuple[str, list[str], list[str]]] = {}
+    all_ids = [experience["id"] for experience in ordered]
+    all_dimensions = sorted(
+        {
+            dimension
+            for experience in ordered
+            for dimension in experience["taste_dimensions"]
+        }
+    )
+    documents["taste-profile.md"] = (
+        _render_taste_profile(ordered),
+        all_ids,
+        all_dimensions,
+    )
+    categories = sorted({experience["category"] for experience in ordered})
+    paths = _category_topic_paths(categories)
+    for category in categories:
+        cards = [
+            experience for experience in ordered if experience["category"] == category
+        ]
+        documents[paths[category]] = (
+            _render_topic(category, cards),
+            [experience["id"] for experience in cards],
+            sorted(
+                {
+                    dimension
+                    for experience in cards
+                    for dimension in experience["taste_dimensions"]
+                }
+            ),
+        )
+    return documents
+
+
+def _render_manifest(
+    intents: Sequence[dict[str, Any]],
+    experiences: Sequence[dict[str, Any]],
+    documents: dict[str, tuple[str, list[str], list[str]]],
+) -> dict[str, Any]:
+    records = [
+        {
+            "path": path,
+            "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "experience_ids": experience_ids,
+            "taste_dimensions": taste_dimensions,
+        }
+        for path, (text, experience_ids, taste_dimensions) in sorted(
+            documents.items()
+        )
+    ]
+    manifest: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "intent_digest": _digest_value(list(intents)),
+        "experience_digest": _digest_value(list(experiences)),
+        "experience_count": len(experiences),
+        "taste_dimension_count": len(
+            {
+                dimension
+                for experience in experiences
+                for dimension in experience["taste_dimensions"]
+            }
+        ),
+        "topic_count": sum(record["path"].startswith("topics/") for record in records),
+        "documents": records,
+    }
+    manifest["manifest_digest"] = _manifest_digest(manifest)
+    return manifest
+
+
+def render_experience_knowledge(
+    intents: Sequence[dict[str, Any]],
+    experiences: Sequence[dict[str, Any]],
+    output_dir: Path,
+) -> dict[str, Any]:
+    """Render deterministic sourced taste and topic pages from canonical JSON."""
+    validate_complete_experience_snapshot(intents, experiences)
+    ordered_intents = sorted(intents, key=lambda item: item["intent_id"])
+    ordered_experiences = sorted(experiences, key=lambda item: item["id"])
+    documents = _experience_documents(ordered_experiences)
+    topic_dir = output_dir / "topics"
+    topic_dir.mkdir(parents=True, exist_ok=True)
+    expected_topics = {
+        (output_dir / path).resolve()
+        for path in documents
+        if path.startswith("topics/")
+    }
+    for stale in topic_dir.glob("*.md"):
+        if stale.resolve() not in expected_topics:
+            stale.unlink()
+    for path, (text, _, _) in documents.items():
+        _atomic_write(output_dir / path, text.encode("utf-8"))
+    manifest = _render_manifest(ordered_intents, ordered_experiences, documents)
+    write_json(output_dir / "render-manifest.json", manifest)
+    return manifest
+
+
+def validate_rendered_experience_knowledge(
+    intents: Sequence[dict[str, Any]],
+    experiences: Sequence[dict[str, Any]],
+    output_dir: Path,
+) -> dict[str, int | bool]:
+    """Require every generated Markdown byte to match the canonical JSON."""
+    validate_complete_experience_snapshot(intents, experiences)
+    ordered_intents = sorted(intents, key=lambda item: item["intent_id"])
+    ordered_experiences = sorted(experiences, key=lambda item: item["id"])
+    documents = _experience_documents(ordered_experiences)
+    expected_manifest = _render_manifest(
+        ordered_intents, ordered_experiences, documents
+    )
+    actual_manifest = _load_json(output_dir / "render-manifest.json")
+    if actual_manifest != expected_manifest:
+        raise ReviewSourceError("render manifest differs from canonical JSON")
+    for path, (text, _, _) in documents.items():
+        try:
+            actual = (output_dir / path).read_bytes()
+        except OSError as exc:
+            raise ReviewSourceError(f"cannot read rendered document {path}: {exc}") from exc
+        if actual != text.encode("utf-8"):
+            raise ReviewSourceError(
+                f"rendered document {path!r} differs from canonical JSON"
+            )
+    expected_topics = {
+        Path(path).name for path in documents if path.startswith("topics/")
+    }
+    actual_topics = {
+        path.name for path in (output_dir / "topics").glob("*.md")
+    }
+    if actual_topics != expected_topics:
+        raise ReviewSourceError(
+            "rendered topic inventory differs from canonical JSON"
+        )
+    return {
+        "experience_count": len(experiences),
+        "topic_count": expected_manifest["topic_count"],
+        "taste_dimension_count": expected_manifest["taste_dimension_count"],
         "valid": True,
     }
 
