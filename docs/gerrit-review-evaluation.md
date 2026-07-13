@@ -17,14 +17,16 @@ python3 scripts/build_review_replay.py --corpus review-data \
   --holdout-fraction 0.2
 ```
 
-The current manifest contains 3,103 substantive root labels across 297 changes.
-Its chronological, change-level split has 2,605 labels from 237 training changes
-and 498 labels from 60 holdout changes. Keeping all threads from one change in
-one split prevents patch-local leakage.
+The current eligible manifest contains 2,621 resolved substantive human-thread
+labels across 248 merged changes. Its 20% chronological replay split has 198
+training changes and 50 holdout changes. Keeping every thread from one change
+in one split prevents patch-local leakage.
 
-`review-data/derived/replay.jsonl` contains label metadata and pointers to the
-private source bundles. It must not expose private comment text to the review
-agent during a replay. Raw bundles and normalized labels are versioned in the
+`review-data/derived/replay.jsonl` contains opaque semantic label references and
+the digest/count of each task's chronological history snapshot. It contains no
+private comment text and does not duplicate the full historical source IDs.
+The private runner recomputes those IDs from the source index and requires the
+same digest before use. Raw bundles and normalized labels are versioned in the
 corpus, but reconstructed patches, model traces, and adjudication notes are not
 part of the corpus snapshot and must be managed deliberately.
 
@@ -33,16 +35,28 @@ part of the corpus snapshot and must be managed deliberately.
 1. Freeze the checklist, retrieval index, model, prompt, and tool versions.
 2. Reconstruct the patch state immediately before each root comment. If that
    exact revision cannot be reconstructed, exclude the item and record why.
-3. Give the agent the task description, base, pre-comment diff, current source
+3. Admit a historical change only when its latest source evidence is strictly
+   earlier than the target's first root comment, and exclude the target change
+   regardless of time.
+4. Give the agent the task description, base, pre-comment diff, current source
    needed for context, and allowed public GCCWiki evidence.
-4. Hide the real thread, later patch sets, outcome, and Gerrit identities.
-5. Run three modes on the same changes: checklist-only, retrieval-only, and
-   hybrid checklist plus retrieval.
-6. Normalize agent findings into file, location, failure mode, category, and
+5. Hide the real thread, later patch sets, outcome, and Gerrit identities.
+6. Run four modes on the same changes: fixed control, structured experience
+   only, original-thread retrieval only, and the approved hybrid.
+7. Normalize agent findings into file, location, failure mode, category, and
    severity. Deduplicate findings before matching.
-7. Have an adjudicator match each finding to at most one historical root by
+8. Have an adjudicator match each finding to at most one historical root by
    semantics, not keyword overlap, and verify unsupported findings against the
    pre-comment tree.
+
+Score already adjudicated JSONL runs with:
+
+```bash
+python3 scripts/score_review_replay.py \
+  --tasks review-data/derived/replay.jsonl \
+  --runs .humanize/gerrit-review-evaluation/replay-runs.jsonl \
+  --output .humanize/gerrit-review-evaluation/replay-report.json
+```
 
 ## Metrics
 
@@ -64,12 +78,11 @@ of behavioral recall.
 
 ## Leakage and Interpretation
 
-The current playbook was derived from the complete corpus at the user's request.
-Therefore, its 60-change holdout cannot support an unbiased retrospective score
-without rebuilding the rules and retrieval index from training data only. Use
-the manifest now for harness development, then obtain a defensible result by
-either re-mining only the chronological training split or freezing this
-playbook and evaluating future changes.
+Any run using `full_corpus_diagnostic` knowledge is automatically marked
+contaminated and cannot support an unbiased retrospective score. A defensible
+historical run must rebuild both structured knowledge and raw retrieval from
+the task's chronological, target-excluded source set. Use full-corpus mode only
+to diagnose harness behavior.
 
 Historical review is selective: a missed human comment is not proof that the
 agent was wrong, and a historical comment is not proof that the agent should
