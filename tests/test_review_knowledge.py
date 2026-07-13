@@ -445,9 +445,9 @@ def active_experience(
         "applicability": {
             "paths": ["gcc/**/*.cc", "hcc1/**/*.cc"],
             "languages": ["c++"],
-            "ir": ["gimple", "ssa"],
+            "ir": ["GIMPLE", "SSA"],
             "keywords": ["SSA_NAME_DEF_STMT", "gimple_assign", "phi"],
-            "change_kinds": ["implementation", "new_pass"],
+            "change_kinds": ["interface"],
         },
         "checks": [
             "Identify every possible defining statement kind and verify each cast."
@@ -591,6 +591,20 @@ class KnowledgeSchemaTests(unittest.TestCase):
                 self.assertIn("anyOf", keywords)
                 self.assertNotIn("oneOf", keywords)
                 self.assertNotIn("uniqueItems", keywords)
+
+    def test_generation_schema_regexes_avoid_unsupported_lookaround(self) -> None:
+        for name in (
+            "intent-batch.schema.json",
+            "experience-batch.schema.json",
+        ):
+            schema = self.load_schema(name)
+            for path, node in _schema_nodes(schema):
+                pattern = node.get("pattern")
+                if pattern is None:
+                    continue
+                with self.subTest(schema=name, path=path):
+                    for marker in ("(?=", "(?!", "(?<=", "(?<!"):
+                        self.assertNotIn(marker, pattern)
 
     def test_structured_output_consts_avoid_container_values(self) -> None:
         scalar_string_consts: set[str] = set()
@@ -1281,6 +1295,95 @@ class KnowledgeSchemaTests(unittest.TestCase):
                         batch,
                         validate_experience_batch,
                     )
+
+    def test_applicability_uses_only_machine_matchable_diff_triggers(self) -> None:
+        invalid_values = (
+            ("paths", ["standalone plugin build configuration"]),
+            ("paths", ["/absolute/source.cc"]),
+            ("paths", ["../gcc/source.cc"]),
+            ("languages", ["Bash"]),
+            ("ir", ["not IR-specific"]),
+            ("keywords", ["compound condition"]),
+            ("change_kinds", ["editing shell conditionals"]),
+        )
+        for field, value in invalid_values:
+            experience = active_experience()
+            experience["applicability"][field] = value
+            with self.subTest(field=field, value=value):
+                self.assert_rejected_by_both(
+                    "experience-batch.schema.json",
+                    {"experiences": [experience]},
+                    validate_experience_batch,
+                )
+
+        commit_message = active_experience()
+        commit_message["applicability"] = {
+            "paths": ["/COMMIT_MSG"],
+            "languages": ["commit-message"],
+            "ir": ["NONE"],
+            "keywords": ["Change-Id"],
+            "change_kinds": ["commit_message"],
+        }
+        batch = {"experiences": [commit_message]}
+        self.assert_schema_accepts("experience-batch.schema.json", batch)
+        self.assertIsNone(validate_experience_batch(batch))
+
+    def test_applicability_schema_vocabulary_matches_python_contract(self) -> None:
+        from scripts.review_knowledge import (
+            APPLICABILITY_CHANGE_KINDS,
+            APPLICABILITY_IR_DOMAINS,
+            APPLICABILITY_LANGUAGES,
+            SPECIAL_REVIEW_PATHS,
+        )
+
+        definitions = self.load_schema("experience-batch.schema.json")["$defs"]
+        self.assertEqual(
+            SPECIAL_REVIEW_PATHS,
+            frozenset(definitions["retrievalPath"]["anyOf"][0]["enum"]),
+        )
+        self.assertEqual(
+            APPLICABILITY_LANGUAGES,
+            frozenset(definitions["retrievalLanguageArray"]["items"]["enum"]),
+        )
+        self.assertEqual(
+            APPLICABILITY_IR_DOMAINS,
+            frozenset(definitions["retrievalIrArray"]["items"]["enum"]),
+        )
+        self.assertEqual(
+            APPLICABILITY_CHANGE_KINDS,
+            frozenset(
+                definitions["retrievalChangeKindArray"]["items"]["enum"]
+            ),
+        )
+
+    def test_python_rejects_nonretrievable_narrow_scope_beyond_schema_shape(
+        self,
+    ) -> None:
+        exact = active_experience()
+        exact["applicability"]["paths"] = ["gcc/tree-ssa.cc"]
+        exact_batch = {"experiences": [exact]}
+        self.assert_schema_accepts("experience-batch.schema.json", exact_batch)
+        with self.assertRaisesRegex(
+            KnowledgeValidationError, "transferable path class"
+        ):
+            validate_experience_batch(exact_batch)
+
+        universal = active_experience()
+        universal["applicability"]["paths"] = ["**/*"]
+        universal_batch = {"experiences": [universal]}
+        self.assert_schema_accepts(
+            "experience-batch.schema.json", universal_batch
+        )
+        with self.assertRaisesRegex(
+            KnowledgeValidationError, "universal path trigger"
+        ):
+            validate_experience_batch(universal_batch)
+
+        cross_cutting = active_experience(generality="cross_cutting")
+        cross_cutting["applicability"]["paths"] = ["**/*"]
+        self.assertIsNone(
+            validate_experience_batch({"experiences": [cross_cutting]})
+        )
 
     def test_canonical_nested_experience_shapes_are_strict(self) -> None:
         invalid: list[tuple[str, dict[str, object]]] = []
@@ -3919,6 +4022,19 @@ else:
 
 
 class ExperienceConsolidationTests(unittest.TestCase):
+    def test_experience_rubric_requires_retrievable_trigger_vocabulary(self) -> None:
+        rubric = (
+            ROOT / "review-knowledge" / "experience-rubric.md"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("machine-matchable", rubric)
+        self.assertIn("repository-relative POSIX path or glob", rubric)
+        self.assertIn("commit_message", rubric)
+        self.assertIn("exact historical path", rubric)
+        self.assertIn("An exact source path alone is invalid", rubric)
+        self.assertIn("universal catch-all", rubric)
+        self.assertIn("NONE", rubric)
+
     @staticmethod
     def _intent(
         intent_id: str,
@@ -4274,6 +4390,65 @@ class ExperienceConsolidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ReviewSourceError, "outside candidate"):
             validate_experience_output_for_batch(
                 batch, {"experiences": wrong_source}
+            )
+
+    def test_experience_output_requires_a_transfer_class_beyond_source_path(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            build_experience_candidates,
+            prepare_experience_batches,
+            validate_experience_output_for_batch,
+        )
+
+        intent = self._intent(
+            "hgcc-plugin:503:script-style-root",
+            concern="A compound shell condition differs from the local idiom.",
+            reviewer_intent="Preserve the local conditional style when semantics match.",
+            desired_quality="Locally consistent and semantically correct shell code.",
+            applicability="Shell scripts with a nearby established conditional idiom.",
+            file="build-script/build-plugin.sh",
+        )
+        candidates = build_experience_candidates([intent])
+        batch = prepare_experience_batches([intent], candidates)[0]
+        card = active_experience(
+            f"DRAFT-CARD:{batch['candidate_ids'][0]}:1",
+            source_intents=[intent["intent_id"]],
+        )
+        card["status"] = "draft"
+        card["statement"] = (
+            "In build-script/build-plugin.sh, follow the nearby shell idiom."
+        )
+        card["applicability"] = {
+            "paths": ["build-script/build-plugin.sh"],
+            "languages": ["shell"],
+            "ir": ["NONE"],
+            "keywords": ["bash"],
+            "change_kinds": ["script"],
+        }
+
+        with self.assertRaisesRegex(ReviewSourceError, "transferable path class"):
+            validate_experience_output_for_batch(
+                batch, {"experiences": [card]}
+            )
+
+        card["statement"] = (
+            "Follow a script's nearby conditional idiom when semantics match."
+        )
+        card["applicability"]["paths"] = ["**/*.sh"]
+        self.assertEqual(
+            [card],
+            validate_experience_output_for_batch(
+                batch, {"experiences": [card]}
+            ),
+        )
+
+        card["generality"] = "subsystem"
+        card["applicability"]["paths"] = ["/COMMIT_MSG", "**/*"]
+        with self.assertRaisesRegex(ReviewSourceError, "universal path trigger"):
+            validate_experience_output_for_batch(
+                batch, {"experiences": [card]}
             )
 
     def test_reconciliation_merges_only_explicit_drafts_and_rewrites_intents(

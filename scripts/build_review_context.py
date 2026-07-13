@@ -38,6 +38,7 @@ _ACTIVE_STATUSES = frozenset({"active", "conflicted"})
 _LANGUAGE_SUFFIXES = {
     ".c": frozenset({"c"}),
     ".cc": frozenset({"c++"}),
+    ".cmake": frozenset({"cmake"}),
     ".cpp": frozenset({"c++"}),
     ".cxx": frozenset({"c++"}),
     ".h": frozenset({"c", "c++"}),
@@ -46,7 +47,10 @@ _LANGUAGE_SUFFIXES = {
     ".md": frozenset({"markdown"}),
     ".opt": frozenset({"gcc-option"}),
     ".py": frozenset({"python"}),
+    ".rst": frozenset({"markdown"}),
     ".sh": frozenset({"shell"}),
+    ".texi": frozenset({"markdown"}),
+    ".txt": frozenset({"text"}),
 }
 _TRIGGER_WEIGHTS = {
     "exact_api": 100,
@@ -123,7 +127,33 @@ def _languages_for_signals(signals: Mapping[str, Any]) -> set[str]:
     languages: set[str] = set()
     for suffix in signals["file_types"]:
         languages.update(_LANGUAGE_SUFFIXES.get(suffix.lower(), ()))
+    for path in signals["paths"]:
+        name = Path(path).name
+        if path == "/COMMIT_MSG":
+            languages.add("commit-message")
+        elif name == "CMakeLists.txt":
+            languages.add("cmake")
+        elif name in {"Makefile", "Makefile.in", "GNUmakefile"}:
+            languages.add("make")
     return languages
+
+
+def _path_trigger_matches(path: str, trigger: str) -> bool:
+    variants = {trigger}
+    pending = [trigger]
+    while pending and len(variants) < 64:
+        current = pending.pop()
+        start = 0
+        while True:
+            index = current.find("**/", start)
+            if index < 0:
+                break
+            variant = current[:index] + current[index + 3 :]
+            if variant not in variants:
+                variants.add(variant)
+                pending.append(variant)
+            start = index + 3
+    return any(fnmatch.fnmatchcase(path, variant) for variant in variants)
 
 
 def _trigger_matches(
@@ -134,7 +164,7 @@ def _trigger_matches(
     path_matches: list[dict[str, str]] = []
     for trigger in applicability["paths"]:
         for signal in paths:
-            if fnmatch.fnmatchcase(signal, trigger):
+            if _path_trigger_matches(signal, trigger):
                 path_matches.append(
                     {"field": "paths", "trigger": trigger, "signal": signal}
                 )

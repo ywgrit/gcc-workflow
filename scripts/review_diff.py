@@ -59,6 +59,10 @@ _GCC_DOMAINS = {
     "CONFIGURE": re.compile(r"configure|cmakelists|makefile", re.IGNORECASE),
     "DIAGNOSTICS": re.compile(r"diagnostic|warning_at|error_at", re.IGNORECASE),
 }
+_IMPLEMENTATION_SUFFIXES = frozenset(
+    {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".inc"}
+)
+_DOCUMENTATION_SUFFIXES = frozenset({".md", ".rst", ".texi"})
 _FROZEN_DIFF_OPTIONS = (
     "--binary",
     "--full-index",
@@ -439,12 +443,26 @@ def extract_diff_signals(diff: str) -> dict[str, Any]:
     added: list[tuple[str | None, str]] = []
     removed: list[tuple[str | None, str]] = []
     current_path: str | None = None
+    saw_new_file = False
+    saw_deleted_file = False
+    saw_mode_change = False
+    saw_rename = False
     for line in diff.splitlines():
         if line.startswith("diff --git a/"):
             match = re.match(r"^diff --git a/(.+) b/(.+)$", line)
             if match:
                 paths.add(match.group(2))
                 current_path = match.group(2)
+        elif line.startswith("new file mode "):
+            saw_new_file = True
+            saw_mode_change = True
+        elif line.startswith("deleted file mode "):
+            saw_deleted_file = True
+            saw_mode_change = True
+        elif line.startswith(("old mode ", "new mode ")):
+            saw_mode_change = True
+        elif line.startswith(("rename from ", "rename to ")):
+            saw_rename = True
         elif line.startswith("+++ "):
             value = line[4:].rstrip("\t")
             if value == "/dev/null":
@@ -517,10 +535,35 @@ def extract_diff_signals(diff: str) -> dict[str, Any]:
     if test_paths:
         change_kinds.add("test")
     if any(
-        path.endswith(("CMakeLists.txt", "Makefile", "Makefile.in", "configure", "configure.ac"))
+        path.endswith(
+            (
+                "CMakeLists.txt",
+                "Makefile",
+                "Makefile.in",
+                "configure",
+                "configure.ac",
+                ".cmake",
+            )
+        )
         for path in paths
     ):
         change_kinds.add("build")
+    if any(Path(path).suffix.lower() in _DOCUMENTATION_SUFFIXES for path in paths):
+        change_kinds.add("documentation")
+    if any(Path(path).suffix.lower() == ".sh" for path in paths) or any(
+        text.lstrip().startswith("#!") for _, text in added
+    ):
+        change_kinds.add("script")
+    if any(Path(path).suffix.lower() in _IMPLEMENTATION_SUFFIXES for path in paths):
+        change_kinds.add("implementation")
+    if saw_new_file:
+        change_kinds.add("new_file")
+    if saw_deleted_file:
+        change_kinds.add("delete_file")
+    if saw_mode_change:
+        change_kinds.add("file_mode")
+    if saw_rename:
+        change_kinds.add("rename")
 
     interface_candidates = [
         {"kind": kind, "name": name, "path": path}
@@ -543,6 +586,27 @@ def extract_diff_signals(diff: str) -> dict[str, Any]:
         "test_paths": test_paths,
         "change_kinds": sorted(change_kinds),
     }
+
+
+def _add_commit_range_signals(
+    root: Path,
+    base: str,
+    head: str,
+    signals: dict[str, Any],
+) -> None:
+    if base == head:
+        return
+    raw_count = _run_git(root, ["rev-list", "--count", f"{base}..{head}"])
+    try:
+        count = int(raw_count.decode("ascii").strip())
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise ReviewDiffError("Git returned an invalid commit-range count") from exc
+    if count < 1:
+        return
+    signals["paths"] = sorted({*signals["paths"], "/COMMIT_MSG"})
+    signals["change_kinds"] = sorted(
+        {*signals["change_kinds"], "commit_message"}
+    )
 
 
 def capture_review_state(
@@ -650,6 +714,8 @@ def capture_review_state(
     )
     task_diff_bytes = tracked_task_diff_bytes + external_diff_bytes
 
+    signals = extract_diff_signals(_diff_text(task_diff_bytes))
+    _add_commit_range_signals(root, base, head, signals)
     payload: dict[str, Any] = {
         "schema_version": 1,
         "review_base": base,
@@ -664,7 +730,7 @@ def capture_review_state(
         "status": status_entries,
         "changes": changes,
         "files": files,
-        "signals": extract_diff_signals(_diff_text(task_diff_bytes)),
+        "signals": signals,
     }
     payload["state_digest"] = _digest_bytes(_canonical_bytes(payload))
     return payload

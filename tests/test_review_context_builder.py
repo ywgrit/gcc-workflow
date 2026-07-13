@@ -55,6 +55,31 @@ class ReviewDiffTests(unittest.TestCase):
         self.assertEqual(head, head_state["review_base"])
         self.assertEqual(40, len(state["review_base"]))
 
+    def test_exposes_commit_message_as_a_retrieval_signal(self) -> None:
+        from scripts.review_diff import capture_review_state
+
+        (self.root / "tracked.cc").write_text("int committed;\n", encoding="utf-8")
+        git(self.root, "add", "tracked.cc")
+        git(
+            self.root,
+            "commit",
+            "-q",
+            "-m",
+            "[Plugin] Keep the subject convention",
+            "-m",
+            "Change-Id: I1234567890abcdef",
+        )
+
+        state = capture_review_state(self.root, self.base)
+        no_commit_range = capture_review_state(self.root, "HEAD")
+
+        self.assertIn("/COMMIT_MSG", state["signals"]["paths"])
+        self.assertIn("commit_message", state["signals"]["change_kinds"])
+        self.assertNotIn("/COMMIT_MSG", no_commit_range["signals"]["paths"])
+        self.assertNotIn(
+            "commit_message", no_commit_range["signals"]["change_kinds"]
+        )
+
     def test_binds_index_and_worktree_content_separately(self) -> None:
         from scripts.review_diff import capture_review_state
 
@@ -202,6 +227,7 @@ class ReviewDiffTests(unittest.TestCase):
         self.assertEqual("tracked.cc", rename["old_path"])
         self.assertEqual("renamed.cc", rename["path"])
         self.assertGreaterEqual(rename["score"], 50)
+        self.assertIn("rename", state["signals"]["change_kinds"])
 
     def test_state_is_canonical_and_changes_with_mode_only_diff(self) -> None:
         from scripts.review_diff import capture_review_state
@@ -310,6 +336,66 @@ new file mode 100644
         self.assertIn("fnew-demo", signals["options"])
         self.assertEqual(["gcc/testsuite/gcc.dg/new-demo.c"], signals["test_paths"])
 
+    def test_emits_retrievable_script_mode_and_documentation_kinds(self) -> None:
+        from scripts.review_diff import extract_diff_signals
+
+        diff = """\
+diff --git a/contrib/review-tool.sh b/contrib/review-tool.sh
+new file mode 100755
+--- /dev/null
++++ b/contrib/review-tool.sh
+@@ -0,0 +1,2 @@
++#!/bin/sh
++run_review "$@"
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1 +1,2 @@
+ Existing text.
++Run contrib/review-tool.sh directly.
+"""
+        signals = extract_diff_signals(diff)
+
+        self.assertTrue(
+            {"documentation", "file_mode", "new_file", "script"}.issubset(
+                signals["change_kinds"]
+            )
+        )
+
+    def test_marks_source_edits_as_implementation_changes(self) -> None:
+        from scripts.review_diff import extract_diff_signals
+
+        diff = """\
+diff --git a/gcc/demo.cc b/gcc/demo.cc
+--- a/gcc/demo.cc
++++ b/gcc/demo.cc
+@@ -1 +1 @@
+-return 0;
++return 1;
+"""
+        signals = extract_diff_signals(diff)
+
+        self.assertIn("implementation", signals["change_kinds"])
+
+    def test_marks_deleted_files_as_deletion_and_mode_changes(self) -> None:
+        from scripts.review_diff import extract_diff_signals
+
+        diff = """\
+diff --git a/contrib/obsolete.sh b/contrib/obsolete.sh
+deleted file mode 100755
+--- a/contrib/obsolete.sh
++++ /dev/null
+@@ -1 +0,0 @@
+-#!/bin/sh
+"""
+        signals = extract_diff_signals(diff)
+
+        self.assertTrue(
+            {"delete_file", "file_mode", "script"}.issubset(
+                signals["change_kinds"]
+            )
+        )
+
     def test_distinguishes_method_and_compiler_parameter_declarations(self) -> None:
         from scripts.review_diff import extract_diff_signals
 
@@ -342,6 +428,7 @@ class ReviewContextBuilderTests(unittest.TestCase):
         category: str = "correctness",
         generality: str = "subsystem",
         paths: tuple[str, ...] = ("gcc/**",),
+        languages: tuple[str, ...] = ("c++",),
         ir: tuple[str, ...] = ("GIMPLE",),
         keywords: tuple[str, ...] = ("gimple",),
         change_kinds: tuple[str, ...] = ("interface",),
@@ -361,7 +448,7 @@ class ReviewContextBuilderTests(unittest.TestCase):
             "rationale": "The bounded rule prevents unsupported generalization.",
             "applicability": {
                 "paths": list(paths),
-                "languages": ["c++"],
+                "languages": list(languages),
                 "ir": list(ir),
                 "keywords": list(keywords),
                 "change_kinds": list(change_kinds),
@@ -392,13 +479,14 @@ class ReviewContextBuilderTests(unittest.TestCase):
     def signals(
         *,
         paths: tuple[str, ...] = ("gcc/tree-ssa-demo.cc",),
+        file_types: tuple[str, ...] = (".cc",),
         domains: tuple[str, ...] = ("GIMPLE", "SSA"),
         apis: tuple[str, ...] = ("update_ssa",),
         change_kinds: tuple[str, ...] = ("interface",),
     ) -> dict[str, object]:
         return {
             "paths": list(paths),
-            "file_types": [".cc"],
+            "file_types": list(file_types),
             "added_identifiers": ["update_ssa"],
             "removed_identifiers": [],
             "modified_identifiers": [],
@@ -450,7 +538,7 @@ class ReviewContextBuilderTests(unittest.TestCase):
                 "HG-MANDATORY-001",
                 generality="cross_cutting",
                 paths=("docs/**",),
-                ir=("none",),
+                ir=("NONE",),
                 keywords=("always",),
                 change_kinds=("documentation",),
             ),
@@ -459,7 +547,7 @@ class ReviewContextBuilderTests(unittest.TestCase):
             self.card(
                 "HG-API-001",
                 paths=("gcc/**",),
-                ir=("none",),
+                ir=("NONE",),
                 keywords=("update_ssa",),
             ),
         ]
@@ -488,6 +576,45 @@ class ReviewContextBuilderTests(unittest.TestCase):
             {"field": "exact_api", "trigger": "update_ssa", "signal": "update_ssa"},
             api_matches,
         )
+
+    def test_case_lesson_glob_transfers_to_analogous_unrelated_scripts(self) -> None:
+        from scripts.build_review_context import select_experiences
+
+        lesson = self.card(
+            "HG-SCRIPT-MODE-001",
+            generality="case_specific",
+            paths=("**/*.sh",),
+            languages=("shell",),
+            ir=("NONE",),
+            keywords=("shebang",),
+            change_kinds=("script", "file_mode"),
+        )
+
+        for path in ("review-tool.sh", "contrib/new-review-tool.sh"):
+            with self.subTest(path=path):
+                result = select_experiences(
+                    [lesson],
+                    self.signals(
+                        paths=(path,),
+                        file_types=(".sh",),
+                        domains=(),
+                        apis=(),
+                        change_kinds=("script", "new_file"),
+                    ),
+                    max_cards=10,
+                    max_per_category=10,
+                )
+                self.assertEqual(
+                    ["HG-SCRIPT-MODE-001"],
+                    [item["id"] for item in result["selected"]],
+                )
+                self.assertIn(
+                    "paths",
+                    {
+                        match["field"]
+                        for match in result["selected"][0]["matched_triggers"]
+                    },
+                )
 
     def test_rejects_keyword_only_match_outside_a_narrow_path_scope(self) -> None:
         from scripts.build_review_context import select_experiences

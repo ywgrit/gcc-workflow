@@ -48,12 +48,44 @@ record and evidence.
   source intent's evidenced enforcement strength.
 - Broaden to `subsystem`, `gcc_domain`, or `cross_cutting` only when independent
   intents or authoritative evidence establish the same decision boundary.
-- Keep exact APIs and paths in applicability triggers and examples. The
-  statement should capture the underlying concern without erasing the concrete
-  boundary.
+- Preserve an exact historical path in the positive example, verification
+  evidence, or alongside a class glob. It must never be the only ordinary path
+  trigger; encode the narrow transferable file class as a glob such as
+  `**/*.sh` or `**/CMakeLists.txt`.
 - Do not embed Gerrit change numbers, root IDs, source intent IDs, candidate
   IDs, or temporary IDs in titles, judgments, rationales, scopes, checks,
   examples, or applicability triggers.
+
+## Machine-Matchable Applicability
+
+Applicability is executable retrieval input, not prose. Every value must be a
+machine-matchable signal emitted by `review_diff.py`:
+
+- `paths`: a repository-relative POSIX path or glob with no whitespace,
+  backslash, absolute prefix, or `..` segment. `/COMMIT_MSG` and
+  `/PATCHSET_LEVEL` are the only pseudo-paths. Generalize an exact historical
+  path to the narrowest analogous class only when the reviewer purpose really
+  transfers.
+- `languages`: only `c`, `c++`, `cmake`, `commit-message`, `gcc-option`,
+  `make`, `markdown`, `none`, `python`, `shell`, or `text`.
+- `ir`: only `CFG`, `CONFIGURE`, `DIAGNOSTICS`, `GIMPLE`, `IPA`, `LOOP`, `LTO`,
+  `NONE`, `PHI`, `RTL`, `SSA`, `TARGET`, or `TESTSUITE`. Use `NONE` when the
+  judgment is not IR-specific.
+- `keywords`: exact whitespace-free API, identifier, option, or metadata token
+  that can occur in diff signals. Put conceptual phrases in `scope`, not here.
+- `change_kinds`: only `build`, `commit_message`, `delete_file`,
+  `documentation`, `file_mode`, `implementation`, `interface`, `new_file`,
+  `option`, `rename`, `script`, or `test`.
+
+At least one path glob must describe the transferable boundary for a
+`case_specific` or `subsystem` card. An exact source path alone is invalid,
+even for `case_specific`: that level means the same evidenced patch shape, not
+only the historical file. Exact paths may remain alongside a class glob and in
+positive examples. Reusable titles, statements, rationales, and scopes must not
+name the historical source path. Do not write descriptions such as `standalone
+plugin build configuration` into any trigger array. A universal catch-all such
+as `**/*` is valid only for a genuinely `cross_cutting` card; it is not a way to
+make a narrow card pass the transfer-class check.
 
 ## Verification
 

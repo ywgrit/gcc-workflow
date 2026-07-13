@@ -21,6 +21,7 @@ if __package__ in {None, ""}:
 
 from scripts.review_knowledge import (
     KnowledgeValidationError,
+    SPECIAL_REVIEW_PATHS,
     validate_experience_batch,
     validate_intent_batch,
     validate_snapshot,
@@ -2996,6 +2997,12 @@ def validate_experience_output_for_batch(
         or len(candidate_ids) != len(set(candidate_ids))
     ):
         raise ReviewSourceError("experience batch candidate IDs are invalid")
+    intents = batch.get("intents")
+    if not isinstance(intents, list):
+        raise ReviewSourceError("experience batch intents are invalid")
+    intents_by_id = {intent.get("intent_id"): intent for intent in intents}
+    if None in intents_by_id or len(intents_by_id) != len(intents):
+        raise ReviewSourceError("experience batch intent IDs are invalid")
     try:
         validate_experience_batch(output)
     except KnowledgeValidationError as exc:
@@ -3043,6 +3050,28 @@ def validate_experience_output_for_batch(
                 f"experience card {card['id']!r} references intent outside candidate: "
                 f"{outside!r}"
             )
+        source_paths = {
+            intents_by_id[intent_id]["file"]
+            for intent_id in card["source_intents"]
+            if intent_id in intents_by_id
+            and isinstance(intents_by_id[intent_id].get("file"), str)
+            and "/" in intents_by_id[intent_id]["file"]
+            and intents_by_id[intent_id]["file"] not in SPECIAL_REVIEW_PATHS
+        }
+        for field in (
+            "title",
+            "reviewer_intent",
+            "desired_quality",
+            "statement",
+            "rationale",
+            "scope",
+            "enforcement",
+        ):
+            if any(path in card[field] for path in source_paths):
+                raise ReviewSourceError(
+                    f"experience card {card['id']!r} embeds an exact source path "
+                    f"inside reusable field {field!r}"
+                )
         if evidence_by_candidate is not None:
             evidence = evidence_by_candidate[candidate_id]
             allowed_current = {

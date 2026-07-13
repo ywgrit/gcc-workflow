@@ -20,6 +20,56 @@ GENERALITIES = frozenset(
     {"cross_cutting", "gcc_domain", "subsystem", "case_specific"}
 )
 LIFECYCLE_STATUSES = frozenset({"draft", "active", "conflicted", "retired"})
+APPLICABILITY_LANGUAGES = frozenset(
+    {
+        "c",
+        "c++",
+        "cmake",
+        "commit-message",
+        "gcc-option",
+        "make",
+        "markdown",
+        "none",
+        "python",
+        "shell",
+        "text",
+    }
+)
+APPLICABILITY_IR_DOMAINS = frozenset(
+    {
+        "CFG",
+        "CONFIGURE",
+        "DIAGNOSTICS",
+        "GIMPLE",
+        "IPA",
+        "LOOP",
+        "LTO",
+        "NONE",
+        "PHI",
+        "RTL",
+        "SSA",
+        "TARGET",
+        "TESTSUITE",
+    }
+)
+APPLICABILITY_CHANGE_KINDS = frozenset(
+    {
+        "build",
+        "commit_message",
+        "delete_file",
+        "documentation",
+        "file_mode",
+        "implementation",
+        "interface",
+        "new_file",
+        "option",
+        "rename",
+        "script",
+        "test",
+    }
+)
+SPECIAL_REVIEW_PATHS = frozenset({"/COMMIT_MSG", "/PATCHSET_LEVEL"})
+UNIVERSAL_REVIEW_PATHS = frozenset({"*", "**", "**/*", "*.*", "**/*.*"})
 
 _INTENT_SOURCE_FIELDS = frozenset(
     {
@@ -414,13 +464,67 @@ def _validate_intent(record: object, line: int) -> dict[str, Any]:
 def _validate_applicability(value: object, label: str) -> None:
     applicability = _require_object(value, label)
     _require_exact_fields(applicability, _APPLICABILITY_FIELDS, label)
+    values: dict[str, list[str]] = {}
     for field in sorted(_APPLICABILITY_FIELDS):
-        _require_string_list(
+        values[field] = _require_string_list(
             applicability[field],
             f"applicability.{field}",
             label,
             minimum=1,
         )
+
+    for path in values["paths"]:
+        invalid_character = any(
+            character == "\\"
+            or character.isspace()
+            or ord(character) < 32
+            or ord(character) == 127
+            for character in path
+        )
+        segments = path.split("/")
+        invalid_segment = any(
+            not segment or segment == "." or segment.startswith("..")
+            for segment in segments
+        )
+        if (
+            path not in SPECIAL_REVIEW_PATHS
+            and (
+                path.startswith("/")
+                or invalid_segment
+                or invalid_character
+            )
+        ):
+            _fail(
+                label,
+                "field 'applicability.paths' must contain only repository-relative "
+                "POSIX paths/globs or canonical review pseudo-paths",
+            )
+
+    for field, allowed in (
+        ("languages", APPLICABILITY_LANGUAGES),
+        ("ir", APPLICABILITY_IR_DOMAINS),
+        ("change_kinds", APPLICABILITY_CHANGE_KINDS),
+    ):
+        unsupported = sorted(set(values[field]) - allowed)
+        if unsupported:
+            _fail(
+                label,
+                f"field 'applicability.{field}' contains unsupported retrieval "
+                f"trigger(s): {_format_diagnostic_value(unsupported)}",
+            )
+
+    for keyword in values["keywords"]:
+        if any(
+            character.isspace()
+            or ord(character) < 32
+            or ord(character) == 127
+            for character in keyword
+        ):
+            _fail(
+                label,
+                "field 'applicability.keywords' must contain exact, whitespace-free "
+                "diff signal tokens",
+            )
 
 
 def _validate_examples(value: object, label: str) -> None:
@@ -491,6 +595,29 @@ def _validate_acceptance_fields(experience: dict[str, Any], label: str) -> None:
         _validate_verification(experience["verification"], label)
 
 
+def _validate_retrieval_scope(experience: dict[str, Any], label: str) -> None:
+    applicability = experience.get("applicability")
+    if not isinstance(applicability, dict):
+        return
+    paths = applicability["paths"]
+    universal = sorted(set(paths) & UNIVERSAL_REVIEW_PATHS)
+    if universal and experience["generality"] != "cross_cutting":
+        _fail(
+            label,
+            "field 'applicability.paths' uses a universal path trigger outside "
+            f"cross_cutting scope: {_format_diagnostic_value(universal)}",
+        )
+    if not any(
+        path in SPECIAL_REVIEW_PATHS or any(marker in path for marker in "*?[")
+        for path in paths
+    ):
+        _fail(
+            label,
+            "field 'applicability.paths' has no transferable path class; an exact "
+            "source path cannot be its only path trigger",
+        )
+
+
 def _validate_experience(record: object, line: int) -> dict[str, Any]:
     label = _record_label("experience", line, record)
     experience = _require_object(record, label)
@@ -555,6 +682,7 @@ def _validate_experience(record: object, line: int) -> dict[str, Any]:
     if status == "conflicted" and not conflicts:
         _fail(label, "conflicted card field 'conflicts' must not be empty")
     _validate_acceptance_fields(experience, label)
+    _validate_retrieval_scope(experience, label)
     return experience
 
 

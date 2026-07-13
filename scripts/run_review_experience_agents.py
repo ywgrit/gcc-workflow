@@ -73,7 +73,10 @@ EXPERIENCE_PROMPT = (
     "and only verification evidence IDs present in verification.json. Infer reusable "
     "reviewer intent and project taste rather than paraphrasing a comment or voting "
     "by frequency. Record executable checks, applicability boundaries, negative "
-    "near-misses, current-source limitations, and conflicts. Do not place Gerrit "
+    "near-misses, current-source limitations, and conflicts. Applicability arrays "
+    "are machine-matchable retrieval signals: use only the exact vocabularies and "
+    "repository-relative path/glob syntax defined by the rubric, never prose. Do "
+    "not place Gerrit "
     "source IDs, candidate IDs, or temporary IDs in reusable statements or triggers. "
     "Return only the schema-constrained JSON object.\n"
 )

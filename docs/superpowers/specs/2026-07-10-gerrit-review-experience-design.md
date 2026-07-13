@@ -339,6 +339,10 @@ A card becomes active only when all of the following hold:
 - a singleton card has a deliberately narrow boundary unless evidence supports
   broader transfer;
 - checks describe concrete review actions, including for taste and heuristics;
+- applicability contains only machine-matchable path/glob, language, IR,
+  keyword, and change-kind signals emitted by the diff extractor;
+- a narrow card names a transferable path class rather than only its historical
+  source file, and cannot use a repository-wide catch-all to simulate breadth;
 - counterexamples or non-applicable cases are recorded;
 - contradictory threads were inspected and either reconciled or linked;
 - current GCC source or documentation has not invalidated technical claims;
@@ -413,6 +417,8 @@ The builder extracts signals rather than pretending to fully parse GCC C++:
 - GCC domain terms such as GIMPLE, RTL, SSA, CFG, PHI, loop, IPA, LTO, target,
   testsuite, configure, and diagnostics;
 - test additions and modified options;
+- commit-message ranges, file-mode changes, new/deleted/renamed files, scripts,
+  documentation, build configuration, and implementation edits;
 - exact API names referenced by added lines.
 
 Interface candidates are one signal among many. They do not determine the whole

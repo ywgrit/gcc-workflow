@@ -130,7 +130,7 @@ card = {{
     "applicability": {{
         "paths": ["gcc/**/*.cc"],
         "languages": ["c++"],
-        "ir": ["gimple", "ssa"],
+        "ir": ["GIMPLE", "SSA"],
         "keywords": ["SSA_NAME_DEF_STMT"],
         "change_kinds": ["implementation"],
     }},
