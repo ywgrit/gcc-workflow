@@ -204,12 +204,12 @@ git commit -m "feat: export Gerrit review-time context" -m "Fetch exact file, co
 - Create: `scripts/review_diff.py`
 - Create: `tests/test_review_context_builder.py`
 
-- [ ] **Step 1: Write failing temporary-repository tests** for explicit base resolution, `HEAD`, staged/unstaged content, allowed untracked bytes, executable modes, symlink targets, rename detection, and rejection of unexpected ignored/untracked paths.
-- [ ] **Step 2: Write failing signal tests** for paths, identifiers, added declarations, functions/methods/macros/options/hooks/passes, tests, exact APIs, and GCC domains without treating every identifier as an interface.
-- [ ] **Step 3: Run** `python3 -m unittest tests.test_review_context_builder.ReviewDiffTests -v` and confirm missing-module failures.
-- [ ] **Step 4: Implement** subprocess-safe Git calls, canonical JSON serialization, SHA-256 content/mode digests, and deterministic signal extraction. Do not parse `git status` display text when `--porcelain=v2 -z` or structured Git plumbing is available.
-- [ ] **Step 5: Re-run** focused tests and expect pass.
-- [ ] **Step 6: Commit** the state and signal module.
+- [x] **Step 1: Write failing temporary-repository tests** for explicit base resolution, `HEAD`, staged/unstaged content, allowed untracked bytes, executable modes, symlink targets, rename detection, and rejection of unexpected ignored/untracked paths.
+- [x] **Step 2: Write failing signal tests** for paths, identifiers, added declarations, functions/methods/macros/options/hooks/passes, tests, exact APIs, and GCC domains without treating every identifier as an interface.
+- [x] **Step 3: Run** `python3 -m unittest tests.test_review_context_builder.ReviewDiffTests -v` and confirm missing-module failures.
+- [x] **Step 4: Implement** subprocess-safe Git calls, canonical JSON serialization, SHA-256 content/mode digests, and deterministic signal extraction. Do not parse `git status` display text when `--porcelain=v2 -z` or structured Git plumbing is available.
+- [x] **Step 5: Re-run** focused tests and expect pass.
+- [x] **Step 6: Commit** the state and signal module.
 
 ### Task 9: Hybrid per-diff context builder
 
