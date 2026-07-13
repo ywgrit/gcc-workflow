@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -490,6 +491,590 @@ class ReviewFooterTests(unittest.TestCase):
                 expected_context_id=self.CONTEXT_ID,
                 expected_experience_ids=self.IDS,
             )
+
+
+class CodexShimTests(unittest.TestCase):
+    SHIM = (
+        Path(__file__).resolve().parents[1]
+        / "skills/gcc-skill/helpers/gcc-review-codex-shim"
+    )
+    WRAPPER = (
+        Path(__file__).resolve().parents[1]
+        / "skills/gcc-skill/helpers/gcc-rlcr-stop-gate.sh"
+    )
+
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.sandbox = Path(self.temporary.name)
+        self.project = self.sandbox / "project"
+        self.project.mkdir()
+        git(self.project, "init", "-q")
+        git(self.project, "config", "user.name", "Shim Test")
+        git(self.project, "config", "user.email", "shim@example.invalid")
+        (self.project / ".gitignore").write_text(".humanize/\n")
+        (self.project / "tracked.cc").write_text("int baseline;\n")
+        git(self.project, "add", ".gitignore", "tracked.cc")
+        git(self.project, "commit", "-q", "-m", "baseline")
+        (self.project / "tracked.cc").write_text("int changed;\n")
+        humanize = self.project / ".humanize"
+        (humanize / "rlcr").mkdir(parents=True)
+        (humanize / "bitlesson.md").write_text("lesson\n")
+        (humanize / "rlcr/state.json").write_text("{}\n")
+
+        self.xdg = self.sandbox / "xdg"
+        self.xdg.mkdir(mode=0o700)
+        self.trace = self.sandbox / "trace.json"
+        self.fake_codex = self.sandbox / "real-codex"
+        self.fake_codex.write_text(
+            """#!/usr/bin/env python3
+import json
+import os
+import sys
+from pathlib import Path
+
+payload = sys.stdin.buffer.read()
+context_path = Path.cwd() / ".humanize/gerrit-review/context.json"
+context = json.loads(context_path.read_text()) if context_path.exists() else None
+trace = {
+    "argv": sys.argv[1:],
+    "stdin_hex": payload.hex(),
+    "shim_environment": {
+        key: value
+        for key, value in os.environ.items()
+        if key.startswith("GCC_REVIEW_")
+    },
+}
+Path(os.environ["FAKE_CODEX_TRACE"]).write_text(
+    json.dumps(trace, sort_keys=True), encoding="utf-8"
+)
+mode = os.environ.get("FAKE_CODEX_OUTPUT", "auto")
+if mode == "auto":
+    ids = context["acknowledgement"]["required_experience_ids"]
+    checked = ", ".join(ids) if ids else "none"
+    output = (
+        "Fake review output.\\n\\n"
+        f"GERRIT_REVIEW_CONTEXT: {context['context_id']}\\n"
+        f"GERRIT_EXPERIENCES_CHECKED: {checked}\\n"
+    )
+else:
+    output = mode
+sys.stdout.write(output)
+raise SystemExit(int(os.environ.get("FAKE_CODEX_EXIT", "0")))
+""",
+            encoding="utf-8",
+        )
+        self.fake_codex.chmod(0o755)
+        self.workflow = self.sandbox / "workflow"
+        self.overlay = self.write_workflow_file(
+            "skills/gcc-skill/reference/gerrit-review-agent-overlay.md",
+            b"OVERLAY DUTIES\n",
+        )
+        corpus = self.write_workflow_file(
+            "review-data/context-manifest.json", b'{"schema_version":1}\n'
+        )
+        sources = self.write_workflow_file("review-data/review-sources.jsonl", b"")
+        intents = self.write_workflow_file(
+            "review-knowledge/intent-ledger.jsonl", b""
+        )
+        experiences = self.write_workflow_file(
+            "review-knowledge/experiences.json", b"[]\n"
+        )
+        intent_schema = self.write_workflow_file(
+            "review-knowledge/schemas/intent-batch.schema.json", b"{}\n"
+        )
+        experience_schema = self.write_workflow_file(
+            "review-knowledge/schemas/experience-batch.schema.json", b"{}\n"
+        )
+        config = {
+            "schema_version": 1,
+            "overlay": self.file_contract(self.overlay),
+            "knowledge": {
+                "corpus_manifest": self.file_contract(corpus),
+                "sources": self.file_contract(sources),
+                "intent_ledger": self.file_contract(intents),
+                "experience_base": self.file_contract(experiences),
+            },
+            "schemas": {
+                "intent_batch": self.file_contract(intent_schema),
+                "experience_batch": self.file_contract(experience_schema),
+            },
+            "runtime": {
+                "context_directory": ".humanize/gerrit-review",
+                "optional_humanize_paths": [],
+            },
+            "retrieval": {
+                "gerrit_base_url": "https://gerrit.example.invalid",
+                "mandatory_experience_ids": [],
+                "limits": {
+                    "max_experiences": 8,
+                    "max_experiences_per_category": 3,
+                    "max_threads": 12,
+                    "max_threads_per_experience": 3,
+                    "max_threads_per_category": 4,
+                    "max_excerpt_chars": 1200,
+                },
+            },
+            "target": {"project": "external-gcc", "change_number": 0},
+            "blocking": {
+                "missing_evidence": True,
+                "state_change": True,
+                "acknowledgement": True,
+            },
+        }
+        self.config = self.workflow / "review-config/gerrit-review-gate.json"
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text(
+            json.dumps(config, ensure_ascii=True, sort_keys=True, indent=2) + "\n"
+        )
+
+    def tearDown(self) -> None:
+        self.temporary.cleanup()
+
+    def write_workflow_file(self, relative: str, content: bytes) -> Path:
+        path = self.workflow / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        return path
+
+    def file_contract(self, path: Path) -> dict[str, str]:
+        return {
+            "path": path.relative_to(self.workflow).as_posix(),
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
+
+    def install_mandatory_experience(self) -> str:
+        from tests.test_review_knowledge import active_experience, mapped_intent
+
+        experience_id = "HG-SSA-003"
+        intent_path = self.workflow / "review-knowledge/intent-ledger.jsonl"
+        experience_path = self.workflow / "review-knowledge/experiences.json"
+        intent_path.write_text(
+            json.dumps(mapped_intent(experience_ids=[experience_id])) + "\n"
+        )
+        experience_path.write_text(
+            json.dumps(
+                [active_experience(experience_id, generality="cross_cutting")]
+            )
+            + "\n"
+        )
+        config = json.loads(self.config.read_text())
+        config["knowledge"]["intent_ledger"] = self.file_contract(intent_path)
+        config["knowledge"]["experience_base"] = self.file_contract(
+            experience_path
+        )
+        config["retrieval"]["mandatory_experience_ids"] = [experience_id]
+        self.config.write_text(
+            json.dumps(config, ensure_ascii=True, sort_keys=True, indent=2) + "\n"
+        )
+        return experience_id
+
+    def prepare_wrapper_snapshot(self) -> tuple[Path, bytes]:
+        repository = Path(__file__).resolve().parents[1]
+        relative_files = (
+            "scripts/review_gate.py",
+            "scripts/review_diff.py",
+            "scripts/build_review_context.py",
+            "scripts/review_knowledge.py",
+            "skills/gcc-skill/helpers/gcc-review-codex-shim",
+            "skills/gcc-skill/helpers/gcc-rlcr-stop-gate.sh",
+        )
+        for relative in relative_files:
+            source = repository / relative
+            destination = self.workflow / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
+        wrapper = self.workflow / "skills/gcc-skill/helpers/gcc-rlcr-stop-gate.sh"
+        wrapper.chmod(0o755)
+        (self.workflow / "skills/gcc-skill/helpers/gcc-review-codex-shim").chmod(
+            0o755
+        )
+
+        self.home = self.sandbox / "home"
+        humanize = (
+            self.home
+            / ".agents/skills/humanize/scripts/rlcr-stop-gate.sh"
+        )
+        humanize.parent.mkdir(parents=True)
+        humanize.write_text(
+            """#!/usr/bin/env bash
+printf '%s\\0' "$@" > "$FAKE_HUMANIZE_ARGS"
+command -v codex > "$FAKE_HUMANIZE_CODEX"
+case "$FAKE_HUMANIZE_MODE" in
+  review)
+    codex review --base HEAD
+    ;;
+  exec)
+    printf 'wrapped stdin' | codex exec --flag value
+    ;;
+  none)
+    printf 'humanize passthrough\\n'
+    ;;
+  *)
+    exit 91
+    ;;
+esac
+""",
+            encoding="utf-8",
+        )
+        humanize.chmod(0o755)
+        self.humanize_args = self.sandbox / "humanize-args"
+        self.humanize_codex = self.sandbox / "humanize-codex"
+        self.bin_directory = self.sandbox / "bin"
+        self.bin_directory.mkdir()
+        os.symlink(self.fake_codex, self.bin_directory / "codex")
+        return wrapper, humanize.read_bytes()
+
+    def run_wrapper(
+        self,
+        wrapper: Path,
+        arguments: tuple[str, ...],
+        *,
+        mode: str,
+        output: str = "auto",
+        exit_status: int = 0,
+    ) -> subprocess.CompletedProcess[bytes]:
+        self.trace.unlink(missing_ok=True)
+        self.humanize_args.unlink(missing_ok=True)
+        self.humanize_codex.unlink(missing_ok=True)
+        environment = os.environ.copy()
+        environment.update(
+            {
+                "HOME": str(self.home),
+                "PATH": f"{self.bin_directory}:{environment['PATH']}",
+                "XDG_RUNTIME_DIR": str(self.xdg),
+                "FAKE_HUMANIZE_ARGS": str(self.humanize_args),
+                "FAKE_HUMANIZE_CODEX": str(self.humanize_codex),
+                "FAKE_HUMANIZE_MODE": mode,
+                "FAKE_CODEX_TRACE": str(self.trace),
+                "FAKE_CODEX_OUTPUT": output,
+                "FAKE_CODEX_EXIT": str(exit_status),
+            }
+        )
+        environment.pop("GCC_REVIEW_REAL_CODEX", None)
+        environment.pop("GCC_REVIEW_GATE_CONFIG", None)
+        return subprocess.run(
+            [str(wrapper), *arguments],
+            cwd=self.project,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+
+    def run_shim(
+        self,
+        arguments: tuple[str, ...],
+        *,
+        stdin: bytes = b"",
+        output: str = "auto",
+        exit_status: int = 0,
+    ) -> subprocess.CompletedProcess[bytes]:
+        self.trace.unlink(missing_ok=True)
+        environment = os.environ.copy()
+        environment.update(
+            {
+                "GCC_REVIEW_REAL_CODEX": str(self.fake_codex),
+                "GCC_REVIEW_GATE_CONFIG": str(self.config),
+                "XDG_RUNTIME_DIR": str(self.xdg),
+                "FAKE_CODEX_TRACE": str(self.trace),
+                "FAKE_CODEX_OUTPUT": output,
+                "FAKE_CODEX_EXIT": str(exit_status),
+            }
+        )
+        return subprocess.run(
+            [str(self.SHIM), *arguments],
+            cwd=self.project,
+            env=environment,
+            input=stdin,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+
+    def read_trace(self) -> dict[str, object]:
+        return json.loads(self.trace.read_text())
+
+    def expected_review_output(self) -> bytes:
+        context = json.loads(
+            (self.project / ".humanize/gerrit-review/context.json").read_text()
+        )
+        ids = context["acknowledgement"]["required_experience_ids"]
+        checked = ", ".join(ids) if ids else "none"
+        return (
+            "Fake review output.\n\n"
+            f"GERRIT_REVIEW_CONTEXT: {context['context_id']}\n"
+            f"GERRIT_EXPERIENCES_CHECKED: {checked}\n"
+        ).encode("utf-8")
+
+    def test_non_review_command_execs_real_codex_with_exact_io_and_status(self) -> None:
+        result = self.run_shim(
+            ("exec", "--flag", "value"),
+            stdin=b"caller stdin\x00bytes",
+            output="passthrough output\n",
+            exit_status=7,
+        )
+
+        self.assertEqual(7, result.returncode)
+        self.assertEqual(b"passthrough output\n", result.stdout)
+        self.assertEqual(b"", result.stderr)
+        trace = self.read_trace()
+        self.assertEqual(["exec", "--flag", "value"], trace["argv"])
+        self.assertEqual(b"caller stdin\x00bytes".hex(), trace["stdin_hex"])
+
+    def test_review_replaces_a_positional_prompt_and_preserves_option_order(self) -> None:
+        result = self.run_shim(
+            (
+                "review",
+                "-c",
+                "model=test",
+                "--base",
+                "HEAD",
+                "--title",
+                "Demo",
+                "caller positional instructions",
+            )
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        self.assertEqual(self.expected_review_output(), result.stdout)
+        trace = self.read_trace()
+        self.assertEqual(
+            [
+                "review",
+                "-c",
+                "model=test",
+                "--base",
+                "HEAD",
+                "--title",
+                "Demo",
+                "-",
+            ],
+            trace["argv"],
+        )
+        prompt = bytes.fromhex(trace["stdin_hex"])
+        self.assertTrue(prompt.startswith(self.overlay.read_bytes()))
+        self.assertTrue(prompt.endswith(b"caller positional instructions"))
+
+    def test_review_preserves_a_caller_stdin_prompt_after_the_overlay(self) -> None:
+        caller = b"caller stdin instructions\nkeep exact trailing line\n"
+        result = self.run_shim(("review", "--base=HEAD", "-"), stdin=caller)
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        trace = self.read_trace()
+        self.assertEqual(["review", "--base=HEAD", "-"], trace["argv"])
+        prompt = bytes.fromhex(trace["stdin_hex"])
+        self.assertTrue(prompt.startswith(self.overlay.read_bytes()))
+        self.assertTrue(prompt.endswith(caller))
+
+    def test_review_without_a_caller_prompt_sends_only_the_overlay(self) -> None:
+        result = self.run_shim(("review", "--base", "HEAD", "--strict-config"))
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        trace = self.read_trace()
+        self.assertEqual(
+            ["review", "--base", "HEAD", "--strict-config", "-"],
+            trace["argv"],
+        )
+        self.assertEqual(self.overlay.read_bytes().hex(), trace["stdin_hex"])
+
+    def test_review_help_passes_through_but_help_after_separator_is_a_prompt(self) -> None:
+        help_result = self.run_shim(
+            ("review", "--help"),
+            stdin=b"help stdin",
+            output="real review help\n",
+        )
+        self.assertEqual(0, help_result.returncode)
+        self.assertEqual(b"real review help\n", help_result.stdout)
+        self.assertEqual(["review", "--help"], self.read_trace()["argv"])
+
+        prompt_result = self.run_shim(
+            ("review", "--base", "HEAD", "--", "--help")
+        )
+        self.assertEqual(0, prompt_result.returncode, prompt_result.stderr.decode())
+        trace = self.read_trace()
+        self.assertEqual(
+            ["review", "--base", "HEAD", "--", "-"], trace["argv"]
+        )
+        self.assertTrue(bytes.fromhex(trace["stdin_hex"]).endswith(b"--help"))
+
+    def test_review_rejects_missing_duplicate_or_conflicting_targets(self) -> None:
+        invalid = (
+            ("review",),
+            ("review", "--base", "HEAD", "--base", "HEAD~1"),
+            ("review", "--base", "HEAD", "--commit", "deadbeef"),
+            ("review", "--base", "HEAD", "--uncommitted"),
+            ("review", "--base", "HEAD", "first", "second"),
+        )
+        for arguments in invalid:
+            with self.subTest(arguments=arguments):
+                result = self.run_shim(arguments)
+                self.assertNotEqual(0, result.returncode)
+                self.assertFalse(self.trace.exists())
+
+    def test_review_replays_failed_codex_output_and_preserves_status(self) -> None:
+        result = self.run_shim(
+            ("review", "--base", "HEAD"),
+            output="transport failed\n",
+            exit_status=9,
+        )
+
+        self.assertEqual(9, result.returncode)
+        self.assertEqual(b"transport failed\n", result.stdout)
+
+    def test_review_appends_p1_when_the_footer_is_missing(self) -> None:
+        result = self.run_shim(
+            ("review", "--base", "HEAD"), output="No findings.\n"
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        self.assertTrue(result.stdout.startswith(b"No findings.\n"))
+        self.assertIn(b"- [P1]", result.stdout)
+
+    def test_context_id_is_not_passed_in_argv_stdin_or_environment(self) -> None:
+        result = self.run_shim(("review", "--base", "HEAD"))
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        context_id = json.loads(
+            (self.project / ".humanize/gerrit-review/context.json").read_text()
+        )["context_id"]
+        trace = self.read_trace()
+        exposed = json.dumps(trace, sort_keys=True)
+        self.assertNotIn(context_id, exposed)
+        self.assertEqual(
+            {
+                "GCC_REVIEW_GATE_CONFIG": str(self.config),
+                "GCC_REVIEW_REAL_CODEX": str(self.fake_codex),
+            },
+            trace["shim_environment"],
+        )
+
+    def test_review_builds_and_acknowledges_a_mandatory_experience(self) -> None:
+        experience_id = self.install_mandatory_experience()
+
+        result = self.run_shim(("review", "--base", "HEAD"))
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        context = json.loads(
+            (self.project / ".humanize/gerrit-review/context.json").read_text()
+        )
+        self.assertEqual(
+            [experience_id], context["acknowledgement"]["required_experience_ids"]
+        )
+        self.assertIn(
+            f"GERRIT_EXPERIENCES_CHECKED: {experience_id}".encode(), result.stdout
+        )
+        markdown = (self.project / ".humanize/gerrit-review/context.md").read_text()
+        self.assertIn("## Project Taste", markdown)
+        self.assertIn("explicit_invariants", markdown)
+
+    def test_review_blocks_a_digest_mismatched_overlay_before_real_codex(self) -> None:
+        self.overlay.write_text("tampered overlay\n")
+
+        result = self.run_shim(("review", "--base", "HEAD"))
+
+        self.assertEqual(2, result.returncode)
+        self.assertIn(b"overlay digest does not match", result.stderr)
+        self.assertFalse(self.trace.exists())
+
+    def test_gcc_wrapper_consumes_config_and_preserves_humanize_arguments(self) -> None:
+        wrapper, _ = self.prepare_wrapper_snapshot()
+        arguments = (
+            "--session-id",
+            "session value",
+            "--config",
+            str(self.config),
+            "--project-root",
+            str(self.project),
+            "--json",
+        )
+
+        result = self.run_wrapper(wrapper, arguments, mode="none")
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        self.assertEqual(b"humanize passthrough\n", result.stdout)
+        self.assertEqual(
+            [
+                b"--session-id",
+                b"session value",
+                b"--project-root",
+                os.fsencode(self.project),
+                b"--json",
+            ],
+            self.humanize_args.read_bytes().rstrip(b"\0").split(b"\0"),
+        )
+
+    def test_gcc_wrapper_does_not_consume_config_spelling_as_an_option_value(self) -> None:
+        wrapper, _ = self.prepare_wrapper_snapshot()
+
+        result = self.run_wrapper(
+            wrapper,
+            (
+                "--transcript-path",
+                "--config",
+                "--config",
+                str(self.config),
+            ),
+            mode="none",
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        self.assertEqual(
+            [b"--transcript-path", b"--config"],
+            self.humanize_args.read_bytes().rstrip(b"\0").split(b"\0"),
+        )
+
+    def test_gcc_wrapper_blocks_invalid_config_before_humanize(self) -> None:
+        wrapper, _ = self.prepare_wrapper_snapshot()
+        self.overlay.write_text("tampered overlay\n")
+
+        result = self.run_wrapper(
+            wrapper, ("--config", str(self.config)), mode="none"
+        )
+
+        self.assertEqual(20, result.returncode)
+        self.assertFalse(self.humanize_args.exists())
+        self.assertFalse(self.trace.exists())
+
+    def test_gcc_wrapper_activates_shim_without_modifying_humanize(self) -> None:
+        wrapper, humanize_before = self.prepare_wrapper_snapshot()
+
+        result = self.run_wrapper(
+            wrapper,
+            ("--config", str(self.config), "--project-root", str(self.project)),
+            mode="review",
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        self.assertEqual(self.expected_review_output(), result.stdout)
+        active_codex = Path(self.humanize_codex.read_text().strip())
+        self.assertNotEqual(self.fake_codex.resolve(), active_codex.resolve())
+        self.assertTrue(str(active_codex).startswith(str(self.xdg)))
+        humanize = (
+            self.home / ".agents/skills/humanize/scripts/rlcr-stop-gate.sh"
+        )
+        self.assertEqual(humanize_before, humanize.read_bytes())
+
+    def test_gcc_wrapper_exposes_gate_p1_and_nonreview_passthrough(self) -> None:
+        wrapper, _ = self.prepare_wrapper_snapshot()
+        missing = self.run_wrapper(
+            wrapper,
+            ("--config", str(self.config)),
+            mode="review",
+            output="No findings.\n",
+        )
+        self.assertEqual(0, missing.returncode, missing.stderr.decode())
+        self.assertIn(b"- [P1]", missing.stdout)
+
+        passthrough = self.run_wrapper(
+            wrapper,
+            ("--config", str(self.config)),
+            mode="exec",
+            output="exec output\n",
+            exit_status=7,
+        )
+        self.assertEqual(7, passthrough.returncode)
+        self.assertEqual(b"exec output\n", passthrough.stdout)
+        self.assertEqual(["exec", "--flag", "value"], self.read_trace()["argv"])
 
 
 if __name__ == "__main__":

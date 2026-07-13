@@ -3,17 +3,20 @@
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
 import re
-import fcntl
 import shutil
 import stat
+import subprocess
+import sys
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterable, Iterator, Mapping
+from typing import Any, Iterable, Iterator, Mapping, Sequence
+from urllib.parse import urlsplit
 
 if __package__ in {None, ""}:
     import sys
@@ -26,7 +29,13 @@ from scripts.review_diff import (  # noqa: E402
 )
 from scripts.build_review_context import (  # noqa: E402
     ReviewContextError,
+    build_review_context,
     render_review_context_markdown,
+    write_review_context,
+)
+from scripts.review_knowledge import (  # noqa: E402
+    KnowledgeValidationError,
+    validate_snapshot,
 )
 
 
@@ -62,6 +71,37 @@ _GATE_FINDING = (
     "  The acknowledgement or sealed review state did not validate. "
     "The detailed reason is in the private gate audit.\n"
 )
+_CONFIG_FIELDS = frozenset(
+    {
+        "schema_version",
+        "overlay",
+        "knowledge",
+        "schemas",
+        "runtime",
+        "retrieval",
+        "target",
+        "blocking",
+    }
+)
+_KNOWLEDGE_FILES = frozenset(
+    {"corpus_manifest", "sources", "intent_ledger", "experience_base"}
+)
+_SCHEMA_FILES = frozenset({"intent_batch", "experience_batch"})
+_LIMIT_FIELDS = frozenset(
+    {
+        "max_experiences",
+        "max_experiences_per_category",
+        "max_threads",
+        "max_threads_per_experience",
+        "max_threads_per_category",
+        "max_excerpt_chars",
+    }
+)
+_CODEX_VALUE_OPTIONS = frozenset(
+    {"-c", "--config", "--enable", "--disable", "--base", "--commit", "--title"}
+)
+_CODEX_FLAG_OPTIONS = frozenset({"--strict-config"})
+_MAX_CALLER_PROMPT_BYTES = 8 * 1024 * 1024
 
 
 def _canonical_digest(value: object) -> str:
@@ -733,6 +773,503 @@ def finalize_review_gate(
     }
 
 
+def _exact_object(value: object, fields: frozenset[str], label: str) -> dict[str, Any]:
+    if not isinstance(value, dict) or set(value) != fields:
+        raise ReviewGateError(f"{label} must contain exactly {sorted(fields)!r}")
+    return value
+
+
+def _safe_workflow_file(workflow_root: Path, contract: object, label: str) -> dict[str, Any]:
+    item = _exact_object(contract, frozenset({"path", "sha256"}), label)
+    relative = _relative_path(item["path"], f"{label} path")
+    digest = item["sha256"]
+    if not isinstance(digest, str) or _DIGEST_RE.fullmatch(digest) is None:
+        raise ReviewGateError(f"{label} digest is not SHA-256")
+    path = workflow_root / relative
+    current = workflow_root
+    for part in PurePosixPath(relative).parts:
+        current /= part
+        try:
+            metadata = current.lstat()
+        except OSError as exc:
+            raise ReviewGateError(f"{label} is missing: {relative!r}") from exc
+        if stat.S_ISLNK(metadata.st_mode):
+            raise ReviewGateError(f"{label} path contains a symlink")
+    metadata = path.lstat()
+    if not stat.S_ISREG(metadata.st_mode):
+        raise ReviewGateError(f"{label} is not a regular file")
+    content = _read_regular(path, metadata)
+    actual = hashlib.sha256(content).hexdigest()
+    if actual != digest:
+        raise ReviewGateError(f"{label} digest does not match the config")
+    return {"path": path, "sha256": actual, "content": content}
+
+
+def _load_json_bytes(content: bytes, label: str) -> object:
+    try:
+        return json.loads(content.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ReviewGateError(f"{label} is not valid UTF-8 JSON: {exc}") from exc
+
+
+def _load_jsonl_bytes(content: bytes, label: str) -> list[dict[str, Any]]:
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ReviewGateError(f"{label} is not valid UTF-8") from exc
+    records: list[dict[str, Any]] = []
+    for line_number, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ReviewGateError(
+                f"{label} JSONL line {line_number} is malformed: {exc}"
+            ) from exc
+        if not isinstance(record, dict):
+            raise ReviewGateError(f"{label} JSONL line {line_number} is not an object")
+        records.append(record)
+    return records
+
+
+def _validate_https_url(value: object) -> str:
+    if not isinstance(value, str):
+        raise ReviewGateError("retrieval.gerrit_base_url must be a string")
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ReviewGateError("retrieval.gerrit_base_url must be a plain HTTPS URL")
+    return value.rstrip("/")
+
+
+def _load_review_gate_config(config_path: Path) -> dict[str, Any]:
+    if not config_path.is_absolute():
+        raise ReviewGateError("GCC_REVIEW_GATE_CONFIG must be an absolute path")
+    try:
+        config_metadata = config_path.lstat()
+        resolved_config = config_path.resolve(strict=True)
+    except OSError as exc:
+        raise ReviewGateError(f"review gate config is unavailable: {exc}") from exc
+    if stat.S_ISLNK(config_metadata.st_mode) or not stat.S_ISREG(config_metadata.st_mode):
+        raise ReviewGateError("review gate config must be a real regular file")
+    if resolved_config.parent.name != "review-config":
+        raise ReviewGateError("review gate config must live under review-config/")
+    workflow_root = resolved_config.parent.parent
+    config_bytes = _read_regular(resolved_config, config_metadata)
+    config = _exact_object(
+        _load_json_bytes(config_bytes, "review gate config"),
+        _CONFIG_FIELDS,
+        "review gate config",
+    )
+    if config["schema_version"] != 1:
+        raise ReviewGateError("review gate config schema version is unsupported")
+
+    overlay = _safe_workflow_file(workflow_root, config["overlay"], "overlay")
+    knowledge_config = _exact_object(
+        config["knowledge"], _KNOWLEDGE_FILES, "knowledge"
+    )
+    knowledge = {
+        key: _safe_workflow_file(
+            workflow_root, knowledge_config[key], f"knowledge.{key}"
+        )
+        for key in sorted(_KNOWLEDGE_FILES)
+    }
+    schema_config = _exact_object(config["schemas"], _SCHEMA_FILES, "schemas")
+    schemas = {
+        key: _safe_workflow_file(
+            workflow_root, schema_config[key], f"schemas.{key}"
+        )
+        for key in sorted(_SCHEMA_FILES)
+    }
+
+    runtime = _exact_object(
+        config["runtime"],
+        frozenset({"context_directory", "optional_humanize_paths"}),
+        "runtime",
+    )
+    if runtime["context_directory"] != ".humanize/gerrit-review":
+        raise ReviewGateError("runtime.context_directory must use the canonical path")
+    optional = runtime["optional_humanize_paths"]
+    if not isinstance(optional, list) or any(not isinstance(item, str) for item in optional):
+        raise ReviewGateError("runtime.optional_humanize_paths must be a string array")
+    if len(optional) != len(set(optional)):
+        raise ReviewGateError("runtime.optional_humanize_paths contains duplicates")
+
+    retrieval = _exact_object(
+        config["retrieval"],
+        frozenset({"gerrit_base_url", "mandatory_experience_ids", "limits"}),
+        "retrieval",
+    )
+    base_url = _validate_https_url(retrieval["gerrit_base_url"])
+    mandatory = retrieval["mandatory_experience_ids"]
+    if not isinstance(mandatory, list) or any(
+        not isinstance(item, str) or not item for item in mandatory
+    ):
+        raise ReviewGateError("retrieval.mandatory_experience_ids is malformed")
+    if len(mandatory) != len(set(mandatory)):
+        raise ReviewGateError("retrieval.mandatory_experience_ids contains duplicates")
+    limits = _exact_object(retrieval["limits"], _LIMIT_FIELDS, "retrieval.limits")
+    if any(
+        isinstance(value, bool) or not isinstance(value, int) or value <= 0
+        for value in limits.values()
+    ):
+        raise ReviewGateError("every retrieval limit must be a positive integer")
+
+    target = _exact_object(
+        config["target"], frozenset({"project", "change_number"}), "target"
+    )
+    if not isinstance(target["project"], str) or not target["project"]:
+        raise ReviewGateError("target.project must be a nonempty string")
+    if (
+        isinstance(target["change_number"], bool)
+        or not isinstance(target["change_number"], int)
+        or target["change_number"] < 0
+    ):
+        raise ReviewGateError("target.change_number must be a nonnegative integer")
+    blocking = _exact_object(
+        config["blocking"],
+        frozenset({"missing_evidence", "state_change", "acknowledgement"}),
+        "blocking",
+    )
+    if any(value is not True for value in blocking.values()):
+        raise ReviewGateError("all production review gate checks must be blocking")
+
+    corpus = _load_json_bytes(
+        knowledge["corpus_manifest"]["content"], "knowledge.corpus_manifest"
+    )
+    if not isinstance(corpus, dict):
+        raise ReviewGateError("knowledge.corpus_manifest must be a JSON object")
+    sources = _load_jsonl_bytes(
+        knowledge["sources"]["content"], "knowledge.sources"
+    )
+    intents = _load_jsonl_bytes(
+        knowledge["intent_ledger"]["content"], "knowledge.intent_ledger"
+    )
+    experiences = _load_json_bytes(
+        knowledge["experience_base"]["content"], "knowledge.experience_base"
+    )
+    if not isinstance(experiences, list):
+        raise ReviewGateError("knowledge.experience_base must be a JSON array")
+    try:
+        validate_snapshot(intents, experiences)
+    except KnowledgeValidationError as exc:
+        raise ReviewGateError(f"review knowledge snapshot is invalid: {exc}") from exc
+    source_ids: set[str] = set()
+    for line_number, source in enumerate(sources, 1):
+        source_id = source.get("source_id")
+        if not isinstance(source_id, str) or not source_id:
+            raise ReviewGateError(
+                f"knowledge.sources JSONL line {line_number} has no source_id"
+            )
+        if source_id in source_ids:
+            raise ReviewGateError(f"knowledge.sources repeats source_id {source_id!r}")
+        source_ids.add(source_id)
+
+    input_digests = {
+        "corpus_manifest": knowledge["corpus_manifest"]["sha256"],
+        "intent_ledger": knowledge["intent_ledger"]["sha256"],
+        "experience_base": knowledge["experience_base"]["sha256"],
+        "config": hashlib.sha256(config_bytes).hexdigest(),
+        "overlay": overlay["sha256"],
+    }
+    dimensions: dict[str, list[str]] = {}
+    for experience in experiences:
+        for dimension in experience.get("taste_dimensions", []):
+            dimensions.setdefault(dimension, []).append(experience["id"])
+    taste_profile = {
+        "dimensions": [
+            {"name": name, "experience_ids": sorted(ids)}
+            for name, ids in sorted(dimensions.items())
+        ]
+    }
+    return {
+        "config_path": resolved_config,
+        "workflow_root": workflow_root,
+        "overlay_bytes": overlay["content"],
+        "sources": sources,
+        "intents": intents,
+        "experiences": experiences,
+        "taste_profile": taste_profile,
+        "input_digests": input_digests,
+        "runtime": {
+            "context_directory": runtime["context_directory"],
+            "optional_humanize_paths": tuple(optional),
+        },
+        "context_config": {
+            "gerrit_base_url": base_url,
+            "mandatory_experience_ids": list(mandatory),
+            "limits": dict(limits),
+        },
+        "target": dict(target),
+        "schema_contracts": schemas,
+    }
+
+
+def _parse_review_arguments(arguments: Sequence[str]) -> dict[str, Any]:
+    if not arguments or arguments[0] != "review":
+        raise ReviewGateError("internal shim parser requires a review command")
+    transformed = list(arguments)
+    base_values: list[str] = []
+    conflicting_targets: list[str] = []
+    prompt_index: int | None = None
+    prompt_value: str | None = None
+    index = 1
+    options_ended = False
+    while index < len(arguments):
+        value = arguments[index]
+        if options_ended:
+            if prompt_index is not None:
+                raise ReviewGateError("codex review accepts only one caller prompt")
+            prompt_index = index
+            prompt_value = value
+            index += 1
+            continue
+        if value == "--":
+            options_ended = True
+            index += 1
+            continue
+        if value.startswith("--base="):
+            base = value.split("=", 1)[1]
+            if not base:
+                raise ReviewGateError("codex review --base requires a value")
+            base_values.append(base)
+            index += 1
+            continue
+        if value.startswith("--commit="):
+            conflicting_targets.append("--commit")
+            index += 1
+            continue
+        if value == "--uncommitted":
+            conflicting_targets.append(value)
+            index += 1
+            continue
+        if value in _CODEX_VALUE_OPTIONS:
+            if index + 1 >= len(arguments):
+                raise ReviewGateError(f"codex review option {value!r} requires a value")
+            option_value = arguments[index + 1]
+            if value == "--base":
+                base_values.append(option_value)
+            elif value == "--commit":
+                conflicting_targets.append(value)
+            index += 2
+            continue
+        if value in _CODEX_FLAG_OPTIONS:
+            index += 1
+            continue
+        if value.startswith(("--config=", "--enable=", "--disable=", "--title=")):
+            index += 1
+            continue
+        if value.startswith("-c") and value != "-c":
+            index += 1
+            continue
+        if value.startswith("-") and value != "-":
+            raise ReviewGateError(f"unsupported codex review option: {value!r}")
+        if prompt_index is not None:
+            raise ReviewGateError("codex review accepts only one caller prompt")
+        prompt_index = index
+        prompt_value = value
+        index += 1
+    if len(base_values) != 1:
+        raise ReviewGateError("Gerrit-grounded review requires exactly one --base")
+    if conflicting_targets:
+        raise ReviewGateError("--base cannot be combined with another review target")
+    if prompt_index is None:
+        transformed.append("-")
+    else:
+        transformed[prompt_index] = "-"
+    return {
+        "review_base": base_values[0],
+        "arguments": transformed,
+        "prompt": prompt_value,
+    }
+
+
+def _is_review_help(arguments: Sequence[str]) -> bool:
+    for value in arguments[1:]:
+        if value == "--":
+            return False
+        if value in {"-h", "--help"}:
+            return True
+    return False
+
+
+def _caller_prompt_bytes(prompt: str | None) -> bytes | None:
+    if prompt is None:
+        return None
+    if prompt == "-":
+        content = sys.stdin.buffer.read(_MAX_CALLER_PROMPT_BYTES + 1)
+        if len(content) > _MAX_CALLER_PROMPT_BYTES:
+            raise ReviewGateError("caller review prompt exceeds the private input limit")
+        return content
+    try:
+        return prompt.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ReviewGateError("caller review prompt is not valid UTF-8") from exc
+
+
+def _compose_review_prompt(overlay: bytes, caller: bytes | None) -> bytes:
+    if caller is None or not caller:
+        return overlay
+    separator = b"\n---\n\n" if overlay.endswith(b"\n") else b"\n\n---\n\n"
+    return overlay + separator + caller
+
+
+def _prepare_context_for_review(
+    *, project_root: Path, review_base: str, config: Mapping[str, Any]
+) -> dict[str, Any]:
+    runtime = config["runtime"]
+    external = capture_external_state(
+        project_root=project_root,
+        review_base=review_base,
+        context_directory=runtime["context_directory"],
+        optional_runtime_paths=runtime["optional_humanize_paths"],
+        input_digests=config["input_digests"],
+    )
+    review_state = dict(external["review_state"])
+    review_state["state_digest"] = external["external_state_digest"]
+    context = build_review_context(
+        review_state=review_state,
+        experiences=config["experiences"],
+        intents=config["intents"],
+        sources=config["sources"],
+        target_project=config["target"]["project"],
+        target_change_number=config["target"]["change_number"],
+        input_digests=config["input_digests"],
+        config=config["context_config"],
+        taste_profile=config["taste_profile"],
+    )
+    output_directory = project_root / runtime["context_directory"]
+    try:
+        write_review_context(output_directory, context)
+    except ReviewContextError as exc:
+        raise ReviewGateError(f"review context could not be written: {exc}") from exc
+    return capture_review_snapshot(
+        project_root=project_root,
+        review_base=review_base,
+        context_directory=runtime["context_directory"],
+        optional_runtime_paths=runtime["optional_humanize_paths"],
+        input_digests=config["input_digests"],
+    )
+
+
+def _real_codex_path(value: str | None) -> Path:
+    if not value:
+        raise ReviewGateError("GCC_REVIEW_REAL_CODEX is required")
+    path = Path(value)
+    if not path.is_absolute():
+        raise ReviewGateError("GCC_REVIEW_REAL_CODEX must be absolute")
+    try:
+        metadata = path.lstat()
+        resolved = path.resolve(strict=True)
+    except OSError as exc:
+        raise ReviewGateError(f"real Codex executable is unavailable: {exc}") from exc
+    if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
+        raise ReviewGateError("real Codex executable must be a real regular file")
+    if not os.access(resolved, os.X_OK):
+        raise ReviewGateError("real Codex executable is not executable")
+    return resolved
+
+
+def _run_review_shim(real_codex: Path, arguments: Sequence[str]) -> int:
+    parsed = _parse_review_arguments(arguments)
+    caller = _caller_prompt_bytes(parsed["prompt"])
+    config_locator = os.environ.get("GCC_REVIEW_GATE_CONFIG")
+    if not config_locator:
+        raise ReviewGateError("GCC_REVIEW_GATE_CONFIG is required for codex review")
+    config = _load_review_gate_config(Path(config_locator))
+    prompt = _compose_review_prompt(config["overlay_bytes"], caller)
+    project_root = _project_root(Path.cwd())
+    with review_runtime(project_root) as runtime:
+        snapshot = _prepare_context_for_review(
+            project_root=project_root,
+            review_base=parsed["review_base"],
+            config=config,
+        )
+        output_path = runtime["work_directory"] / "codex-review-output"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0)
+        descriptor = os.open(output_path, flags, 0o600)
+        try:
+            os.fchmod(descriptor, 0o600)
+            with os.fdopen(descriptor, "wb", closefd=True) as stream:
+                descriptor = -1
+                try:
+                    completed = subprocess.run(
+                        [str(real_codex), *parsed["arguments"]],
+                        cwd=project_root,
+                        input=prompt,
+                        stdout=stream,
+                        stderr=subprocess.STDOUT,
+                        check=False,
+                    )
+                except OSError as exc:
+                    raise ReviewGateError(f"real Codex review could not start: {exc}") from exc
+                stream.flush()
+                os.fsync(stream.fileno())
+        finally:
+            if descriptor >= 0:
+                os.close(descriptor)
+        output_bytes = output_path.read_bytes()
+        try:
+            output = output_bytes.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ReviewGateError("real Codex review output is not valid UTF-8") from exc
+        result = finalize_review_gate(
+            snapshot,
+            project_root=project_root,
+            review_base=parsed["review_base"],
+            context_directory=config["runtime"]["context_directory"],
+            optional_runtime_paths=config["runtime"]["optional_humanize_paths"],
+            input_digests=config["input_digests"],
+            output=output,
+            exit_status=completed.returncode,
+            audit_directory=runtime["audit_directory"],
+        )
+        sys.stdout.buffer.write(result["output"].encode("utf-8"))
+        sys.stdout.buffer.flush()
+        return result["exit_status"]
+
+
+def codex_shim_main(arguments: Sequence[str] | None = None) -> int:
+    """Pass non-review commands through and bind real review commands to context."""
+    argv = list(sys.argv[1:] if arguments is None else arguments)
+    try:
+        real_codex = _real_codex_path(os.environ.get("GCC_REVIEW_REAL_CODEX"))
+        if not argv or argv[0] != "review" or _is_review_help(argv):
+            os.execv(real_codex, [str(real_codex), *argv])
+        return _run_review_shim(real_codex, argv)
+    except ReviewGateError as exc:
+        print(f"gcc-review gate: {exc}", file=sys.stderr)
+        return 2
+
+
+def review_gate_cli(arguments: Sequence[str] | None = None) -> int:
+    """Validate one snapshot-local gate config for the GCC-owned wrapper."""
+    argv = list(sys.argv[1:] if arguments is None else arguments)
+    try:
+        if len(argv) != 3 or argv[:2] != ["validate-config", "--config"]:
+            raise ReviewGateError(
+                "usage: review_gate.py validate-config --config PATH"
+            )
+        loaded = _load_review_gate_config(Path(argv[2]))
+        expected_root = Path(__file__).resolve().parents[1]
+        if loaded["workflow_root"] != expected_root:
+            raise ReviewGateError(
+                "review gate config is outside this workflow snapshot"
+            )
+        print(loaded["config_path"])
+        return 0
+    except ReviewGateError as exc:
+        print(f"gcc-review gate: {exc}", file=sys.stderr)
+        return 2
+
+
 def _experience_ids(values: Iterable[str]) -> list[str]:
     original = tuple(values)
     if any(
@@ -793,8 +1330,14 @@ __all__ = [
     "capture_external_state",
     "capture_review_snapshot",
     "capture_sealed_context",
+    "codex_shim_main",
     "finalize_review_gate",
     "review_runtime",
+    "review_gate_cli",
     "validate_review_footer",
     "validate_runtime_storage",
 ]
+
+
+if __name__ == "__main__":
+    raise SystemExit(review_gate_cli())

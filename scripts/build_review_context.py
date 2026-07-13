@@ -961,6 +961,18 @@ def render_review_context_markdown(context: Mapping[str, Any]) -> str:
         else:
             lines.append("- Selected by mandatory or adjacency policy.")
         lines.extend(["Checks:", *[f"- {check}" for check in card["checks"]], ""])
+    taste_cards: dict[str, list[str]] = defaultdict(list)
+    for item in selected:
+        card = item["experience"]
+        for dimension in card.get("taste_dimensions", []):
+            taste_cards[dimension].append(card["id"])
+    lines.extend(["## Project Taste", ""])
+    if taste_cards:
+        for dimension, card_ids in sorted(taste_cards.items()):
+            lines.append(f"- {dimension}: {', '.join(sorted(card_ids))}")
+    else:
+        lines.append("No project-taste dimension was activated by this diff.")
+    lines.append("")
     lines.append(
         render_historical_threads_markdown(context["historical_retrieval"]).rstrip()
     )

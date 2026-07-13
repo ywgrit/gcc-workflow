@@ -968,7 +968,10 @@ class ReviewContextBuilderTests(unittest.TestCase):
             self.assertNotEqual(first["context_id"], changed["context_id"], field)
 
     def test_build_review_context_runs_selection_retrieval_and_composition(self) -> None:
-        from scripts.build_review_context import build_review_context
+        from scripts.build_review_context import (
+            build_review_context,
+            render_review_context_markdown,
+        )
 
         card = self.card(
             "HG-INTEGRATED-001", source_intents=("hgcc:101:source",)
@@ -1024,6 +1027,10 @@ class ReviewContextBuilderTests(unittest.TestCase):
             "hgcc:101:source",
             context["historical_retrieval"]["threads"][0]["source_id"],
         )
+        markdown = render_review_context_markdown(context)
+        self.assertIn("## Project Taste", markdown)
+        self.assertIn("explicit invariants", markdown)
+        self.assertIn("HG-INTEGRATED-001", markdown)
 
     def test_private_writer_emits_only_atomic_json_and_markdown(self) -> None:
         from scripts.build_review_context import (

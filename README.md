@@ -155,6 +155,17 @@ base, inventories new interfaces, proves current callers and reuse searches,
 and reports only findings supported by the current checkout. Historical Gerrit
 comments are retrieval hints, never findings by themselves.
 
+For an opted-in Gerrit-grounded Humanize round, use the GCC-owned gate wrapper
+with the versioned config from this repository. It regenerates the context for
+the actual `codex review` invocation and calls the installed Humanize gate
+without modifying Humanize source. Calling the direct Humanize gate bypasses
+the project-local context/footer enforcement.
+
+Do not copy the config, overlay, or shim into a GCC checkout. Keep those files
+in `gcc-workflow-agents`; only the ignored, private
+`.humanize/gerrit-review/context.json` and `context.md` runtime files belong in
+the task worktree.
+
 The private `hgcc` and `hgcc-plugin` review corpus can be refreshed and queried
 locally:
 

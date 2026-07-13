@@ -62,6 +62,14 @@ approving GCC internals decisions.
    mode. Keep unavailable private retrieval and residual test risk separate
    from findings.
 
+For Gerrit-grounded review, every opted-in Humanize review round must invoke
+`helpers/gcc-rlcr-stop-gate.sh` with
+`review-config/gerrit-review-gate.json` from the same pinned
+`gcc-workflow-agents` snapshot. The resulting
+`.humanize/gerrit-review/context.md` is a per-round input, not a reusable
+approval from an earlier diff. Humanize source remains unchanged; calling the
+direct Humanize gate bypasses the repository-owned context and footer checks.
+
 ## Humanize Handoff
 
 Prepare to run `/humanize:gen-plan` on `docs/draft.md` or `docs/triage.md`.

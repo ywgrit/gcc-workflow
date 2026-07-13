@@ -64,6 +64,14 @@ an RLCR loop.
 - Findings must cite current file/line evidence and a concrete failure mode.
   If private retrieval is unavailable, note that and continue the review.
 
+For Gerrit-grounded review, every opted-in Humanize review round must use
+`gcc-skill/helpers/gcc-rlcr-stop-gate.sh` with the repository-owned
+`review-config/gerrit-review-gate.json`. The wrapper regenerates and seals
+`.humanize/gerrit-review/context.md` for the actual review base and diff before
+the review agent runs. Humanize source remains unchanged. Calling the direct
+Humanize gate bypasses this project-local enforcement and is unsupported for an
+opted-in round.
+
 ## Pass Development
 When the user asks to develop a GCC pass:
 1. **Brainstorm** — use the brainstorming skill. Explore requirements, ask clarifying questions one at a time, propose 2-3 approaches with trade-offs. Ensure these GCC-specific concerns are covered in the design:

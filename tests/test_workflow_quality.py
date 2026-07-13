@@ -394,6 +394,39 @@ class WorkflowQualityTests(unittest.TestCase):
             self.assertIn("every humanize review round", lowered)
             self.assertIn("manual review", lowered)
 
+    def test_gerrit_grounded_review_uses_only_the_repository_owned_gate(self) -> None:
+        agents = read(ROOT / "AGENTS.md")
+        skill = read(ROOT / "skills/gcc-skill/SKILL.md")
+        readme = read(ROOT / "README.md")
+        usage = read(ROOT / "docs/usage-guide.md")
+
+        for text in (agents, skill):
+            normalized = " ".join(text.split())
+            self.assertIn("helpers/gcc-rlcr-stop-gate.sh", normalized)
+            self.assertIn("review-config/gerrit-review-gate.json", normalized)
+            self.assertIn("every opted-in Humanize review round", normalized)
+            self.assertIn(".humanize/gerrit-review/context.md", normalized)
+
+        combined = " ".join((agents + skill + readme + usage).split())
+        self.assertIn("Humanize source remains unchanged", combined)
+        self.assertIn("direct Humanize gate bypasses", combined)
+        self.assertIn("Do not copy the config, overlay, or shim", combined)
+        self.assertIn(
+            '"$GCC_WORKFLOW_AGENTS/skills/gcc-skill/helpers/'
+            'gcc-rlcr-stop-gate.sh"',
+            usage,
+        )
+        self.assertIn(
+            '"$GCC_WORKFLOW_AGENTS/review-config/'
+            'gerrit-review-gate.json"',
+            usage,
+        )
+        self.assertNotRegex(
+            usage,
+            r"cp\s+.*(?:gerrit-review-gate\.json|gerrit-review-agent-overlay|"
+            r"gcc-review-codex-shim)",
+        )
+
     def test_review_checklist_covers_mined_high_value_gates(self) -> None:
         checklist = read(GCCWIKI / "wiki" / "conventions" / "review-checklist.md")
         lowered = checklist.lower()

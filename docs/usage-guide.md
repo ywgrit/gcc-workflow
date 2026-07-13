@@ -82,6 +82,29 @@ Quick/Standard/Full verification path. Use
 `scripts/verify-workflow-task.py` on representative task artifacts when changing
 this repository's workflow rules.
 
+### Gerrit-grounded review gate
+
+Set the canonical workflow checkout once, then invoke the repository-owned gate
+from the GCC task worktree for every opted-in Humanize review round:
+
+```bash
+export GCC_WORKFLOW_AGENTS="$HOME/gcc-workflow-agents"
+"$GCC_WORKFLOW_AGENTS/skills/gcc-skill/helpers/gcc-rlcr-stop-gate.sh" \
+  --config \
+  "$GCC_WORKFLOW_AGENTS/review-config/gerrit-review-gate.json" \
+  --project-root "$PWD"
+```
+
+The wrapper validates the pinned knowledge and instruction digests, generates
+`.humanize/gerrit-review/context.json` and `context.md` for the actual diff,
+and invokes the installed Humanize stop gate unchanged. Humanize source remains
+unchanged. Calling the direct Humanize gate bypasses these project-local checks
+and is not a supported command for an opted-in round.
+
+Do not copy the config, overlay, or shim into the compiler repository. They stay
+in `gcc-workflow-agents`; the ignored `.humanize/gerrit-review/` directory is
+the only task-local review input.
+
 ## Bug Fix Flow
 
 Tell Codex the symptom, reproducer, GCC revision, target triple, compiler
