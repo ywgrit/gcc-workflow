@@ -116,6 +116,39 @@ have the same disclosure boundary as the raw corpus: commit locally, but never
 push, upload, mirror, or attach them without explicit authorization for that
 specific disclosure.
 
+## Review Source Index and Evaluation Isolation
+
+`derived/review-sources.jsonl` contains one record per eligible thread, not one
+record per context artifact. Each record preserves the complete root/reply
+sequence, stable source ID, source digest, and the path and digest of its exact
+review-time context artifact. It omits reviewer/owner identity fields and does
+not copy present-day change status. Multiple threads may reference the same
+context artifact without duplicating its full diff in the index.
+
+Before any semantic curation, the source index is partitioned at the fixed UTC
+cutoff `2026-05-01T00:00:00Z`. The latest timestamp from every indexed source
+and the exported change metadata, inline and robot comments, change messages,
+revision creation records, and reviewer updates determines the assignment for
+the whole Gerrit change. A change whose latest evidence is at or before the
+cutoff belongs to `evaluation-train`; a change with any later evidence belongs
+entirely to `blind-pool`. Threads from one change can never cross partitions.
+
+`evaluation/corpus-split.json` contains only change IDs, source IDs, digests,
+counts, and the cutoff. It contains no comment or code text. The committed
+`evaluation/evaluation-train-sources.jsonl` projection contains exactly the
+pre-cutoff partition, rejects post-cutoff timestamps, and omits current status.
+The 2026-07-13 split contains 190 training changes with 2,113 sources and 58
+blind changes with 508 sources. No semantic curation agent ran before this
+boundary and its digests were generated.
+
+Intent batch files are runtime inputs under
+`.humanize/gerrit-review-curation/` and are never tracked. Each batch contains
+an approved source once, a bounded 50-line context window on each diff side,
+and digests pointing back to the complete artifact. Patch-set-level sources
+receive a bounded file list. The batch builder refuses the full source index,
+blind-pool IDs, stale source digests, missing allowed sources, and output paths
+outside the runtime directory when preparing `evaluation-train` curation.
+
 ## Sanitized Guidance
 
 Narrative analysis and agent review findings contain aggregate counts,
@@ -130,6 +163,9 @@ verifies it against the current checkout.
   regenerated `derived/analysis.json`, `comments.jsonl`, `threads.jsonl`, and
   `replay.jsonl` together. Commit `context-manifest.json` and all generated
   `context/**` artifacts as one separate, validated snapshot.
+- Commit `derived/review-sources.jsonl`, its digest manifest, the text-free
+  chronological split, and the cutoff-safe evaluation view before semantic
+  curation. Never commit runtime curation batches under `.humanize/`.
 - Do not commit ad hoc query results, reconstructed patches, browser state, or
   credentials.
 - Run export validation and analyzer/replay regeneration before staging data.
@@ -154,6 +190,22 @@ Export and validate the merged, resolved review-context snapshot:
 ./scripts/export-gerrit-review-context.sh --resume
 python3 scripts/gerrit_review_context.py \
   --corpus review-data --project hgcc --project hgcc-plugin --validate-only
+```
+
+Build the source index, freeze the chronological split, and validate the
+cutoff-safe training projection:
+
+```bash
+python3 scripts/build_review_knowledge.py build-sources --corpus review-data
+python3 scripts/build_review_knowledge.py split-corpus \
+  --corpus review-data --cutoff 2026-05-01T00:00:00Z
+python3 scripts/build_review_knowledge.py build-evaluation-view \
+  --corpus review-data
+python3 scripts/build_review_knowledge.py validate-sources \
+  --corpus review-data \
+  --sources review-data/derived/review-sources.jsonl \
+  --split review-data/evaluation/corpus-split.json \
+  --evaluation-view review-data/evaluation/evaluation-train-sources.jsonl
 ```
 
 Query by exact API name and IR concept. Optional project, file-prefix, and

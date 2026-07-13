@@ -727,6 +727,11 @@ change-disjoint view. Final Hygon tasks come from the sealed blind pool, so no
 early thread, late reply, resolution outcome, or later comment from a target
 change can enter the evaluated intent or experience cards.
 
+The first frozen split uses `2026-05-01T00:00:00Z` as an inclusive UTC cutoff.
+It was materialized before any semantic curation and assigns 190 whole changes
+with 2,113 sources to evaluation training and 58 whole changes with 508 sources
+to the blind pool.
+
 After the blind Hygon batch is adjudicated and frozen, curate the held-out
 sources and build the complete production snapshot required by this project.
 The report must not claim that the historical Hygon score is an unbiased score

@@ -137,15 +137,15 @@ git commit -m "feat: export Gerrit review-time context" -m "Fetch exact file, co
 - Generate and commit before curation: `review-data/evaluation/corpus-split.json`
 - Modify: `tests/test_review_knowledge.py`
 
-- [ ] **Step 1: Write failing tests** that join each eligible inline root with material replies and its exact context artifact, omit identities, and retain a deterministic source digest.
-- [ ] **Step 2: Write failing tests** for a deterministic, whole-change chronological split: a change with any substantive root/reply/outcome after the cutoff is entirely absent from `evaluation-train`; no target change ID appears in both sets; the evaluation view rejects/truncates every timestamped evidence item after cutoff and removes present-day status; the manifest contains IDs/digests but no comment text.
-- [ ] **Step 3: Write failing tests** for `prepare-batches`: stable batch IDs, maximum source count, escaped untrusted text, no source split across batches, no missing allowed sources, and hard rejection when an `evaluation-train` batch references a blind-pool source.
-- [ ] **Step 4: Run** `python3 -m unittest tests.test_review_knowledge.ReviewSourceTests -v` and confirm failures.
-- [ ] **Step 5: Implement** `build-sources`, `split-corpus`, `build-evaluation-view`, `prepare-intent-batches`, and `validate-sources` subcommands. The split is change-disjoint and the evaluation view contains only cutoff-visible evidence. Runtime batch input goes under `.humanize/gerrit-review-curation/`; only the full source index, cutoff-safe evaluation view, text-free split, and digest manifests are tracked.
-- [ ] **Step 6: Reject** `/CHANGE_MESSAGE` sources and preserve each distinct eligible Gerrit thread as its own source intent, even when its wording resembles another thread.
-- [ ] **Step 7: Generate and commit** the chronological split and cutoff-safe evaluation view before any semantic curation agent runs. From this point until blind adjudication, curation and tuning commands default to `evaluation-train`, cannot open the full source index, and fail closed on blind-pool IDs, post-cutoff timestamps, current status, or an overlapping change ID.
-- [ ] **Step 8: Run** the focused tests and verify every fetchable source has context and every permanent failure has endpoint/attempt evidence.
-- [ ] **Step 9: Commit** code, tests, source index, split, and manifests.
+- [x] **Step 1: Write failing tests** that join each eligible inline root with material replies and its exact context artifact, omit identities, and retain a deterministic source digest.
+- [x] **Step 2: Write failing tests** for a deterministic, whole-change chronological split: a change with any substantive root/reply/outcome after the cutoff is entirely absent from `evaluation-train`; no target change ID appears in both sets; the evaluation view rejects/truncates every timestamped evidence item after cutoff and removes present-day status; the manifest contains IDs/digests but no comment text.
+- [x] **Step 3: Write failing tests** for `prepare-batches`: stable batch IDs, maximum source count, escaped untrusted text, no source split across batches, no missing allowed sources, and hard rejection when an `evaluation-train` batch references a blind-pool source.
+- [x] **Step 4: Run** `python3 -m unittest tests.test_review_knowledge.ReviewSourceTests -v` and confirm failures.
+- [x] **Step 5: Implement** `build-sources`, `split-corpus`, `build-evaluation-view`, `prepare-intent-batches`, and `validate-sources` subcommands. The split is change-disjoint and the evaluation view contains only cutoff-visible evidence. Runtime batch input goes under `.humanize/gerrit-review-curation/`; only the full source index, cutoff-safe evaluation view, text-free split, and digest manifests are tracked.
+- [x] **Step 6: Reject** `/CHANGE_MESSAGE` sources and preserve each distinct eligible Gerrit thread as its own source intent, even when its wording resembles another thread.
+- [x] **Step 7: Generate and commit** the chronological split and cutoff-safe evaluation view before any semantic curation agent runs. From this point until blind adjudication, curation and tuning commands default to `evaluation-train`, cannot open the full source index, and fail closed on blind-pool IDs, post-cutoff timestamps, current status, or an overlapping change ID.
+- [x] **Step 8: Run** the focused tests and verify every fetchable source has context and every permanent failure has endpoint/attempt evidence.
+- [x] **Step 9: Commit** code, tests, source index, split, and manifests.
 
 ### Task 5: Schema-constrained curation runner
 

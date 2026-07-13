@@ -1,0 +1,1398 @@
+#!/usr/bin/env python3
+"""Build deterministic, leakage-resistant Gerrit review source inputs."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+from copy import deepcopy
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterable, Iterator, Sequence
+
+
+SCHEMA_VERSION = 1
+ALLOWED_PROJECTS = frozenset({"hgcc", "hgcc-plugin"})
+ALLOWED_SOURCE_KINDS = frozenset(
+    {"inline_root", "commit_message_root", "patch_set_root"}
+)
+PARTITIONS = ("evaluation-train", "blind-pool")
+DEFAULT_CUTOFF = "2026-05-01T00:00:00Z"
+CONTEXT_RADIUS = 50
+MAX_PATCHSET_FILES = 200
+MAX_DIFF_HEADER_LINES = 100
+
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_TIMESTAMP_RE = re.compile(
+    r"^(?P<date>\d{4}-\d{2}-\d{2})[ T]"
+    r"(?P<time>\d{2}:\d{2}:\d{2})"
+    r"(?:\.(?P<fraction>\d{1,9}))?"
+    r"(?P<zone>Z|[+-]\d{2}:\d{2})?$"
+)
+_COMMENT_FIELDS = (
+    "id",
+    "in_reply_to",
+    "message",
+    "message_digest",
+    "patch_set",
+    "file",
+    "line",
+    "range",
+    "side",
+    "commit_id",
+    "unresolved",
+    "updated",
+)
+_CHANGE_CONTEXT_FIELDS = (
+    "commit",
+    "comparison_base",
+    "parent_commits",
+    "patch_set_description",
+    "subject",
+)
+_SOURCE_DIGEST_FIELDS = (
+    "schema_version",
+    "source_id",
+    "source_kind",
+    "project",
+    "change_number",
+    "root_id",
+    "patch_set",
+    "file",
+    "line",
+    "range",
+    "side",
+    "commit_id",
+    "updated",
+    "last_updated",
+    "last_patch_set",
+    "resolved",
+    "outcome",
+    "comments",
+    "context_ref",
+    "context_digest",
+    "context_source_digest",
+    "context_kind",
+)
+
+
+class ReviewSourceError(ValueError):
+    """A review source, split, or curation batch violates its contract."""
+
+
+def _canonical_bytes(value: object) -> bytes:
+    try:
+        rendered = json.dumps(
+            value,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+    except (TypeError, ValueError) as exc:
+        raise ReviewSourceError(f"value is not canonical JSON: {exc}") from exc
+    return rendered.encode("utf-8")
+
+
+def _digest_value(value: object) -> str:
+    return hashlib.sha256(_canonical_bytes(value)).hexdigest()
+
+
+def _digest_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    try:
+        with path.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+    except OSError as exc:
+        raise ReviewSourceError(f"cannot read {path}: {exc}") from exc
+    return digest.hexdigest()
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ReviewSourceError(f"JSON contains duplicate key {key!r}")
+        result[key] = value
+    return result
+
+
+def _load_json(path: Path) -> dict[str, Any]:
+    try:
+        value = json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=lambda token: (_ for _ in ()).throw(
+                ReviewSourceError(f"JSON contains non-finite number {token}")
+            ),
+        )
+    except ReviewSourceError:
+        raise
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ReviewSourceError(f"cannot read JSON from {path}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ReviewSourceError(f"{path} must contain a JSON object")
+    return value
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    try:
+        with path.open("r", encoding="utf-8") as stream:
+            for line_number, raw_line in enumerate(stream, 1):
+                if not raw_line.strip():
+                    raise ReviewSourceError(
+                        f"{path}:{line_number}: blank JSONL line is not allowed"
+                    )
+                try:
+                    value = json.loads(
+                        raw_line,
+                        object_pairs_hook=_reject_duplicate_keys,
+                        parse_constant=lambda token: (_ for _ in ()).throw(
+                            ReviewSourceError(
+                                f"JSON contains non-finite number {token}"
+                            )
+                        ),
+                    )
+                except (json.JSONDecodeError, ReviewSourceError) as exc:
+                    raise ReviewSourceError(
+                        f"{path}:{line_number}: invalid JSON: {exc}"
+                    ) from exc
+                if not isinstance(value, dict):
+                    raise ReviewSourceError(
+                        f"{path}:{line_number}: record must be an object"
+                    )
+                records.append(value)
+    except (OSError, UnicodeError) as exc:
+        raise ReviewSourceError(f"cannot read {path}: {exc}") from exc
+    return records
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with temporary.open("xb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(path)
+    except OSError as exc:
+        raise ReviewSourceError(f"cannot write {path}: {exc}") from exc
+    finally:
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def write_json(path: Path, value: object) -> None:
+    data = json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        indent=2,
+        allow_nan=False,
+    ).encode("utf-8") + b"\n"
+    _atomic_write(path, data)
+
+
+def write_jsonl(path: Path, records: Iterable[dict[str, Any]]) -> None:
+    chunks = [
+        json.dumps(
+            record,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+        for record in records
+    ]
+    data = ("\n".join(chunks) + ("\n" if chunks else "")).encode("utf-8")
+    _atomic_write(path, data)
+
+
+def _require_string(value: object, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ReviewSourceError(f"{label} must be a nonblank string")
+    return value
+
+
+def _require_integer(value: object, label: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ReviewSourceError(f"{label} must be a positive integer")
+    return value
+
+
+def _copy_comment(comment: object, *, label: str) -> dict[str, Any]:
+    if not isinstance(comment, dict):
+        raise ReviewSourceError(f"{label} must be an object")
+    copied = {field: deepcopy(comment[field]) for field in _COMMENT_FIELDS if field in comment}
+    for field in ("id", "message", "message_digest", "file", "updated"):
+        _require_string(copied.get(field), f"{label}.{field}")
+    _require_integer(copied.get("patch_set"), f"{label}.patch_set")
+    if not isinstance(copied.get("unresolved"), bool):
+        raise ReviewSourceError(f"{label}.unresolved must be boolean")
+    expected_digest = hashlib.sha256(
+        copied["message"].encode("utf-8")
+    ).hexdigest()
+    if copied["message_digest"] != expected_digest:
+        raise ReviewSourceError(f"{label} message digest does not match its text")
+    return copied
+
+
+def _context_ref(corpus: Path, artifact_path: Path) -> str:
+    try:
+        relative = artifact_path.relative_to(corpus)
+    except ValueError as exc:
+        raise ReviewSourceError(
+            f"context artifact {artifact_path} is outside corpus {corpus}"
+        ) from exc
+    return (Path(corpus.name) / relative).as_posix()
+
+
+def _source_digest_payload(source: dict[str, Any]) -> dict[str, Any]:
+    missing = [field for field in _SOURCE_DIGEST_FIELDS if field not in source]
+    if missing:
+        raise ReviewSourceError(
+            f"source {source.get('source_id')!r} is missing digest field(s): "
+            + ", ".join(missing)
+        )
+    return {field: source[field] for field in _SOURCE_DIGEST_FIELDS}
+
+
+def _source_record(
+    artifact: dict[str, Any],
+    source: object,
+    *,
+    corpus: Path,
+    artifact_path: Path,
+    context_digest: str,
+) -> dict[str, Any]:
+    if not isinstance(source, dict):
+        raise ReviewSourceError(f"{artifact_path}: source must be an object")
+    project = _require_string(artifact.get("project"), f"{artifact_path}.project")
+    if project not in ALLOWED_PROJECTS:
+        raise ReviewSourceError(f"{artifact_path}: unsupported project {project!r}")
+    change_number = _require_integer(
+        artifact.get("change_number"), f"{artifact_path}.change_number"
+    )
+    patch_set = _require_integer(source.get("patch_set"), f"{artifact_path}.patch_set")
+    file_name = _require_string(source.get("file"), f"{artifact_path}.file")
+    if file_name == "/CHANGE_MESSAGE" or artifact.get("file") == "/CHANGE_MESSAGE":
+        raise ReviewSourceError(
+            f"{artifact_path}: /CHANGE_MESSAGE is not an eligible review source"
+        )
+    if source.get("change_status") != "MERGED":
+        raise ReviewSourceError(
+            f"{artifact_path}: source is not from a MERGED change"
+        )
+    if source.get("resolved") is not True:
+        raise ReviewSourceError(f"{artifact_path}: source thread is not resolved")
+    source_kind = _require_string(
+        source.get("source_kind"), f"{artifact_path}.source_kind"
+    )
+    if source_kind not in ALLOWED_SOURCE_KINDS:
+        raise ReviewSourceError(
+            f"{artifact_path}: unsupported source kind {source_kind!r}"
+        )
+    expected_kind = (
+        "commit_message_root"
+        if file_name == "/COMMIT_MSG"
+        else "patch_set_root"
+        if file_name == "/PATCHSET_LEVEL"
+        else "inline_root"
+    )
+    if source_kind != expected_kind:
+        raise ReviewSourceError(
+            f"{artifact_path}: source kind {source_kind!r} does not match {file_name!r}"
+        )
+    root_id = _require_string(source.get("root_id"), f"{artifact_path}.root_id")
+    comments_value = source.get("comments")
+    if not isinstance(comments_value, list) or not comments_value:
+        raise ReviewSourceError(f"{artifact_path}: source has no comments")
+    comments = [
+        _copy_comment(comment, label=f"{artifact_path}.comments[{index}]")
+        for index, comment in enumerate(comments_value)
+    ]
+    if comments[0]["id"] != root_id:
+        raise ReviewSourceError(
+            f"{artifact_path}: first comment is not source root {root_id!r}"
+        )
+    comment_ids = [comment["id"] for comment in comments]
+    if len(comment_ids) != len(set(comment_ids)):
+        raise ReviewSourceError(f"{artifact_path}: source repeats a comment ID")
+    if source.get("comment_ids") != comment_ids:
+        raise ReviewSourceError(f"{artifact_path}: source comment IDs do not match")
+    source_id = f"{project}:{change_number}:{root_id}"
+    record: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "source_id": source_id,
+        "source_kind": source_kind,
+        "project": project,
+        "change_number": change_number,
+        "root_id": root_id,
+        "patch_set": patch_set,
+        "file": file_name,
+        "line": deepcopy(source.get("line")),
+        "range": deepcopy(source.get("range")),
+        "side": deepcopy(source.get("side")),
+        "commit_id": deepcopy(source.get("commit_id")),
+        "updated": _require_string(
+            source.get("updated"), f"{artifact_path}.updated"
+        ),
+        "last_updated": _require_string(
+            source.get("last_updated"), f"{artifact_path}.last_updated"
+        ),
+        "last_patch_set": _require_integer(
+            source.get("last_patch_set"), f"{artifact_path}.last_patch_set"
+        ),
+        "resolved": True,
+        "outcome": _require_string(
+            source.get("outcome"), f"{artifact_path}.outcome"
+        ),
+        "comments": comments,
+        "context_ref": _context_ref(corpus, artifact_path),
+        "context_digest": context_digest,
+        "context_source_digest": _require_string(
+            artifact.get("source_digest"), f"{artifact_path}.source_digest"
+        ),
+        "context_kind": _require_string(
+            artifact.get("kind"), f"{artifact_path}.kind"
+        ),
+    }
+    record["source_digest"] = _digest_value(_source_digest_payload(record))
+    return record
+
+
+def _context_artifact_paths(corpus: Path) -> Iterator[Path]:
+    context_root = corpus / "context"
+    if not context_root.is_dir():
+        raise ReviewSourceError(f"context directory does not exist: {context_root}")
+    for path in sorted(context_root.rglob("*.json")):
+        if path.name.startswith("!!proof-") or path.name.endswith(".failure.json"):
+            continue
+        yield path
+
+
+def _validate_permanent_failures(corpus: Path) -> int:
+    count = 0
+    for path in sorted((corpus / "context").rglob("*.failure.json")):
+        evidence = _load_json(path)
+        if (
+            not isinstance(evidence.get("endpoint"), str)
+            or not evidence["endpoint"]
+            or isinstance(evidence.get("attempts"), bool)
+            or not isinstance(evidence.get("attempts"), int)
+            or evidence["attempts"] < 1
+            or evidence.get("reason") != "permanent_unavailable"
+            or not isinstance(evidence.get("source_root_ids"), list)
+            or not evidence["source_root_ids"]
+        ):
+            raise ReviewSourceError(
+                f"{path}: permanent failure lacks endpoint/attempt evidence"
+            )
+        count += 1
+    return count
+
+
+def build_sources(corpus: Path) -> list[dict[str, Any]]:
+    """Build one identity-free record for every eligible Gerrit thread."""
+    corpus = corpus.resolve()
+    records: list[dict[str, Any]] = []
+    for artifact_path in _context_artifact_paths(corpus):
+        artifact = _load_json(artifact_path)
+        if artifact.get("file") == "/CHANGE_MESSAGE":
+            raise ReviewSourceError(
+                f"{artifact_path}: /CHANGE_MESSAGE is not an eligible review source"
+            )
+        sources = artifact.get("sources")
+        if not isinstance(sources, list) or not sources:
+            raise ReviewSourceError(f"{artifact_path}: context has no source threads")
+        context_digest = _digest_file(artifact_path)
+        for source in sources:
+            records.append(
+                _source_record(
+                    artifact,
+                    source,
+                    corpus=corpus,
+                    artifact_path=artifact_path,
+                    context_digest=context_digest,
+                )
+            )
+    records.sort(key=lambda source: source["source_id"])
+    source_ids = [source["source_id"] for source in records]
+    if len(source_ids) != len(set(source_ids)):
+        duplicates = sorted(
+            source_id for source_id in set(source_ids) if source_ids.count(source_id) > 1
+        )
+        raise ReviewSourceError(f"duplicate review source ID(s): {duplicates!r}")
+    _validate_permanent_failures(corpus)
+    return records
+
+
+def _resolve_context_ref(corpus: Path, reference: object) -> Path:
+    value = _require_string(reference, "context_ref")
+    relative = Path(value)
+    if relative.is_absolute() or ".." in relative.parts:
+        raise ReviewSourceError(f"unsafe context reference {value!r}")
+    if relative.parts and relative.parts[0] == corpus.name:
+        path = corpus.parent / relative
+    else:
+        path = corpus / relative
+    resolved = path.resolve()
+    try:
+        resolved.relative_to(corpus.resolve())
+    except ValueError as exc:
+        raise ReviewSourceError(f"context reference escapes corpus: {value!r}") from exc
+    return resolved
+
+
+def _validate_source_digest(source: dict[str, Any]) -> None:
+    source_id = _require_string(source.get("source_id"), "source_id")
+    digest = source.get("source_digest")
+    if not isinstance(digest, str) or _SHA256_RE.fullmatch(digest) is None:
+        raise ReviewSourceError(f"source {source_id!r} has an invalid source digest")
+    expected = _digest_value(_source_digest_payload(source))
+    if digest != expected:
+        raise ReviewSourceError(f"source {source_id!r} source digest mismatch")
+
+
+def validate_sources(
+    sources: Sequence[dict[str, Any]], corpus: Path
+) -> dict[str, int]:
+    """Validate source digests, exact context joins, and total coverage."""
+    corpus = corpus.resolve()
+    seen: set[str] = set()
+    context_refs: set[str] = set()
+    changes: set[tuple[str, int]] = set()
+    for source in sources:
+        if not isinstance(source, dict):
+            raise ReviewSourceError("source record must be an object")
+        _validate_source_digest(source)
+        source_id = source["source_id"]
+        if source_id in seen:
+            raise ReviewSourceError(f"duplicate review source ID {source_id!r}")
+        seen.add(source_id)
+        context_path = _resolve_context_ref(corpus, source.get("context_ref"))
+        actual_digest = _digest_file(context_path)
+        if source.get("context_digest") != actual_digest:
+            raise ReviewSourceError(
+                f"source {source_id!r} context digest mismatch for {context_path}"
+            )
+        context_refs.add(source["context_ref"])
+        changes.add((source["project"], source["change_number"]))
+
+    expected = build_sources(corpus)
+    expected_by_id = {source["source_id"]: source for source in expected}
+    actual_by_id = {source["source_id"]: source for source in sources}
+    missing = sorted(expected_by_id.keys() - actual_by_id.keys())
+    unexpected = sorted(actual_by_id.keys() - expected_by_id.keys())
+    changed = sorted(
+        source_id
+        for source_id in expected_by_id.keys() & actual_by_id.keys()
+        if expected_by_id[source_id] != actual_by_id[source_id]
+    )
+    if missing or unexpected or changed:
+        raise ReviewSourceError(
+            "source index does not exactly cover current context artifacts: "
+            f"missing={missing!r}, unexpected={unexpected!r}, changed={changed!r}"
+        )
+    return {
+        "source_count": len(sources),
+        "context_count": len(context_refs),
+        "change_count": len(changes),
+    }
+
+
+def _parse_timestamp(value: object, label: str) -> tuple[int, str]:
+    timestamp = _require_string(value, label)
+    match = _TIMESTAMP_RE.fullmatch(timestamp)
+    if match is None:
+        raise ReviewSourceError(f"{label} has invalid timestamp {timestamp!r}")
+    fraction = (match.group("fraction") or "").ljust(9, "0")
+    nanoseconds = int(fraction or "0")
+    zone_text = match.group("zone")
+    normalized_zone = "+00:00" if zone_text in {None, "Z"} else zone_text
+    try:
+        parsed = datetime.fromisoformat(
+            f"{match.group('date')}T{match.group('time')}{normalized_zone}"
+        )
+    except ValueError as exc:
+        raise ReviewSourceError(f"{label} has invalid timestamp {timestamp!r}") from exc
+    seconds = int(parsed.timestamp())
+    key = seconds * 1_000_000_000 + nanoseconds
+    utc = parsed.astimezone(timezone.utc)
+    canonical = utc.strftime("%Y-%m-%dT%H:%M:%S")
+    if nanoseconds:
+        canonical += "." + f"{nanoseconds:09d}".rstrip("0")
+    canonical += "Z"
+    return key, canonical
+
+
+def _source_change_id(source: dict[str, Any]) -> str:
+    project = _require_string(source.get("project"), "source.project")
+    change_number = _require_integer(
+        source.get("change_number"), "source.change_number"
+    )
+    return f"{project}:{change_number}"
+
+
+def _source_timestamp_values(source: dict[str, Any]) -> Iterator[tuple[str, object]]:
+    for field in ("updated", "last_updated"):
+        yield f"source {source.get('source_id')}.{field}", source.get(field)
+    comments = source.get("comments")
+    if not isinstance(comments, list):
+        raise ReviewSourceError(
+            f"source {source.get('source_id')!r} comments must be an array"
+        )
+    for index, comment in enumerate(comments):
+        if not isinstance(comment, dict):
+            raise ReviewSourceError(
+                f"source {source.get('source_id')!r} comment {index} is malformed"
+            )
+        yield (
+            f"source {source.get('source_id')}.comments[{index}].updated",
+            comment.get("updated"),
+        )
+
+
+def _raw_evidence_timestamps(bundle: dict[str, Any]) -> Iterator[tuple[str, object]]:
+    change = bundle.get("change")
+    if isinstance(change, dict):
+        for field in ("created", "updated"):
+            if change.get(field) is not None:
+                yield f"change.{field}", change[field]
+    for group_name in ("comments", "robot_comments"):
+        group = bundle.get(group_name)
+        if not isinstance(group, dict):
+            continue
+        for file_name, comments in group.items():
+            if not isinstance(comments, list):
+                continue
+            for index, comment in enumerate(comments):
+                if isinstance(comment, dict) and comment.get("updated") is not None:
+                    yield f"{group_name}.{file_name}[{index}].updated", comment["updated"]
+    detail = bundle.get("detail")
+    if not isinstance(detail, dict):
+        return
+    messages = detail.get("messages")
+    if isinstance(messages, list):
+        for index, message in enumerate(messages):
+            if isinstance(message, dict) and message.get("date") is not None:
+                yield f"detail.messages[{index}].date", message["date"]
+    revisions = detail.get("revisions")
+    if isinstance(revisions, dict):
+        for revision_id, revision in revisions.items():
+            if isinstance(revision, dict) and revision.get("created") is not None:
+                yield f"detail.revisions[{revision_id}].created", revision["created"]
+    reviewer_updates = detail.get("reviewer_updates")
+    if isinstance(reviewer_updates, list):
+        for index, update in enumerate(reviewer_updates):
+            if isinstance(update, dict) and update.get("updated") is not None:
+                yield f"detail.reviewer_updates[{index}].updated", update["updated"]
+
+
+def _source_refs(sources: Iterable[dict[str, Any]]) -> list[dict[str, str]]:
+    refs = [
+        {
+            "source_id": _require_string(source.get("source_id"), "source_id"),
+            "source_digest": _require_string(
+                source.get("source_digest"), "source_digest"
+            ),
+        }
+        for source in sources
+    ]
+    refs.sort(key=lambda item: item["source_id"])
+    return refs
+
+
+def _partition_record(
+    change_ids: Iterable[str], sources: Iterable[dict[str, Any]]
+) -> dict[str, Any]:
+    ids = sorted(set(change_ids))
+    refs = _source_refs(sources)
+    return {
+        "change_count": len(ids),
+        "source_count": len(refs),
+        "change_ids": ids,
+        "sources": refs,
+        "source_set_digest": _digest_value(refs),
+    }
+
+
+def _manifest_digest(manifest: dict[str, Any]) -> str:
+    return _digest_value(
+        {key: value for key, value in manifest.items() if key != "manifest_digest"}
+    )
+
+
+def split_corpus(
+    sources: Sequence[dict[str, Any]],
+    corpus: Path,
+    *,
+    cutoff: str,
+) -> dict[str, Any]:
+    """Partition complete Gerrit changes by their latest published evidence."""
+    cutoff_key, canonical_cutoff = _parse_timestamp(cutoff, "cutoff")
+    corpus = corpus.resolve()
+    validate_sources(sources, corpus)
+    by_change: dict[str, list[dict[str, Any]]] = {}
+    for source in sources:
+        _validate_source_digest(source)
+        by_change.setdefault(_source_change_id(source), []).append(source)
+    if len(by_change) < 2:
+        raise ReviewSourceError("at least two eligible changes are required for a split")
+
+    assignments: dict[str, str] = {}
+    for change_id, change_sources in sorted(by_change.items()):
+        evidence: list[int] = []
+        for source in change_sources:
+            for label, value in _source_timestamp_values(source):
+                evidence.append(_parse_timestamp(value, label)[0])
+        project, change_text = change_id.rsplit(":", 1)
+        raw_path = corpus / "raw" / project / f"{int(change_text)}.json"
+        if not raw_path.is_file():
+            raise ReviewSourceError(
+                f"change {change_id} has no raw bundle for cutoff evidence"
+            )
+        raw_bundle = _load_json(raw_path)
+        for label, value in _raw_evidence_timestamps(raw_bundle):
+            evidence.append(_parse_timestamp(value, f"{change_id}.{label}")[0])
+        if not evidence:
+            raise ReviewSourceError(f"change {change_id} has no timestamped evidence")
+        assignments[change_id] = (
+            "evaluation-train" if max(evidence) <= cutoff_key else "blind-pool"
+        )
+
+    partitions: dict[str, dict[str, Any]] = {}
+    for partition in PARTITIONS:
+        change_ids = [
+            change_id
+            for change_id, assignment in assignments.items()
+            if assignment == partition
+        ]
+        partition_sources = [
+            source
+            for change_id in change_ids
+            for source in by_change[change_id]
+        ]
+        partitions[partition] = _partition_record(change_ids, partition_sources)
+    if any(partitions[name]["change_count"] == 0 for name in PARTITIONS):
+        raise ReviewSourceError("chronological cutoff must leave both partitions nonempty")
+
+    all_refs = _source_refs(sources)
+    manifest: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "cutoff": canonical_cutoff,
+        "cutoff_semantics": "inclusive_utc_whole_change_latest_evidence",
+        "source_index_digest": _digest_value(all_refs),
+        "partitions": partitions,
+    }
+    manifest["manifest_digest"] = _manifest_digest(manifest)
+    return manifest
+
+
+def _partition_source_refs(
+    split: dict[str, Any], partition: str
+) -> list[dict[str, str]]:
+    partitions = split.get("partitions")
+    if not isinstance(partitions, dict) or partition not in partitions:
+        raise ReviewSourceError(f"split has no {partition!r} partition")
+    value = partitions[partition]
+    if not isinstance(value, dict) or not isinstance(value.get("sources"), list):
+        raise ReviewSourceError(f"split partition {partition!r} is malformed")
+    refs: list[dict[str, str]] = []
+    for item in value["sources"]:
+        if not isinstance(item, dict) or set(item) != {"source_id", "source_digest"}:
+            raise ReviewSourceError(f"split partition {partition!r} source is malformed")
+        source_id = _require_string(item.get("source_id"), "split source_id")
+        source_digest = _require_string(
+            item.get("source_digest"), "split source_digest"
+        )
+        if _SHA256_RE.fullmatch(source_digest) is None:
+            raise ReviewSourceError(
+                f"split source {source_id!r} has an invalid source digest"
+            )
+        refs.append({"source_id": source_id, "source_digest": source_digest})
+    return refs
+
+
+def _partition_source_ids(split: dict[str, Any], partition: str) -> list[str]:
+    ids = [item["source_id"] for item in _partition_source_refs(split, partition)]
+    if len(ids) != len(set(ids)):
+        raise ReviewSourceError(f"split partition {partition!r} repeats a source")
+    return ids
+
+
+def _validate_split_shape(split: dict[str, Any]) -> None:
+    if split.get("manifest_digest") != _manifest_digest(split):
+        raise ReviewSourceError("split manifest digest mismatch")
+    partition_refs: dict[str, list[dict[str, str]]] = {}
+    partition_changes: dict[str, set[str]] = {}
+    for partition in PARTITIONS:
+        record = split["partitions"][partition]
+        refs = _partition_source_refs(split, partition)
+        ids = [item["source_id"] for item in refs]
+        if ids != sorted(ids) or len(ids) != len(set(ids)):
+            raise ReviewSourceError(
+                f"split partition {partition!r} sources are not unique and sorted"
+            )
+        if record.get("source_count") != len(refs):
+            raise ReviewSourceError(
+                f"split partition {partition!r} source count mismatch"
+            )
+        if record.get("source_set_digest") != _digest_value(refs):
+            raise ReviewSourceError(
+                f"split partition {partition!r} source-set digest mismatch"
+            )
+        change_ids = record.get("change_ids")
+        if (
+            not isinstance(change_ids, list)
+            or not all(isinstance(item, str) and item for item in change_ids)
+            or change_ids != sorted(set(change_ids))
+            or record.get("change_count") != len(change_ids)
+        ):
+            raise ReviewSourceError(
+                f"split partition {partition!r} change IDs are malformed"
+            )
+        change_set = set(change_ids)
+        for source_id in ids:
+            pieces = source_id.split(":", 2)
+            if len(pieces) != 3 or f"{pieces[0]}:{pieces[1]}" not in change_set:
+                raise ReviewSourceError(
+                    f"split source {source_id!r} is not attached to its partition change"
+                )
+        partition_refs[partition] = refs
+        partition_changes[partition] = change_set
+
+    train_ids = {item["source_id"] for item in partition_refs["evaluation-train"]}
+    blind_ids = {item["source_id"] for item in partition_refs["blind-pool"]}
+    if train_ids & blind_ids:
+        raise ReviewSourceError("split partitions overlap by source ID")
+    train_changes = partition_changes["evaluation-train"]
+    blind_changes = partition_changes["blind-pool"]
+    if train_changes & blind_changes:
+        raise ReviewSourceError("split partitions overlap by change ID")
+    all_refs = sorted(
+        [*partition_refs["evaluation-train"], *partition_refs["blind-pool"]],
+        key=lambda item: item["source_id"],
+    )
+    if split.get("source_index_digest") != _digest_value(all_refs):
+        raise ReviewSourceError("split source-index digest mismatch")
+
+
+def _without_present_status(value: object) -> object:
+    if isinstance(value, dict):
+        return {
+            key: _without_present_status(item)
+            for key, item in value.items()
+            if key not in {"change_status", "status"}
+        }
+    if isinstance(value, list):
+        return [_without_present_status(item) for item in value]
+    return deepcopy(value)
+
+
+def build_evaluation_view(
+    sources: Sequence[dict[str, Any]], split: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Select only pre-cutoff sources and reject any timestamp leakage."""
+    cutoff_key, _ = _parse_timestamp(split.get("cutoff"), "split.cutoff")
+    by_id: dict[str, dict[str, Any]] = {}
+    for source in sources:
+        _validate_source_digest(source)
+        source_id = source["source_id"]
+        if source_id in by_id:
+            raise ReviewSourceError(f"duplicate review source ID {source_id!r}")
+        by_id[source_id] = source
+
+    train_ids = _partition_source_ids(split, "evaluation-train")
+    train_refs = {
+        item["source_id"]: item["source_digest"]
+        for item in _partition_source_refs(split, "evaluation-train")
+    }
+    selected: list[dict[str, Any]] = []
+    for source_id in sorted(train_ids):
+        source = by_id.get(source_id)
+        if source is None:
+            raise ReviewSourceError(
+                f"evaluation-train references missing source {source_id!r}"
+            )
+        if source["source_digest"] != train_refs[source_id]:
+            raise ReviewSourceError(
+                f"evaluation source {source_id!r} source digest differs from split"
+            )
+        for label, value in _source_timestamp_values(source):
+            timestamp, _ = _parse_timestamp(value, label)
+            if timestamp > cutoff_key:
+                raise ReviewSourceError(
+                    f"evaluation source {source_id!r} contains evidence after cutoff"
+                )
+        sanitized = _without_present_status(source)
+        assert isinstance(sanitized, dict)
+        selected.append(sanitized)
+
+    _validate_split_shape(split)
+    all_refs = {
+        item["source_id"]: item["source_digest"]
+        for partition in PARTITIONS
+        for item in _partition_source_refs(split, partition)
+    }
+    if set(by_id) != set(all_refs):
+        raise ReviewSourceError(
+            "evaluation view requires the complete source index named by the split"
+        )
+    changed = sorted(
+        source_id
+        for source_id, digest in all_refs.items()
+        if by_id[source_id]["source_digest"] != digest
+    )
+    if changed:
+        raise ReviewSourceError(
+            f"source digest differs from split for source(s): {changed!r}"
+        )
+    train_changes = set(split["partitions"]["evaluation-train"]["change_ids"])
+    for source in selected:
+        if _source_change_id(source) not in train_changes:
+            raise ReviewSourceError(
+                f"evaluation source {source['source_id']!r} is assigned to another change"
+            )
+    return selected
+
+
+def _diff_lines(payload: object) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    if not isinstance(payload, dict):
+        raise ReviewSourceError("diff payload must be an object")
+    content = payload.get("content")
+    if not isinstance(content, list):
+        return [], []
+    parent: list[dict[str, Any]] = []
+    revision: list[dict[str, Any]] = []
+    parent_line = 1
+    revision_line = 1
+    for chunk_index, chunk in enumerate(content):
+        if not isinstance(chunk, dict):
+            raise ReviewSourceError(
+                f"diff payload content chunk {chunk_index} must be an object"
+            )
+        skip = chunk.get("skip", 0)
+        if isinstance(skip, bool) or not isinstance(skip, int) or skip < 0:
+            raise ReviewSourceError(
+                f"diff payload content chunk {chunk_index} has invalid skip"
+            )
+        parent_line += skip
+        revision_line += skip
+        common = chunk.get("ab", [])
+        removed = chunk.get("a", [])
+        added = chunk.get("b", [])
+        for name, lines in (("ab", common), ("a", removed), ("b", added)):
+            if not isinstance(lines, list) or not all(
+                isinstance(line, str) for line in lines
+            ):
+                raise ReviewSourceError(
+                    f"diff payload content chunk {chunk_index}.{name} must be text lines"
+                )
+        for text in common:
+            parent.append({"line": parent_line, "kind": "context", "text": text})
+            revision.append(
+                {"line": revision_line, "kind": "context", "text": text}
+            )
+            parent_line += 1
+            revision_line += 1
+        for text in removed:
+            parent.append({"line": parent_line, "kind": "removed", "text": text})
+            parent_line += 1
+        for text in added:
+            revision.append({"line": revision_line, "kind": "added", "text": text})
+            revision_line += 1
+    return parent, revision
+
+
+def _source_anchor(source: dict[str, Any]) -> int | None:
+    line = source.get("line")
+    if isinstance(line, int) and not isinstance(line, bool) and line > 0:
+        return line
+    source_range = source.get("range")
+    if isinstance(source_range, dict):
+        for field in ("end_line", "start_line"):
+            value = source_range.get(field)
+            if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+                return value
+    return None
+
+
+def _window(
+    lines: list[dict[str, Any]], anchor: int | None
+) -> list[dict[str, Any]]:
+    if anchor is not None:
+        lower = max(1, anchor - CONTEXT_RADIUS)
+        upper = anchor + CONTEXT_RADIUS
+        return [line for line in lines if lower <= line["line"] <= upper]
+    changed_indexes = [
+        index for index, line in enumerate(lines) if line["kind"] != "context"
+    ]
+    if not changed_indexes:
+        return lines[: 2 * CONTEXT_RADIUS + 1]
+    first = max(0, changed_indexes[0] - CONTEXT_RADIUS)
+    last = min(len(lines), first + 2 * CONTEXT_RADIUS + 1)
+    return lines[first:last]
+
+
+def _matching_source_windows(
+    artifact: dict[str, Any], source: dict[str, Any]
+) -> list[dict[str, Any]]:
+    source_contexts = artifact.get("source_contexts")
+    if not isinstance(source_contexts, list):
+        return []
+    return [
+        item
+        for item in source_contexts
+        if isinstance(item, dict) and item.get("root_id") == source["root_id"]
+    ]
+
+
+def _apply_source_window(
+    code_context: dict[str, Any], window: dict[str, Any]
+) -> None:
+    lines = window.get("lines")
+    start_line = window.get("start_line")
+    if (
+        not isinstance(lines, list)
+        or not all(isinstance(line, str) for line in lines)
+        or isinstance(start_line, bool)
+        or not isinstance(start_line, int)
+        or start_line < 1
+    ):
+        raise ReviewSourceError("stored source context window is malformed")
+    side = "parent" if window.get("side") == "PARENT" else "revision"
+    code_context[side] = [
+        {"line": start_line + index, "kind": "source", "text": text}
+        for index, text in enumerate(lines)
+    ]
+    code_context["source_window_digest"] = window.get("content_digest")
+
+
+def _bounded_payload_context(
+    artifact: dict[str, Any], source: dict[str, Any]
+) -> dict[str, Any]:
+    payload = artifact.get("payload")
+    payload_digest = _digest_value(payload)
+    if artifact.get("kind") == "patchset":
+        if not isinstance(payload, dict):
+            raise ReviewSourceError("patch-set payload must be an object")
+        file_names = sorted(payload)
+        selected = file_names[:MAX_PATCHSET_FILES]
+        return {
+            "payload_digest": payload_digest,
+            "code_context": {
+                "kind": "patch_set_files",
+                "files": [
+                    {"file": file_name, "metadata": deepcopy(payload[file_name])}
+                    for file_name in selected
+                ],
+                "total_files": len(file_names),
+                "omitted_files": len(file_names) - len(selected),
+            },
+        }
+
+    parent, revision = _diff_lines(payload)
+    anchor = _source_anchor(source)
+    target_side = "PARENT" if source.get("side") == "PARENT" else "REVISION"
+    code_context: dict[str, Any] = {
+        "kind": "diff_line_window",
+        "target_side": target_side,
+        "target_line": anchor,
+        "target_range": deepcopy(source.get("range")),
+        "radius": CONTEXT_RADIUS,
+        "parent": _window(parent, anchor),
+        "revision": _window(revision, anchor),
+        "parent_total_lines": len(parent),
+        "revision_total_lines": len(revision),
+    }
+    matching_windows = _matching_source_windows(artifact, source)
+    if len(matching_windows) > 1:
+        raise ReviewSourceError(
+            f"source {source['source_id']!r} repeats a stored source context window"
+        )
+    if matching_windows:
+        _apply_source_window(code_context, matching_windows[0])
+    target_key = "parent" if target_side == "PARENT" else "revision"
+    if anchor is not None and not any(
+        line["line"] == anchor for line in code_context[target_key]
+    ):
+        raise ReviewSourceError(
+            f"source {source['source_id']!r} target line is absent from bounded context"
+        )
+    result: dict[str, Any] = {
+        "payload_digest": payload_digest,
+        "code_context": code_context,
+    }
+    if isinstance(payload, dict):
+        result["change_type"] = deepcopy(payload.get("change_type"))
+        diff_header = payload.get("diff_header")
+        if isinstance(diff_header, list):
+            result["diff_header"] = deepcopy(
+                diff_header[:MAX_DIFF_HEADER_LINES]
+            )
+            result["diff_header_omitted"] = max(
+                0, len(diff_header) - MAX_DIFF_HEADER_LINES
+            )
+    return result
+
+
+def _safe_context_for_source(
+    source: dict[str, Any], corpus: Path
+) -> dict[str, Any]:
+    artifact_path = _resolve_context_ref(corpus, source.get("context_ref"))
+    actual_digest = _digest_file(artifact_path)
+    if actual_digest != source.get("context_digest"):
+        raise ReviewSourceError(
+            f"source {source['source_id']!r} context digest mismatch"
+        )
+    artifact = _load_json(artifact_path)
+    artifact_sources = artifact.get("sources")
+    if not isinstance(artifact_sources, list):
+        raise ReviewSourceError(f"{artifact_path}: context sources are malformed")
+    matching = [
+        item
+        for item in artifact_sources
+        if isinstance(item, dict) and item.get("root_id") == source["root_id"]
+    ]
+    if len(matching) != 1:
+        raise ReviewSourceError(
+            f"source {source['source_id']!r} does not have one exact context thread"
+        )
+    change_context = artifact.get("change_context")
+    if not isinstance(change_context, dict):
+        raise ReviewSourceError(f"{artifact_path}: change context is malformed")
+    safe_change_context = {
+        field: deepcopy(change_context.get(field)) for field in _CHANGE_CONTEXT_FIELDS
+    }
+    context: dict[str, Any] = {
+        "context_ref": source["context_ref"],
+        "context_digest": source["context_digest"],
+        "kind": artifact.get("kind"),
+        "file": artifact.get("file"),
+        "patch_set": artifact.get("patch_set"),
+        "change_context": safe_change_context,
+        **_bounded_payload_context(artifact, source),
+    }
+    if "diff_context" in artifact:
+        context["diff_context"] = deepcopy(artifact["diff_context"])
+    return context
+
+
+def prepare_intent_batches(
+    sources: Sequence[dict[str, Any]],
+    split: dict[str, Any],
+    corpus: Path,
+    *,
+    partition: str = "evaluation-train",
+    max_sources: int = 8,
+) -> list[dict[str, Any]]:
+    """Build bounded JSON batches from exactly one approved source partition."""
+    if partition not in PARTITIONS:
+        raise ReviewSourceError(f"unknown source partition {partition!r}")
+    if isinstance(max_sources, bool) or not isinstance(max_sources, int) or max_sources < 1:
+        raise ReviewSourceError("max_sources must be a positive integer")
+    _validate_split_shape(split)
+    allowed_refs = {
+        item["source_id"]: item["source_digest"]
+        for item in _partition_source_refs(split, partition)
+    }
+    allowed_ids = set(allowed_refs)
+    blind_ids = set(_partition_source_ids(split, "blind-pool"))
+    by_id: dict[str, dict[str, Any]] = {}
+    for source in sources:
+        _validate_source_digest(source)
+        source_id = source["source_id"]
+        if source_id in by_id:
+            raise ReviewSourceError(f"source input repeats {source_id!r}")
+        by_id[source_id] = source
+    supplied_ids = set(by_id)
+    if partition == "evaluation-train" and supplied_ids & blind_ids:
+        offending = sorted(supplied_ids & blind_ids)
+        raise ReviewSourceError(
+            f"evaluation-train input references blind-pool source(s): {offending!r}"
+        )
+    missing = sorted(allowed_ids - supplied_ids)
+    if missing:
+        raise ReviewSourceError(f"missing allowed source(s): {missing!r}")
+    unexpected = sorted(supplied_ids - allowed_ids)
+    if unexpected:
+        raise ReviewSourceError(
+            f"source input contains source(s) outside {partition}: {unexpected!r}"
+        )
+    changed = sorted(
+        source_id
+        for source_id, source in by_id.items()
+        if source["source_digest"] != allowed_refs[source_id]
+    )
+    if changed:
+        raise ReviewSourceError(
+            f"source digest differs from split for source(s): {changed!r}"
+        )
+
+    partition_record = split["partitions"][partition]
+    source_set_digest = partition_record["source_set_digest"]
+    ordered = [by_id[source_id] for source_id in sorted(allowed_ids)]
+    batches: list[dict[str, Any]] = []
+    for start in range(0, len(ordered), max_sources):
+        chunk = ordered[start : start + max_sources]
+        batch_number = len(batches) + 1
+        evidence: list[dict[str, Any]] = []
+        for source in chunk:
+            item = deepcopy(source)
+            item["context"] = _safe_context_for_source(source, corpus.resolve())
+            evidence.append(item)
+        chunk_refs = _source_refs(chunk)
+        chunk_digest = _digest_value(chunk_refs)
+        batches.append(
+            {
+                "schema_version": SCHEMA_VERSION,
+                "batch_id": (
+                    f"intent-{partition}-{batch_number:04d}-{chunk_digest[:12]}"
+                ),
+                "partition": partition,
+                "allowed_source_set_digest": source_set_digest,
+                "source_ids": [source["source_id"] for source in chunk],
+                "sources": evidence,
+            }
+        )
+    batched_ids = [source_id for batch in batches for source_id in batch["source_ids"]]
+    if len(batched_ids) != len(set(batched_ids)) or set(batched_ids) != allowed_ids:
+        raise ReviewSourceError("prepared batches split, duplicate, or omit a source")
+    return batches
+
+
+def _source_manifest(
+    output: Path,
+    sources: Sequence[dict[str, Any]],
+    summary: dict[str, int],
+    *,
+    cutoff: str | None = None,
+) -> dict[str, Any]:
+    manifest: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "path": output.as_posix(),
+        "file_digest": _digest_file(output),
+        "source_set_digest": _digest_value(_source_refs(sources)),
+        **summary,
+    }
+    if cutoff is not None:
+        manifest["cutoff"] = cutoff
+    manifest["manifest_digest"] = _manifest_digest(manifest)
+    return manifest
+
+
+def _write_runtime_batches(output_dir: Path, batches: Sequence[dict[str, Any]]) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for stale in output_dir.glob("intent-*.json"):
+        stale.unlink()
+    entries: list[dict[str, str]] = []
+    for batch in batches:
+        path = output_dir / f"{batch['batch_id']}.json"
+        write_json(path, batch)
+        entries.append(
+            {
+                "batch_id": batch["batch_id"],
+                "path": path.name,
+                "digest": _digest_file(path),
+            }
+        )
+    write_json(
+        output_dir / "manifest.json",
+        {
+            "schema_version": SCHEMA_VERSION,
+            "batch_count": len(entries),
+            "batches": entries,
+            "batch_set_digest": _digest_value(entries),
+        },
+    )
+
+
+def _default_paths(corpus: Path) -> dict[str, Path]:
+    return {
+        "sources": corpus / "derived" / "review-sources.jsonl",
+        "source_manifest": corpus / "derived" / "review-sources.manifest.json",
+        "split": corpus / "evaluation" / "corpus-split.json",
+        "evaluation": corpus / "evaluation" / "evaluation-train-sources.jsonl",
+        "evaluation_manifest": (
+            corpus / "evaluation" / "evaluation-train-sources.manifest.json"
+        ),
+    }
+
+
+def _is_runtime_curation_path(path: Path) -> bool:
+    parts = path.resolve().parts
+    return any(
+        parts[index : index + 2] == (".humanize", "gerrit-review-curation")
+        for index in range(len(parts) - 1)
+    )
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Build validated Gerrit review knowledge source inputs"
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    build = subparsers.add_parser("build-sources")
+    build.add_argument("--corpus", type=Path, default=Path("review-data"))
+    build.add_argument("--output", type=Path)
+    build.add_argument("--manifest", type=Path)
+
+    split = subparsers.add_parser("split-corpus")
+    split.add_argument("--corpus", type=Path, default=Path("review-data"))
+    split.add_argument("--sources", type=Path)
+    split.add_argument("--output", type=Path)
+    split.add_argument("--cutoff", default=DEFAULT_CUTOFF)
+
+    view = subparsers.add_parser("build-evaluation-view")
+    view.add_argument("--corpus", type=Path, default=Path("review-data"))
+    view.add_argument("--sources", type=Path)
+    view.add_argument("--split", type=Path)
+    view.add_argument("--output", type=Path)
+    view.add_argument("--manifest", type=Path)
+
+    prepare = subparsers.add_parser("prepare-intent-batches")
+    prepare.add_argument("--corpus", type=Path, default=Path("review-data"))
+    prepare.add_argument("--sources", type=Path)
+    prepare.add_argument("--split", type=Path)
+    prepare.add_argument("--partition", choices=PARTITIONS, default="evaluation-train")
+    prepare.add_argument("--max-sources", type=int, default=8)
+    prepare.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path(".humanize/gerrit-review-curation/intent-batches"),
+    )
+
+    validate = subparsers.add_parser("validate-sources")
+    validate.add_argument("--corpus", type=Path, default=Path("review-data"))
+    validate.add_argument("--sources", type=Path)
+    validate.add_argument("--split", type=Path)
+    validate.add_argument("--evaluation-view", type=Path)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    corpus: Path = args.corpus
+    paths = _default_paths(corpus)
+    try:
+        if args.command == "build-sources":
+            output = args.output or paths["sources"]
+            manifest_path = args.manifest or paths["source_manifest"]
+            sources = build_sources(corpus)
+            write_jsonl(output, sources)
+            summary = validate_sources(sources, corpus)
+            manifest = _source_manifest(output, sources, summary)
+            write_json(manifest_path, manifest)
+            print(json.dumps({**summary, "output": str(output)}, sort_keys=True))
+            return 0
+
+        if args.command == "split-corpus":
+            source_path = args.sources or paths["sources"]
+            output = args.output or paths["split"]
+            sources = read_jsonl(source_path)
+            manifest = split_corpus(sources, corpus, cutoff=args.cutoff)
+            write_json(output, manifest)
+            counts = {
+                name: manifest["partitions"][name]["source_count"]
+                for name in PARTITIONS
+            }
+            print(json.dumps({"output": str(output), **counts}, sort_keys=True))
+            return 0
+
+        if args.command == "build-evaluation-view":
+            source_path = args.sources or paths["sources"]
+            split_path = args.split or paths["split"]
+            output = args.output or paths["evaluation"]
+            manifest_path = args.manifest or paths["evaluation_manifest"]
+            sources = read_jsonl(source_path)
+            split = _load_json(split_path)
+            evaluation = build_evaluation_view(sources, split)
+            write_jsonl(output, evaluation)
+            summary = {
+                "source_count": len(evaluation),
+                "context_count": len({item["context_ref"] for item in evaluation}),
+                "change_count": len({_source_change_id(item) for item in evaluation}),
+            }
+            manifest = _source_manifest(
+                output, evaluation, summary, cutoff=split["cutoff"]
+            )
+            write_json(manifest_path, manifest)
+            print(json.dumps({**summary, "output": str(output)}, sort_keys=True))
+            return 0
+
+        if args.command == "prepare-intent-batches":
+            source_path = args.sources or paths["evaluation"]
+            split_path = args.split or paths["split"]
+            if not _is_runtime_curation_path(args.output_dir):
+                raise ReviewSourceError(
+                    "runtime intent batches must stay under "
+                    ".humanize/gerrit-review-curation"
+                )
+            if (
+                args.partition == "evaluation-train"
+                and source_path.resolve() == paths["sources"].resolve()
+            ):
+                raise ReviewSourceError(
+                    "evaluation-train curation cannot open the full source index"
+                )
+            sources = read_jsonl(source_path)
+            split = _load_json(split_path)
+            batches = prepare_intent_batches(
+                sources,
+                split,
+                corpus,
+                partition=args.partition,
+                max_sources=args.max_sources,
+            )
+            _write_runtime_batches(args.output_dir, batches)
+            print(
+                json.dumps(
+                    {
+                        "batch_count": len(batches),
+                        "source_count": sum(len(batch["sources"]) for batch in batches),
+                        "output_dir": str(args.output_dir),
+                    },
+                    sort_keys=True,
+                )
+            )
+            return 0
+
+        if args.command == "validate-sources":
+            source_path = args.sources or paths["sources"]
+            sources = read_jsonl(source_path)
+            summary = validate_sources(sources, corpus)
+            if args.split is not None:
+                split = _load_json(args.split)
+                build_evaluation_view(sources, split)
+            if args.evaluation_view is not None:
+                if args.split is None:
+                    raise ReviewSourceError(
+                        "--evaluation-view requires --split for cutoff validation"
+                    )
+                expected = build_evaluation_view(sources, _load_json(args.split))
+                actual = read_jsonl(args.evaluation_view)
+                if actual != expected:
+                    raise ReviewSourceError(
+                        "evaluation view does not match the cutoff-safe projection"
+                    )
+            print(json.dumps({**summary, "valid": True}, sort_keys=True))
+            return 0
+    except ReviewSourceError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    raise AssertionError(f"unhandled command {args.command!r}")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
