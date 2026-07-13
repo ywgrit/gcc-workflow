@@ -149,6 +149,15 @@ receive a bounded file list. The batch builder refuses the full source index,
 blind-pool IDs, stale source digests, missing allowed sources, and output paths
 outside the runtime directory when preparing `evaluation-train` curation.
 
+Comments such as `ditto`, `same issue`, `同上`, and `同理` receive additional
+antecedent evidence. The builder first includes bounded roots from the same
+context artifact. It may also use Gerrit's change-message grouping in memory to
+find roots created in the same review event across files. Only sources approved
+for the active partition can be included; reviewer identities and the private
+change-message identifier are never written to the batch. Complete comments do
+not receive this extra payload, which keeps unrelated history out of the model
+input and bounds runtime size.
+
 The curation runner starts a fresh ephemeral Codex session for every batch with
 the fixed model and effort, a read-only Codex sandbox, ignored user config, and
 an isolated working directory containing only `curation-rubric.md` and
@@ -174,6 +183,18 @@ unknown records reject the whole batch. Import is atomic, accepted batches are
 resumable without another model call, and the tracked curation manifest records
 digests, attempts, status, and sanitized tool failures without reviewer
 identity.
+
+Semantic audit failures are not repaired by editing an intent record. The
+recuration selector validates the complete frozen ledger and batch inventory,
+then places every whole batch containing pending context, an invalid strength,
+or an explicitly requested audit source at the front of a new runtime. A new
+schema-validated model result replaces all records from that batch together.
+Replacement requires the caller's exact pre-write ledger digest and records the
+old/new record and ledger digests, so a stale or partial repair cannot enter the
+snapshot. In an intent record, `strength` describes enforcement or review
+priority (for example correctness requirement, suggestion, or formatting nit);
+`case_specific`, `subsystem`, and `gcc_domain` describe applicability and are
+invalid strength values.
 
 ## Sanitized Guidance
 
