@@ -4646,6 +4646,7 @@ class ExperienceConsolidationTests(unittest.TestCase):
                 "gcc implementation tree excluding gcc/testsuite",
                 evidence["upstream_gcc"]["scope"],
             )
+            self.assertEqual("gccwiki", evidence["gccwiki"]["root"])
             self.assertEqual(1, len(archive_commands))
             self.assertIn("--format=tar", archive_commands[0])
             self.assertIn(":(exclude)gcc/testsuite", archive_commands[0])

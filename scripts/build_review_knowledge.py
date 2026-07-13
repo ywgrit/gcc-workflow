@@ -2426,6 +2426,16 @@ def _gccwiki_pages(gccwiki_root: Path) -> tuple[list[dict[str, Any]], str]:
     return pages, _digest_value(snapshot_refs)
 
 
+def _logical_evidence_path(path: Path) -> str:
+    if not path.is_absolute():
+        return path.as_posix()
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return resolved.name or "external-evidence-root"
+
+
 def _gccwiki_evidence(
     pages: Sequence[dict[str, Any]],
     candidate: dict[str, Any],
@@ -2621,7 +2631,7 @@ def build_experience_verification_evidence(
             "scope": "gcc implementation tree excluding gcc/testsuite",
         },
         "gccwiki": {
-            "root": gccwiki_root.resolve().as_posix(),
+            "root": _logical_evidence_path(gccwiki_root),
             "page_count": len(pages),
             "snapshot_digest": wiki_snapshot_digest,
         },
