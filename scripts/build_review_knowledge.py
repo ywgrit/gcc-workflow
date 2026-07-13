@@ -1384,11 +1384,33 @@ def _safe_related_root(
     }
 
 
+_SHORTHAND_REVIEW_RE = re.compile(
+    r"(?:\b(?:ditto|same|similarly)\b|同上|同理|同样|相同|也是)",
+    re.IGNORECASE,
+)
+
+
+def _needs_related_review_context(source: dict[str, Any]) -> bool:
+    message = source["comments"][0].get("message", "")
+    if not isinstance(message, str):
+        return False
+    stripped = message.strip()
+    return bool(
+        _SHORTHAND_REVIEW_RE.search(stripped)
+        or (
+            source["source_kind"] == "patch_set_root"
+            and len(stripped) <= 120
+        )
+    )
+
+
 def _related_review_roots(
     artifact_sources: Sequence[dict[str, Any]],
     source: dict[str, Any],
     approved_sources: dict[tuple[str, int, str], dict[str, Any]],
 ) -> list[dict[str, Any]]:
+    if not _needs_related_review_context(source):
+        return []
     target_indexes = [
         index
         for index, item in enumerate(artifact_sources)
@@ -1485,32 +1507,12 @@ def _review_event_index(
     return indexed
 
 
-_SHORTHAND_REVIEW_RE = re.compile(
-    r"(?:\b(?:ditto|same|similarly)\b|同上|同理|同样|相同|也是)",
-    re.IGNORECASE,
-)
-
-
-def _needs_review_event_context(source: dict[str, Any]) -> bool:
-    message = source["comments"][0].get("message", "")
-    if not isinstance(message, str):
-        return False
-    stripped = message.strip()
-    return bool(
-        _SHORTHAND_REVIEW_RE.search(stripped)
-        or (
-            source["source_kind"] == "patch_set_root"
-            and len(stripped) <= 120
-        )
-    )
-
-
 def _review_event_roots(
     source: dict[str, Any],
     approved_sources: dict[tuple[str, int, str], dict[str, Any]],
     review_events: dict[str, tuple[str, int]],
 ) -> list[dict[str, Any]]:
-    if not _needs_review_event_context(source):
+    if not _needs_related_review_context(source):
         return []
     target = review_events.get(source["source_id"])
     if target is None:

@@ -2377,7 +2377,7 @@ class ReviewSourceTests(unittest.TestCase):
         )
         second = self._thread(
             "root-second",
-            "Search for an existing helper before adding this interface.",
+            "Ditto: search for an existing helper before adding this interface.",
             "2026-01-03 03:04:05.000000000",
             patch_set=2,
             file_name="gcc/example.cc",
@@ -2798,6 +2798,12 @@ class ReviewSourceTests(unittest.TestCase):
                 for source in batch["sources"]
             }
             second_context = batched_by_id["hgcc:101:root-second"]["context"]
+            self.assertEqual(
+                [],
+                batched_by_id["hgcc:101:root-first"]["context"][
+                    "related_review_roots"
+                ],
+            )
             related = second_context["related_review_roots"]
             self.assertEqual(
                 ["hgcc:101:root-first"],
@@ -2901,6 +2907,7 @@ class ReviewSourceTests(unittest.TestCase):
             approved[("hgcc", 77, root_id)] = source
         artifact_sources.insert(4, {"root_id": "blind-root"})
         target = approved[("hgcc", 77, "root-5")]
+        target["comments"][0]["message"] = "ditto"
 
         related = _related_review_roots(artifact_sources, target, approved)
 
