@@ -42,6 +42,8 @@ MAX_DIFF_HEADER_LINES = 100
 MAX_RELATED_REVIEW_ROOTS = 6
 MAX_RELATED_REVIEW_COMMENTS = 8
 MAX_RELATED_MESSAGE_CHARS = 2_000
+MAX_REVIEW_EVENT_ROOTS = 12
+MAX_REVIEW_EVENT_COMMENTS = 4
 
 _INTENT_SOURCE_BINDING_FIELDS = (
     "source_kind",
@@ -1360,6 +1362,28 @@ def _safe_related_comment(comment: dict[str, Any]) -> dict[str, Any]:
     return safe
 
 
+def _safe_related_root(
+    source: dict[str, Any], *, max_comments: int
+) -> dict[str, Any]:
+    comments = [
+        _safe_related_comment(comment)
+        for comment in source["comments"][:max_comments]
+    ]
+    return {
+        "source_id": source["source_id"],
+        "source_digest": source["source_digest"],
+        "source_kind": source["source_kind"],
+        "root_id": source["root_id"],
+        "file": source["file"],
+        "line": source["line"],
+        "patch_set": source["patch_set"],
+        "updated": source["updated"],
+        "outcome": source["outcome"],
+        "comments": comments,
+        "comments_omitted": max(0, len(source["comments"]) - len(comments)),
+    }
+
+
 def _related_review_roots(
     artifact_sources: Sequence[dict[str, Any]],
     source: dict[str, Any],
@@ -1401,29 +1425,141 @@ def _related_review_roots(
     )[:MAX_RELATED_REVIEW_ROOTS]
     related: list[dict[str, Any]] = []
     for distance, index, approved in selected:
-        comments = [
-            _safe_related_comment(comment)
-            for comment in approved["comments"][:MAX_RELATED_REVIEW_COMMENTS]
-        ]
-        related.append(
+        item = _safe_related_root(
+            approved, max_comments=MAX_RELATED_REVIEW_COMMENTS
+        )
+        item.update(
             {
-                "source_id": approved["source_id"],
-                "source_digest": approved["source_digest"],
-                "source_kind": approved["source_kind"],
-                "root_id": approved["root_id"],
-                "file": approved["file"],
-                "line": approved["line"],
-                "patch_set": approved["patch_set"],
-                "updated": approved["updated"],
-                "outcome": approved["outcome"],
                 "relation": "preceding" if index < target_index else "following",
                 "artifact_order_distance": distance,
-                "comments": comments,
-                "comments_omitted": max(
-                    0, len(approved["comments"]) - len(comments)
+            }
+        )
+        related.append(item)
+    return related
+
+
+def _review_event_index(
+    corpus: Path,
+    approved_sources: dict[tuple[str, int, str], dict[str, Any]],
+) -> dict[str, tuple[str, int]]:
+    """Map approved roots to their private Gerrit review event in memory only."""
+    changes = sorted(
+        {(project, change_number) for project, change_number, _ in approved_sources}
+    )
+    indexed: dict[str, tuple[str, int]] = {}
+    for project, change_number in changes:
+        raw_path = corpus / "raw" / project / f"{change_number}.json"
+        if raw_path.is_symlink() or not raw_path.is_file():
+            continue
+        raw = _load_json(raw_path)
+        comments_by_file = raw.get("comments")
+        if not isinstance(comments_by_file, dict):
+            continue
+        order = 0
+        for comments in comments_by_file.values():
+            if not isinstance(comments, list):
+                continue
+            for comment in comments:
+                if not isinstance(comment, dict) or comment.get("in_reply_to"):
+                    continue
+                root_id = comment.get("id")
+                event_id = comment.get("change_message_id")
+                if not isinstance(root_id, str) or not isinstance(event_id, str):
+                    continue
+                source = approved_sources.get((project, change_number, root_id))
+                if source is None or not event_id.strip():
+                    continue
+                raw_patch_set = comment.get("patch_set")
+                if (
+                    isinstance(raw_patch_set, bool)
+                    or not isinstance(raw_patch_set, int)
+                    or raw_patch_set != int(source["patch_set"])
+                ):
+                    continue
+                if source["source_id"] in indexed:
+                    raise ReviewSourceError(
+                        f"raw review event repeats source {source['source_id']!r}"
+                    )
+                indexed[source["source_id"]] = (event_id, order)
+                order += 1
+    return indexed
+
+
+_SHORTHAND_REVIEW_RE = re.compile(
+    r"(?:\b(?:ditto|same|similarly)\b|同上|同理|同样|相同|也是)",
+    re.IGNORECASE,
+)
+
+
+def _needs_review_event_context(source: dict[str, Any]) -> bool:
+    message = source["comments"][0].get("message", "")
+    if not isinstance(message, str):
+        return False
+    stripped = message.strip()
+    return bool(
+        _SHORTHAND_REVIEW_RE.search(stripped)
+        or (
+            source["source_kind"] == "patch_set_root"
+            and len(stripped) <= 120
+        )
+    )
+
+
+def _review_event_roots(
+    source: dict[str, Any],
+    approved_sources: dict[tuple[str, int, str], dict[str, Any]],
+    review_events: dict[str, tuple[str, int]],
+) -> list[dict[str, Any]]:
+    if not _needs_review_event_context(source):
+        return []
+    target = review_events.get(source["source_id"])
+    if target is None:
+        return []
+    event_id, target_order = target
+    candidates: list[tuple[bool, int, int, dict[str, Any]]] = []
+    for approved in approved_sources.values():
+        if (
+            approved["source_id"] == source["source_id"]
+            or approved["context_ref"] == source["context_ref"]
+            or int(approved["patch_set"]) != int(source["patch_set"])
+        ):
+            continue
+        event = review_events.get(approved["source_id"])
+        if event is None or event[0] != event_id:
+            continue
+        root_message = approved["comments"][0].get("message", "")
+        shorthand = bool(
+            isinstance(root_message, str)
+            and _SHORTHAND_REVIEW_RE.search(root_message)
+        )
+        candidates.append(
+            (shorthand, abs(event[1] - target_order), event[1], approved)
+        )
+    selected = sorted(
+        candidates,
+        key=lambda item: (
+            item[0],
+            item[1],
+            0 if item[2] < target_order else 1,
+            item[2],
+            item[3]["source_id"],
+        ),
+    )[:MAX_REVIEW_EVENT_ROOTS]
+    related: list[dict[str, Any]] = []
+    for _, distance, order, approved in selected:
+        item = _safe_related_root(
+            approved, max_comments=MAX_REVIEW_EVENT_COMMENTS
+        )
+        item.update(
+            {
+                "relation": "same_review_event",
+                "review_event_order_distance": distance,
+                "review_event_relative_order": (
+                    "preceding" if order < target_order else "following"
                 ),
             }
         )
+        related.append(item)
     return related
 
 
@@ -1431,6 +1567,7 @@ def _safe_context_for_source(
     source: dict[str, Any],
     corpus: Path,
     approved_sources: dict[tuple[str, int, str], dict[str, Any]],
+    review_events: dict[str, tuple[str, int]],
 ) -> dict[str, Any]:
     artifact_path = _resolve_context_ref(corpus, source.get("context_ref"))
     actual_digest = _digest_file(artifact_path)
@@ -1466,6 +1603,9 @@ def _safe_context_for_source(
         "change_context": safe_change_context,
         "related_review_roots": _related_review_roots(
             artifact_sources, source, approved_sources
+        ),
+        "review_event_roots": _review_event_roots(
+            source, approved_sources, review_events
         ),
         **_bounded_payload_context(artifact, source),
     }
@@ -1531,6 +1671,7 @@ def prepare_intent_batches(
         (source["project"], int(source["change_number"]), source["root_id"]): source
         for source in by_id.values()
     }
+    review_events = _review_event_index(corpus.resolve(), approved_sources)
     ordered = [by_id[source_id] for source_id in sorted(allowed_ids)]
     batches: list[dict[str, Any]] = []
     for start in range(0, len(ordered), max_sources):
@@ -1540,7 +1681,7 @@ def prepare_intent_batches(
         for source in chunk:
             item = deepcopy(source)
             item["context"] = _safe_context_for_source(
-                source, corpus.resolve(), approved_sources
+                source, corpus.resolve(), approved_sources, review_events
             )
             evidence.append(item)
         chunk_refs = _source_refs(chunk)

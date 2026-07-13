@@ -2158,6 +2158,7 @@ class ReviewSourceTests(unittest.TestCase):
         file_name: str,
         unresolved: bool,
         in_reply_to: str | None = None,
+        change_message_id: str | None = None,
     ) -> dict[str, object]:
         comment: dict[str, object] = {
             "id": comment_id,
@@ -2174,6 +2175,8 @@ class ReviewSourceTests(unittest.TestCase):
         }
         if in_reply_to is not None:
             comment["in_reply_to"] = in_reply_to
+        if change_message_id is not None:
+            comment["change_message_id"] = change_message_id
         return comment
 
     def _thread(
@@ -2316,9 +2319,10 @@ class ReviewSourceTests(unittest.TestCase):
     ) -> None:
         path = corpus / "raw" / project / f"{change_number}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        raw_comments: list[dict[str, object]] = []
+        raw_comments: dict[str, list[dict[str, object]]] = {}
         for comment in comments:
-            raw_comments.append(
+            file_name = str(comment.get("file", "gcc/example.cc"))
+            raw_comments.setdefault(file_name, []).append(
                 {
                     key: value
                     for key, value in comment.items()
@@ -2331,6 +2335,7 @@ class ReviewSourceTests(unittest.TestCase):
                         "updated",
                         "unresolved",
                         "line",
+                        "change_message_id",
                     }
                 }
             )
@@ -2353,7 +2358,7 @@ class ReviewSourceTests(unittest.TestCase):
                     for index, date in enumerate(message_dates or [])
                 ]
             },
-            "comments": {"gcc/example.cc": raw_comments},
+            "comments": raw_comments,
             "robot_comments": {},
         }
         path.write_text(
@@ -2912,6 +2917,77 @@ class ReviewSourceTests(unittest.TestCase):
         )
         self.assertEqual(25, truncated["comments"][0]["message_truncated_chars"])
         self.assertNotIn("author", json.dumps(related))
+
+    def test_review_event_context_recovers_cross_file_antecedent_without_identity(
+        self,
+    ) -> None:
+        from scripts.build_review_knowledge import (
+            _review_event_index,
+            _review_event_roots,
+            build_sources,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus = Path(tmp) / "review-data"
+            first = self._thread(
+                "root-first",
+                "Use the configured installation prefix instead of a fixed path.",
+                "2026-01-02 03:04:05.000000000",
+                patch_set=2,
+                file_name="build/setup.sh",
+            )
+            second = self._thread(
+                "root-second",
+                "Same issue.",
+                "2026-01-02 03:04:05.000000000",
+                patch_set=2,
+                file_name="env/setup.sh",
+            )
+            first["comments"][0]["change_message_id"] = "review-event-1"
+            second["comments"][0]["change_message_id"] = "review-event-1"
+            self._write_context(
+                corpus,
+                project="hgcc",
+                change_number=101,
+                patch_set=2,
+                file_name="build/setup.sh",
+                threads=[first],
+            )
+            self._write_context(
+                corpus,
+                project="hgcc",
+                change_number=101,
+                patch_set=2,
+                file_name="env/setup.sh",
+                threads=[second],
+            )
+            self._write_raw(
+                corpus,
+                project="hgcc",
+                change_number=101,
+                comments=[*first["comments"], *second["comments"]],
+            )
+            sources = build_sources(corpus)
+            approved = {
+                (source["project"], source["change_number"], source["root_id"]): source
+                for source in sources
+            }
+            target = next(
+                source for source in sources if source["root_id"] == "root-second"
+            )
+
+            roots = _review_event_roots(
+                target,
+                approved,
+                _review_event_index(corpus, approved),
+            )
+
+            self.assertEqual(["hgcc:101:root-first"], [item["source_id"] for item in roots])
+            self.assertEqual("same_review_event", roots[0]["relation"])
+            serialized = json.dumps(roots, ensure_ascii=False)
+            self.assertIn("configured installation prefix", serialized)
+            self.assertNotIn("review-event-1", serialized)
+            self.assertNotIn("author", serialized)
 
     def test_cli_pipeline_separates_tracked_inputs_from_runtime_batches(self) -> None:
         from scripts.build_review_knowledge import main
