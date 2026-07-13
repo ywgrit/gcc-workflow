@@ -153,7 +153,7 @@ def _is_allowed_read_command(command: object) -> bool:
     if (
         len(outer) != 3
         or Path(outer[0]).name != "zsh"
-        or outer[1] != "-lc"
+        or outer[1] not in {"-c", "-lc"}
     ):
         return False
     program = outer[2]

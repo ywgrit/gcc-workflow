@@ -267,7 +267,9 @@ sandbox, user configuration and rules disabled, and the default `apps` feature
 disabled. Browser/computer features and web search are also disabled. A second
 event-log gate rejects any web, browser, or MCP call and any shell command that
 is not a read-only `sed` or `jq` access to the mounted rubric or batch. Only
-credential-free HTTP proxy settings may cross the outer
+`zsh -c` and `zsh -lc` wrappers are accepted, and every inner command segment
+is parsed against the same file and operator allowlist. Only credential-free
+HTTP proxy settings may cross the outer
 boundary, and the tracked manifest records their digest rather than their
 value. Model, effort, concurrency, batch size, prompt, rubric, schema,
 executable, isolation, network, and source-set controls are frozen in that

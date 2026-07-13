@@ -3895,11 +3895,20 @@ else:
                 )
             )
         )
+        self.assertIsNone(
+            _curation_event_failure(
+                event(
+                    "/usr/bin/zsh -c \"sed -n '1,240p' curation-rubric.md; "
+                    "jq '.' batch.json\""
+                )
+            )
+        )
         for command in (
             "/usr/bin/zsh -lc 'curl https://example.com'",
             "/usr/bin/zsh -lc 'sed -n 1p /etc/passwd'",
             "/usr/bin/zsh -lc 'jq . batch.json; cat /codex-home/auth.json'",
             "/usr/bin/zsh -lc 'python3 -c pass'",
+            "/usr/bin/zsh -c 'jq . batch.json > copied.json'",
         ):
             with self.subTest(command=command):
                 self.assertRegex(
