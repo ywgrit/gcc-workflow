@@ -34,7 +34,8 @@ AUTOMATION_PATTERN = re.compile(
 PROCEDURAL_MESSAGE_PATTERNS = [
     re.compile(r"^Patch Set \d+:\s*\(\d+ comments?\)\s*$", re.IGNORECASE),
     re.compile(
-        r"^Patch Set \d+:\s*(?:Code-Review|Verified)[+-]\d"
+        r"^Patch Set \d+:\s*"
+        r"(?:(?:[A-Za-z][A-Za-z0-9_-]*[+-]\d|-[A-Za-z][A-Za-z0-9_-]*)\s*)+"
         r"(?:\s+This commit is available for submit.*)?$",
         re.IGNORECASE,
     ),

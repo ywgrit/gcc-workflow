@@ -619,7 +619,7 @@ def _sample_raw_bundles() -> list[dict[str, object]]:
                         "range": multiline_range,
                         "side": "REVISION",
                         "commit_id": f"{101:040x}",
-                        "unresolved": True,
+                        "unresolved": False,
                         "updated": "2026-07-01 00:00:01.000000000",
                         "message": "synthetic source text",
                     },
@@ -644,7 +644,7 @@ def _sample_raw_bundles() -> list[dict[str, object]]:
                             "end_line": 22,
                             "end_character": 8,
                         },
-                        "unresolved": True,
+                        "unresolved": False,
                         "updated": "2026-07-01 00:00:03.000000000",
                         "message": "second synthetic source",
                     },
@@ -652,7 +652,7 @@ def _sample_raw_bundles() -> list[dict[str, object]]:
                         "id": "root-thread-only",
                         "patch_set": 3,
                         "line": 31,
-                        "unresolved": True,
+                        "unresolved": False,
                         "updated": "2026-07-01 00:00:04.000000000",
                         "message": (
                             "third synthetic source with canonical provenance"
@@ -671,7 +671,7 @@ def _sample_raw_bundles() -> list[dict[str, object]]:
                     {
                         "id": "root-patchset",
                         "patch_set": 5,
-                        "unresolved": True,
+                        "unresolved": False,
                         "updated": "2026-07-01 00:00:05.000000000",
                         "message": "synthetic patch-set source",
                     }
@@ -709,7 +709,7 @@ def _sample_raw_bundles() -> list[dict[str, object]]:
                         "line": 3,
                         "side": "REVISION",
                         "commit_id": f"{102:040x}",
-                        "unresolved": True,
+                        "unresolved": False,
                         "updated": "2026-07-01 00:00:07.000000000",
                         "message": "synthetic commit-message source",
                     }
@@ -1114,7 +1114,7 @@ def add_same_revision_file_request(root: Path) -> str:
             "id": "root-second-file",
             "patch_set": 3,
             "line": 4,
-            "unresolved": True,
+            "unresolved": False,
             "updated": "2026-07-01 00:00:04.500000000",
             "is_root": True,
             "is_substantive": True,
@@ -1329,6 +1329,54 @@ class ContextRequestTests(unittest.TestCase):
         self.assertEqual("patchset", requests[0].kind)
         self.assertEqual("/CHANGE_MESSAGE", requests[0].file)
 
+    def test_production_selection_keeps_only_merged_resolved_human_threads(
+        self,
+    ) -> None:
+        from scripts.gerrit_review_context import _merged_resolved_review_sources
+
+        comments = sample_comments()
+        threads = sample_threads()
+        unresolved = next(
+            thread for thread in threads if thread["root_id"] == "root-thread-only"
+        )
+        unresolved["resolved"] = False
+        open_change = next(
+            thread for thread in threads if thread["root_id"] == "root-patchset"
+        )
+        open_change["status"] = "NEW"
+        comments.append(
+            {
+                "project": "hgcc",
+                "change_number": 105,
+                "kind": "change_message",
+                "file": "/CHANGE_MESSAGE",
+                "id": "vote-only",
+                "patch_set": 6,
+                "is_root": True,
+                "is_substantive": True,
+                "message": "Patch Set 6: Code-Review+2 Verified+1",
+            }
+        )
+
+        selected_comments, selected_threads = _merged_resolved_review_sources(
+            comments, threads
+        )
+
+        self.assertTrue(selected_threads)
+        self.assertTrue(
+            all(
+                thread["status"] == "MERGED" and thread["resolved"] is True
+                for thread in selected_threads
+            )
+        )
+        self.assertNotIn(
+            "root-thread-only", {thread["root_id"] for thread in selected_threads}
+        )
+        self.assertNotIn(
+            "root-patchset", {thread["root_id"] for thread in selected_threads}
+        )
+        self.assertNotIn("change_message", {item["kind"] for item in selected_comments})
+
     def test_request_enumeration_rejects_projects_outside_the_boundary(self) -> None:
         comments = sample_comments()
         comments[0]["project"] = "unapproved-project"
@@ -1476,21 +1524,26 @@ class RealCorpusMetadataTests(unittest.TestCase):
             for source in request.sources
         ]
 
-        self.assertEqual(2_201, len(requests))
-        self.assertEqual(5_902, len(sources))
+        self.assertEqual(859, len(requests))
+        self.assertEqual(2_621, len(sources))
+        self.assertEqual(7_009, sum(len(source["comments"]) for _, source in sources))
         self.assertEqual(
-            {"commit_message": 120, "file_diff": 815, "patchset": 1_266},
+            {"commit_message": 98, "file_diff": 684, "patchset": 77},
             dict(Counter(request.kind for request in requests)),
         )
         self.assertEqual(
             {
-                "change_message": 2_799,
-                "commit_message_root": 149,
-                "inline_root": 2_854,
-                "patch_set_root": 100,
+                "commit_message_root": 118,
+                "inline_root": 2_421,
+                "patch_set_root": 82,
             },
             dict(Counter(source["source_kind"] for _, source in sources)),
         )
+        self.assertTrue(all(source["resolved"] is True for _, source in sources))
+        self.assertTrue(
+            all(source["change_status"] == "MERGED" for _, source in sources)
+        )
+        self.assertNotIn("/CHANGE_MESSAGE", {request.file for request in requests})
         self.assertEqual(
             len(requests), len({request.artifact_key for request in requests})
         )
@@ -1510,11 +1563,28 @@ class RealCorpusMetadataTests(unittest.TestCase):
 
         expected_ranges: dict[tuple[object, ...], object] = {}
         comments_path = corpus / "derived" / "comments.jsonl"
+        threads_path = corpus / "derived" / "threads.jsonl"
+        eligible_roots = {
+            (thread["project"], thread["change_number"], thread["root_id"])
+            for thread in (
+                json.loads(line)
+                for line in threads_path.read_text(encoding="utf-8").splitlines()
+            )
+            if thread.get("status") == "MERGED"
+            and thread.get("resolved") is True
+            and thread.get("is_substantive") is True
+        }
         for line in comments_path.read_text(encoding="utf-8").splitlines():
             record = json.loads(line)
             if (
                 record.get("is_substantive") is True
                 and record.get("is_root") is True
+                and (
+                    record.get("project"),
+                    record.get("change_number"),
+                    record.get("id"),
+                )
+                in eligible_roots
                 and "range" in record
             ):
                 key = (
@@ -1536,7 +1606,7 @@ class RealCorpusMetadataTests(unittest.TestCase):
             for request, source in sources
             if "range" in source
         }
-        self.assertEqual(317, len(expected_ranges))
+        self.assertEqual(257, len(expected_ranges))
         self.assertEqual(expected_ranges, actual_ranges)
 
         parent_sources = [
@@ -1544,9 +1614,9 @@ class RealCorpusMetadataTests(unittest.TestCase):
             for request, source in sources
             if source.get("side") == "PARENT"
         ]
-        self.assertEqual(28, len(parent_sources))
+        self.assertEqual(21, len(parent_sources))
         self.assertEqual(
-            24,
+            19,
             len(
                 {
                     (request.project, request.change_number, request.patch_set)
@@ -2924,6 +2994,13 @@ class ContextPersistenceTests(unittest.TestCase):
                 if source["root_id"] == "root-file-a"
             )
             self.assertEqual(sample_comments()[0]["range"], source["range"])
+            self.assertEqual("MERGED", source["change_status"])
+            self.assertTrue(source["resolved"])
+            self.assertEqual(
+                ["synthetic source text", "synthetic reply"],
+                [comment["message"] for comment in source["comments"]],
+            )
+            self.assertEqual(diff_payload(), file_artifact["payload"])
 
             patch_index = next(
                 index
@@ -5510,7 +5587,7 @@ class StrictSourceProvenanceRegressionTests(unittest.TestCase):
         with self.assertRaisesRegex(ContextExportError, "duplicate comment id"):
             collect_context_requests([original, conflicting], [])
 
-    def test_source_digest_binds_root_and_reply_messages_without_storing_them(
+    def test_source_digest_binds_and_stores_root_and_reply_messages(
         self,
     ) -> None:
         comments = sample_comments()
@@ -5530,7 +5607,10 @@ class StrictSourceProvenanceRegressionTests(unittest.TestCase):
             },
             source["message_digests"],
         )
-        self.assertNotIn("message", source)
+        self.assertEqual(
+            ["synthetic source text", "synthetic reply"],
+            [comment["message"] for comment in source["comments"]],
+        )
 
         changed_root = deepcopy(comments)
         changed_root[0]["message"] = "changed root text"
@@ -5710,12 +5790,13 @@ class FinalCanonicalThreadProvenanceTests(unittest.TestCase):
         source = next(
             item for item in request.sources if item["root_id"] == "root-file-a"
         )
-        provenance = source["comment_provenance"]
+        provenance = source["comments"]
 
         self.assertEqual(["root-file-a", "reply-file-a"], [item["id"] for item in provenance])
         self.assertEqual(
             {
                 "id",
+                "message",
                 "message_digest",
                 "patch_set",
                 "file",
@@ -5733,9 +5814,9 @@ class FinalCanonicalThreadProvenanceTests(unittest.TestCase):
             hashlib.sha256(b"synthetic reply").hexdigest(),
             provenance[1]["message_digest"],
         )
+        self.assertEqual("synthetic source text", provenance[0]["message"])
+        self.assertEqual("synthetic reply", provenance[1]["message"])
         serialized = json.dumps(source, ensure_ascii=False)
-        self.assertNotIn("synthetic source text", serialized)
-        self.assertNotIn("synthetic reply", serialized)
         self.assertNotIn("author", serialized.lower())
 
     def test_reply_provenance_types_are_strict(self) -> None:

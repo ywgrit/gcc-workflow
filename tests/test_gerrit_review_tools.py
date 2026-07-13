@@ -641,6 +641,21 @@ class GerritReviewAnalyzerTests(unittest.TestCase):
         self.assertTrue(record["is_procedural"])
         self.assertFalse(record["is_substantive"])
 
+    def test_multiple_vote_labels_are_not_substantive_review_feedback(self) -> None:
+        from scripts.analyze_gerrit_reviews import finalize_record
+
+        record = finalize_record(
+            {
+                "kind": "change_message",
+                "file": "/CHANGE_MESSAGE",
+                "message": "Patch Set 14: Code-Review+2 Verified+1",
+                "author": {"_account_id": 77, "username": "reviewer"},
+            }
+        )
+
+        self.assertTrue(record["is_procedural"])
+        self.assertFalse(record["is_substantive"])
+
 
 class GerritReviewQueryTests(unittest.TestCase):
     def write_threads(self, root: Path) -> None:

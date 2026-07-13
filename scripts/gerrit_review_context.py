@@ -72,11 +72,18 @@ SOURCE_REQUIRED_FIELDS = frozenset(
         "patch_set",
         "comment_ids",
         "message_digests",
-        "comment_provenance",
+        "comments",
     }
 )
 SOURCE_OPTIONAL_FIELDS = frozenset(
-    {*SOURCE_LOCATION_FIELDS, "last_patch_set", "last_updated", "resolved", "outcome"}
+    {
+        *SOURCE_LOCATION_FIELDS,
+        "last_patch_set",
+        "last_updated",
+        "resolved",
+        "outcome",
+        "change_status",
+    }
 )
 _COMMIT_ID_RE = re.compile(r"^[0-9a-f]{40}$", re.IGNORECASE)
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -1757,11 +1764,11 @@ def _comment_provenance(record: dict[str, Any]) -> dict[str, Any]:
     _kind_for_file(file_name)
     _validate_source_location_fields(record, file_name)
     _validate_source_comparison(record)
+    message = record.get("message")
     provenance: dict[str, Any] = {
         "id": comment_id,
-        "message_digest": _message_digest(
-            record.get("message"), "substantive comment"
-        ),
+        "message": message,
+        "message_digest": _message_digest(message, "substantive comment"),
         "patch_set": patch_set,
         "file": file_name,
     }
@@ -1896,7 +1903,7 @@ def _source_from_comment(
         "message_digests": {
             root_id: _message_digest(record.get("message"), "substantive root")
         },
-        "comment_provenance": [_comment_provenance(record)],
+        "comments": [_comment_provenance(record)],
     }
     for field in SOURCE_LOCATION_FIELDS:
         if field in record:
@@ -1964,7 +1971,7 @@ def _source_from_thread(
     if comment_ids[0] != root_id:
         raise ContextExportError("substantive thread comment_ids omit the root")
     message_digests: dict[str, str] = {}
-    comment_provenance: list[dict[str, Any]] = []
+    comments: list[dict[str, Any]] = []
     for comment_id in comment_ids:
         comment = comment_index.get((project, change_number, comment_id))
         if comment is None or comment.get("kind") != "human_inline":
@@ -1974,16 +1981,17 @@ def _source_from_thread(
         message_digests[comment_id] = _message_digest(
             comment.get("message"), "substantive thread comment"
         )
-        comment_provenance.append(_comment_provenance(comment))
+        comments.append(_comment_provenance(comment))
     source["comment_ids"] = comment_ids
     source["message_digests"] = message_digests
-    source["comment_provenance"] = comment_provenance
+    source["comments"] = comments
     thread_fields = {
         "root_updated": "updated",
         "last_patch_set": "last_patch_set",
         "last_updated": "last_updated",
         "resolved": "resolved",
         "outcome": "outcome",
+        "status": "change_status",
     }
     for input_field, output_field in thread_fields.items():
         if input_field in record:
@@ -2011,6 +2019,12 @@ def _source_from_thread(
             ):
                 raise ContextExportError(
                     "substantive thread has invalid outcome"
+                )
+            if input_field == "status" and (
+                not isinstance(value, str) or not value.strip()
+            ):
+                raise ContextExportError(
+                    "substantive thread has invalid change status"
                 )
             source[output_field] = deepcopy(value)
     return canonical_key, source
@@ -2044,7 +2058,7 @@ def _merge_source(existing: dict[str, Any], incoming: dict[str, Any]) -> None:
                 for comment_id in sorted(existing_digests)
             }
             continue
-        if field == "comment_provenance":
+        if field == "comments":
             existing_values = existing.setdefault(field, [])
             if not isinstance(existing_values, list) or not isinstance(value, list):
                 raise ContextExportError(
@@ -2261,6 +2275,39 @@ def collect_context_requests(
             )
         )
     return requests
+
+
+def _merged_resolved_review_sources(
+    comments: Iterable[dict[str, Any]],
+    threads: Iterable[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Select only resolved human review threads from merged changes."""
+    selected_threads = [
+        thread
+        for thread in threads
+        if isinstance(thread, dict)
+        and thread.get("status") == "MERGED"
+        and thread.get("resolved") is True
+        and thread.get("is_substantive") is True
+    ]
+    selected_comment_ids = {
+        (thread.get("project"), thread.get("change_number"), comment_id)
+        for thread in selected_threads
+        for comment_id in thread.get("comment_ids", [])
+    }
+    selected_comments = [
+        comment
+        for comment in comments
+        if isinstance(comment, dict)
+        and comment.get("kind") == "human_inline"
+        and (
+            comment.get("project"),
+            comment.get("change_number"),
+            comment.get("id"),
+        )
+        in selected_comment_ids
+    ]
+    return selected_comments, selected_threads
 
 
 def artifact_path(corpus: Path, request: ContextRequest) -> Path:
@@ -3639,6 +3686,7 @@ class _ContextSourceLedger:
 
 def _load_context_source(corpus: Path) -> _ContextSourceLedger:
     comments, threads, snapshot, raw_bundles = _verified_source_data(corpus)
+    comments, threads = _merged_resolved_review_sources(comments, threads)
     return _ContextSourceLedger(
         collect_context_requests(comments, threads), snapshot, raw_bundles
     )
@@ -4164,7 +4212,7 @@ def _valid_persisted_comment_provenance(
     for index, item in enumerate(value):
         if not isinstance(item, dict):
             return False
-        required = {"id", "message_digest", "patch_set", "file"}
+        required = {"id", "message", "message_digest", "patch_set", "file"}
         if not required.issubset(item) or not set(item).issubset(
             required | set(COMMENT_PROVENANCE_OPTIONAL_FIELDS)
         ):
@@ -4175,9 +4223,12 @@ def _valid_persisted_comment_provenance(
             or not isinstance(comment_id, str)
             or comment_id in seen
             or item.get("file") != file_name
+            or not isinstance(item.get("message"), str)
             or not _valid_integer(item.get("patch_set"))
             or item["patch_set"] < 1
             or item.get("message_digest") != message_digests.get(comment_id)
+            or _message_digest(item.get("message"), "persisted comment")
+            != item.get("message_digest")
         ):
             return False
         if index == 0:
