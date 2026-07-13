@@ -811,6 +811,25 @@ def diff_payload() -> dict[str, object]:
     }
 
 
+def commit_message_diff_payload(lines: int = 10) -> dict[str, object]:
+    return {
+        "change_type": "ADDED",
+        "meta_b": {
+            "name": "/COMMIT_MSG",
+            "content_type": "text/plain",
+            "lines": lines,
+        },
+        "content": [
+            {
+                "b": [
+                    f"synthetic virtual commit-message line {line}"
+                    for line in range(1, lines + 1)
+                ]
+            }
+        ],
+    }
+
+
 def simple_diff_payload(file_name: str, lines: int) -> dict[str, object]:
     return {
         "change_type": "MODIFIED",
@@ -874,6 +893,10 @@ def response_map() -> dict[str, object]:
             commit=synthetic_commit(102),
             subject="Synthetic commit subject at patch set 4",
         ),
+        (
+            "/changes/102/revisions/4/files/"
+            "%2FCOMMIT_MSG/diff?context=50"
+        ): commit_message_diff_payload(),
         "/changes/103/revisions/5/files": files_payload(),
         "/changes/103/revisions/5/commit": commit_payload(
             commit=synthetic_commit(103),
@@ -1670,19 +1693,32 @@ class ContextEndpointTests(unittest.TestCase):
         self.assertEqual(diff_payload(), artifact["payload"])
         self.assertEqual(50, artifact["diff_context"])
 
-    def test_commit_message_uses_revision_commit_endpoint(self) -> None:
-        path = "/changes/102/revisions/4/commit"
-        client = FakeGerritClient({path: commit_payload()})
+    def test_commit_message_uses_virtual_diff_to_materialize_gerrit_line(self) -> None:
+        comment = deepcopy(
+            next(
+                item
+                for item in sample_comments()
+                if item.get("file") == "/COMMIT_MSG"
+            )
+        )
+        comment["line"] = 7
+        request = collect_context_requests([comment], [])[0]
+        path = (
+            "/changes/102/revisions/4/files/"
+            "%2FCOMMIT_MSG/diff?context=50"
+        )
+        payload = commit_message_diff_payload()
+        client = FakeGerritClient({path: payload})
 
-        artifact = fetch_context_artifact(client, self.request_for("commit_message"))
+        artifact = fetch_context_artifact(client, request)
 
         self.assertEqual([path], client.paths)
-        self.assertEqual(commit_payload(), artifact["payload"])
-        self.assertNotIn("diff_context", artifact)
+        self.assertEqual(payload, artifact["payload"])
+        self.assertEqual(50, artifact["diff_context"])
 
-    def test_fetch_rejects_commit_info_web_link_authentication_urls(self) -> None:
+    def test_fetch_rejects_commit_message_diff_web_link_authentication_urls(self) -> None:
         request = self.request_for("commit_message")
-        path = "/changes/102/revisions/4/commit"
+        path = request_endpoint(request)
         cases = (
             (
                 "url",
@@ -1695,14 +1731,14 @@ class ContextEndpointTests(unittest.TestCase):
         )
 
         for field, credential_url in cases:
-            payload = commit_payload()
+            payload = commit_message_diff_payload()
             web_link = {
                 "name": "synthetic",
                 "url": "https://example.invalid/review",
                 "image_url": "https://example.invalid/icon.png",
             }
             web_link[field] = credential_url
-            payload["web_links"] = [web_link]
+            payload["meta_b"]["web_links"] = [web_link]
             with self.subTest(field=field):
                 try:
                     fetch_context_artifact(
@@ -1711,13 +1747,13 @@ class ContextEndpointTests(unittest.TestCase):
                 except ContextExportError as exc:
                     self.assertNotIn("opaque-secret", str(exc))
                 else:
-                    self.fail("credential-bearing CommitInfo WebLinkInfo was accepted")
+                    self.fail("credential-bearing commit-message WebLinkInfo was accepted")
 
-    def test_fetch_accepts_ordinary_commit_info_web_links(self) -> None:
+    def test_fetch_accepts_ordinary_commit_message_diff_web_links(self) -> None:
         request = self.request_for("commit_message")
-        path = "/changes/102/revisions/4/commit"
-        payload = commit_payload()
-        payload["web_links"] = [
+        path = request_endpoint(request)
+        payload = commit_message_diff_payload()
+        payload["meta_b"]["web_links"] = [
             {
                 "name": "synthetic",
                 "url": "https://example.invalid/review?view=unified",
@@ -2639,6 +2675,10 @@ class ContextPersistenceTests(unittest.TestCase):
                     commit_path,
                     "/changes/103/revisions/5/files",
                     "/changes/103/revisions/5/commit",
+                    (
+                        "/changes/102/revisions/4/files/"
+                        "%2FCOMMIT_MSG/diff?context=50"
+                    ),
                     "/changes/102/revisions/4/commit",
                 ],
                 client.paths,
@@ -3509,12 +3549,24 @@ class ContextPersistenceTests(unittest.TestCase):
                 if item["kind"] == "commit_message"
             )
             artifact = read_artifact(corpus, first, commit_index)
-            artifact["payload"]["commit"] = "f" * 40
+            artifact["change_context"]["commit"] = "f" * 40
             write_artifact(corpus, first, artifact, commit_index)
             tampered_path = corpus / first["requests"][commit_index]["artifact"]
             tampered_bytes = tampered_path.read_bytes()
+            diff_path = request_endpoint(
+                next(
+                    request
+                    for request in load_context_requests(corpus)
+                    if request.kind == "commit_message"
+                )
+            )
             commit_path = "/changes/102/revisions/4/commit"
-            client = FakeGerritClient({commit_path: response_map()[commit_path]})
+            client = FakeGerritClient(
+                {
+                    diff_path: response_map()[diff_path],
+                    commit_path: response_map()[commit_path],
+                }
+            )
 
             with self.assertRaisesRegex(
                 ContextExportError, "generated context artifact changed"
@@ -3524,7 +3576,7 @@ class ContextPersistenceTests(unittest.TestCase):
                 (corpus / "context-manifest.json").read_text(encoding="utf-8")
             )
 
-            self.assertEqual([commit_path], client.paths)
+            self.assertEqual([diff_path, commit_path], client.paths)
             self.assertEqual(2, second["resumed_requests"])
             self.assertEqual(1, len(second["failed_requests"]))
             self.assertEqual(tampered_bytes, tampered_path.read_bytes())
@@ -3741,9 +3793,15 @@ class ContextPersistenceTests(unittest.TestCase):
             )
             diff["meta_b"]["lines"] += 1  # type: ignore[index,operator]
             responses[diff_path] = diff
-            commit_path = "/changes/102/revisions/4/commit"
+            commit_path = (
+                "/changes/102/revisions/4/files/"
+                "%2FCOMMIT_MSG/diff?context=50"
+            )
             commit = deepcopy(responses[commit_path])
-            commit["message"] += "Authorization: Bearer example-token\n"
+            commit["content"][0]["b"].append(  # type: ignore[index]
+                "Authorization: Bearer example-token"
+            )
+            commit["meta_b"]["lines"] += 1  # type: ignore[index,operator]
             responses[commit_path] = commit
             files_path = "/changes/103/revisions/5/files"
             files = deepcopy(responses[files_path])
@@ -3875,7 +3933,10 @@ class ContextPersistenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             corpus = Path(tmp)
             make_corpus(corpus)
-            commit_path = "/changes/102/revisions/4/commit"
+            commit_path = (
+                "/changes/102/revisions/4/files/"
+                "%2FCOMMIT_MSG/diff?context=50"
+            )
             real_publish = _publish_generated_from_proof
 
             def fail_one_artifact(
@@ -4502,7 +4563,7 @@ class ContextValidationTests(unittest.TestCase):
 
             self.assertIn("malformed_payload", self.error_codes(corpus))
 
-    def test_validator_rejects_commit_payload_from_a_different_revision(self) -> None:
+    def test_validator_rejects_commit_context_from_a_different_revision(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             corpus = Path(tmp)
             manifest = self.export_fixture(corpus)
@@ -4512,10 +4573,10 @@ class ContextValidationTests(unittest.TestCase):
                 if item["kind"] == "commit_message"
             )
             artifact = read_artifact(corpus, manifest, commit_index)
-            artifact["payload"]["commit"] = "f" * 40
+            artifact["change_context"]["commit"] = "f" * 40
             write_artifact(corpus, manifest, artifact, commit_index)
 
-            self.assertIn("provenance_mismatch", self.error_codes(corpus))
+            self.assertIn("change_context_mismatch", self.error_codes(corpus))
 
     def test_validator_rejects_parent_commit_id_outside_recorded_comparison(
         self,
@@ -5850,6 +5911,70 @@ class RequestAwareDiffRegressionTests(unittest.TestCase):
         )
         self.path = request_endpoint(self.request)
 
+    def test_file_level_parent_comment_on_added_file_needs_no_parent_line(self) -> None:
+        comment = deepcopy(sample_comments()[0])
+        comment["file"] = "gcc/added.cc"
+        comment.pop("line", None)
+        comment.pop("range", None)
+        comment["side"] = "PARENT"
+        request = collect_context_requests([comment], [])[0]
+        payload = {
+            "change_type": "ADDED",
+            "meta_b": {
+                "name": "gcc/added.cc",
+                "content_type": "text/x-c++src",
+                "lines": 1,
+            },
+            "content": [{"b": ["int added;"]}],
+        }
+
+        artifact = fetch_context_artifact(
+            FakeGerritClient({request_endpoint(request): payload}), request
+        )
+
+        self.assertEqual(payload, artifact["payload"])
+
+    def test_unchanged_commented_line_falls_back_to_bounded_file_content(self) -> None:
+        comment = deepcopy(sample_comments()[0])
+        comment["file"] = "gcc/unchanged.cc"
+        comment["line"] = 60
+        comment.pop("range", None)
+        comment["side"] = "REVISION"
+        request = collect_context_requests([comment], [])[0]
+        diff = {
+            "change_type": "MODIFIED",
+            "meta_a": {
+                "name": "gcc/unchanged.cc",
+                "content_type": "text/x-c++src",
+                "lines": 120,
+            },
+            "meta_b": {
+                "name": "gcc/unchanged.cc",
+                "content_type": "text/x-c++src",
+                "lines": 120,
+            },
+            "content": [{"skip": 120}],
+        }
+        content_lines = [f"source line {line}" for line in range(1, 121)]
+        content = "\n".join(content_lines) + "\n"
+        diff_endpoint = request_endpoint(request)
+        content_endpoint = (
+            "/changes/101/revisions/3/files/gcc%2Funchanged.cc/content"
+        )
+        client = FakeGerritClient(
+            {diff_endpoint: diff, content_endpoint: content}
+        )
+
+        artifact = fetch_context_artifact(client, request)
+
+        self.assertEqual([diff_endpoint, content_endpoint], client.paths)
+        self.assertEqual(diff, artifact["payload"])
+        context = artifact["source_contexts"][0]
+        self.assertEqual("root-file-a", context["root_id"])
+        self.assertEqual(10, context["start_line"])
+        self.assertEqual(110, context["end_line"])
+        self.assertEqual("source line 60", context["lines"][50])
+
     def test_diff_rejects_metadata_for_a_different_requested_file(self) -> None:
         payload = diff_payload()
         payload["meta_a"]["name"] = "gcc/wrong.cc"
@@ -5869,7 +5994,7 @@ class RequestAwareDiffRegressionTests(unittest.TestCase):
                 FakeGerritClient({self.path: payload}), self.request
             )
 
-    def test_diff_rejects_a_source_range_hidden_inside_skip(self) -> None:
+    def test_diff_materializes_a_source_range_hidden_inside_skip(self) -> None:
         payload = diff_payload()
         payload["content"] = [
             {"skip": 21},
@@ -5882,10 +6007,25 @@ class RequestAwareDiffRegressionTests(unittest.TestCase):
             {"skip": 1},
         ]
 
-        with self.assertRaisesRegex(ContextExportError, "source|range|skip"):
-            fetch_context_artifact(
-                FakeGerritClient({self.path: payload}), self.request
-            )
+        content_lines = [
+            f"synthetic source content line {line}" for line in range(1, 33)
+        ]
+        content = "\n".join(content_lines) + "\n"
+        content_path = (
+            "/changes/101/revisions/3/files/"
+            "gcc%2Ftree%20example%25.cc/content"
+        )
+
+        artifact = fetch_context_artifact(
+            FakeGerritClient(
+                {self.path: payload, content_path: content}
+            ),
+            self.request,
+        )
+
+        self.assertEqual(["root-file-a"], [
+            context["root_id"] for context in artifact["source_contexts"]
+        ])
 
     def test_diff_file_matching_handles_add_delete_rename_copy_and_special_paths(
         self,
@@ -6246,8 +6386,15 @@ class RequestAwareDiffRegressionTests(unittest.TestCase):
             "end_character": 4,
         }
         request = collect_context_requests([comment], [])[0]
-        payload = commit_payload(commit=synthetic_commit(102))
-        payload["message"] = "a😀b\n"
+        payload = {
+            "change_type": "ADDED",
+            "meta_b": {
+                "name": "/COMMIT_MSG",
+                "content_type": "text/plain",
+                "lines": 1,
+            },
+            "content": [{"b": ["a😀b"]}],
+        }
 
         artifact = fetch_context_artifact(
             FakeGerritClient({request_endpoint(request): payload}), request
@@ -9484,9 +9631,6 @@ class URLBoundaryRegressionTests(unittest.TestCase):
         field: str, value: str
     ) -> list[tuple[str, object, str, dict[str, object]]]:
         requests = collect_context_requests(sample_comments(), sample_threads())
-        commit_request = next(
-            request for request in requests if request.kind == "commit_message"
-        )
         patchset_request = next(
             request for request in requests if request.kind == "patchset"
         )
@@ -9503,8 +9647,6 @@ class URLBoundaryRegressionTests(unittest.TestCase):
                 result["show_on_side_by_side_diff_view"] = True
             return result
 
-        commit = commit_payload(commit=synthetic_commit(102))
-        commit["web_links"] = [link()]
         diff = simple_diff_payload(diff_request.file, 1)
         diff_meta_a = deepcopy(diff)
         diff_meta_a["meta_a"]["web_links"] = [link()]
@@ -9516,12 +9658,6 @@ class URLBoundaryRegressionTests(unittest.TestCase):
         diff_edit_links["edit_web_links"] = [link()]
         files = {"gcc/example.cc": {"web_links": [link()]}}
         return [
-            (
-                "CommitInfo.web_links",
-                commit_request,
-                request_endpoint(commit_request),
-                commit,
-            ),
             (
                 "DiffInfo.meta_a.web_links",
                 diff_request,

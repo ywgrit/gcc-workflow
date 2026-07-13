@@ -26,7 +26,7 @@ concerns.
 
 Experience distillation quality is the primary constraint. A repeated pattern
 is not automatically insightful, and a one-off comment is not automatically
-disposable. Every substantive comment must be interpreted for the concern it
+disposable. Every eligible comment thread must be interpreted for the concern it
 protects, the code quality it prefers, and the boundary in which that judgment
 transfers. Experience cards must be traceable, applicable, actionable, current,
 and empirically less harmful than simply retrieving raw comments.
@@ -35,7 +35,7 @@ and empirically less harmful than simply retrieving raw comments.
 
 1. Preserve every historical comment thread as searchable source evidence.
 2. Extract an explicit reviewer-intent record from every context-resolvable
-   substantive thread, including single-occurrence opinions, and evidence any
+   eligible thread, including single-occurrence opinions, and evidence any
    permanently unresolvable source.
 3. Consolidate compatible intent records into a structured experience and taste
    base without discarding singleton lessons.
@@ -175,7 +175,7 @@ One intent may map to multiple experiences, and one experience may cite many
 intents. Referential integrity is bidirectional: every `experience_ids` entry
 must contain the intent in `source_intents`, and every source intent must exist.
 Knowledge-base completion requires zero `ambiguous_pending_context` records.
-Every fetchable substantive source must be `mapped`; only demonstrated permanent
+Every fetchable eligible source must be `mapped`; only demonstrated permanent
 inaccessibility may use `unresolvable_context`.
 
 ### Experience Card Schema
@@ -259,14 +259,16 @@ The schema supports these categories at minimum:
 
 An intent record can remain category-neutral when the category taxonomy is a
 poor fit, but it must still preserve the reviewer concern and disposition. No
-substantive thread is silently dropped because it did not match a regex.
+eligible thread is silently dropped because it did not match a regex.
 
 ### Source Context Completeness
 
-Reviewer intent cannot be inferred reliably from comment text alone. The current
-corpus has 3,103 substantive inline roots: 2,854 file-level comments, 149 commit
-message comments, and 100 patch-set-level comments. File comments reference 815
-unique patch-set/file combinations.
+Reviewer intent cannot be inferred reliably from comment text alone. For this
+system, an eligible source is a substantive human inline thread on a `MERGED`
+change whose final thread state is resolved. The current corpus has 2,621
+eligible roots containing 7,009 root/reply comments: 2,421 file-level roots,
+118 commit-message roots, and 82 patch-set-level roots. They produce 859 unique
+context requests: 684 file diffs, 98 commit messages, and 77 patch-set contexts.
 
 Before intent curation, extend the versioned corpus with the review-time context
 the reviewer saw:
@@ -274,15 +276,19 @@ the reviewer saw:
 - fetch the Gerrit diff for every commented patch-set/file combination;
 - retain the commented range plus bounded surrounding hunks and base/target
   lines;
-- fetch commit-message content for `/COMMIT_MSG` comments;
+- fetch the virtual commit-message diff for `/COMMIT_MSG` comments so Gerrit
+  pseudo-file line numbers remain exact;
+- when a valid source line is represented only by a DiffInfo skip, fetch the
+  read-only file content and retain only a bounded source window plus its full
+  content digest;
 - retain change subject, patch-set description, and changed-file summary for
   `/PATCHSET_LEVEL` comments;
 - link each intent record to the exact context snapshot used for interpretation.
 
-Substantive change-level messages are deduplicated against patch-level roots and
-receive the same treatment when they add a distinct review concern. If required
-context cannot be fetched, the record stays `ambiguous_pending_context`; the
-agent must not invent an intent from keywords.
+Unresolved threads, non-merged changes, robot comments, procedural votes, and
+`/CHANGE_MESSAGE` pseudo-locations are excluded. If required context cannot be
+fetched, the record stays `ambiguous_pending_context`; the agent must not invent
+an intent from keywords.
 
 ### Generality Levels
 
@@ -348,7 +354,7 @@ obsolete preference and must not become mandatory by vote count.
 `build_review_knowledge.py` validates and renders the experience base. It does
 not promote experience automatically.
 
-For every substantive thread, the agent-maintained process is:
+For every eligible thread, the agent-maintained process is:
 
 1. Read the original root, material replies, resolution outcome, and exact diff
    or patch-level context.
@@ -363,7 +369,7 @@ For every substantive thread, the agent-maintained process is:
 6. Run schema, provenance, coverage, contradiction, generation, and replay
    checks.
 
-The curation ledger accounts for every substantive source; "unclassified" is
+The curation ledger accounts for every eligible source; "unclassified" is
 not a final disposition. Generated topic pages organize experience by category
 and scope. `taste-profile.md` synthesizes recurring and singleton preferences
 into a sourced description of project review taste, including such dimensions
@@ -421,12 +427,12 @@ activation diagnosable.
 Original historical threads enter the context through two routes:
 
 1. provenance threads attached to selected experience cards;
-2. free retrieval from all substantive threads using changed paths, exact API
+2. free retrieval from all eligible threads using changed paths, exact API
    names, GCC domain terms, and selected categories.
 
 Results are deduplicated and diversified across relevant categories. Exact API
-matches receive high weight. Accepted and resolved outcomes affect ranking but
-do not erase unresolved or contradictory evidence.
+matches receive high weight. Resolution outcomes remain part of the evidence,
+and contradictory resolved threads are retained rather than flattened away.
 
 The context has configurable per-experience, per-category, and total thread
 limits.
@@ -647,10 +653,10 @@ output markers has no authority over the review session.
 
 Measure:
 
-- provenance integrity: every source reference resolves to a substantive thread;
+- provenance integrity: every source reference resolves to an eligible thread;
 - intent fidelity: sampled intent records agree with the original comment,
   replies, and review-time code context;
-- disposition coverage: every substantive thread has an experience mapping or a
+- disposition coverage: every eligible thread has an experience mapping or a
   concrete ambiguity record;
 - actionability: every active experience has applicability and executable checks;
 - specificity: triggers do not activate on unrelated historical replay changes;
@@ -969,7 +975,7 @@ running the next blind batch.
 
 - schema validation and unique IDs;
 - source-thread provenance resolution;
-- one intent disposition for every substantive source thread;
+- one intent disposition for every eligible source thread;
 - singleton intent and taste-card preservation;
 - lifecycle, scope, enforcement, and confidence validation;
 - generated topic Markdown matches canonical JSON;
@@ -1055,7 +1061,7 @@ running the next blind batch.
 
 ## Rollout
 
-1. Fetch and validate review-time source context for every substantive comment.
+1. Fetch and validate review-time source context for every eligible thread.
 2. Define and validate the intent and experience schemas.
 3. Commit the chronological Hygon split and seal post-cutoff sources before
    semantic curation.
@@ -1078,13 +1084,13 @@ running the next blind batch.
 ## Acceptance Criteria
 
 - The complete historical corpus remains searchable and source-of-record.
-- Every substantive review thread has a source-grounded intent record or an
+- Every eligible review thread has a source-grounded intent record or an
   evidenced permanent missing-context disposition, with zero pending ambiguity.
 - Blind Hygon treatment uses only the pre-cutoff evaluation snapshot; held-out
   target changes are wholly absent, and later replies/outcomes/status are absent
   from both its intent and experience data.
 - After blind adjudication, the complete production snapshot incorporates and
-  audits every held-out substantive source, then passes the reserved external
+  audits every held-out eligible source, then passes the reserved external
   confirmation run.
 - Single-occurrence reviewer intent is preserved as experience and taste rather
   than discarded for lack of recurrence.

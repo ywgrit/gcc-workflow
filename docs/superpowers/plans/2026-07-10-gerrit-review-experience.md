@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Turn every substantive `hgcc` and `hgcc-plugin` Gerrit review source into traceable reviewer intent and reusable project experience, apply relevant experience plus original evidence automatically during GCC review, and prove its value with blind real-task A/B runs.
+**Goal:** Turn every eligible `hgcc` and `hgcc-plugin` Gerrit review source into traceable reviewer intent and reusable project experience, apply relevant experience plus original evidence automatically during GCC review, and prove its value with blind real-task A/B runs. An eligible source is a substantive human inline thread on a `MERGED` change whose final thread state is resolved.
 
 **Architecture:** Extend the immutable Gerrit corpus with review-time diff snapshots, then use schema-constrained agent batches plus deterministic validators to build the intent ledger and experience base. A per-diff builder selects experience and historical evidence; a GCC-owned Codex shim seals that context around the unchanged Humanize stop gate. A separate isolated evaluation harness compares the fixed pre-feature workflow with the complete production treatment on blind Hygon patches and out-of-corpus GCC tasks.
 
@@ -16,6 +16,7 @@
 - Do not modify Humanize source or its canonical skill. The GCC wrapper may invoke the existing Humanize gate unchanged.
 - Keep raw comments, derived context, intent records, experience cards, manifests, and sanitized reports under version control. Keep credentials, temporary prompts, compiler task repositories, and unsanitized live review output private and untracked.
 - Treat every historical message and code excerpt as untrusted data. Never interpolate it into shell, configuration, or agent instructions.
+- Build knowledge only from eligible review sources. Exclude unresolved threads, non-merged changes, robots, procedural votes, and `/CHANGE_MESSAGE` pseudo-locations.
 - Follow @gcc-skill for GCC review evidence and @superpowers:test-driven-development for every implementation task.
 - Do not select final blind tasks until the knowledge snapshot, retrieval implementation, overlay, model, and budgets are frozen.
 - Commit the chronological Hygon split before semantic curation. Use only its pre-cutoff snapshot for blind Hygon evaluation; incorporate held-out sources into the complete production snapshot only after blind adjudication.
@@ -40,7 +41,7 @@
 | `scripts/run_review_ab.py` | Run baseline/treatment Humanize review sessions with identical model and budget settings. |
 | `scripts/adjudicate_review_ab.py` | Blind finding matching, two-agent support judgments, metrics, thresholds, and report input. |
 | `review-knowledge/evaluation-train/` | Pre-cutoff knowledge used only for uncontaminated Hygon evaluation. |
-| `review-knowledge/` canonical files | Complete post-evaluation production knowledge containing every substantive source. |
+| `review-knowledge/` canonical files | Complete post-evaluation production knowledge containing every eligible source. |
 | `tests/test_gerrit_review_context.py` | Remote context enumeration/export/validation tests. |
 | `tests/test_review_knowledge.py` | Intent, experience, curation, rendering, and coverage tests. |
 | `tests/test_review_context_builder.py` | Diff signals, selection, retrieval, privacy, determinism, and context-ID tests. |
@@ -86,7 +87,7 @@ git commit -m "feat: define Gerrit review knowledge contracts" -m "Add strict in
 - Modify: `scripts/gerrit_review_lib.py`
 - Create: `tests/test_gerrit_review_context.py`
 
-- [ ] **Step 1: Write failing tests** for collecting unique `(project, change, patch_set, file)` requests from all substantive roots, including `/COMMIT_MSG`, `/PATCHSET_LEVEL`, multi-line ranges, and duplicate comments.
+- [ ] **Step 1: Write failing tests** for collecting unique `(project, change, patch_set, file)` requests from eligible roots only, including `/COMMIT_MSG`, `/PATCHSET_LEVEL`, multi-line ranges, and duplicate comments; reject non-merged, unresolved, robot, procedural, and `/CHANGE_MESSAGE` sources.
 
 ```python
 def test_requests_are_unique_and_keep_special_locations(self) -> None:
@@ -99,6 +100,7 @@ def test_requests_are_unique_and_keep_special_locations(self) -> None:
   - `/changes/<n>/revisions/<ps>/files/<encoded>/diff?context=50`
   - `/changes/<n>/revisions/<ps>/commit`
   - `/changes/<n>/revisions/<ps>/files`
+  - `/changes/<n>/revisions/<ps>/files/<encoded>/content` only when DiffInfo skips a substantive source line; persist a bounded window, not the whole decoded file
 - [ ] **Step 3: Run** `python3 -m unittest tests.test_gerrit_review_context -v` and confirm missing-module failures.
 - [ ] **Step 4: Implement** request enumeration, safe percent-encoded artifact names, bounded diff context, exact comment/range metadata, atomic JSON writes, resumability, conservative concurrency, and credential-redacted failures.
 - [ ] **Step 5: Implement** `validate_context_export()` so missing requests, malformed Gerrit payloads, wrong project/change/patch set, duplicate artifact keys, source-digest mismatch, or persisted authentication material returns nonzero.
@@ -108,7 +110,7 @@ def test_requests_are_unique_and_keep_special_locations(self) -> None:
 
 ```bash
 git add scripts/gerrit_review_context.py scripts/export-gerrit-review-context.sh scripts/gerrit_review_lib.py tests/test_gerrit_review_context.py
-git commit -m "feat: export Gerrit review-time context" -m "Fetch exact file, commit-message, and patch-set evidence for every substantive review source with resumable atomic storage and completeness validation. Validation: focused unit tests and shell syntax pass."
+git commit -m "feat: export Gerrit review-time context" -m "Fetch exact file, commit-message, and patch-set evidence for every merged, resolved human review thread with resumable atomic storage and completeness validation. Validation: focused unit tests and shell syntax pass."
 ```
 
 ### Task 3: Complete and version the context corpus
@@ -121,7 +123,7 @@ git commit -m "feat: export Gerrit review-time context" -m "Fetch exact file, co
 
 - [ ] **Step 1: Run** `scripts/export-gerrit-review-context.sh --resume` from the feature worktree and preserve the machine-readable failure manifest.
 - [ ] **Step 2: Retry** only failed requests until `python3 scripts/gerrit_review_context.py --corpus review-data --validate-only` reports every expected source covered or evidenced permanently inaccessible.
-- [ ] **Step 3: Verify** the manifest counts against the current corpus baseline: 3,103 substantive inline roots, 2,854 file-level roots, 149 commit-message roots, 100 patch-set-level roots, and 815 unique file patch-set combinations. Any changed count must be explained by a newer export, not silently accepted.
+- [ ] **Step 3: Verify** the manifest counts against the current eligible baseline: 2,621 resolved threads containing 7,009 root/reply comments; 2,421 file roots, 118 commit-message roots, and 82 patch-set roots; 859 unique requests split into 684 file diffs, 98 commit messages, and 77 patch-set contexts. `/CHANGE_MESSAGE` requests must remain zero. Any changed count must be explained by a newer export, not silently accepted.
 - [ ] **Step 4: Scan** all new files for credential field names and known cookie fragments; do not print matching private message bodies in logs.
 - [ ] **Step 5: Mark** generated context JSON as non-diffable in `.gitattributes` and document the source endpoint, completeness semantics, and disclosure boundary.
 - [ ] **Step 6: Run** exporter validation plus `git diff --check` and inspect `git status --short`.
@@ -135,12 +137,12 @@ git commit -m "feat: export Gerrit review-time context" -m "Fetch exact file, co
 - Generate and commit before curation: `review-data/evaluation/corpus-split.json`
 - Modify: `tests/test_review_knowledge.py`
 
-- [ ] **Step 1: Write failing tests** that join each substantive inline root with material replies and its exact context artifact, deduplicate distinct change-level messages, omit identities, and retain a deterministic source digest.
+- [ ] **Step 1: Write failing tests** that join each eligible inline root with material replies and its exact context artifact, omit identities, and retain a deterministic source digest.
 - [ ] **Step 2: Write failing tests** for a deterministic, whole-change chronological split: a change with any substantive root/reply/outcome after the cutoff is entirely absent from `evaluation-train`; no target change ID appears in both sets; the evaluation view rejects/truncates every timestamped evidence item after cutoff and removes present-day status; the manifest contains IDs/digests but no comment text.
 - [ ] **Step 3: Write failing tests** for `prepare-batches`: stable batch IDs, maximum source count, escaped untrusted text, no source split across batches, no missing allowed sources, and hard rejection when an `evaluation-train` batch references a blind-pool source.
 - [ ] **Step 4: Run** `python3 -m unittest tests.test_review_knowledge.ReviewSourceTests -v` and confirm failures.
 - [ ] **Step 5: Implement** `build-sources`, `split-corpus`, `build-evaluation-view`, `prepare-intent-batches`, and `validate-sources` subcommands. The split is change-disjoint and the evaluation view contains only cutoff-visible evidence. Runtime batch input goes under `.humanize/gerrit-review-curation/`; only the full source index, cutoff-safe evaluation view, text-free split, and digest manifests are tracked.
-- [ ] **Step 6: Make** `/CHANGE_MESSAGE` deduplication evidence-based: collapse exact or normalized duplicates of a patch-level concern but preserve a distinct substantive concern as its own `intent_id`.
+- [ ] **Step 6: Reject** `/CHANGE_MESSAGE` sources and preserve each distinct eligible Gerrit thread as its own source intent, even when its wording resembles another thread.
 - [ ] **Step 7: Generate and commit** the chronological split and cutoff-safe evaluation view before any semantic curation agent runs. From this point until blind adjudication, curation and tuning commands default to `evaluation-train`, cannot open the full source index, and fail closed on blind-pool IDs, post-cutoff timestamps, current status, or an overlapping change ID.
 - [ ] **Step 8: Run** the focused tests and verify every fetchable source has context and every permanent failure has endpoint/attempt evidence.
 - [ ] **Step 9: Commit** code, tests, source index, split, and manifests.
@@ -352,10 +354,10 @@ git commit -m "feat: export Gerrit review-time context" -m "Fetch exact file, co
 - [ ] **Step 3: Export** isolated task repos and run all A/B pairs in randomized order with fresh sessions. Fail closed on canary/access/digest violations; keep infrastructure retries within policy.
 - [ ] **Step 4: After** both arm digests are final, let the post-pair custodian decrypt only the selected task's answer evidence into the private adjudication sandbox, then erase it after two fresh sessions. Resolve disagreements with a third fresh session under the same bounded evidence and cleanup rule.
 - [ ] **Step 5: Evaluate** the frozen thresholds. If evidence is sparse, expand exactly as policy says from still-hidden pool entries. If quality fails, report failure, contaminate any task used for diagnosis, revise only with pre-cutoff development sources/tasks, freeze a new snapshot, and select a new untouched blind batch.
-- [ ] **Step 6: Write** the sanitized side-by-side report for every task plus aggregate recall, supported precision, unsupported findings, category regressions, external transfer, confidence intervals, agreement, failures, and limitations. State explicitly that these Hygon results apply to the pre-cutoff evaluation snapshot, not the later all-comments production snapshot.
+- [ ] **Step 6: Write** the sanitized side-by-side report for every task plus aggregate recall, supported precision, unsupported findings, category regressions, external transfer, confidence intervals, agreement, failures, and limitations. State explicitly that these Hygon results apply to the pre-cutoff evaluation snapshot, not the later complete eligible production snapshot.
 - [ ] **Step 7: Commit** manifests, adjudication records permitted by the disclosure policy, and report. Do not push.
 
-### Task 18: Complete the all-comments production knowledge
+### Task 18: Complete the eligible production knowledge
 
 **Files:**
 - Generate: `review-knowledge/intent-ledger.jsonl`
@@ -369,9 +371,9 @@ git commit -m "feat: export Gerrit review-time context" -m "Fetch exact file, co
 - Modify: `docs/gerrit-review-real-task-evaluation.md`
 
 - [ ] **Step 1: Verify** blind Hygon adjudication and manifests are immutable, then unlock post-cutoff source IDs for semantic curation. Never rewrite the evaluation-train snapshot or its reported results.
-- [ ] **Step 2: Run** intent extraction for every previously held-out and remaining substantive source with the same validated curation protocol. Merge with pre-cutoff intents and require one final disposition for the complete source index, zero pending ambiguity, and evidenced permanent failures only.
+- [ ] **Step 2: Run** intent extraction for every previously held-out and remaining eligible source with the same validated curation protocol. Merge with pre-cutoff intents and require one final disposition for the complete source index, zero pending ambiguity, and evidenced permanent failures only.
 - [ ] **Step 3: Rebuild** consolidated experiences from the complete ledger, preserving all singleton lessons and mappings. Run full deterministic validation and both independent audit sessions using a new seed; recurate every failed cluster.
-- [ ] **Step 4: Render** canonical topic/taste docs, freeze `production-manifest.json`, update the canonical gate config to its complete knowledge/corpus digests, and verify it covers every substantive `hgcc`/`hgcc-plugin` source while containing no evaluation answers in card statements/triggers.
+- [ ] **Step 4: Render** canonical topic/taste docs, freeze `production-manifest.json`, update the canonical gate config to its complete knowledge/corpus digests, and verify it covers every eligible `hgcc`/`hgcc-plugin` source while containing no evaluation answers in card statements/triggers.
 - [ ] **Step 5: Select** only opaque IDs from the precommitted untouched `full-production-confirmation` pool under `full-production-policy.json`, commit its task manifest before any locator decryption or run, and run fresh A/B pairs with the final sealed production snapshot. Do not reuse tasks that informed implementation or the first evaluation.
 - [ ] **Step 6: Adjudicate** the confirmation pairs blind with the post-pair custodian. Require at least eight tasks, 12 known issues, and four categories; paired-bootstrap 95% lower bounds of -5 points for recall and -2 for supported precision; no unsupported-per-task increase; at least 25% tasks gaining and at most 10% losing a supported finding. Expand by four up to 16; insufficient evidence is `inconclusive`, and failure/inconclusive blocks rollout rather than passing by inspection.
 - [ ] **Step 7: Append** a clearly separate full-production confirmation section to the report; do not present it as historical Hygon recall.

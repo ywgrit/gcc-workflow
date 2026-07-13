@@ -48,6 +48,10 @@ ALLOWED_PROJECTS = ("hgcc", "hgcc-plugin")
 DEFAULT_BASE_URL = "https://gerrit.hygon.cn"
 MAX_DIFF_CONTEXT = 50
 MAX_WORKERS = 4
+_MAX_SOURCE_RANGE_LINES = 10_000
+_DIFF_MISSING_SOURCE_ERROR = (
+    "Gerrit DiffInfo skips a substantive source line or range"
+)
 _MAX_COOKIE_INPUT_BYTES = 64 * 1024
 SPECIAL_KINDS = {
     "/COMMIT_MSG": "commit_message",
@@ -2348,7 +2352,7 @@ def request_endpoint(request: ContextRequest, *, context: int = MAX_DIFF_CONTEXT
     revision = (
         f"/changes/{request.change_number}/revisions/{request.patch_set}"
     )
-    if request.kind == "file_diff":
+    if request.kind in {"file_diff", "commit_message"}:
         bounded = _validate_context_bound(context)
         endpoint = (
             f"{revision}/files/{quote_path_segment(request.file)}/diff"
@@ -2357,8 +2361,6 @@ def request_endpoint(request: ContextRequest, *, context: int = MAX_DIFF_CONTEXT
         if request.comparison_parent is not None:
             endpoint += f"&parent={request.comparison_parent}"
         return endpoint
-    if request.kind == "commit_message":
-        return f"{revision}/commit"
     if request.kind == "patchset":
         return f"{revision}/files"
     raise ContextExportError(f"unsupported context request kind: {request.kind}")
@@ -2373,10 +2375,16 @@ def _revision_commit_endpoint(request: ContextRequest) -> str:
 def _request_endpoints(
     request: ContextRequest, *, context: int
 ) -> tuple[str, ...]:
-    primary = request_endpoint(request, context=context)
-    if request.kind == "commit_message":
-        return (primary,)
-    return (primary, _revision_commit_endpoint(request))
+    endpoints = [
+        request_endpoint(request, context=context),
+        _revision_commit_endpoint(request),
+    ]
+    endpoints.extend(
+        _source_content_endpoint(request, source)
+        for source in request.sources
+        if _source_line_span(source) is not None
+    )
+    return tuple(dict.fromkeys(endpoints))
 
 
 def _valid_integer(value: object) -> bool:
@@ -2552,6 +2560,41 @@ def _valid_intraline_edits(value: object, related_lines: list[str]) -> bool:
     return True
 
 
+def _materialized_diff_lines(
+    payload: dict[str, Any],
+) -> tuple[dict[int, str], dict[int, str], dict[str, int]]:
+    a_line = 1
+    b_line = 1
+    materialized_a: dict[int, str] = {}
+    materialized_b: dict[int, str] = {}
+    for section in payload.get("content", []):
+        skip = section.get("skip", 0)
+        a_line += skip
+        b_line += skip
+
+        common_lines = section.get("ab", [])
+        for offset, line_text in enumerate(common_lines):
+            materialized_a[a_line + offset] = line_text
+            materialized_b[b_line + offset] = line_text
+        a_line += len(common_lines)
+        b_line += len(common_lines)
+
+        a_lines = section.get("a", [])
+        b_lines = section.get("b", [])
+        for offset, line_text in enumerate(a_lines):
+            materialized_a[a_line + offset] = line_text
+        for offset, line_text in enumerate(b_lines):
+            materialized_b[b_line + offset] = line_text
+        a_line += len(a_lines)
+        b_line += len(b_lines)
+
+    return (
+        materialized_a,
+        materialized_b,
+        {"meta_a": a_line - 1, "meta_b": b_line - 1},
+    )
+
+
 def _request_aware_diff_error(
     request: ContextRequest, payload: dict[str, Any]
 ) -> str | None:
@@ -2565,13 +2608,16 @@ def _request_aware_diff_error(
     if any(payload[field].get("name") != request.file for field in applicable_meta):
         return "Gerrit DiffInfo metadata does not match the requested file"
 
-    source_sides = [
-        source.get("side", "REVISION") for source in request.sources
-    ]
-    if change_type == "ADDED" and any(side == "PARENT" for side in source_sides):
+    if change_type == "ADDED" and any(
+        source.get("side", "REVISION") == "PARENT"
+        for source in request.sources
+        if payload.get("binary") is True or _source_line_span(source) is not None
+    ):
         return "Gerrit ADDED DiffInfo cannot materialize a PARENT-side source"
     if change_type == "DELETED" and any(
-        side == "REVISION" for side in source_sides
+        source.get("side", "REVISION") == "REVISION"
+        for source in request.sources
+        if payload.get("binary") is True or _source_line_span(source) is not None
     ):
         return "Gerrit DELETED DiffInfo cannot materialize a REVISION-side source"
 
@@ -2580,38 +2626,7 @@ def _request_aware_diff_error(
             return "Gerrit binary DiffInfo cannot materialize a source location"
         return None
 
-    a_line = 1
-    b_line = 1
-    materialized_a: dict[int, str] = {}
-    materialized_b: dict[int, str] = {}
-    for section in payload.get("content", []):
-        skip = section.get("skip", 0)
-        a_line += skip
-        b_line += skip
-
-        common_lines = section.get("ab", [])
-        common_count = len(common_lines)
-        for offset, line_text in enumerate(common_lines):
-            materialized_a[a_line + offset] = line_text
-            materialized_b[b_line + offset] = line_text
-        a_line += common_count
-        b_line += common_count
-
-        a_lines = section.get("a", [])
-        b_lines = section.get("b", [])
-        a_count = len(a_lines)
-        b_count = len(b_lines)
-        for offset, line_text in enumerate(a_lines):
-            materialized_a[a_line + offset] = line_text
-        for offset, line_text in enumerate(b_lines):
-            materialized_b[b_line + offset] = line_text
-        a_line += a_count
-        b_line += b_count
-
-    totals = {
-        "meta_a": a_line - 1,
-        "meta_b": b_line - 1,
-    }
+    materialized_a, materialized_b, totals = _materialized_diff_lines(payload)
     for field in ("meta_a", "meta_b"):
         if field in payload and payload[field]["lines"] != totals[field]:
             return "Gerrit DiffInfo content line accounting is inconsistent"
@@ -2628,7 +2643,7 @@ def _request_aware_diff_error(
             and not isinstance(line, bool)
             and line not in materialized
         ):
-            return "Gerrit DiffInfo skips a substantive source line or range"
+            return _DIFF_MISSING_SOURCE_ERROR
         comment_range = source.get("range")
         if isinstance(comment_range, dict):
             start_line = comment_range["start_line"]
@@ -2638,7 +2653,7 @@ def _request_aware_diff_error(
                 required_line not in materialized
                 for required_line in range(start_line, end_line + 1)
             ):
-                return "Gerrit DiffInfo skips a substantive source line or range"
+                return _DIFF_MISSING_SOURCE_ERROR
         if isinstance(comment_range, dict):
             start_text = materialized[comment_range["start_line"]]
             end_text = materialized[comment_range["end_line"]]
@@ -2650,6 +2665,27 @@ def _request_aware_diff_error(
     return None
 
 
+def _commit_info_error(payload: object) -> str | None:
+    if not isinstance(payload, dict):
+        return "Gerrit CommitInfo is not an object"
+    required_strings = ("commit", "subject", "message")
+    if any(not isinstance(payload.get(field), str) for field in required_strings):
+        return "Gerrit CommitInfo is missing a required string"
+    if _COMMIT_ID_RE.fullmatch(payload["commit"]) is None:
+        return "Gerrit CommitInfo commit identity is malformed"
+    parents = payload.get("parents")
+    if not isinstance(parents, list) or not all(
+        isinstance(parent, dict)
+        and isinstance(parent.get("commit"), str)
+        and _COMMIT_ID_RE.fullmatch(parent["commit"]) is not None
+        for parent in parents
+    ):
+        return "Gerrit CommitInfo parents are malformed"
+    if "web_links" in payload and not _valid_web_links(payload["web_links"]):
+        return "Gerrit CommitInfo web_links are malformed"
+    return None
+
+
 def _payload_error(
     kind: str,
     payload: object,
@@ -2658,7 +2694,7 @@ def _payload_error(
 ) -> str | None:
     if not isinstance(payload, dict):
         return "Gerrit payload is not an object"
-    if kind == "file_diff":
+    if kind in {"file_diff", "commit_message"}:
         change_type = payload.get("change_type")
         if change_type not in DIFF_CHANGE_TYPES:
             return "Gerrit DiffInfo has an invalid change_type"
@@ -2728,53 +2764,6 @@ def _payload_error(
         if request is not None:
             return _request_aware_diff_error(request, payload)
         return None
-    if kind == "commit_message":
-        required_strings = ("commit", "subject", "message")
-        if any(not isinstance(payload.get(field), str) for field in required_strings):
-            return "Gerrit CommitInfo is missing a required string"
-        if _COMMIT_ID_RE.fullmatch(payload["commit"]) is None:
-            return "Gerrit CommitInfo commit identity is malformed"
-        parents = payload.get("parents")
-        if not isinstance(parents, list) or not all(
-            isinstance(parent, dict)
-            and isinstance(parent.get("commit"), str)
-            and _COMMIT_ID_RE.fullmatch(parent["commit"]) is not None
-            for parent in parents
-        ):
-            return "Gerrit CommitInfo parents are malformed"
-        if "web_links" in payload and not _valid_web_links(payload["web_links"]):
-            return "Gerrit CommitInfo web_links are malformed"
-        if request is not None:
-            materialized = payload["message"].splitlines()
-            materialized_lines = len(materialized)
-            for source in request.sources:
-                required_end = source.get("line")
-                if isinstance(source.get("range"), dict):
-                    required_end = source["range"]["end_line"]
-                if (
-                    required_end is not None
-                    and (
-                        not isinstance(required_end, int)
-                        or isinstance(required_end, bool)
-                        or required_end > materialized_lines
-                    )
-                ):
-                    return "Gerrit CommitInfo does not materialize a source location"
-                comment_range = source.get("range")
-                if isinstance(comment_range, dict) and (
-                    comment_range["start_character"]
-                    > _utf16_code_units(
-                        materialized[comment_range["start_line"] - 1]
-                    )
-                    or comment_range["end_character"]
-                    > _utf16_code_units(
-                        materialized[comment_range["end_line"] - 1]
-                    )
-                ):
-                    return (
-                        "Gerrit CommitInfo source range exceeds a UTF-16 line boundary"
-                    )
-        return None
     if kind == "patchset":
         if not all(
             isinstance(file_name, str)
@@ -2790,6 +2779,212 @@ def _payload_error(
             return "Gerrit files response cannot materialize a line source"
         return None
     return "context artifact has an unknown kind"
+
+
+def _source_line_span(source: dict[str, Any]) -> tuple[int, int] | None:
+    comment_range = source.get("range")
+    if isinstance(comment_range, dict):
+        return comment_range["start_line"], comment_range["end_line"]
+    line = source.get("line")
+    if isinstance(line, int) and not isinstance(line, bool):
+        return line, line
+    return None
+
+
+def _missing_diff_sources(
+    request: ContextRequest, payload: dict[str, Any]
+) -> list[dict[str, Any]]:
+    materialized_a, materialized_b, _totals = _materialized_diff_lines(payload)
+    missing: list[dict[str, Any]] = []
+    for source in request.sources:
+        span = _source_line_span(source)
+        if span is None:
+            continue
+        materialized = (
+            materialized_a
+            if source.get("side", "REVISION") == "PARENT"
+            else materialized_b
+        )
+        required_span = span[1] - span[0] + 1
+        if required_span > len(materialized) or any(
+            line not in materialized for line in range(span[0], span[1] + 1)
+        ):
+            missing.append(source)
+    return missing
+
+
+def _source_content_endpoint(
+    request: ContextRequest, source: dict[str, Any]
+) -> str:
+    endpoint = (
+        f"/changes/{request.change_number}/revisions/{request.patch_set}/files/"
+        f"{quote_path_segment(request.file)}/content"
+    )
+    if source.get("side", "REVISION") == "PARENT":
+        parent = source.get("parent", request.comparison_parent or 1)
+        if not _valid_integer(parent) or parent < 1:
+            raise ContextExportError("parent file content has no comparison identity")
+        endpoint += f"?parent={parent}"
+    return endpoint
+
+
+def _source_contexts_cover_missing_lines(
+    request: ContextRequest,
+    payload: dict[str, Any],
+    value: object,
+    *,
+    context: int,
+) -> bool:
+    missing = _missing_diff_sources(request, payload)
+    if not isinstance(value, list) or len(value) != len(missing):
+        return False
+    by_root = {source["root_id"]: source for source in missing}
+    if len(by_root) != len(missing):
+        return False
+    required_fields = {
+        "root_id",
+        "file",
+        "side",
+        "endpoint",
+        "start_line",
+        "end_line",
+        "total_lines",
+        "lines",
+        "content_digest",
+    }
+    seen: set[str] = set()
+    for item in value:
+        if not isinstance(item, dict) or set(item) != required_fields:
+            return False
+        root_id = item.get("root_id")
+        source = by_root.get(root_id)
+        if source is None or root_id in seen:
+            return False
+        span = _source_line_span(source)
+        lines = item.get("lines")
+        start_line = item.get("start_line")
+        end_line = item.get("end_line")
+        total_lines = item.get("total_lines")
+        if (
+            span is None
+            or item.get("file") != request.file
+            or item.get("side") != source.get("side", "REVISION")
+            or item.get("endpoint") != _source_content_endpoint(request, source)
+            or not _valid_integer(start_line)
+            or not _valid_integer(end_line)
+            or not _valid_integer(total_lines)
+            or not isinstance(lines, list)
+            or not all(isinstance(line, str) for line in lines)
+            or not isinstance(item.get("content_digest"), str)
+            or _SHA256_RE.fullmatch(item["content_digest"]) is None
+            or total_lines < span[1]
+            or start_line != max(1, span[0] - context)
+            or end_line != min(total_lines, span[1] + context)
+            or end_line - start_line + 1 != len(lines)
+        ):
+            return False
+        comment_range = source.get("range")
+        if isinstance(comment_range, dict):
+            start_text = lines[comment_range["start_line"] - start_line]
+            end_text = lines[comment_range["end_line"] - start_line]
+            if (
+                comment_range["start_character"] > _utf16_code_units(start_text)
+                or comment_range["end_character"] > _utf16_code_units(end_text)
+            ):
+                return False
+        seen.add(root_id)
+    return seen == set(by_root)
+
+
+def _fetch_source_contexts(
+    client: Any,
+    request: ContextRequest,
+    payload: dict[str, Any],
+    *,
+    context: int,
+    secrets: tuple[str, ...],
+) -> list[dict[str, Any]]:
+    contexts: list[dict[str, Any]] = []
+    content_by_endpoint: dict[str, tuple[bytes, list[str]]] = {}
+    for source in _missing_diff_sources(request, payload):
+        span = _source_line_span(source)
+        if span is None:
+            continue
+        if span[1] - span[0] + 1 > _MAX_SOURCE_RANGE_LINES:
+            raise ContextExportError(
+                "substantive source range is too large to materialize",
+                endpoint=request_endpoint(request, context=context),
+                reason="response_validation",
+            )
+        endpoint = _source_content_endpoint(request, source)
+        content = content_by_endpoint.get(endpoint)
+        if content is None:
+            text = _get_json(client, endpoint)
+            if not isinstance(text, str):
+                raise ContextExportError(
+                    "Gerrit file content is not text",
+                    endpoint=endpoint,
+                    reason="response_validation",
+                )
+            try:
+                decoded = text.encode("utf-8")
+            except UnicodeError as exc:
+                raise ContextExportError(
+                    "Gerrit file content is malformed",
+                    endpoint=endpoint,
+                    reason="response_validation",
+                ) from exc
+            if contains_exact_secret(text, secrets):
+                raise ContextExportError(
+                    "Gerrit file content contains authentication material",
+                    endpoint=endpoint,
+                    reason="response_validation",
+                )
+            content = decoded, text.splitlines()
+            content_by_endpoint[endpoint] = content
+        decoded, lines = content
+        if span[1] > len(lines):
+            raise ContextExportError(
+                "Gerrit file content does not materialize a source location",
+                endpoint=endpoint,
+                reason="response_validation",
+            )
+        start_line = max(1, span[0] - context)
+        end_line = min(len(lines), span[1] + context)
+        contexts.append(
+            {
+                "root_id": source["root_id"],
+                "file": request.file,
+                "side": source.get("side", "REVISION"),
+                "endpoint": endpoint,
+                "start_line": start_line,
+                "end_line": end_line,
+                "total_lines": len(lines),
+                "lines": lines[start_line - 1 : end_line],
+                "content_digest": hashlib.sha256(decoded).hexdigest(),
+            }
+        )
+    contexts.sort(key=lambda item: item["root_id"])
+    return contexts
+
+
+def _contextual_payload_error(
+    request: ContextRequest,
+    payload: object,
+    source_contexts: object,
+    *,
+    context: int,
+) -> str | None:
+    error = _payload_error(request.kind, payload, request=request)
+    if error != _DIFF_MISSING_SOURCE_ERROR:
+        if source_contexts is not None:
+            return "context artifact has unexpected supplemental source context"
+        return error
+    if not isinstance(payload, dict) or not _source_contexts_cover_missing_lines(
+        request, payload, source_contexts, context=context
+    ):
+        return error
+    return None
 
 
 def _payload_contains_authentication_material(
@@ -2821,13 +3016,22 @@ def _artifact_contains_authentication_material(
         key: child
         for key, child in artifact.items()
         if key
-        not in {"artifact_key", "file", "sources", "payload", "change_context"}
+        not in {
+            "artifact_key",
+            "file",
+            "sources",
+            "payload",
+            "change_context",
+            "source_contexts",
+        }
     }
     if contains_authentication_material(trusted_fields):
         return True
     if contains_forbidden_authentication_field(artifact.get("sources")):
         return True
     if contains_forbidden_authentication_field(artifact.get("change_context")):
+        return True
+    if contains_forbidden_authentication_field(artifact.get("source_contexts")):
         return True
     return _payload_contains_authentication_material(
         str(artifact.get("kind")), artifact.get("payload"), secrets=secrets
@@ -2890,11 +3094,26 @@ def fetch_context_artifact(
     secrets: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Fetch one artifact using exactly one read-only Gerrit GET."""
-    if request.kind == "file_diff":
+    if request.kind in {"file_diff", "commit_message"}:
         _validate_context_bound(context)
     endpoint = request_endpoint(request, context=context)
     payload = _get_json(client, endpoint)
     payload_error = _payload_error(request.kind, payload, request=request)
+    source_contexts: list[dict[str, Any]] | None = None
+    if payload_error == _DIFF_MISSING_SOURCE_ERROR and isinstance(payload, dict):
+        source_contexts = _fetch_source_contexts(
+            client,
+            request,
+            payload,
+            context=context,
+            secrets=secrets,
+        )
+        payload_error = _contextual_payload_error(
+            request,
+            payload,
+            source_contexts,
+            context=context,
+        )
     if payload_error:
         raise ContextExportError(
             payload_error,
@@ -2926,7 +3145,9 @@ def fetch_context_artifact(
         "sources": deepcopy(list(request.sources)),
         "payload": payload,
     }
-    if request.kind == "file_diff":
+    if source_contexts:
+        artifact["source_contexts"] = source_contexts
+    if request.kind in {"file_diff", "commit_message"}:
         artifact["diff_context"] = context
     if request.comparison_parent is not None:
         artifact["comparison_parent"] = request.comparison_parent
@@ -3919,18 +4140,6 @@ def _change_context_matches(
     return True
 
 
-def _payload_matches_raw_revision(
-    kind: str, payload: object, raw_context: dict[str, Any]
-) -> bool:
-    return bool(
-        kind != "commit_message"
-        or (
-            isinstance(payload, dict)
-            and payload.get("commit") == raw_context.get("revision_commit")
-        )
-    )
-
-
 def _artifact_relative_path(corpus: Path, request: ContextRequest) -> str:
     return artifact_path(corpus, request).relative_to(corpus).as_posix()
 
@@ -4051,12 +4260,16 @@ def _artifact_is_current(
     )
 
 
-def _success_artifact_fields(request: ContextRequest) -> set[str]:
+def _success_artifact_fields(
+    request: ContextRequest, *, has_source_contexts: bool = False
+) -> set[str]:
     fields = set(SUCCESS_ARTIFACT_FIELDS)
-    if request.kind == "file_diff":
+    if request.kind in {"file_diff", "commit_message"}:
         fields.add("diff_context")
     if request.comparison_parent is not None:
         fields.add("comparison_parent")
+    if has_source_contexts:
+        fields.add("source_contexts")
     return fields
 
 
@@ -4073,7 +4286,9 @@ def _artifact_value_is_current(
         artifact, secrets=secrets
     ):
         return False
-    if set(artifact) != _success_artifact_fields(request):
+    if set(artifact) != _success_artifact_fields(
+        request, has_source_contexts="source_contexts" in artifact
+    ):
         return False
     identity = {
         "schema_version": SCHEMA_VERSION,
@@ -4105,15 +4320,18 @@ def _artifact_value_is_current(
         artifact.get("change_context"), change_context, request
     ):
         return False
-    if request.kind == "file_diff":
+    if request.kind in {"file_diff", "commit_message"}:
         if not _strict_json_equal(artifact.get("diff_context"), context):
             return False
     elif "diff_context" in artifact:
         return False
     payload = artifact.get("payload")
-    if _payload_error(request.kind, payload, request=request) is not None:
-        return False
-    if not _payload_matches_raw_revision(request.kind, payload, change_context):
+    if _contextual_payload_error(
+        request,
+        payload,
+        artifact.get("source_contexts"),
+        context=context,
+    ) is not None:
         return False
     return True
 
@@ -6394,7 +6612,7 @@ def _export_contexts_locked(
         def load_commit_info() -> tuple[str, dict[str, Any]]:
             commit_endpoint = _revision_commit_endpoint(request)
             commit_value = _get_json(read_client, commit_endpoint)
-            commit_error = _payload_error("commit_message", commit_value)
+            commit_error = _commit_info_error(commit_value)
             if commit_error:
                 raise ContextExportError(commit_error, endpoint=commit_endpoint)
             if _payload_contains_authentication_material(
@@ -6411,7 +6629,7 @@ def _export_contexts_locked(
             for source in request.sources
         )
         change_context: dict[str, Any] | None = None
-        if request.kind != "commit_message" and parent_sensitive:
+        if parent_sensitive:
             commit_endpoint, commit_info = load_commit_info()
             change_context = _build_change_context(
                 change_contexts[request.key],
@@ -6427,16 +6645,7 @@ def _export_contexts_locked(
             origin=persisted_base_url,
             secrets=live_secrets,
         )
-        commit_endpoint = artifact["endpoint"]
-        if request.kind == "commit_message":
-            commit_info = artifact["payload"]
-            change_context = _build_change_context(
-                change_contexts[request.key],
-                commit_info,
-                endpoint=commit_endpoint,
-                request=request,
-            )
-        elif change_context is None:
+        if change_context is None:
             commit_endpoint, commit_info = load_commit_info()
             change_context = _build_change_context(
                 change_contexts[request.key],
@@ -6824,7 +7033,9 @@ def _validate_artifact(
     errors: list[dict[str, str]] = []
     if not isinstance(artifact, dict):
         return [validation_error("malformed_artifact", "context artifact is not an object")]
-    if set(artifact) != _success_artifact_fields(request):
+    if set(artifact) != _success_artifact_fields(
+        request, has_source_contexts="source_contexts" in artifact
+    ):
         errors.append(
             validation_error(
                 "malformed_artifact",
@@ -6891,7 +7102,7 @@ def _validate_artifact(
             )
         )
 
-    if request.kind == "file_diff":
+    if request.kind in {"file_diff", "commit_message"}:
         if not _strict_json_equal(artifact.get("diff_context"), context):
             errors.append(
                 validation_error(
@@ -6908,20 +7119,16 @@ def _validate_artifact(
         )
 
     payload = artifact.get("payload")
-    if _payload_error(request.kind, payload, request=request):
+    if _contextual_payload_error(
+        request,
+        payload,
+        artifact.get("source_contexts"),
+        context=context,
+    ):
         errors.append(
             validation_error(
                 "malformed_payload",
                 "context artifact contains a malformed Gerrit payload",
-            )
-        )
-    elif not _payload_matches_raw_revision(
-        request.kind, payload, change_context
-    ):
-        errors.append(
-            validation_error(
-                "provenance_mismatch",
-                "commit-message artifact does not match its raw revision",
             )
         )
     return errors
