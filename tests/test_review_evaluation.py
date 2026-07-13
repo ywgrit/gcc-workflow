@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 def source(
@@ -279,13 +280,23 @@ class IsolatedTaskExporterTests(unittest.TestCase):
                 output_repo=output_repo,
                 task_namespace="external-gcc-fixture",
             )
-            repeated = export_isolated_task(
-                source_repo=source_repo,
-                base_revision=base,
-                target_revision=target,
-                output_repo=root / "isolated-task-repeat",
-                task_namespace="external-gcc-fixture",
-            )
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "GIT_DIR": str(source_repo / ".git"),
+                    "GIT_WORK_TREE": str(source_repo),
+                    "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(
+                        source_repo / ".git" / "objects"
+                    ),
+                },
+            ):
+                repeated = export_isolated_task(
+                    source_repo=source_repo,
+                    base_revision=base,
+                    target_revision=target,
+                    output_repo=root / "isolated-task-repeat",
+                    task_namespace="external-gcc-fixture",
+                )
 
             self.assertRegex(result["task_id"], r"^TASK-[0-9A-F]{16}$")
             self.assertEqual(result, repeated)

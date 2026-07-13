@@ -23,6 +23,25 @@ class ReviewEvaluationError(RuntimeError):
     """A source revision cannot be exported without leaking repository state."""
 
 
+def _clean_git_environment(
+    overrides: dict[str, str] | None = None,
+) -> dict[str, str]:
+    environment = {
+        key: value for key, value in os.environ.items() if not key.startswith("GIT_")
+    }
+    environment.update(
+        {
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+        }
+    )
+    if overrides:
+        if any(key.startswith("GIT_") for key in overrides):
+            raise ReviewEvaluationError("Git environment overrides are not allowed")
+        environment.update(overrides)
+    return environment
+
+
 def _run_git(
     repo: Path,
     arguments: Sequence[str],
@@ -37,7 +56,7 @@ def _run_git(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             check=False,
-            env=environment,
+            env=_clean_git_environment(environment),
         )
     except OSError as exc:
         raise ReviewEvaluationError(f"cannot execute git: {exc}") from exc
@@ -148,6 +167,7 @@ class _BatchBlobReader:
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
+                env=_clean_git_environment(),
             )
         except OSError as exc:
             raise ReviewEvaluationError(f"cannot start git cat-file: {exc}") from exc
@@ -242,6 +262,7 @@ def _import_two_commits(
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            env=_clean_git_environment(),
         )
     except OSError as exc:
         raise ReviewEvaluationError(f"cannot start git fast-import: {exc}") from exc
