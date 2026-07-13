@@ -11,11 +11,15 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO, Sequence
 
 
 _OBJECT_ID_RE = re.compile(r"^[0-9a-f]{40,64}$")
+_GERRIT_PATCH_SET_REF_RE = re.compile(
+    r"^refs/changes/[0-9]{2}/[1-9][0-9]*/[1-9][0-9]*$"
+)
 _TREE_MODES = frozenset({"100644", "100755", "120000"})
 
 
@@ -466,6 +470,82 @@ def export_isolated_task(
         "review_base": _resolve_commit(output_repo, "review-base"),
         "review_task": _resolve_commit(output_repo, "review-task"),
     }
+
+
+def fetch_gerrit_patch_set_task(
+    *,
+    remote_url: str,
+    patch_set_ref: str,
+    expected_target_commit: str,
+    output_repo: Path,
+    task_namespace: str,
+    staging_root: Path,
+) -> dict[str, str]:
+    """Fetch one Gerrit patch set and export it without retaining connectivity."""
+
+    if (
+        not isinstance(remote_url, str)
+        or not remote_url
+        or remote_url.startswith("-")
+        or len(remote_url) > 4096
+        or any(ord(character) < 32 or ord(character) == 127 for character in remote_url)
+    ):
+        raise ReviewEvaluationError("Gerrit remote URL is invalid")
+    if (
+        not isinstance(patch_set_ref, str)
+        or _GERRIT_PATCH_SET_REF_RE.fullmatch(patch_set_ref) is None
+    ):
+        raise ReviewEvaluationError("Gerrit patch-set ref is invalid")
+    if (
+        not isinstance(expected_target_commit, str)
+        or _OBJECT_ID_RE.fullmatch(expected_target_commit) is None
+    ):
+        raise ReviewEvaluationError("expected Gerrit commit is invalid")
+    staging_root = staging_root.resolve()
+    if not staging_root.is_dir():
+        raise ReviewEvaluationError("staging root must be an existing directory")
+
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix="gerrit-review-fetch-", dir=staging_root
+        ) as temporary:
+            staging_repo = Path(temporary) / "repository"
+            staging_repo.mkdir(mode=0o700)
+            _run_git(staging_repo, ["init", "-q"])
+            _run_git(
+                staging_repo,
+                [
+                    "fetch",
+                    "--quiet",
+                    "--no-tags",
+                    "--depth=2",
+                    remote_url,
+                    f"+{patch_set_ref}:refs/evaluation/review-task",
+                ],
+            )
+            target_commit = _resolve_commit(
+                staging_repo, "refs/evaluation/review-task"
+            )
+            if target_commit != expected_target_commit:
+                raise ReviewEvaluationError(
+                    "Gerrit patch-set ref does not match the expected commit"
+                )
+            parent_record = _run_git(
+                staging_repo, ["rev-list", "--parents", "-n", "1", target_commit]
+            ).stdout.decode("ascii", "strict").strip().split()
+            if len(parent_record) != 2 or parent_record[0] != target_commit:
+                raise ReviewEvaluationError(
+                    "Gerrit patch set must have exactly one available parent"
+                )
+            return export_isolated_task(
+                source_repo=staging_repo,
+                base_revision=parent_record[1],
+                target_revision=target_commit,
+                output_repo=output_repo,
+                task_namespace=task_namespace,
+            )
+    except OSError as exc:
+        raise ReviewEvaluationError(f"cannot manage Gerrit staging area: {exc}") from exc
 
 
 def _parser() -> argparse.ArgumentParser:

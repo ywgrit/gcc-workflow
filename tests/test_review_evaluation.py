@@ -440,6 +440,75 @@ class IsolatedTaskExporterTests(unittest.TestCase):
 
             self.assertFalse(output_repo.exists())
 
+    def test_fetches_only_named_gerrit_patch_set_then_removes_staging(self) -> None:
+        from scripts.prepare_review_evaluation import (
+            ReviewEvaluationError,
+            fetch_gerrit_patch_set_task,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source_repo = root / "source"
+            source_repo.mkdir()
+            self._git(source_repo, "init", "-q")
+            (source_repo / "value.c").write_text("int value = 1;\n", encoding="utf-8")
+            base = self._commit(source_repo, "base")
+            (source_repo / "value.c").write_text("int value = 2;\n", encoding="utf-8")
+            target = self._commit(source_repo, "review target")
+            (source_repo / "revealed-answer.txt").write_text(
+                "later review answer\n", encoding="utf-8"
+            )
+            self._commit(source_repo, "later answer")
+
+            remote = root / "gerrit.git"
+            subprocess.run(
+                ["git", "clone", "--bare", "-q", str(source_repo), str(remote)],
+                check=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            patch_set_ref = "refs/changes/21/64121/13"
+            self._git(remote, "update-ref", patch_set_ref, target)
+            staging_root = root / "staging"
+            staging_root.mkdir()
+            output_repo = root / "isolated-task"
+
+            result = fetch_gerrit_patch_set_task(
+                remote_url=remote.as_uri(),
+                patch_set_ref=patch_set_ref,
+                expected_target_commit=target,
+                output_repo=output_repo,
+                task_namespace="hygon-blind-fixture",
+                staging_root=staging_root,
+            )
+
+            self.assertRegex(result["task_id"], r"^TASK-[0-9A-F]{16}$")
+            self.assertEqual([], list(staging_root.iterdir()))
+            self.assertEqual([], self._git(output_repo, "remote").splitlines())
+            self.assertFalse((output_repo / "revealed-answer.txt").exists())
+            self.assertEqual(
+                self._git(source_repo, "rev-parse", f"{base}^{{tree}}"),
+                self._git(output_repo, "rev-parse", "review-base^{tree}"),
+            )
+            self.assertEqual(
+                self._git(source_repo, "rev-parse", f"{target}^{{tree}}"),
+                self._git(output_repo, "rev-parse", "review-task^{tree}"),
+            )
+            self.assertEqual(
+                2, int(self._git(output_repo, "rev-list", "--all", "--count"))
+            )
+            with self.assertRaisesRegex(ReviewEvaluationError, "expected commit"):
+                fetch_gerrit_patch_set_task(
+                    remote_url=remote.as_uri(),
+                    patch_set_ref=patch_set_ref,
+                    expected_target_commit="0" * 40,
+                    output_repo=root / "wrong-target-task",
+                    task_namespace="hygon-blind-fixture",
+                    staging_root=staging_root,
+                )
+            self.assertEqual([], list(staging_root.iterdir()))
+            self.assertFalse((root / "wrong-target-task").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
