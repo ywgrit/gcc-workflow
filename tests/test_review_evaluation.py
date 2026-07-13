@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 
 def source(
@@ -199,6 +203,164 @@ class HistoricalReplayTests(unittest.TestCase):
             score_replay(tasks, run(["LABEL-0000000000000000"]))
         with self.assertRaisesRegex(ReplayScoreError, "matched more than once"):
             score_replay(tasks, run([label, label]))
+
+
+class IsolatedTaskExporterTests(unittest.TestCase):
+    @staticmethod
+    def _git(repo: Path, *arguments: str) -> str:
+        completed = subprocess.run(
+            ["git", "-C", str(repo), *arguments],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        return completed.stdout.strip()
+
+    def _commit(self, repo: Path, message: str) -> str:
+        self._git(repo, "add", "-A")
+        environment = {
+            **os.environ,
+            "GIT_AUTHOR_NAME": "Fixture",
+            "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+            "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z",
+            "GIT_COMMITTER_NAME": "Fixture",
+            "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+            "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z",
+        }
+        subprocess.run(
+            ["git", "-C", str(repo), "commit", "-q", "-m", message],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=environment,
+        )
+        return self._git(repo, "rev-parse", "HEAD")
+
+    def test_export_creates_closed_two_commit_repository_with_equivalent_trees(
+        self,
+    ) -> None:
+        from scripts.prepare_review_evaluation import export_isolated_task
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source_repo = root / "source"
+            source_repo.mkdir()
+            self._git(source_repo, "init", "-q")
+            self._git(source_repo, "symbolic-ref", "HEAD", "refs/heads/main")
+            (source_repo / "src").mkdir()
+            (source_repo / "src" / "value.c").write_text(
+                "int value = 1;\n", encoding="utf-8"
+            )
+            script = source_repo / "run.sh"
+            script.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            script.chmod(0o755)
+            (source_repo / "value-link").symlink_to("src/value.c")
+            (source_repo / "removed.txt").write_text("base only\n", encoding="utf-8")
+            base = self._commit(source_repo, "base")
+
+            (source_repo / "src" / "value.c").write_text(
+                "int value = 2;\n", encoding="utf-8"
+            )
+            (source_repo / "removed.txt").unlink()
+            (source_repo / "new.txt").write_text("target only\n", encoding="utf-8")
+            target = self._commit(source_repo, "target")
+
+            (source_repo / "later-secret.txt").write_text(
+                "must not be exported\n", encoding="utf-8"
+            )
+            self._commit(source_repo, "later")
+            output_repo = root / "isolated-task"
+
+            result = export_isolated_task(
+                source_repo=source_repo,
+                base_revision=base,
+                target_revision=target,
+                output_repo=output_repo,
+                task_namespace="external-gcc-fixture",
+            )
+            repeated = export_isolated_task(
+                source_repo=source_repo,
+                base_revision=base,
+                target_revision=target,
+                output_repo=root / "isolated-task-repeat",
+                task_namespace="external-gcc-fixture",
+            )
+
+            self.assertRegex(result["task_id"], r"^TASK-[0-9A-F]{16}$")
+            self.assertEqual(result, repeated)
+            self.assertEqual(
+                ["review-base", "review-task"],
+                self._git(
+                    output_repo,
+                    "for-each-ref",
+                    "--format=%(refname:short)",
+                    "refs/heads",
+                ).splitlines(),
+            )
+            self.assertEqual(
+                "review-task",
+                self._git(output_repo, "symbolic-ref", "--short", "HEAD"),
+            )
+            self.assertEqual(
+                2,
+                int(self._git(output_repo, "rev-list", "--all", "--count")),
+            )
+            self.assertEqual([], self._git(output_repo, "remote").splitlines())
+            self.assertFalse(
+                (
+                    output_repo / ".git" / "objects" / "info" / "alternates"
+                ).exists()
+            )
+            self.assertFalse((output_repo / ".git" / "logs").exists())
+            self.assertFalse((output_repo / "later-secret.txt").exists())
+            self.assertFalse((output_repo / "removed.txt").exists())
+            self.assertTrue((output_repo / "value-link").is_symlink())
+            self.assertTrue((output_repo / "run.sh").stat().st_mode & 0o111)
+            self.assertEqual(
+                self._git(source_repo, "rev-parse", f"{base}^{{tree}}"),
+                self._git(output_repo, "rev-parse", "review-base^{tree}"),
+            )
+            self.assertEqual(
+                self._git(source_repo, "rev-parse", f"{target}^{{tree}}"),
+                self._git(output_repo, "rev-parse", "review-task^{tree}"),
+            )
+            fsck = self._git(
+                output_repo,
+                "fsck",
+                "--full",
+                "--no-reflogs",
+                "--unreachable",
+            )
+            self.assertEqual("", fsck)
+
+    def test_export_rejects_symlink_escape_and_removes_partial_output(self) -> None:
+        from scripts.prepare_review_evaluation import (
+            ReviewEvaluationError,
+            export_isolated_task,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source_repo = root / "source"
+            source_repo.mkdir()
+            self._git(source_repo, "init", "-q")
+            (source_repo / "base.txt").write_text("base\n", encoding="utf-8")
+            base = self._commit(source_repo, "base")
+            (source_repo / "escape").symlink_to("../outside")
+            target = self._commit(source_repo, "target")
+            output_repo = root / "isolated-task"
+
+            with self.assertRaisesRegex(ReviewEvaluationError, "symlink.*escapes"):
+                export_isolated_task(
+                    source_repo=source_repo,
+                    base_revision=base,
+                    target_revision=target,
+                    output_repo=output_repo,
+                    task_namespace="unsafe-fixture",
+                )
+
+            self.assertFalse(output_repo.exists())
 
 
 if __name__ == "__main__":
