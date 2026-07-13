@@ -369,6 +369,15 @@ For every eligible thread, the agent-maintained process is:
 6. Run schema, provenance, coverage, contradiction, generation, and replay
    checks.
 
+Intent extraction and experience consolidation are separate validated stages.
+Before experience cards exist, each mapped draft intent uses ordered temporary
+references `DRAFT:<source-id>:<positive-ordinal>` for the distinct candidate
+lessons inferred from that source. A temporary reference is neither an active
+rule nor a claim that a canonical card exists. Consolidation replaces every
+temporary reference with bidirectionally validated canonical experience IDs;
+the complete snapshot contract still requires every mapped intent to resolve
+to one or more real cards.
+
 The curation ledger accounts for every eligible source; "unclassified" is
 not a final disposition. Generated topic pages organize experience by category
 and scope. `taste-profile.md` synthesizes recurring and singleton preferences

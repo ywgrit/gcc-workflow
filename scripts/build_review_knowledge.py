@@ -14,6 +14,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Sequence
 
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.review_knowledge import KnowledgeValidationError, validate_intent_batch
+
 
 SCHEMA_VERSION = 1
 ALLOWED_PROJECTS = frozenset({"hgcc", "hgcc-plugin"})
@@ -25,6 +30,17 @@ DEFAULT_CUTOFF = "2026-05-01T00:00:00Z"
 CONTEXT_RADIUS = 50
 MAX_PATCHSET_FILES = 200
 MAX_DIFF_HEADER_LINES = 100
+
+_INTENT_SOURCE_BINDING_FIELDS = (
+    "source_kind",
+    "project",
+    "change_number",
+    "root_id",
+    "patch_set",
+    "file",
+    "line",
+    "context_ref",
+)
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _TIMESTAMP_RE = re.compile(
@@ -1171,6 +1187,248 @@ def prepare_intent_batches(
     return batches
 
 
+def _batch_source_refs(batch: dict[str, Any]) -> list[dict[str, str]]:
+    required_fields = {
+        "schema_version",
+        "batch_id",
+        "partition",
+        "allowed_source_set_digest",
+        "source_ids",
+        "sources",
+    }
+    if set(batch) != required_fields:
+        missing = sorted(required_fields - set(batch))
+        extra = sorted(set(batch) - required_fields)
+        raise ReviewSourceError(
+            f"intent batch fields differ from contract; missing={missing!r}, "
+            f"extra={extra!r}"
+        )
+    _require_string(batch.get("batch_id"), "batch_id")
+    partition = _require_string(batch.get("partition"), "batch.partition")
+    if partition not in PARTITIONS:
+        raise ReviewSourceError(f"unknown batch partition {partition!r}")
+    source_set_digest = _require_string(
+        batch.get("allowed_source_set_digest"),
+        "batch.allowed_source_set_digest",
+    )
+    if _SHA256_RE.fullmatch(source_set_digest) is None:
+        raise ReviewSourceError("batch source-set digest is invalid")
+    source_ids = batch.get("source_ids")
+    sources = batch.get("sources")
+    if (
+        not isinstance(source_ids, list)
+        or not source_ids
+        or not all(isinstance(item, str) and item for item in source_ids)
+    ):
+        raise ReviewSourceError("batch source_ids must be a nonempty string array")
+    if len(source_ids) != len(set(source_ids)):
+        raise ReviewSourceError("batch source_ids repeat a source")
+    if not isinstance(sources, list) or not sources:
+        raise ReviewSourceError("batch sources must be a nonempty array")
+
+    refs: list[dict[str, str]] = []
+    actual_ids: list[str] = []
+    for index, source in enumerate(sources, 1):
+        if not isinstance(source, dict):
+            raise ReviewSourceError(f"batch source {index} must be an object")
+        _validate_source_digest(source)
+        source_id = _require_string(
+            source.get("source_id"), f"batch source {index}.source_id"
+        )
+        source_digest = _require_string(
+            source.get("source_digest"), f"batch source {source_id}.source_digest"
+        )
+        if _SHA256_RE.fullmatch(source_digest) is None:
+            raise ReviewSourceError(
+                f"batch source {source_id!r} has an invalid source digest"
+            )
+        for field in _INTENT_SOURCE_BINDING_FIELDS:
+            if field not in source:
+                raise ReviewSourceError(
+                    f"batch source {source_id!r} is missing {field!r}"
+                )
+        actual_ids.append(source_id)
+        refs.append({"source_id": source_id, "source_digest": source_digest})
+    if actual_ids != source_ids:
+        raise ReviewSourceError("batch source_ids do not match ordered sources")
+    if source_ids != sorted(source_ids):
+        raise ReviewSourceError("batch sources must be sorted by source ID")
+    return refs
+
+
+def load_partition_source_set(
+    path: Path, partition: str
+) -> dict[str, Any]:
+    """Load one immutable partition from the text-free chronological split."""
+    if partition not in PARTITIONS:
+        raise ReviewSourceError(f"unknown source partition {partition!r}")
+    split = _load_json(path)
+    _validate_split_shape(split)
+    refs = _partition_source_refs(split, partition)
+    return {
+        "manifest_digest": split["manifest_digest"],
+        "file_digest": _digest_file(path),
+        "source_set_digest": split["partitions"][partition]["source_set_digest"],
+        "source_refs": refs,
+    }
+
+
+def validate_intent_output_for_batch(
+    batch: dict[str, Any],
+    output: dict[str, Any],
+    allowed_refs: Sequence[dict[str, str]],
+) -> list[dict[str, Any]]:
+    """Bind schema-valid intent output to every source in exactly one batch."""
+    batch_refs = _batch_source_refs(batch)
+    allowed = {
+        item["source_id"]: item["source_digest"] for item in allowed_refs
+    }
+    if len(allowed) != len(allowed_refs):
+        raise ReviewSourceError("source-set manifest repeats a source")
+    if batch["allowed_source_set_digest"] != _digest_value(
+        sorted(allowed_refs, key=lambda item: item["source_id"])
+    ):
+        raise ReviewSourceError("batch source-set digest mismatch")
+    for item in batch_refs:
+        if allowed.get(item["source_id"]) != item["source_digest"]:
+            raise ReviewSourceError(
+                f"batch source digest differs from source set for "
+                f"{item['source_id']!r}"
+            )
+    try:
+        validate_intent_batch(output)
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"intent output is invalid: {exc}") from exc
+
+    intents = output["intents"]
+    expected_ids = [item["source_id"] for item in batch_refs]
+    actual_ids = [intent["intent_id"] for intent in intents]
+    duplicate_ids = sorted(
+        {intent_id for intent_id in actual_ids if actual_ids.count(intent_id) > 1}
+    )
+    if duplicate_ids:
+        raise ReviewSourceError(
+            f"intent output contains duplicate dispositions: {duplicate_ids!r}"
+        )
+    missing = sorted(set(expected_ids) - set(actual_ids))
+    extra = sorted(set(actual_ids) - set(expected_ids))
+    if missing or extra:
+        raise ReviewSourceError(
+            f"intent output source coverage mismatch; missing={missing!r}, "
+            f"extra={extra!r}"
+        )
+
+    sources_by_id = {
+        source["source_id"]: source for source in batch["sources"]
+    }
+    for intent in intents:
+        source = sources_by_id[intent["intent_id"]]
+        for field in _INTENT_SOURCE_BINDING_FIELDS:
+            if intent[field] != source[field]:
+                raise ReviewSourceError(
+                    f"intent {intent['intent_id']!r} changes source field {field!r}"
+                )
+        if intent["disposition"] == "mapped":
+            expected_draft_ids = [
+                f"DRAFT:{intent['intent_id']}:{ordinal}"
+                for ordinal in range(1, len(intent["experience_ids"]) + 1)
+            ]
+            if intent["experience_ids"] != expected_draft_ids:
+                raise ReviewSourceError(
+                    f"draft intent {intent['intent_id']!r} must use ordered "
+                    "temporary experience IDs"
+                )
+    return intents
+
+
+def import_intent_batch(
+    *,
+    batch_path: Path,
+    output_path: Path,
+    source_set_path: Path,
+    partition: str,
+    ledger_path: Path,
+    expected_batch_digest: str,
+) -> dict[str, Any]:
+    """Atomically merge one exact, validated Codex output into a draft ledger."""
+    if _SHA256_RE.fullmatch(expected_batch_digest) is None:
+        raise ReviewSourceError("expected batch digest is invalid")
+    if _digest_file(batch_path) != expected_batch_digest:
+        raise ReviewSourceError("batch digest mismatch before intent import")
+    source_set = load_partition_source_set(source_set_path, partition)
+    source_set_file_digest = source_set["file_digest"]
+    batch = _load_json(batch_path)
+    if batch.get("partition") != partition:
+        raise ReviewSourceError("batch partition differs from requested partition")
+    output = _load_json(output_path)
+    intents = validate_intent_output_for_batch(
+        batch, output, source_set["source_refs"]
+    )
+
+    existing = read_jsonl(ledger_path) if ledger_path.exists() else []
+    if existing:
+        try:
+            validate_intent_batch({"intents": existing})
+        except KnowledgeValidationError as exc:
+            raise ReviewSourceError(
+                f"existing intent ledger is invalid: {exc}"
+            ) from exc
+    merged = {intent["intent_id"]: intent for intent in existing}
+    if len(merged) != len(existing):
+        raise ReviewSourceError("existing intent ledger repeats an intent ID")
+    existing_sources = {
+        (
+            intent["source_kind"],
+            intent["project"],
+            int(intent["change_number"]),
+            intent["root_id"],
+        ): intent["intent_id"]
+        for intent in existing
+    }
+    if len(existing_sources) != len(existing):
+        raise ReviewSourceError("existing intent ledger repeats a source disposition")
+    imported = 0
+    for intent in intents:
+        locator = (
+            intent["source_kind"],
+            intent["project"],
+            int(intent["change_number"]),
+            intent["root_id"],
+        )
+        prior_source_id = existing_sources.get(locator)
+        if prior_source_id is not None and prior_source_id != intent["intent_id"]:
+            raise ReviewSourceError(
+                f"source disposition already exists as {prior_source_id!r}"
+            )
+        prior = merged.get(intent["intent_id"])
+        if prior is not None and prior != intent:
+            raise ReviewSourceError(
+                f"intent {intent['intent_id']!r} differs from existing ledger record"
+            )
+        if prior is None:
+            merged[intent["intent_id"]] = intent
+            existing_sources[locator] = intent["intent_id"]
+            imported += 1
+
+    if _digest_file(batch_path) != expected_batch_digest:
+        raise ReviewSourceError("batch digest mismatch before atomic ledger write")
+    if _digest_file(source_set_path) != source_set_file_digest:
+        raise ReviewSourceError(
+            "source-set manifest changed before atomic ledger write"
+        )
+    write_jsonl(
+        ledger_path,
+        [merged[intent_id] for intent_id in sorted(merged)],
+    )
+    return {
+        "batch_id": batch["batch_id"],
+        "imported": imported,
+        "intent_count": len(intents),
+        "output_digest": _digest_file(output_path),
+        "source_set_digest": source_set["source_set_digest"],
+    }
+
+
 def _source_manifest(
     output: Path,
     sources: Sequence[dict[str, Any]],
@@ -1191,12 +1449,36 @@ def _source_manifest(
     return manifest
 
 
-def _write_runtime_batches(output_dir: Path, batches: Sequence[dict[str, Any]]) -> None:
+def _write_runtime_batches(
+    output_dir: Path, batches: Sequence[dict[str, Any]]
+) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     for stale in output_dir.glob("intent-*.json"):
         stale.unlink()
-    entries: list[dict[str, str]] = []
+    entries: list[dict[str, Any]] = []
+    partitions = {batch.get("partition") for batch in batches}
+    source_set_digests = {
+        batch.get("allowed_source_set_digest") for batch in batches
+    }
+    if len(partitions) != 1 or len(source_set_digests) != 1:
+        raise ReviewSourceError(
+            "runtime batches must use one partition and one source-set digest"
+        )
+    partition = _require_string(next(iter(partitions)), "batch partition")
+    source_set_digest = _require_string(
+        next(iter(source_set_digests)), "batch source-set digest"
+    )
+    if (
+        partition not in PARTITIONS
+        or _SHA256_RE.fullmatch(source_set_digest) is None
+    ):
+        raise ReviewSourceError(
+            "runtime batch partition or source-set digest is invalid"
+        )
+    all_refs: list[dict[str, str]] = []
     for batch in batches:
+        refs = _batch_source_refs(batch)
+        all_refs.extend(refs)
         path = output_dir / f"{batch['batch_id']}.json"
         write_json(path, batch)
         entries.append(
@@ -1204,17 +1486,28 @@ def _write_runtime_batches(output_dir: Path, batches: Sequence[dict[str, Any]]) 
                 "batch_id": batch["batch_id"],
                 "path": path.name,
                 "digest": _digest_file(path),
+                "source_refs": refs,
+                "source_refs_digest": _digest_value(refs),
             }
         )
-    write_json(
-        output_dir / "manifest.json",
-        {
-            "schema_version": SCHEMA_VERSION,
-            "batch_count": len(entries),
-            "batches": entries,
-            "batch_set_digest": _digest_value(entries),
-        },
-    )
+    if len(all_refs) != len({item["source_id"] for item in all_refs}):
+        raise ReviewSourceError("runtime batches repeat a source")
+    ordered_refs = sorted(all_refs, key=lambda item: item["source_id"])
+    if _digest_value(ordered_refs) != source_set_digest:
+        raise ReviewSourceError(
+            "runtime batches do not exactly cover their declared source set"
+        )
+    manifest: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "partition": partition,
+        "source_count": len(ordered_refs),
+        "source_set_digest": source_set_digest,
+        "batch_count": len(entries),
+        "batches": entries,
+        "batch_set_digest": _digest_value(entries),
+    }
+    manifest["manifest_digest"] = _manifest_digest(manifest)
+    write_json(output_dir / "manifest.json", manifest)
 
 
 def _default_paths(corpus: Path) -> dict[str, Path]:
@@ -1278,14 +1571,36 @@ def _parser() -> argparse.ArgumentParser:
     validate.add_argument("--sources", type=Path)
     validate.add_argument("--split", type=Path)
     validate.add_argument("--evaluation-view", type=Path)
+
+    import_batch = subparsers.add_parser("import-intent-batch")
+    import_batch.add_argument("--batch", type=Path, required=True)
+    import_batch.add_argument("--batch-digest", required=True)
+    import_batch.add_argument("--output", type=Path, required=True)
+    import_batch.add_argument("--source-set", type=Path, required=True)
+    import_batch.add_argument(
+        "--partition", choices=PARTITIONS, default="evaluation-train"
+    )
+    import_batch.add_argument("--ledger", type=Path, required=True)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    corpus: Path = args.corpus
-    paths = _default_paths(corpus)
     try:
+        if args.command == "import-intent-batch":
+            result = import_intent_batch(
+                batch_path=args.batch,
+                output_path=args.output,
+                source_set_path=args.source_set,
+                partition=args.partition,
+                ledger_path=args.ledger,
+                expected_batch_digest=args.batch_digest,
+            )
+            print(json.dumps(result, sort_keys=True))
+            return 0
+
+        corpus: Path = args.corpus
+        paths = _default_paths(corpus)
         if args.command == "build-sources":
             output = args.output or paths["sources"]
             manifest_path = args.manifest or paths["source_manifest"]

@@ -154,15 +154,15 @@ git commit -m "feat: export Gerrit review-time context" -m "Fetch exact file, co
 - Modify: `scripts/build_review_knowledge.py`
 - Modify: `tests/test_review_knowledge.py`
 
-- [ ] **Step 1: Write a failing fake-Codex test** that asserts each batch runs in a fresh ephemeral session, uses `--sandbox read-only`, `--ignore-user-config`, the intent output schema, a fixed model/effort, and an isolated directory containing only rubric plus batch evidence.
-- [ ] **Step 2: Write failing tests** for malformed output, missing source IDs, extra source IDs, duplicate dispositions, retry limits, atomic imports, batch digest mismatch, and resuming accepted batches without rerunning them.
-- [ ] **Step 3: Run** `python3 -m unittest tests.test_review_knowledge.CurationRunnerTests -v` and verify failures.
-- [ ] **Step 4: Implement** the runner with `subprocess.run` argument arrays only. Evidence is a JSON file, never a shell fragment or interpolated prompt. Capture JSONL events and final structured output to private `0600` files.
-- [ ] **Step 5: Require** an immutable `--source-set` manifest on every run and compare every batch source ID/digest against it before launching Codex and before import. `evaluation-train` runs cannot open the full source index or blind-pool artifacts.
-- [ ] **Step 6: Implement** `import-intent-batch` so only schema-valid output with the exact batch/source digest enters the requested snapshot ledger; imported records remain `draft` until snapshot validation.
-- [ ] **Step 7: Add** a curation manifest recording source-set digest, model, effort, rubric/schema digests, batch digests, attempt count, output digest, status, and tool failure without reviewer identity.
-- [ ] **Step 8: Re-run** focused tests and a two-batch dry run against fixtures; expect deterministic validated imports.
-- [ ] **Step 9: Commit** the runner and tests.
+- [x] **Step 1: Write a failing fake-Codex test** that asserts each batch runs in a fresh ephemeral session, uses `--sandbox read-only`, `--ignore-user-config`, the intent output schema, a fixed model/effort, and an isolated directory containing only rubric plus batch evidence.
+- [x] **Step 2: Write failing tests** for malformed output, missing source IDs, extra source IDs, duplicate dispositions, retry limits, atomic imports, batch digest mismatch, and resuming accepted batches without rerunning them.
+- [x] **Step 3: Run** `python3 -m unittest tests.test_review_knowledge.CurationRunnerTests -v` and verify failures.
+- [x] **Step 4: Implement** the runner with `subprocess.run` argument arrays only. Evidence is a JSON file, never a shell fragment or interpolated prompt. Capture JSONL events and final structured output to private `0600` files.
+- [x] **Step 5: Require** an immutable `--source-set` manifest on every run and compare every batch source ID/digest against it before launching Codex and before import. `evaluation-train` runs cannot open the full source index or blind-pool artifacts.
+- [x] **Step 6: Implement** `import-intent-batch` so only schema-valid output with the exact batch/source digest enters the requested snapshot ledger; imported records remain `draft` until snapshot validation.
+- [x] **Step 7: Add** a curation manifest recording source-set digest, model, effort, rubric/schema digests, batch digests, attempt count, output digest, status, and tool failure without reviewer identity.
+- [x] **Step 8: Re-run** focused tests and a two-batch dry run against fixtures; expect deterministic validated imports.
+- [x] **Step 9: Commit** the runner and tests.
 
 ### Task 6: Extract pre-cutoff evaluation intent
 

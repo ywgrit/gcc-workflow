@@ -149,6 +149,32 @@ receive a bounded file list. The batch builder refuses the full source index,
 blind-pool IDs, stale source digests, missing allowed sources, and output paths
 outside the runtime directory when preparing `evaluation-train` curation.
 
+The curation runner starts a fresh ephemeral Codex session for every batch with
+the fixed model and effort, a read-only Codex sandbox, ignored user config, and
+an isolated working directory containing only `curation-rubric.md` and
+`batch.json`. Historical messages remain JSON evidence and are never inserted
+into the prompt or a shell command. The CLI output schema is outside that
+working directory; private JSONL events and final output files are written with
+mode `0600` under the untracked runtime directory.
+
+Every mapped intent produced at this stage uses ordered temporary references
+of the form `DRAFT:<source-id>:<positive-ordinal>`. These references identify
+one or more candidate lessons in that source; they are not active project rules
+or accepted experience cards. The later consolidation stage verifies and
+merges compatible lessons, preserves unsupported singletons at the narrowest
+defensible scope, and replaces temporary references with canonical experience
+card IDs.
+
+Before each model launch and again before import, the runner recomputes the
+immutable source-set, source-content, batch-file, rubric, schema, and prompt
+digests. Output is accepted only when the Python validator finds exactly one
+schema-valid disposition for every batch source with unchanged provenance.
+Malformed, missing, extra, duplicated, premature non-draft, blind-pool, or
+unknown records reject the whole batch. Import is atomic, accepted batches are
+resumable without another model call, and the tracked curation manifest records
+digests, attempts, status, and sanitized tool failures without reviewer
+identity.
+
 ## Sanitized Guidance
 
 Narrative analysis and agent review findings contain aggregate counts,
@@ -206,6 +232,25 @@ python3 scripts/build_review_knowledge.py validate-sources \
   --sources review-data/derived/review-sources.jsonl \
   --split review-data/evaluation/corpus-split.json \
   --evaluation-view review-data/evaluation/evaluation-train-sources.jsonl
+```
+
+Prepare the untracked evaluation-training batches and run schema-constrained
+intent extraction with `gpt-5.6-sol` at `max` reasoning effort:
+
+```bash
+python3 scripts/build_review_knowledge.py prepare-intent-batches \
+  --corpus review-data \
+  --sources review-data/evaluation/evaluation-train-sources.jsonl \
+  --split review-data/evaluation/corpus-split.json \
+  --partition evaluation-train --max-sources 8 \
+  --output-dir .humanize/gerrit-review-curation/intent-batches
+python3 scripts/run_review_knowledge_agents.py \
+  --batches-dir .humanize/gerrit-review-curation/intent-batches \
+  --source-set review-data/evaluation/corpus-split.json \
+  --partition evaluation-train \
+  --model gpt-5.6-sol --effort max \
+  --ledger review-knowledge/evaluation-train/intent-ledger.jsonl \
+  --manifest review-knowledge/evaluation-train/curation-manifest.json
 ```
 
 Query by exact API name and IR concept. Optional project, file-prefix, and
