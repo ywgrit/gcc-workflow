@@ -3875,6 +3875,87 @@ else:
                     source_set["source_refs"],
                 )
 
+    def test_prepare_recuration_runtime_selects_whole_problem_batches(self) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            _load_json,
+            prepare_intent_recuration_runtime,
+            write_jsonl,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = [self._source(101 + index) for index in range(4)]
+            batches = self._write_batches(root, sources, max_sources=1)
+            ledger = root / "intent-ledger.jsonl"
+            intents = [self._intent_for_source(source) for source in sources]
+            intents[0]["strength"] = "gcc_domain"
+            pending = {
+                key: intents[1][key]
+                for key in (
+                    "intent_id",
+                    "source_kind",
+                    "project",
+                    "change_number",
+                    "root_id",
+                    "patch_set",
+                    "file",
+                    "line",
+                    "context_ref",
+                )
+            }
+            pending.update(
+                {
+                    "ambiguity": "The antecedent is not yet available.",
+                    "disposition": "ambiguous_pending_context",
+                    "experience_ids": [],
+                    "conflicting_intent_ids": [],
+                }
+            )
+            intents[1] = pending
+            write_jsonl(ledger, intents)
+            output = root / ".humanize" / "gerrit-review-curation" / "repair"
+
+            result = prepare_intent_recuration_runtime(
+                batches_dir=batches,
+                ledger_path=ledger,
+                output_dir=output,
+                requested_source_ids=[sources[2]["source_id"]],
+            )
+
+            self.assertEqual(3, result["selected_batch_count"])
+            selection = _load_json(output / "selection.json")
+            self.assertEqual(
+                {
+                    sources[0]["source_id"]: ["invalid_strength_generality"],
+                    sources[1]["source_id"]: ["ambiguous_pending_context"],
+                    sources[2]["source_id"]: ["requested_audit"],
+                },
+                selection["source_reasons"],
+            )
+            runtime_manifest = _load_json(output / "manifest.json")
+            ordered_ids = [
+                entry["source_refs"][0]["source_id"]
+                for entry in runtime_manifest["batches"]
+            ]
+            self.assertEqual(
+                [source["source_id"] for source in sources[:3]],
+                ordered_ids[:3],
+            )
+            self.assertEqual(sources[3]["source_id"], ordered_ids[-1])
+            self.assertEqual(4, runtime_manifest["source_count"])
+
+            write_jsonl(ledger, intents[:-1])
+            with self.assertRaisesRegex(
+                ReviewSourceError, "requires a complete intent ledger"
+            ):
+                prepare_intent_recuration_runtime(
+                    batches_dir=batches,
+                    ledger_path=ledger,
+                    output_dir=output,
+                    requested_source_ids=[],
+                )
+
     def test_validate_intents_requires_exact_source_coverage(self) -> None:
         from scripts.build_review_knowledge import (
             ReviewSourceError,

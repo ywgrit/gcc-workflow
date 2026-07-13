@@ -1917,6 +1917,200 @@ def replace_intent_batch(
     }
 
 
+def _load_intent_runtime_batches(
+    batches_dir: Path,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    manifest_path = batches_dir / "manifest.json"
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise ReviewSourceError("runtime batch manifest is missing or is a symlink")
+    manifest = _load_json(manifest_path)
+    required = {
+        "schema_version",
+        "partition",
+        "source_count",
+        "source_set_digest",
+        "max_sources_per_batch",
+        "batch_count",
+        "batches",
+        "batch_set_digest",
+        "manifest_digest",
+    }
+    if set(manifest) != required:
+        raise ReviewSourceError("runtime batch manifest fields differ from contract")
+    if manifest.get("manifest_digest") != _manifest_digest(manifest):
+        raise ReviewSourceError("runtime batch manifest digest mismatch")
+    if manifest.get("schema_version") != SCHEMA_VERSION:
+        raise ReviewSourceError("runtime batch manifest schema version is unsupported")
+    if manifest.get("partition") not in PARTITIONS:
+        raise ReviewSourceError("runtime batch manifest partition is invalid")
+    if _SHA256_RE.fullmatch(str(manifest.get("source_set_digest"))) is None:
+        raise ReviewSourceError("runtime batch manifest source-set digest is invalid")
+    entries = manifest.get("batches")
+    if not isinstance(entries, list) or not entries:
+        raise ReviewSourceError("runtime batch manifest has no batches")
+    if manifest.get("batch_count") != len(entries):
+        raise ReviewSourceError("runtime batch manifest count mismatch")
+    if manifest.get("batch_set_digest") != _digest_value(entries):
+        raise ReviewSourceError("runtime batch-set digest mismatch")
+
+    batches: list[dict[str, Any]] = []
+    all_refs: list[dict[str, str]] = []
+    seen_batch_ids: set[str] = set()
+    seen_paths: set[str] = set()
+    for entry in entries:
+        entry_fields = {
+            "batch_id",
+            "path",
+            "digest",
+            "source_refs",
+            "source_refs_digest",
+        }
+        if not isinstance(entry, dict) or set(entry) != entry_fields:
+            raise ReviewSourceError("runtime batch entry fields differ from contract")
+        batch_id = entry.get("batch_id")
+        if not isinstance(batch_id, str) or not batch_id:
+            raise ReviewSourceError("runtime batch ID is invalid")
+        relative = entry.get("path")
+        if (
+            not isinstance(relative, str)
+            or not relative
+            or Path(relative).name != relative
+        ):
+            raise ReviewSourceError("runtime batch path is not a plain filename")
+        if batch_id in seen_batch_ids or relative in seen_paths:
+            raise ReviewSourceError("runtime batch manifest repeats a batch or path")
+        seen_batch_ids.add(batch_id)
+        seen_paths.add(relative)
+        path = batches_dir / relative
+        if path.is_symlink() or not path.is_file():
+            raise ReviewSourceError(f"runtime batch {relative!r} is missing")
+        if _digest_file(path) != entry.get("digest"):
+            raise ReviewSourceError(f"runtime batch {relative!r} digest mismatch")
+        batch = _load_json(path)
+        refs = _batch_source_refs(batch)
+        if batch["batch_id"] != entry.get("batch_id"):
+            raise ReviewSourceError(f"runtime batch {relative!r} ID mismatch")
+        if batch["partition"] != manifest["partition"]:
+            raise ReviewSourceError(f"runtime batch {relative!r} partition mismatch")
+        if batch["allowed_source_set_digest"] != manifest["source_set_digest"]:
+            raise ReviewSourceError(
+                f"runtime batch {relative!r} source-set digest mismatch"
+            )
+        if refs != entry.get("source_refs"):
+            raise ReviewSourceError(f"runtime batch {relative!r} source refs mismatch")
+        if _digest_value(refs) != entry.get("source_refs_digest"):
+            raise ReviewSourceError(
+                f"runtime batch {relative!r} source-ref digest mismatch"
+            )
+        batches.append(batch)
+        all_refs.extend(refs)
+
+    if len(all_refs) != len({item["source_id"] for item in all_refs}):
+        raise ReviewSourceError("runtime batches repeat a source")
+    ordered_refs = sorted(all_refs, key=lambda item: item["source_id"])
+    if manifest.get("source_count") != len(ordered_refs):
+        raise ReviewSourceError("runtime manifest source count mismatch")
+    if manifest.get("source_set_digest") != _digest_value(ordered_refs):
+        raise ReviewSourceError("runtime manifest source-set digest mismatch")
+    if manifest.get("max_sources_per_batch") != max(
+        len(batch["source_ids"]) for batch in batches
+    ):
+        raise ReviewSourceError("runtime manifest batch-size limit mismatch")
+    return manifest, batches
+
+
+def prepare_intent_recuration_runtime(
+    *,
+    batches_dir: Path,
+    ledger_path: Path,
+    output_dir: Path,
+    requested_source_ids: Sequence[str],
+) -> dict[str, Any]:
+    """Put whole problem batches first while retaining the frozen full inventory."""
+    manifest, batches = _load_intent_runtime_batches(batches_dir)
+    intents = read_jsonl(ledger_path)
+    try:
+        validate_intent_batch({"intents": intents})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"intent ledger is invalid: {exc}") from exc
+    intents_by_id = {intent["intent_id"]: intent for intent in intents}
+    if len(intents_by_id) != len(intents):
+        raise ReviewSourceError("intent ledger repeats an intent ID")
+    sources_by_id = {
+        source["source_id"]: source
+        for batch in batches
+        for source in batch["sources"]
+    }
+    if set(intents_by_id) != set(sources_by_id):
+        missing = sorted(set(sources_by_id) - set(intents_by_id))
+        extra = sorted(set(intents_by_id) - set(sources_by_id))
+        raise ReviewSourceError(
+            "intent recuration requires a complete intent ledger; "
+            f"missing={missing!r}, extra={extra!r}"
+        )
+    for intent_id, intent in intents_by_id.items():
+        source = sources_by_id[intent_id]
+        for field in _INTENT_SOURCE_BINDING_FIELDS:
+            if intent[field] != source[field]:
+                raise ReviewSourceError(
+                    f"intent {intent_id!r} changes source field {field!r}"
+                )
+
+    requested = set(requested_source_ids)
+    if len(requested) != len(requested_source_ids):
+        raise ReviewSourceError("requested recuration source IDs repeat a source")
+    unknown_requested = sorted(requested - set(intents_by_id))
+    if unknown_requested:
+        raise ReviewSourceError(
+            f"requested recuration sources are unknown: {unknown_requested!r}"
+        )
+    source_reasons: dict[str, list[str]] = {}
+    for intent_id, intent in intents_by_id.items():
+        reasons: list[str] = []
+        if intent["disposition"] == "ambiguous_pending_context":
+            reasons.append("ambiguous_pending_context")
+        if intent["disposition"] == "mapped":
+            normalized_strength = re.sub(
+                r"[-\s]+", "_", intent["strength"].strip().lower()
+            )
+            if normalized_strength in GENERALITIES:
+                reasons.append("invalid_strength_generality")
+        if intent_id in requested:
+            reasons.append("requested_audit")
+        if reasons:
+            source_reasons[intent_id] = reasons
+    if not source_reasons:
+        raise ReviewSourceError("intent recuration selection is empty")
+
+    selected_batch_ids = {
+        batch["batch_id"]
+        for batch in batches
+        if set(batch["source_ids"]) & set(source_reasons)
+    }
+    ordered_batches = [
+        batch for batch in batches if batch["batch_id"] in selected_batch_ids
+    ] + [batch for batch in batches if batch["batch_id"] not in selected_batch_ids]
+    _write_runtime_batches(output_dir, ordered_batches)
+    output_manifest = _load_json(output_dir / "manifest.json")
+    selection: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "input_batch_manifest_digest": manifest["manifest_digest"],
+        "input_ledger_digest": _digest_file(ledger_path),
+        "output_batch_manifest_digest": output_manifest["manifest_digest"],
+        "selected_batch_count": len(selected_batch_ids),
+        "selected_batch_ids": [
+            batch["batch_id"] for batch in ordered_batches[: len(selected_batch_ids)]
+        ],
+        "selected_source_count": len(source_reasons),
+        "source_reasons": {
+            source_id: source_reasons[source_id] for source_id in sorted(source_reasons)
+        },
+    }
+    selection["selection_digest"] = _manifest_digest(selection)
+    write_json(output_dir / "selection.json", selection)
+    return selection
+
+
 def validate_intent_ledger(
     *,
     ledger_path: Path,
@@ -4329,6 +4523,18 @@ def _parser() -> argparse.ArgumentParser:
     replace_batch.add_argument("--ledger", type=Path, required=True)
     replace_batch.add_argument("--ledger-digest", required=True)
 
+    prepare_recuration = subparsers.add_parser("prepare-intent-recuration")
+    prepare_recuration.add_argument("--batches-dir", type=Path, required=True)
+    prepare_recuration.add_argument("--ledger", type=Path, required=True)
+    prepare_recuration.add_argument(
+        "--source-id", action="append", default=[], dest="source_ids"
+    )
+    prepare_recuration.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path(".humanize/gerrit-review-curation/intent-recuration"),
+    )
+
     validate_intents = subparsers.add_parser("validate-intents")
     validate_intents.add_argument("--source-set", type=Path, required=True)
     validate_intents.add_argument(
@@ -4367,6 +4573,21 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ledger_path=args.ledger,
                 expected_batch_digest=args.batch_digest,
                 expected_ledger_digest=args.ledger_digest,
+            )
+            print(json.dumps(result, sort_keys=True))
+            return 0
+
+        if args.command == "prepare-intent-recuration":
+            if not _is_runtime_curation_path(args.output_dir):
+                raise ReviewSourceError(
+                    "runtime intent recuration must stay under "
+                    ".humanize/gerrit-review-curation"
+                )
+            result = prepare_intent_recuration_runtime(
+                batches_dir=args.batches_dir,
+                ledger_path=args.ledger,
+                output_dir=args.output_dir,
+                requested_source_ids=args.source_ids,
             )
             print(json.dumps(result, sort_keys=True))
             return 0
