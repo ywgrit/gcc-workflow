@@ -2168,6 +2168,7 @@ def prepare_intent_recuration_runtime(
     ledger_path: Path,
     output_dir: Path,
     requested_source_ids: Sequence[str],
+    failed_batch_ids: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Put whole problem batches first while retaining the frozen full inventory."""
     manifest, batches = _load_intent_runtime_batches(batches_dir)
@@ -2184,9 +2185,31 @@ def prepare_intent_recuration_runtime(
         for batch in batches
         for source in batch["sources"]
     }
-    if set(intents_by_id) != set(sources_by_id):
-        missing = sorted(set(sources_by_id) - set(intents_by_id))
-        extra = sorted(set(intents_by_id) - set(sources_by_id))
+    batch_ids = [batch["batch_id"] for batch in batches]
+    failed = set(failed_batch_ids)
+    if len(failed) != len(failed_batch_ids):
+        raise ReviewSourceError("failed recuration batch IDs repeat a batch")
+    unknown_failed = sorted(failed - set(batch_ids))
+    if unknown_failed:
+        raise ReviewSourceError(
+            f"failed recuration batches are unknown: {unknown_failed!r}"
+        )
+    ordered_failed = [batch_id for batch_id in batch_ids if batch_id in failed]
+    failed_source_ids = {
+        source_id
+        for batch in batches
+        if batch["batch_id"] in failed
+        for source_id in batch["source_ids"]
+    }
+    present_failed = sorted(failed_source_ids & set(intents_by_id))
+    if present_failed:
+        raise ReviewSourceError(
+            "a declared failed batch must be wholly absent from the intent ledger; "
+            f"present={present_failed!r}"
+        )
+    missing = sorted(set(sources_by_id) - set(intents_by_id))
+    extra = sorted(set(intents_by_id) - set(sources_by_id))
+    if extra or set(missing) != failed_source_ids:
         raise ReviewSourceError(
             "intent recuration requires a complete intent ledger; "
             f"missing={missing!r}, extra={extra!r}"
@@ -2202,7 +2225,7 @@ def prepare_intent_recuration_runtime(
     requested = set(requested_source_ids)
     if len(requested) != len(requested_source_ids):
         raise ReviewSourceError("requested recuration source IDs repeat a source")
-    unknown_requested = sorted(requested - set(intents_by_id))
+    unknown_requested = sorted(requested - set(sources_by_id))
     if unknown_requested:
         raise ReviewSourceError(
             f"requested recuration sources are unknown: {unknown_requested!r}"
@@ -2222,6 +2245,11 @@ def prepare_intent_recuration_runtime(
             reasons.append("requested_audit")
         if reasons:
             source_reasons[intent_id] = reasons
+    for source_id in sorted(failed_source_ids):
+        reasons = ["missing_failed_batch"]
+        if source_id in requested:
+            reasons.append("requested_audit")
+        source_reasons[source_id] = reasons
     if not source_reasons:
         raise ReviewSourceError("intent recuration selection is empty")
 
@@ -2240,6 +2268,7 @@ def prepare_intent_recuration_runtime(
         "input_batch_manifest_digest": manifest["manifest_digest"],
         "input_ledger_digest": _digest_file(ledger_path),
         "output_batch_manifest_digest": output_manifest["manifest_digest"],
+        "failed_batch_ids": ordered_failed,
         "selected_batch_count": len(selected_batch_ids),
         "selected_batch_ids": [
             batch["batch_id"] for batch in ordered_batches[: len(selected_batch_ids)]
@@ -4673,6 +4702,9 @@ def _parser() -> argparse.ArgumentParser:
         "--source-id", action="append", default=[], dest="source_ids"
     )
     prepare_recuration.add_argument(
+        "--failed-batch-id", action="append", default=[], dest="failed_batch_ids"
+    )
+    prepare_recuration.add_argument(
         "--output-dir",
         type=Path,
         default=Path(".humanize/gerrit-review-curation/intent-recuration"),
@@ -4731,6 +4763,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ledger_path=args.ledger,
                 output_dir=args.output_dir,
                 requested_source_ids=args.source_ids,
+                failed_batch_ids=args.failed_batch_ids,
             )
             print(json.dumps(result, sort_keys=True))
             return 0

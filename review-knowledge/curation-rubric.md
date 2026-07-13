@@ -67,6 +67,30 @@ the class of changes that would trigger the same judgment; `case_specific`
 must not mean copying only the source patch's names and identifiers. Preserve
 the boundary and negative case that prevent accidental broadening.
 
+Record scope and generality in `applicability`. The `strength` field instead
+describes enforcement or review priority: for example, whether the concern is
+a correctness blocker, a required project convention, or advisory
+maintainability guidance. It must not contain a bare generality token such as
+`case_specific`, `subsystem`, `gcc_domain`, or `cross_cutting`. Do not infer
+strength from how many times an opinion occurred; infer it from the failure
+mode, wording, outcome, and technical stakes supported by this source.
+
+For shorthand such as "same problem", "ditto", or a short patch-set reply,
+`context.related_review_roots` and `context.review_event_roots` are
+corroborating antecedent evidence only. Use them to resolve a concrete
+reference when the target message, file, patch set, and review event support
+that link. Never merge an unrelated neighboring concern into the target
+intent, and never use a nearby opinion merely because it is convenient. If no
+antecedent is supported after checking the exact context artifact, same-file
+roots, and same-review-event roots, retain `ambiguous_pending_context`; use
+`unresolvable_context` only after recording those exact attempts and evidence
+that the missing antecedent cannot be recovered.
+
+A workflow-only patch-set message may preserve a narrow coordination intent
+when the message itself supports one, but it is not evidence for a code rule.
+Keep its applicability at `/PATCHSET_LEVEL` or the exact workflow boundary so
+normal code-diff retrieval cannot surface it.
+
 Do not propagate reviewer, author, or other incidental personal names from
 historical message text into derived semantic fields. Describe ownership by
 role or by the required companion change unless a name is itself necessary to

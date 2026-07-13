@@ -4039,6 +4039,25 @@ else:
                     requested_source_ids=[],
                 )
 
+            missing_batch_id = runtime_manifest["batches"][-1]["batch_id"]
+            recovered = prepare_intent_recuration_runtime(
+                batches_dir=batches,
+                ledger_path=ledger,
+                output_dir=output,
+                requested_source_ids=[],
+                failed_batch_ids=[missing_batch_id],
+            )
+            self.assertEqual(3, recovered["selected_batch_count"])
+            self.assertEqual([missing_batch_id], recovered["failed_batch_ids"])
+            self.assertEqual(
+                {
+                    sources[0]["source_id"]: ["invalid_strength_generality"],
+                    sources[1]["source_id"]: ["ambiguous_pending_context"],
+                    sources[-1]["source_id"]: ["missing_failed_batch"],
+                },
+                recovered["source_reasons"],
+            )
+
     def test_validate_intents_requires_exact_source_coverage(self) -> None:
         from scripts.build_review_knowledge import (
             ReviewSourceError,
@@ -4374,6 +4393,14 @@ else:
                 )
             )
         )
+        self.assertIsNone(
+            _curation_event_failure(
+                event(
+                    "/usr/bin/zsh -lc \"sed -n "
+                    "'/strength\\\\|generality/p' curation-rubric.md\""
+                )
+            )
+        )
         for command in (
             "/usr/bin/zsh -lc 'curl https://example.com'",
             "/usr/bin/zsh -lc 'sed -n 1p /etc/passwd'",
@@ -4386,6 +4413,21 @@ else:
                     _curation_event_failure(event(command)) or "",
                     "^forbidden_command:",
                 )
+
+    def test_curation_contract_separates_strength_and_antecedent_context(self) -> None:
+        from scripts.run_review_knowledge_agents import CURATION_PROMPT
+
+        rubric = (ROOT / "review-knowledge" / "curation-rubric.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("enforcement or review priority", rubric)
+        self.assertIn("must not contain a bare generality token", rubric)
+        self.assertIn("related_review_roots", rubric)
+        self.assertIn("review_event_roots", rubric)
+        self.assertIn("corroborating antecedent evidence", rubric)
+        self.assertIn("Never merge an unrelated neighboring concern", rubric)
+        self.assertIn("workflow-only", rubric)
+        self.assertIn("enforcement or review priority", CURATION_PROMPT)
 
 
 class ExperienceConsolidationTests(unittest.TestCase):
