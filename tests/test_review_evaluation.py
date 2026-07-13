@@ -273,6 +273,84 @@ class EvaluationPolicyTests(unittest.TestCase):
             )
 
 
+class EncryptedEvaluationPoolTests(unittest.TestCase):
+    def test_locator_and_answer_payloads_use_separate_external_keys(self) -> None:
+        from scripts.evaluation_seal import (
+            EvaluationSealError,
+            decrypt_json_payload,
+            seal_json_payload,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repository = root / "repository"
+            repository.mkdir()
+            private = root / "private"
+            private.mkdir()
+            ciphertext_dir = repository / "review-data" / "evaluation"
+            ciphertext_dir.mkdir(parents=True)
+            locators = {"tasks": [{"opaque_id": "EXT-1", "commit": "a" * 40}]}
+            answers = {"tasks": [{"opaque_id": "EXT-1", "issue": "known bug"}]}
+            locator_ciphertext = ciphertext_dir / "external-locators.gpg"
+            answer_ciphertext = ciphertext_dir / "external-answers.gpg"
+            locator_key = private / "locator.key"
+            answer_key = private / "answer.key"
+
+            locator_seal = seal_json_payload(
+                locators,
+                ciphertext_path=locator_ciphertext,
+                key_path=locator_key,
+                forbidden_root=repository,
+            )
+            answer_seal = seal_json_payload(
+                answers,
+                ciphertext_path=answer_ciphertext,
+                key_path=answer_key,
+                forbidden_root=repository,
+            )
+
+            self.assertEqual(0o600, locator_key.stat().st_mode & 0o777)
+            self.assertEqual(0o600, answer_key.stat().st_mode & 0o777)
+            self.assertNotEqual(locator_key.read_bytes(), answer_key.read_bytes())
+            self.assertNotIn(b"known bug", answer_ciphertext.read_bytes())
+            self.assertEqual(
+                locators,
+                decrypt_json_payload(locator_ciphertext, key_path=locator_key),
+            )
+            self.assertEqual(
+                answers,
+                decrypt_json_payload(answer_ciphertext, key_path=answer_key),
+            )
+            with self.assertRaisesRegex(EvaluationSealError, "gpg failed"):
+                decrypt_json_payload(locator_ciphertext, key_path=answer_key)
+            self.assertEqual(locator_ciphertext.name, locator_seal["ciphertext"])
+            self.assertEqual(answer_ciphertext.name, answer_seal["ciphertext"])
+            self.assertRegex(locator_seal["ciphertext_sha256"], r"^[0-9a-f]{64}$")
+            self.assertRegex(answer_seal["ciphertext_sha256"], r"^[0-9a-f]{64}$")
+            self.assertEqual(
+                {"ciphertext", "ciphertext_sha256", "encryption"},
+                set(answer_seal),
+            )
+            self.assertEqual([], list(repository.rglob("*.key")))
+            self.assertEqual([], list(repository.rglob("*.json.tmp")))
+
+    def test_seal_rejects_a_key_inside_the_repository(self) -> None:
+        from scripts.evaluation_seal import EvaluationSealError, seal_json_payload
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repository = Path(tmp) / "repository"
+            repository.mkdir()
+            with self.assertRaisesRegex(EvaluationSealError, "outside"):
+                seal_json_payload(
+                    {"tasks": []},
+                    ciphertext_path=repository / "pool.gpg",
+                    key_path=repository / "pool.key",
+                    forbidden_root=repository,
+                )
+            self.assertFalse((repository / "pool.gpg").exists())
+            self.assertFalse((repository / "pool.key").exists())
+
+
 class IsolatedTaskExporterTests(unittest.TestCase):
     @staticmethod
     def _git(repo: Path, *arguments: str) -> str:
