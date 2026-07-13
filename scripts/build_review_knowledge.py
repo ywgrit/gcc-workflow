@@ -2283,6 +2283,237 @@ def prepare_intent_recuration_runtime(
     return selection
 
 
+def apply_intent_recuration(
+    *,
+    batches_dir: Path,
+    selection_path: Path,
+    repair_ledger_path: Path,
+    canonical_ledger_path: Path,
+    source_set_path: Path,
+    partition: str,
+    audit_path: Path,
+) -> dict[str, Any]:
+    """Atomically apply a complete selected repair ledger and write its audit."""
+
+    manifest, batches = _load_intent_runtime_batches(batches_dir)
+    selection = _load_json(selection_path)
+    required_selection = {
+        "schema_version",
+        "input_batch_manifest_digest",
+        "input_ledger_digest",
+        "output_batch_manifest_digest",
+        "failed_batch_ids",
+        "selected_batch_count",
+        "selected_batch_ids",
+        "selected_source_count",
+        "source_reasons",
+        "selection_digest",
+    }
+    if set(selection) != required_selection:
+        raise ReviewSourceError("intent recuration selection fields differ from contract")
+    if selection.get("selection_digest") != _digest_value(
+        {key: value for key, value in selection.items() if key != "selection_digest"}
+    ):
+        raise ReviewSourceError("intent recuration selection digest mismatch")
+    if selection.get("output_batch_manifest_digest") != manifest["manifest_digest"]:
+        raise ReviewSourceError("intent recuration batch manifest digest mismatch")
+    if manifest["partition"] != partition:
+        raise ReviewSourceError("intent recuration partition mismatch")
+
+    selected_count = selection.get("selected_batch_count")
+    selected_ids = selection.get("selected_batch_ids")
+    failed_ids = selection.get("failed_batch_ids")
+    reasons = selection.get("source_reasons")
+    if (
+        isinstance(selected_count, bool)
+        or not isinstance(selected_count, int)
+        or selected_count < 1
+        or not isinstance(selected_ids, list)
+        or len(selected_ids) != selected_count
+        or len(selected_ids) != len(set(selected_ids))
+        or not all(isinstance(item, str) and item for item in selected_ids)
+        or not isinstance(failed_ids, list)
+        or len(failed_ids) != len(set(failed_ids))
+        or not set(failed_ids).issubset(selected_ids)
+        or not isinstance(reasons, dict)
+    ):
+        raise ReviewSourceError("intent recuration selection is malformed")
+    selected_batches = batches[:selected_count]
+    if [batch["batch_id"] for batch in selected_batches] != selected_ids:
+        raise ReviewSourceError("intent recuration selected batch order mismatch")
+    selected_source_ids = {
+        source_id for batch in selected_batches for source_id in batch["source_ids"]
+    }
+    if (
+        selection.get("selected_source_count") != len(reasons)
+        or not set(reasons).issubset(selected_source_ids)
+        or any(
+            not isinstance(source_id, str)
+            or not isinstance(source_reasons, list)
+            or not source_reasons
+            or any(not isinstance(reason, str) or not reason for reason in source_reasons)
+            for source_id, source_reasons in reasons.items()
+        )
+    ):
+        raise ReviewSourceError("intent recuration source reasons are malformed")
+    derived_selected_ids = [
+        batch["batch_id"]
+        for batch in batches
+        if set(batch["source_ids"]) & set(reasons)
+    ]
+    if derived_selected_ids != selected_ids:
+        raise ReviewSourceError("intent recuration reasons do not select the frozen batches")
+
+    if not canonical_ledger_path.is_file() or not repair_ledger_path.is_file():
+        raise ReviewSourceError("canonical and repair intent ledgers must exist")
+    if audit_path.exists():
+        raise ReviewSourceError("intent recuration audit path already exists")
+    previous_ledger_digest = _digest_file(canonical_ledger_path)
+    if selection.get("input_ledger_digest") != previous_ledger_digest:
+        raise ReviewSourceError("intent recuration input ledger digest mismatch")
+
+    source_set = load_partition_source_set(source_set_path, partition)
+    source_set_file_digest = source_set["file_digest"]
+    if manifest["source_set_digest"] != source_set["source_set_digest"]:
+        raise ReviewSourceError("intent recuration source-set digest mismatch")
+    allowed_refs = source_set["source_refs"]
+    sources_by_id = {
+        source["source_id"]: source for batch in batches for source in batch["sources"]
+    }
+    if set(sources_by_id) != {item["source_id"] for item in allowed_refs}:
+        raise ReviewSourceError("intent recuration runtime source coverage mismatch")
+
+    existing = read_jsonl(canonical_ledger_path)
+    repair = read_jsonl(repair_ledger_path)
+    try:
+        validate_intent_batch({"intents": existing})
+        validate_intent_batch({"intents": repair})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"intent recuration ledger is invalid: {exc}") from exc
+    existing_by_id = {intent["intent_id"]: intent for intent in existing}
+    repair_by_id = {intent["intent_id"]: intent for intent in repair}
+    if len(existing_by_id) != len(existing) or len(repair_by_id) != len(repair):
+        raise ReviewSourceError("intent recuration ledger repeats an intent ID")
+    failed_source_ids = {
+        source_id
+        for batch in selected_batches
+        if batch["batch_id"] in failed_ids
+        for source_id in batch["source_ids"]
+    }
+    expected_existing_ids = set(sources_by_id) - failed_source_ids
+    if set(existing_by_id) != expected_existing_ids:
+        raise ReviewSourceError("canonical ledger coverage differs from the frozen repair")
+    if set(repair_by_id) != selected_source_ids:
+        raise ReviewSourceError("repair ledger does not exactly cover selected batches")
+
+    batch_audits: list[dict[str, Any]] = []
+    entries_by_id = {entry["batch_id"]: entry for entry in manifest["batches"]}
+    projected = dict(existing_by_id)
+    replaced = 0
+    imported = 0
+    for batch in selected_batches:
+        batch_intents = [repair_by_id[source_id] for source_id in batch["source_ids"]]
+        validated = validate_intent_output_for_batch(
+            batch, {"intents": batch_intents}, allowed_refs
+        )
+        previous = [
+            existing_by_id[source_id]
+            for source_id in batch["source_ids"]
+            if source_id in existing_by_id
+        ]
+        previous_projection_digest = _digest_value(
+            [projected[intent_id] for intent_id in sorted(projected)]
+        )
+        if batch["batch_id"] in failed_ids:
+            if previous:
+                raise ReviewSourceError("failed repair batch is not wholly absent")
+            imported += len(validated)
+            changed = len(validated)
+        elif len(previous) != len(validated):
+            raise ReviewSourceError("replacement repair batch is not wholly present")
+        else:
+            changed = sum(
+                prior != replacement
+                for prior, replacement in zip(previous, validated, strict=True)
+            )
+            replaced += changed
+        projected.update({intent["intent_id"]: intent for intent in validated})
+        projection_digest = _digest_value(
+            [projected[intent_id] for intent_id in sorted(projected)]
+        )
+        batch_audits.append(
+            {
+                "batch_id": batch["batch_id"],
+                "batch_digest": entries_by_id[batch["batch_id"]]["digest"],
+                "changed_or_imported": changed,
+                "previous_records_digest": _digest_value(previous),
+                "replacement_records_digest": _digest_value(validated),
+                "previous_ledger_projection_digest": previous_projection_digest,
+                "ledger_projection_digest": projection_digest,
+            }
+        )
+
+    merged = projected
+    final = [merged[intent_id] for intent_id in sorted(merged)]
+    if set(merged) != set(sources_by_id):
+        raise ReviewSourceError("repaired intent ledger does not cover every source")
+    try:
+        validate_intent_batch({"intents": final})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"repaired intent ledger is invalid: {exc}") from exc
+    for intent in final:
+        source = sources_by_id[intent["intent_id"]]
+        for field in _INTENT_SOURCE_BINDING_FIELDS:
+            if intent[field] != source[field]:
+                raise ReviewSourceError(
+                    f"repaired intent {intent['intent_id']!r} changes source field {field!r}"
+                )
+        if intent["disposition"] == "ambiguous_pending_context":
+            raise ReviewSourceError("repaired intent ledger retains pending context")
+        if intent["disposition"] == "mapped":
+            normalized_strength = re.sub(
+                r"[-\s]+", "_", intent["strength"].strip().lower()
+            )
+            if normalized_strength in GENERALITIES:
+                raise ReviewSourceError("repaired intent ledger retains invalid strength")
+
+    selection_file_digest = _digest_file(selection_path)
+    repair_ledger_digest = _digest_file(repair_ledger_path)
+    runtime_manifest_digest = _digest_file(batches_dir / "manifest.json")
+    if _digest_file(canonical_ledger_path) != previous_ledger_digest:
+        raise ReviewSourceError("canonical intent ledger changed before repair write")
+    if _digest_file(selection_path) != selection_file_digest:
+        raise ReviewSourceError("intent recuration selection changed before repair write")
+    if _digest_file(repair_ledger_path) != repair_ledger_digest:
+        raise ReviewSourceError("repair intent ledger changed before repair write")
+    if _digest_file(batches_dir / "manifest.json") != runtime_manifest_digest:
+        raise ReviewSourceError("intent recuration runtime changed before repair write")
+    if _digest_file(source_set_path) != source_set_file_digest:
+        raise ReviewSourceError("source-set manifest changed before repair write")
+    write_jsonl(canonical_ledger_path, final)
+
+    audit: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "intent_recuration_application",
+        "selection_digest": selection["selection_digest"],
+        "selection_file_digest": selection_file_digest,
+        "repair_ledger_digest": repair_ledger_digest,
+        "previous_ledger_digest": previous_ledger_digest,
+        "ledger_digest": _digest_file(canonical_ledger_path),
+        "ledger_records_digest": _digest_value(final),
+        "source_set_digest": source_set["source_set_digest"],
+        "selected_batch_count": selected_count,
+        "selected_source_count": len(selected_source_ids),
+        "failed_batch_ids": failed_ids,
+        "imported": imported,
+        "replaced": replaced,
+        "batches": batch_audits,
+    }
+    audit["audit_digest"] = _manifest_digest(audit)
+    write_json(audit_path, audit)
+    return audit
+
+
 def validate_intent_ledger(
     *,
     ledger_path: Path,
@@ -4710,6 +4941,17 @@ def _parser() -> argparse.ArgumentParser:
         default=Path(".humanize/gerrit-review-curation/intent-recuration"),
     )
 
+    apply_recuration = subparsers.add_parser("apply-intent-recuration")
+    apply_recuration.add_argument("--batches-dir", type=Path, required=True)
+    apply_recuration.add_argument("--selection", type=Path, required=True)
+    apply_recuration.add_argument("--repair-ledger", type=Path, required=True)
+    apply_recuration.add_argument("--ledger", type=Path, required=True)
+    apply_recuration.add_argument("--source-set", type=Path, required=True)
+    apply_recuration.add_argument(
+        "--partition", choices=PARTITIONS, default="evaluation-train"
+    )
+    apply_recuration.add_argument("--audit", type=Path, required=True)
+
     validate_intents = subparsers.add_parser("validate-intents")
     validate_intents.add_argument("--source-set", type=Path, required=True)
     validate_intents.add_argument(
@@ -4739,6 +4981,19 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command == "apply-intent-recuration":
+            result = apply_intent_recuration(
+                batches_dir=args.batches_dir,
+                selection_path=args.selection,
+                repair_ledger_path=args.repair_ledger,
+                canonical_ledger_path=args.ledger,
+                source_set_path=args.source_set,
+                partition=args.partition,
+                audit_path=args.audit,
+            )
+            print(json.dumps(result, sort_keys=True))
+            return 0
+
         if args.command == "replace-intent-batch":
             result = replace_intent_batch(
                 batch_path=args.batch,

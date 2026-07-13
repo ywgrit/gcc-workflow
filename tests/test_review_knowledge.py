@@ -4102,6 +4102,84 @@ else:
                     source_view_path=source_view,
                 )
 
+    def test_apply_recuration_is_complete_atomic_and_audited(self) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            _load_json,
+            apply_intent_recuration,
+            prepare_intent_recuration_runtime,
+            read_jsonl,
+            write_jsonl,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = [self._source(101 + index) for index in range(3)]
+            source_set = self._write_split(root, sources)
+            batches = self._write_batches(root, sources, max_sources=1)
+            canonical = root / "intent-ledger.jsonl"
+            existing = [self._intent_for_source(source) for source in sources[:2]]
+            existing[0]["strength"] = "case_specific"
+            write_jsonl(canonical, existing)
+            runtime = root / ".humanize" / "gerrit-review-curation" / "repair"
+            batch_manifest = _load_json(batches / "manifest.json")
+            failed_batch_id = batch_manifest["batches"][-1]["batch_id"]
+            prepare_intent_recuration_runtime(
+                batches_dir=batches,
+                ledger_path=canonical,
+                output_dir=runtime,
+                requested_source_ids=[sources[1]["source_id"]],
+                failed_batch_ids=[failed_batch_id],
+            )
+            repair_ledger = root / "repair-ledger.jsonl"
+            repaired = [self._intent_for_source(source) for source in sources]
+            repaired[0]["strength"] = "blocking correctness requirement"
+            write_jsonl(repair_ledger, repaired)
+            audit = root / "repair-audit.json"
+
+            result = apply_intent_recuration(
+                batches_dir=runtime,
+                selection_path=runtime / "selection.json",
+                repair_ledger_path=repair_ledger,
+                canonical_ledger_path=canonical,
+                source_set_path=source_set,
+                partition=self.PARTITION,
+                audit_path=audit,
+            )
+
+            final = read_jsonl(canonical)
+            self.assertEqual(3, len(final))
+            self.assertTrue(all(intent["disposition"] == "mapped" for intent in final))
+            self.assertEqual(3, result["selected_batch_count"])
+            self.assertEqual(1, result["imported"])
+            self.assertEqual(1, result["replaced"])
+            self.assertEqual(result["ledger_digest"], _load_json(audit)["ledger_digest"])
+            batch_audits = result["batches"]
+            for previous, current in zip(
+                batch_audits[:-1], batch_audits[1:], strict=True
+            ):
+                self.assertEqual(
+                    previous["ledger_projection_digest"],
+                    current["previous_ledger_projection_digest"],
+                )
+            self.assertEqual(
+                result["ledger_records_digest"],
+                batch_audits[-1]["ledger_projection_digest"],
+            )
+            accepted_bytes = canonical.read_bytes()
+
+            with self.assertRaisesRegex(ReviewSourceError, "input ledger digest"):
+                apply_intent_recuration(
+                    batches_dir=runtime,
+                    selection_path=runtime / "selection.json",
+                    repair_ledger_path=repair_ledger,
+                    canonical_ledger_path=canonical,
+                    source_set_path=source_set,
+                    partition=self.PARTITION,
+                    audit_path=root / "stale-audit.json",
+                )
+            self.assertEqual(accepted_bytes, canonical.read_bytes())
+
     def test_validate_intents_rejects_changed_source_locator(self) -> None:
         from scripts.build_review_knowledge import (
             ReviewSourceError,
