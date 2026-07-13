@@ -248,10 +248,38 @@ python3 scripts/run_review_knowledge_agents.py \
   --batches-dir .humanize/gerrit-review-curation/intent-batches \
   --source-set review-data/evaluation/corpus-split.json \
   --partition evaluation-train \
-  --model gpt-5.6-sol --effort max \
+  --model gpt-5.6-sol --effort max --concurrency 4 \
   --ledger review-knowledge/evaluation-train/intent-ledger.jsonl \
   --manifest review-knowledge/evaluation-train/curation-manifest.json
+python3 scripts/build_review_knowledge.py validate-intents \
+  --source-set review-data/evaluation/corpus-split.json \
+  --partition evaluation-train \
+  --sources review-data/evaluation/evaluation-train-sources.jsonl \
+  --ledger review-knowledge/evaluation-train/intent-ledger.jsonl
 ```
+
+The runner starts one fresh ephemeral Codex session per batch. Its default
+outer Bubblewrap sandbox mounts only the current batch, curation rubric,
+structured-output schema, output directory, native Codex package, and a
+temporary minimal `CODEX_HOME`; it does not mount the repository, raw corpus,
+full source index, user home, or blind pool. Codex also runs with its read-only
+sandbox, user configuration and rules disabled, and the default `apps` feature
+disabled. Browser/computer features and web search are also disabled. A second
+event-log gate rejects any web, browser, or MCP call and any shell command that
+is not a read-only `sed` or `jq` access to the mounted rubric or batch. Only
+credential-free HTTP proxy settings may cross the outer
+boundary, and the tracked manifest records their digest rather than their
+value. Model, effort, concurrency, batch size, prompt, rubric, schema,
+executable, isolation, network, and source-set controls are frozen in that
+manifest. An accepted batch is imported atomically, so retrying cannot expose a
+partial semantic result. The manifest retains every failed attempt even if a
+later retry succeeds.
+
+`validate-intents` requires one and only one disposition for every source in
+the immutable partition. It rejects missing, duplicated, blind-pool, or unknown
+IDs; changed source locators; source-view digest drift; and every remaining
+`ambiguous_pending_context` record. Permanent missing-context records remain
+valid only with schema-checked endpoint, attempt, and failure evidence.
 
 Query by exact API name and IR concept. Optional project, file-prefix, and
 category filters narrow the result:

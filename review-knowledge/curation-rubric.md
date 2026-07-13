@@ -62,7 +62,15 @@ For each mapped source, record all of the following distinctly:
 Choose the narrowest supported generality: `case_specific`, `subsystem`,
 `gcc_domain`, or `cross_cutting`. Generalize only as far as current evidence
 and current verification permit. A vivid example is not evidence of a universal
-rule.
+rule. Singleton evidence still requires the underlying engineering purpose and
+the class of changes that would trigger the same judgment; `case_specific`
+must not mean copying only the source patch's names and identifiers. Preserve
+the boundary and negative case that prevent accidental broadening.
+
+Do not propagate reviewer, author, or other incidental personal names from
+historical message text into derived semantic fields. Describe ownership by
+role or by the required companion change unless a name is itself necessary to
+understand the technical judgment.
 
 ## Experience Card Admission
 

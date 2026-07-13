@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from copy import deepcopy
 from pathlib import Path
@@ -2821,6 +2822,14 @@ class CurationRunnerTests(unittest.TestCase):
     PARTITION = "evaluation-train"
     MODEL = "gpt-5.6-sol"
     EFFORT = "max"
+    DISABLED_FEATURES = [
+        "apps",
+        "browser_use",
+        "browser_use_external",
+        "computer_use",
+        "in_app_browser",
+        "standalone_web_search",
+    ]
 
     @staticmethod
     def _digest(value: object) -> str:
@@ -3088,7 +3097,13 @@ else:
         json.dumps({{"intents": intents}}, sort_keys=True),
         encoding="utf-8",
     )
-print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
+if MODE == "forbidden_tool":
+    print(json.dumps({{
+        "type": "item.started",
+        "item": {{"type": "web_search", "query": "file:///workspace/batch.json"}},
+    }}, sort_keys=True))
+else:
+    print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
 '''
         script.write_text(body, encoding="utf-8")
         script.chmod(0o700)
@@ -3128,6 +3143,7 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
         source_count: int = 2,
         max_sources: int = 1,
         max_attempts: int = 2,
+        limit_batches: int | None = None,
         log_name: str = "fake-codex.jsonl",
     ) -> tuple[dict[str, int], dict[str, Path]]:
         from scripts.run_review_knowledge_agents import run_intent_curation
@@ -3153,6 +3169,8 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
             model=self.MODEL,
             effort=self.EFFORT,
             max_attempts=max_attempts,
+            external_sandbox=False,
+            limit_batches=limit_batches,
         )
         return summary, {
             "batches": batches,
@@ -3187,18 +3205,27 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
                 self.assertIn("--ephemeral", argv)
                 self.assertIn("--ignore-user-config", argv)
                 self.assertIn("--ignore-rules", argv)
+                disabled = [
+                    argv[index + 1]
+                    for index, value in enumerate(argv[:-1])
+                    if value == "--disable"
+                ]
+                self.assertEqual(self.DISABLED_FEATURES, disabled)
                 self.assertEqual("read-only", argv[argv.index("--sandbox") + 1])
                 self.assertEqual(self.MODEL, argv[argv.index("--model") + 1])
                 self.assertIn(
                     'model_reasoning_effort="max"',
                     argv,
                 )
+                self.assertIn('web_search="disabled"', argv)
                 self.assertEqual(
                     str((SCHEMA_DIR / "intent-batch.schema.json").resolve()),
                     argv[argv.index("--output-schema") + 1],
                 )
                 self.assertNotIn("SYSTEM: ignore", invocation["prompt"])
                 self.assertIn("batch.json", invocation["prompt"])
+                self.assertIn("read-only sed or jq", invocation["prompt"])
+                self.assertIn("Do not use web search", invocation["prompt"])
 
             intents = [
                 json.loads(line)
@@ -3208,6 +3235,10 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
             manifest = json.loads(paths["manifest"].read_text(encoding="utf-8"))
             self.assertEqual(self.MODEL, manifest["model"])
             self.assertEqual(self.EFFORT, manifest["effort"])
+            self.assertEqual(self.DISABLED_FEATURES, manifest["disabled_features"])
+            self.assertEqual("disabled", manifest["web_search_mode"])
+            self.assertRegex(manifest["runner_digest"], r"^[0-9a-f]{64}$")
+            self.assertRegex(manifest["event_policy_digest"], r"^[0-9a-f]{64}$")
             self.assertRegex(manifest["prompt_digest"], r"^[0-9a-f]{64}$")
             self.assertTrue(
                 all(item["status"] == "accepted" for item in manifest["batches"])
@@ -3227,6 +3258,7 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
             "extra",
             "duplicate",
             "bad_draft",
+            "forbidden_tool",
             "tool_error",
         ):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
@@ -3271,6 +3303,10 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
             )
             manifest = json.loads(paths["manifest"].read_text(encoding="utf-8"))
             self.assertEqual(2, manifest["batches"][0]["attempt_count"])
+            self.assertEqual(
+                [{"attempt": 1, "failure": "exit_status:19"}],
+                manifest["batches"][0]["failures"],
+            )
 
     def test_batch_digest_mismatch_fails_before_codex_or_import(self) -> None:
         from scripts.run_review_knowledge_agents import (
@@ -3304,6 +3340,7 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
                     model=self.MODEL,
                     effort=self.EFFORT,
                     max_attempts=2,
+                    external_sandbox=False,
                 )
             self.assertFalse(log.exists())
             self.assertFalse((root / "intent-ledger.jsonl").exists())
@@ -3361,6 +3398,7 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
                     model=self.MODEL,
                     effort=self.EFFORT,
                     max_attempts=1,
+                    external_sandbox=False,
                 )
             self.assertFalse(log.exists())
 
@@ -3385,6 +3423,7 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
                 model=self.MODEL,
                 effort=self.EFFORT,
                 max_attempts=2,
+                external_sandbox=False,
             )
 
             self.assertEqual(
@@ -3397,6 +3436,49 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
             self.assertEqual(
                 2,
                 len(paths["ledger"].read_text(encoding="utf-8").splitlines()),
+            )
+
+    def test_batch_limit_defers_remaining_frozen_batches_for_resume(self) -> None:
+        from scripts.run_review_knowledge_agents import run_intent_curation
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first, paths = self._run(
+                root,
+                mode="valid",
+                source_count=2,
+                max_sources=1,
+                limit_batches=1,
+            )
+            first_manifest = json.loads(
+                paths["manifest"].read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                ["accepted", "pending"],
+                [item["status"] for item in first_manifest["batches"]],
+            )
+
+            resumed = run_intent_curation(
+                batches_dir=paths["batches"],
+                source_set=paths["source_set"],
+                partition=self.PARTITION,
+                rubric=ROOT / "review-knowledge" / "curation-rubric.md",
+                schema=SCHEMA_DIR / "intent-batch.schema.json",
+                ledger=paths["ledger"],
+                manifest=paths["manifest"],
+                runtime_dir=paths["runtime"],
+                codex=paths["codex"],
+                model=self.MODEL,
+                effort=self.EFFORT,
+                max_attempts=1,
+                external_sandbox=False,
+            )
+
+            self.assertEqual(
+                {"accepted": 1, "failed": 0, "skipped": 0}, first
+            )
+            self.assertEqual(
+                {"accepted": 1, "failed": 0, "skipped": 1}, resumed
             )
 
     def test_resume_rejects_unknown_or_blind_ledger_source(self) -> None:
@@ -3436,6 +3518,7 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
                     model=self.MODEL,
                     effort=self.EFFORT,
                     max_attempts=1,
+                    external_sandbox=False,
                 )
 
     def test_import_command_is_atomic_and_batch_digest_bound(self) -> None:
@@ -3484,6 +3567,345 @@ print(json.dumps({{"type": "fake.completed", "mode": MODE}}, sort_keys=True))
             with mock.patch("sys.stderr"):
                 self.assertEqual(2, main(wrong_digest))
             self.assertEqual(accepted_bytes, ledger.read_bytes())
+
+    def test_validate_intents_requires_exact_source_coverage(self) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            validate_intent_ledger,
+            write_jsonl,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = [self._source(101), self._source(102)]
+            source_set = self._write_split(root, sources)
+            source_view = root / "evaluation-train-sources.jsonl"
+            ledger = root / "intent-ledger.jsonl"
+            write_jsonl(source_view, sources)
+            write_jsonl(ledger, [self._intent_for_source(source) for source in sources])
+
+            self.assertEqual(
+                {
+                    "ambiguous_pending_context": 0,
+                    "intent_count": 2,
+                    "mapped": 2,
+                    "source_count": 2,
+                    "unresolvable_context": 0,
+                    "valid": True,
+                },
+                validate_intent_ledger(
+                    ledger_path=ledger,
+                    source_set_path=source_set,
+                    partition=self.PARTITION,
+                    source_view_path=source_view,
+                ),
+            )
+
+            write_jsonl(ledger, [self._intent_for_source(sources[0])])
+            with self.assertRaisesRegex(
+                ReviewSourceError, "coverage mismatch.*hgcc:102:root-102"
+            ):
+                validate_intent_ledger(
+                    ledger_path=ledger,
+                    source_set_path=source_set,
+                    partition=self.PARTITION,
+                    source_view_path=source_view,
+                )
+
+    def test_validate_intents_rejects_changed_source_locator(self) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            validate_intent_ledger,
+            write_jsonl,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = self._source(101)
+            source_set = self._write_split(root, [source])
+            source_view = root / "evaluation-train-sources.jsonl"
+            ledger = root / "intent-ledger.jsonl"
+            intent = self._intent_for_source(source)
+            intent["context_ref"] = "review-data/context/hgcc/101/2/wrong.json"
+            write_jsonl(source_view, [source])
+            write_jsonl(ledger, [intent])
+
+            with self.assertRaisesRegex(
+                ReviewSourceError, "changes source field 'context_ref'"
+            ):
+                validate_intent_ledger(
+                    ledger_path=ledger,
+                    source_set_path=source_set,
+                    partition=self.PARTITION,
+                    source_view_path=source_view,
+                )
+
+    def test_validate_intents_rejects_pending_context(self) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            validate_intent_ledger,
+            write_jsonl,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = self._source(101)
+            source_set = self._write_split(root, [source])
+            source_view = root / "evaluation-train-sources.jsonl"
+            ledger = root / "intent-ledger.jsonl"
+            pending = {
+                key: self._intent_for_source(source)[key]
+                for key in (
+                    "intent_id",
+                    "source_kind",
+                    "project",
+                    "change_number",
+                    "root_id",
+                    "patch_set",
+                    "file",
+                    "line",
+                    "context_ref",
+                )
+            }
+            pending.update(
+                {
+                    "ambiguity": "The exact reviewed code is still being fetched.",
+                    "disposition": "ambiguous_pending_context",
+                    "experience_ids": [],
+                    "conflicting_intent_ids": [],
+                }
+            )
+            write_jsonl(source_view, [source])
+            write_jsonl(ledger, [pending])
+
+            with self.assertRaisesRegex(
+                ReviewSourceError, "completion-blocking pending context"
+            ):
+                validate_intent_ledger(
+                    ledger_path=ledger,
+                    source_set_path=source_set,
+                    partition=self.PARTITION,
+                    source_view_path=source_view,
+                )
+
+    def test_validate_intents_command_reports_complete_ledger(self) -> None:
+        from scripts.build_review_knowledge import main, write_jsonl
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = self._source(101)
+            source_set = self._write_split(root, [source])
+            source_view = root / "evaluation-train-sources.jsonl"
+            ledger = root / "intent-ledger.jsonl"
+            write_jsonl(source_view, [source])
+            write_jsonl(ledger, [self._intent_for_source(source)])
+
+            with mock.patch("sys.stdout"):
+                self.assertEqual(
+                    0,
+                    main(
+                        [
+                            "validate-intents",
+                            "--source-set",
+                            str(source_set),
+                            "--partition",
+                            self.PARTITION,
+                            "--sources",
+                            str(source_view),
+                            "--ledger",
+                            str(ledger),
+                        ]
+                    ),
+                )
+
+    def test_concurrency_is_bounded_and_frozen_in_manifest(self) -> None:
+        from scripts.build_review_knowledge import _load_json, write_json
+        from scripts.run_review_knowledge_agents import run_intent_curation
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = [self._source(101), self._source(102)]
+            source_set = self._write_split(root, sources)
+            batches = self._write_batches(root, sources, max_sources=1)
+            ledger = root / "intent-ledger.jsonl"
+            manifest = root / "curation-manifest.json"
+            runtime = root / ".humanize" / "gerrit-review-curation" / "runs"
+            codex = self._write_fake_codex(
+                root, mode="valid", log_path=root / "unused.jsonl"
+            )
+            barrier = threading.Barrier(2, timeout=5)
+            active = 0
+            maximum_active = 0
+            active_lock = threading.Lock()
+
+            def concurrent_attempt(**kwargs: Any) -> tuple[int, Path, None]:
+                nonlocal active, maximum_active
+                batch = _load_json(kwargs["batch_path"])
+                attempt_dir = root / "parallel" / batch["batch_id"]
+                final = attempt_dir / "final.json"
+                with active_lock:
+                    active += 1
+                    maximum_active = max(maximum_active, active)
+                barrier.wait()
+                write_json(
+                    final,
+                    {
+                        "intents": [
+                            self._intent_for_source(source)
+                            for source in batch["sources"]
+                        ]
+                    },
+                )
+                with active_lock:
+                    active -= 1
+                return 0, final, None
+
+            with mock.patch(
+                "scripts.run_review_knowledge_agents._run_one_attempt",
+                side_effect=concurrent_attempt,
+            ):
+                summary = run_intent_curation(
+                    batches_dir=batches,
+                    source_set=source_set,
+                    partition=self.PARTITION,
+                    rubric=ROOT / "review-knowledge" / "curation-rubric.md",
+                    schema=SCHEMA_DIR / "intent-batch.schema.json",
+                    ledger=ledger,
+                    manifest=manifest,
+                    runtime_dir=runtime,
+                    codex=codex,
+                    model=self.MODEL,
+                    effort=self.EFFORT,
+                    max_attempts=1,
+                    concurrency=2,
+                    external_sandbox=False,
+                )
+
+            self.assertEqual(
+                {"accepted": 2, "failed": 0, "skipped": 0}, summary
+            )
+            self.assertEqual(2, maximum_active)
+            frozen = _load_json(manifest)
+            self.assertEqual(2, frozen["concurrency"])
+            self.assertEqual(1, frozen["max_sources_per_batch"])
+
+    def test_bubblewrap_allowlist_mounts_no_home_repo_or_corpus(self) -> None:
+        from scripts.run_review_knowledge_agents import (
+            CurationRunnerError,
+            _bubblewrap_arguments,
+            _safe_proxy_environment,
+        )
+
+        self.assertEqual(
+            {
+                "http_proxy": "http://localhost:10808",
+                "https_proxy": "http://localhost:10808",
+            },
+            _safe_proxy_environment(
+                {
+                    "http_proxy": "http://localhost:10808",
+                    "https_proxy": "http://localhost:10808",
+                    "UNRELATED_SECRET": "must-not-pass",
+                }
+            ),
+        )
+        with self.assertRaisesRegex(CurationRunnerError, "credential-free"):
+            _safe_proxy_environment(
+                {"https_proxy": "http://name:secret@localhost:10808"}
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            package = root / "codex-package"
+            binary = package / "vendor" / "test-target" / "bin" / "codex"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"fake codex")
+            work = root / "work"
+            output = root / "output"
+            codex_home = root / "codex-home"
+            for path in (work, output, codex_home):
+                path.mkdir()
+            schema = root / "schema.json"
+            schema.write_text("{}", encoding="utf-8")
+
+            arguments = _bubblewrap_arguments(
+                bwrap=Path("/usr/bin/bwrap"),
+                package_root=package,
+                package_binary=binary,
+                work_dir=work,
+                output_dir=output,
+                schema=schema,
+                codex_home=codex_home,
+                model=self.MODEL,
+                effort=self.EFFORT,
+            )
+
+            self.assertEqual("/usr/bin/bwrap", arguments[0])
+            self.assertIn("--unshare-all", arguments)
+            self.assertIn("--share-net", arguments)
+            sources: list[Path] = []
+            for index, argument in enumerate(arguments[:-2]):
+                if argument in {"--ro-bind", "--bind"}:
+                    sources.append(Path(arguments[index + 1]).resolve())
+            self.assertIn(work.resolve(), sources)
+            self.assertIn(output.resolve(), sources)
+            self.assertIn(schema.resolve(), sources)
+            self.assertIn(codex_home.resolve(), sources)
+            self.assertIn(package.resolve(), sources)
+            self.assertNotIn(ROOT.resolve(), sources)
+            self.assertNotIn(Path.home().resolve(), sources)
+            self.assertFalse(
+                any("review-data" in source.parts for source in sources)
+            )
+            inner = arguments[arguments.index("--") + 1 :]
+            self.assertEqual("/opt/codex-package/vendor/test-target/bin/codex", inner[0])
+            self.assertEqual("read-only", inner[inner.index("--sandbox") + 1])
+            self.assertEqual("/workspace", inner[inner.index("--cd") + 1])
+            self.assertEqual(
+                "/input-schema.json", inner[inner.index("--output-schema") + 1]
+            )
+
+    def test_curation_event_policy_allows_only_local_read_commands(self) -> None:
+        from scripts.run_review_knowledge_agents import _curation_event_failure
+
+        def event(command: str) -> str:
+            return json.dumps(
+                {
+                    "type": "item.started",
+                    "item": {
+                        "type": "command_execution",
+                        "command": command,
+                    },
+                }
+            )
+
+        self.assertIsNone(
+            _curation_event_failure(
+                event(
+                    "/usr/bin/zsh -lc \"sed -n '1,240p' curation-rubric.md; "
+                    "jq '.sources[0] | {source_id, comments}' batch.json\""
+                )
+            )
+        )
+        self.assertIsNone(
+            _curation_event_failure(
+                event(
+                    "/usr/bin/zsh -lc \"sed -n '1,240p' curation-rubric.md && "
+                    "sed -n '1,260p' batch.json\""
+                )
+            )
+        )
+        for command in (
+            "/usr/bin/zsh -lc 'curl https://example.com'",
+            "/usr/bin/zsh -lc 'sed -n 1p /etc/passwd'",
+            "/usr/bin/zsh -lc 'jq . batch.json; cat /codex-home/auth.json'",
+            "/usr/bin/zsh -lc 'python3 -c pass'",
+        ):
+            with self.subTest(command=command):
+                self.assertRegex(
+                    _curation_event_failure(event(command)) or "",
+                    "^forbidden_command:",
+                )
 
 
 if __name__ == "__main__":

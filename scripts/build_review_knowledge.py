@@ -1429,6 +1429,99 @@ def import_intent_batch(
     }
 
 
+def validate_intent_ledger(
+    *,
+    ledger_path: Path,
+    source_set_path: Path,
+    partition: str,
+    source_view_path: Path,
+) -> dict[str, int | bool]:
+    """Validate complete intent coverage and exact source provenance."""
+    source_set = load_partition_source_set(source_set_path, partition)
+    allowed_refs = source_set["source_refs"]
+    allowed_by_id = {
+        item["source_id"]: item["source_digest"] for item in allowed_refs
+    }
+    if len(allowed_by_id) != len(allowed_refs):
+        raise ReviewSourceError("source-set manifest repeats a source")
+
+    sources = read_jsonl(source_view_path)
+    sources_by_id: dict[str, dict[str, Any]] = {}
+    for source in sources:
+        _validate_source_digest(source)
+        source_id = source["source_id"]
+        if source_id in sources_by_id:
+            raise ReviewSourceError(
+                f"source view repeats source {source_id!r}"
+            )
+        sources_by_id[source_id] = source
+    view_refs = _source_refs(sources)
+    if view_refs != allowed_refs:
+        missing = sorted(set(allowed_by_id) - set(sources_by_id))
+        extra = sorted(set(sources_by_id) - set(allowed_by_id))
+        mismatched = sorted(
+            source_id
+            for source_id in set(allowed_by_id) & set(sources_by_id)
+            if sources_by_id[source_id]["source_digest"]
+            != allowed_by_id[source_id]
+        )
+        raise ReviewSourceError(
+            "source view differs from immutable source set; "
+            f"missing={missing!r}, extra={extra!r}, "
+            f"digest_mismatch={mismatched!r}"
+        )
+
+    intents = read_jsonl(ledger_path)
+    try:
+        validate_intent_batch({"intents": intents})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"intent ledger is invalid: {exc}") from exc
+    intents_by_id = {intent["intent_id"]: intent for intent in intents}
+    actual_ids = set(intents_by_id)
+    allowed_ids = set(allowed_by_id)
+    if actual_ids != allowed_ids:
+        missing = sorted(allowed_ids - actual_ids)
+        extra = sorted(actual_ids - allowed_ids)
+        raise ReviewSourceError(
+            "intent ledger coverage mismatch; "
+            f"missing={missing!r}, extra={extra!r}"
+        )
+
+    for intent_id, intent in intents_by_id.items():
+        source = sources_by_id[intent_id]
+        for field in _INTENT_SOURCE_BINDING_FIELDS:
+            if intent[field] != source[field]:
+                raise ReviewSourceError(
+                    f"intent {intent_id!r} changes source field {field!r}"
+                )
+    pending = sorted(
+        intent_id
+        for intent_id, intent in intents_by_id.items()
+        if intent["disposition"] == "ambiguous_pending_context"
+    )
+    if pending:
+        raise ReviewSourceError(
+            f"intent ledger has completion-blocking pending context: {pending!r}"
+        )
+
+    counts = {
+        disposition: sum(
+            intent["disposition"] == disposition for intent in intents
+        )
+        for disposition in (
+            "mapped",
+            "unresolvable_context",
+            "ambiguous_pending_context",
+        )
+    }
+    return {
+        "source_count": len(sources),
+        "intent_count": len(intents),
+        **counts,
+        "valid": True,
+    }
+
+
 def _source_manifest(
     output: Path,
     sources: Sequence[dict[str, Any]],
@@ -1502,6 +1595,7 @@ def _write_runtime_batches(
         "partition": partition,
         "source_count": len(ordered_refs),
         "source_set_digest": source_set_digest,
+        "max_sources_per_batch": max(len(item["source_refs"]) for item in entries),
         "batch_count": len(entries),
         "batches": entries,
         "batch_set_digest": _digest_value(entries),
@@ -1581,6 +1675,14 @@ def _parser() -> argparse.ArgumentParser:
         "--partition", choices=PARTITIONS, default="evaluation-train"
     )
     import_batch.add_argument("--ledger", type=Path, required=True)
+
+    validate_intents = subparsers.add_parser("validate-intents")
+    validate_intents.add_argument("--source-set", type=Path, required=True)
+    validate_intents.add_argument(
+        "--partition", choices=PARTITIONS, default="evaluation-train"
+    )
+    validate_intents.add_argument("--sources", type=Path, required=True)
+    validate_intents.add_argument("--ledger", type=Path, required=True)
     return parser
 
 
@@ -1595,6 +1697,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 partition=args.partition,
                 ledger_path=args.ledger,
                 expected_batch_digest=args.batch_digest,
+            )
+            print(json.dumps(result, sort_keys=True))
+            return 0
+
+        if args.command == "validate-intents":
+            result = validate_intent_ledger(
+                ledger_path=args.ledger,
+                source_set_path=args.source_set,
+                partition=args.partition,
+                source_view_path=args.sources,
             )
             print(json.dumps(result, sort_keys=True))
             return 0
