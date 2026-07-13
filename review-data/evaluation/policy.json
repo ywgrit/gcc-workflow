@@ -1,0 +1,49 @@
+{
+  "adjudication": {
+    "blind_to_arm_identity": true,
+    "independent_sessions": 2,
+    "paired_bootstrap_confidence": 0.95,
+    "tie_break_sessions": 1
+  },
+  "decision": {
+    "all_thresholds_required": true,
+    "failure_result": "fail",
+    "insufficient_evidence_at_expansion_limit": "inconclusive"
+  },
+  "external_generalization": {
+    "expansion_step_tasks": 4,
+    "initial_tasks": 8,
+    "max_tasks": 16,
+    "minimum_behavioral_categories": 4,
+    "minimum_independently_known_issues": 12,
+    "recall_delta_floor_points": 0,
+    "supported_precision_delta_floor_points": 0,
+    "task_supported_finding_gain_fraction_min": 0.25,
+    "task_supported_finding_loss_fraction_max": 0.1,
+    "unsupported_findings_per_task_delta_ceiling": 0
+  },
+  "hygon": {
+    "expansion_step_tasks": 4,
+    "high_impact_category_recall_delta_floor_points": -5,
+    "initial_tasks": 12,
+    "max_tasks": 30,
+    "minimum_behavioral_roots": 40,
+    "minimum_roots_per_represented_high_impact_category": 5,
+    "recall_delta_min_points": 10,
+    "recall_paired_ci_must_exclude_zero": true,
+    "supported_precision_delta_floor_points": -2,
+    "unsupported_findings_per_task_delta_ceiling": 0
+  },
+  "kind": "blind-evaluation",
+  "model": {
+    "name": "gpt-5.6-sol",
+    "reasoning_effort": "max",
+    "timeout_seconds": 1800
+  },
+  "randomization": {
+    "adjudication_output_order": "deterministic-per-session",
+    "arm_order": "deterministic-per-task",
+    "seed_sha256": "9f895a002b6c075e4d538bd51ff61e05ea55beff59c2a1ebf10c93b3b7dcbf8b"
+  },
+  "schema_version": 1
+}

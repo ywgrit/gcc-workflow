@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 import os
 import subprocess
 import tempfile
@@ -204,6 +205,72 @@ class HistoricalReplayTests(unittest.TestCase):
             score_replay(tasks, run(["LABEL-0000000000000000"]))
         with self.assertRaisesRegex(ReplayScoreError, "matched more than once"):
             score_replay(tasks, run([label, label]))
+
+
+class EvaluationPolicyTests(unittest.TestCase):
+    def test_committed_policies_freeze_model_thresholds_and_expansion(self) -> None:
+        from scripts.evaluation_policy import load_evaluation_policy
+
+        root = Path(__file__).resolve().parents[1]
+        blind = load_evaluation_policy(
+            root / "review-data" / "evaluation" / "policy.json",
+            expected_kind="blind-evaluation",
+        )
+        confirmation = load_evaluation_policy(
+            root / "review-data" / "evaluation" / "full-production-policy.json",
+            expected_kind="full-production-confirmation",
+        )
+
+        self.assertEqual("gpt-5.6-sol", blind["model"]["name"])
+        self.assertEqual("max", blind["model"]["reasoning_effort"])
+        self.assertEqual(10, blind["hygon"]["recall_delta_min_points"])
+        self.assertEqual(
+            -2, blind["hygon"]["supported_precision_delta_floor_points"]
+        )
+        self.assertEqual(
+            0,
+            blind["hygon"]["unsupported_findings_per_task_delta_ceiling"],
+        )
+        self.assertEqual(30, blind["hygon"]["max_tasks"])
+        self.assertEqual(16, blind["external_generalization"]["max_tasks"])
+        self.assertEqual(
+            -5,
+            confirmation["external_confirmation"][
+                "recall_paired_ci_lower_bound_points"
+            ],
+        )
+        self.assertEqual(
+            -2,
+            confirmation["external_confirmation"][
+                "supported_precision_paired_ci_lower_bound_points"
+            ],
+        )
+
+    def test_policy_validator_rejects_posthoc_model_or_threshold_change(self) -> None:
+        from scripts.evaluation_policy import (
+            EvaluationPolicyError,
+            load_evaluation_policy,
+            validate_evaluation_policy,
+        )
+
+        root = Path(__file__).resolve().parents[1]
+        policy = load_evaluation_policy(
+            root / "review-data" / "evaluation" / "policy.json",
+            expected_kind="blind-evaluation",
+        )
+        wrong_model = deepcopy(policy)
+        wrong_model["model"]["name"] = "different-model"
+        with self.assertRaisesRegex(EvaluationPolicyError, "model"):
+            validate_evaluation_policy(
+                wrong_model, expected_kind="blind-evaluation"
+            )
+
+        weakened = deepcopy(policy)
+        weakened["hygon"]["unsupported_findings_per_task_delta_ceiling"] = 1
+        with self.assertRaisesRegex(EvaluationPolicyError, "approved contract"):
+            validate_evaluation_policy(
+                weakened, expected_kind="blind-evaluation"
+            )
 
 
 class IsolatedTaskExporterTests(unittest.TestCase):

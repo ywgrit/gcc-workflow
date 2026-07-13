@@ -1,0 +1,38 @@
+{
+  "adjudication": {
+    "blind_to_arm_identity": true,
+    "independent_sessions": 2,
+    "paired_bootstrap_confidence": 0.95,
+    "tie_break_sessions": 1
+  },
+  "decision": {
+    "all_thresholds_required": true,
+    "fail_or_inconclusive_blocks_rollout": true,
+    "failure_result": "fail",
+    "insufficient_evidence_at_expansion_limit": "inconclusive"
+  },
+  "external_confirmation": {
+    "expansion_step_tasks": 4,
+    "initial_tasks": 8,
+    "max_tasks": 16,
+    "minimum_behavioral_categories": 4,
+    "minimum_independently_known_issues": 12,
+    "recall_paired_ci_lower_bound_points": -5,
+    "supported_precision_paired_ci_lower_bound_points": -2,
+    "task_supported_finding_gain_fraction_min": 0.25,
+    "task_supported_finding_loss_fraction_max": 0.1,
+    "unsupported_findings_per_task_delta_ceiling": 0
+  },
+  "kind": "full-production-confirmation",
+  "model": {
+    "name": "gpt-5.6-sol",
+    "reasoning_effort": "max",
+    "timeout_seconds": 1800
+  },
+  "randomization": {
+    "adjudication_output_order": "deterministic-per-session",
+    "arm_order": "deterministic-per-task",
+    "seed_sha256": "1c7b7c1c608f0e2bbef03f0e61e63950b0c7d10e7e20a59f09a8bc641e1bf707"
+  },
+  "schema_version": 1
+}
