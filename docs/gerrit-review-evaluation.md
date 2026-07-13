@@ -18,13 +18,14 @@ python3 scripts/build_review_replay.py --corpus review-data \
 ```
 
 The current eligible manifest contains 2,621 resolved substantive human-thread
-labels across 248 merged changes. Its 20% chronological replay split has 198
-training changes and 50 holdout changes. Keeping every thread from one change
-in one split prevents patch-local leakage.
+labels across 248 merged changes. Its 20% chronological replay uses a
+change-level split with 198 training changes and 50 holdout changes. Keeping
+every thread from one change in one split prevents patch-local leakage.
 
 `review-data/derived/replay.jsonl` contains opaque semantic label references and
 the digest/count of each task's chronological history snapshot. It contains no
-private comment text and does not duplicate the full historical source IDs.
+private comment text and does not duplicate the full historical source IDs. It
+must not expose private comment text to any review agent during replay.
 The private runner recomputes those IDs from the source index and requires the
 same digest before use. Raw bundles and normalized labels are versioned in the
 corpus, but reconstructed patches, model traces, and adjudication notes are not
