@@ -147,6 +147,27 @@ class ReviewDiffTests(unittest.TestCase):
         entry = next(item for item in state["files"] if item["path"] == "ignored.bin")
         self.assertEqual("ignored", entry["source"])
 
+    def test_allows_a_declared_ignored_runtime_root_without_reviewing_it(self) -> None:
+        from scripts.review_diff import capture_review_state
+
+        (self.root / ".gitignore").write_text(
+            "ignored.bin\n.runtime/\n", encoding="utf-8"
+        )
+        runtime = self.root / ".runtime"
+        runtime.mkdir()
+        (runtime / "state.json").write_text("{}\n", encoding="utf-8")
+
+        state = capture_review_state(
+            self.root,
+            "HEAD",
+            allowed_ignored_roots=(".runtime/",),
+        )
+
+        self.assertNotIn(".runtime/state.json", state["signals"]["paths"])
+        self.assertFalse(
+            any(item["path"].startswith(".runtime/") for item in state["files"])
+        )
+
     def test_records_executable_modes_and_symlink_targets(self) -> None:
         from scripts.review_diff import capture_review_state
 

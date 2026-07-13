@@ -203,6 +203,26 @@ def _normalize_allowed_paths(paths: Iterable[str]) -> set[str]:
     return normalized
 
 
+def _normalize_ignored_roots(paths: Iterable[str]) -> set[str]:
+    normalized: set[str] = set()
+    for path in paths:
+        if not isinstance(path, str) or not path.endswith("/"):
+            raise ReviewDiffError("allowed ignored roots must end with '/'")
+        value = _decode_path(path[:-1].encode("utf-8")) + "/"
+        if value == ".git/" or value.startswith(".git/"):
+            raise ReviewDiffError("the Git administrative directory cannot be allowed")
+        if value in normalized:
+            raise ReviewDiffError(f"duplicate allowed ignored root: {value!r}")
+        normalized.add(value)
+    return normalized
+
+
+def _decode_status_path(value: bytes) -> str:
+    if value.endswith(b"/"):
+        return _decode_path(value[:-1]) + "/"
+    return _decode_path(value)
+
+
 def _resolve_root(project_root: Path) -> Path:
     try:
         root = project_root.resolve(strict=True)
@@ -282,7 +302,7 @@ def _parse_status(output: bytes) -> tuple[list[dict[str, Any]], dict[str, str]]:
         elif record.startswith(b"u "):
             raise ReviewDiffError("unmerged Git entries cannot be reviewed")
         elif record.startswith(b"? "):
-            path = _decode_path(record[2:])
+            path = _decode_status_path(record[2:])
             external[path] = "untracked"
             status.append(
                 {
@@ -293,7 +313,7 @@ def _parse_status(output: bytes) -> tuple[list[dict[str, Any]], dict[str, str]]:
                 }
             )
         elif record.startswith(b"! "):
-            path = _decode_path(record[2:])
+            path = _decode_status_path(record[2:])
             external[path] = "ignored"
             status.append(
                 {
@@ -530,12 +550,14 @@ def capture_review_state(
     review_base: str,
     *,
     allowed_untracked: Iterable[str] = (),
+    allowed_ignored_roots: Iterable[str] = (),
 ) -> dict[str, Any]:
     """Capture the exact base, index, worktree, paths, modes, and diff signals."""
     root = _resolve_root(Path(project_root))
     base = _resolve_commit(root, review_base)
     head = _resolve_commit(root, "HEAD")
     allowed = _normalize_allowed_paths(allowed_untracked)
+    ignored_roots = _normalize_ignored_roots(allowed_ignored_roots)
 
     status_bytes = _run_git(
         root,
@@ -553,7 +575,9 @@ def capture_review_state(
         path for path, source in external.items() if source == "untracked" and path not in allowed
     )
     unexpected_ignored = sorted(
-        path for path, source in external.items() if source == "ignored" and path not in allowed
+        path
+        for path, source in external.items()
+        if source == "ignored" and path not in allowed and path not in ignored_roots
     )
     if unexpected_untracked:
         raise ReviewDiffError(f"unexpected untracked paths: {unexpected_untracked!r}")
@@ -604,6 +628,12 @@ def capture_review_state(
     if missing_allowed:
         raise ReviewDiffError(
             f"allowed untracked paths are not untracked or ignored: {missing_allowed!r}"
+        )
+    missing_ignored_roots = sorted(ignored_roots - set(external))
+    if missing_ignored_roots:
+        raise ReviewDiffError(
+            "allowed ignored roots are not reported as ignored: "
+            f"{missing_ignored_roots!r}"
         )
     for path in sorted(external):
         if path in allowed:

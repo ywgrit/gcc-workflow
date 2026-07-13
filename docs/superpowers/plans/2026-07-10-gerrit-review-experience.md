@@ -233,12 +233,12 @@ git commit -m "feat: export Gerrit review-time context" -m "Fetch exact file, co
 - Create: `scripts/review_gate.py`
 - Create: `tests/test_gcc_review_gate.py`
 
-- [ ] **Step 1: Write failing tests** for external-state digest, separately sealed `context.json`/`context.md`, lifecycle-allowed `.humanize/bitlesson.md`, optional known config and `.humanize/rlcr/**`, blocking leftover `.humanize/.pending-session-id`, rejection of every other runtime path, and mutable lock/audit data outside the agent-visible tree.
-- [ ] **Step 2: Write failing tests** proving context generation is not self-referential: writing audit output after validation must not change either pre/post digest, while changing either sealed context byte must invalidate the run.
-- [ ] **Step 3: Write failing footer tests** for exact final markers, sorted complete experience IDs, stale/spoofed/mid-output markers, empty selection, missing marker, and underlying nonzero Codex status.
-- [ ] **Step 4: Run** `python3 -m unittest tests.test_gcc_review_gate.ReviewGateStateTests -v` and confirm failures.
-- [ ] **Step 5: Implement** lock acquisition under `$XDG_RUNTIME_DIR`, lifecycle-aware Humanize inventory validation, pre/post state capture, context sealing, exact footer parsing, `[P1]` audit finding generation, and cleanup. Never put private evidence or context IDs in argv or environment.
-- [ ] **Step 6: Re-run** focused tests and commit.
+- [x] **Step 1: Write failing tests** for external-state digest, separately sealed `context.json`/`context.md`, lifecycle-allowed `.humanize/bitlesson.md`, optional known config and `.humanize/rlcr/**`, blocking leftover `.humanize/.pending-session-id`, rejection of every other runtime path, and mutable lock/audit data outside the agent-visible tree.
+- [x] **Step 2: Write failing tests** proving context generation is not self-referential: writing audit output after validation must not change either pre/post digest, while changing either sealed context byte must invalidate the run.
+- [x] **Step 3: Write failing footer tests** for exact final markers, sorted complete experience IDs, stale/spoofed/mid-output markers, empty selection, missing marker, and underlying nonzero Codex status.
+- [x] **Step 4: Run** `python3 -m unittest tests.test_gcc_review_gate.ReviewGateStateTests -v` and confirm failures.
+- [x] **Step 5: Implement** lock acquisition under `$XDG_RUNTIME_DIR`, lifecycle-aware Humanize inventory validation, pre/post state capture, context sealing, exact footer parsing, `[P1]` audit finding generation, and cleanup. Never put private evidence or context IDs in argv or environment.
+- [x] **Step 6: Re-run** focused tests and commit.
 
 ### Task 11: Production Codex shim
 
