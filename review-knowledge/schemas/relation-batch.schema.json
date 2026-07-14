@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Review Experience Relation Decisions",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "relations"
+  ],
+  "properties": {
+    "relations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "left_id",
+          "right_id",
+          "relation",
+          "rationale"
+        ],
+        "properties": {
+          "left_id": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "right_id": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "semantic_duplicate",
+              "related",
+              "conflict",
+              "distinct"
+            ]
+          },
+          "rationale": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028-\\u2029\\u202F\\u205F\\u3000\\uFEFF]"
+    }
+  }
+}
