@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -373,6 +374,52 @@ class ReviewReconciliationTests(unittest.TestCase):
         self.assertEqual([canonical[1]["id"]], canonical[0]["conflicts"])
         self.assertEqual([canonical[0]["id"]], canonical[1]["conflicts"])
         self.assertTrue(all(card["status"] == "conflicted" for card in canonical))
+
+    def test_merge_runtime_and_output_cover_every_duplicate_group(self) -> None:
+        from scripts.review_reconciliation import (
+            ReconciliationError,
+            build_canonical_groups,
+            prepare_merge_runtime,
+            validate_merge_output_for_batch,
+        )
+
+        relation = {
+            "left_id": self.first["id"],
+            "right_id": self.second["id"],
+            "relation": "semantic_duplicate",
+            "rationale": "Both protect the same repeated loop query boundary.",
+        }
+        drafts = [self.first, self.second, self.unrelated]
+        groups = build_canonical_groups(drafts, [relation])
+        merge_group = groups[0]
+        merged = dict(self.first)
+        merged["id"] = merge_group["canonical_id"]
+        merged["status"] = "active"
+        merged["source_intents"] = sorted(
+            self.first["source_intents"] + self.second["source_intents"]
+        )
+
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest = prepare_merge_runtime(
+                drafts,
+                groups,
+                [relation],
+                root,
+                max_groups=1,
+                max_cards=2,
+            )
+            self.assertEqual(1, manifest["group_count"])
+            self.assertEqual(1, manifest["batch_count"])
+            batch = json.loads(
+                (root / manifest["batches"][0]["path"]).read_text(encoding="utf-8")
+            )
+            accepted = validate_merge_output_for_batch(
+                batch, {"experiences": [merged]}
+            )
+            self.assertEqual([merged], accepted)
+            with self.assertRaisesRegex(ReconciliationError, "coverage"):
+                validate_merge_output_for_batch(batch, {"experiences": []})
 
 
 if __name__ == "__main__":

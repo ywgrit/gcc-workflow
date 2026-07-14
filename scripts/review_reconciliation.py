@@ -782,3 +782,181 @@ def build_reconciliation_payload(
         "draft_resolutions": resolutions,
         "experiences": [canonical_by_id[card_id] for card_id in sorted(canonical_by_id)],
     }
+
+
+def prepare_merge_runtime(
+    cards: Sequence[dict[str, Any]],
+    groups: Sequence[dict[str, Any]],
+    relations: Sequence[dict[str, Any]],
+    output_dir: Path,
+    *,
+    max_groups: int = 4,
+    max_cards: int = 12,
+) -> dict[str, Any]:
+    """Write only explicit duplicate groups as frozen synthesis batches."""
+    for value, label, minimum in (
+        (max_groups, "max_groups", 1),
+        (max_cards, "max_cards", 2),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+            raise ReconciliationError(
+                f"{label} must be an integer of at least {minimum}"
+            )
+    by_id = _card_map(cards)
+    _, group_by_canonical = _validated_group_inventory(cards, groups)
+    duplicate_relations: list[dict[str, Any]] = []
+    for index, relation in enumerate(relations, 1):
+        if not isinstance(relation, dict) or relation.get("relation") not in RELATIONS:
+            raise ReconciliationError(f"relation {index} is invalid")
+        key = _pair_key(relation.get("left_id"), relation.get("right_id"))
+        if key is None or any(card_id not in by_id for card_id in key):
+            raise ReconciliationError(f"relation {index} references unknown drafts")
+        if relation["relation"] == "semantic_duplicate":
+            duplicate_relations.append(deepcopy(relation))
+
+    runtime_groups: list[dict[str, Any]] = []
+    for canonical_id, group in sorted(group_by_canonical.items()):
+        if not group["requires_merge"]:
+            continue
+        draft_ids = group["draft_card_ids"]
+        if len(draft_ids) > max_cards:
+            raise ReconciliationError(
+                f"duplicate group {canonical_id!r} exceeds max_cards"
+            )
+        draft_set = set(draft_ids)
+        evidence = [
+            relation
+            for relation in duplicate_relations
+            if {relation["left_id"], relation["right_id"]} <= draft_set
+        ]
+        if not evidence:
+            raise ReconciliationError(
+                f"duplicate group {canonical_id!r} lacks relation evidence"
+            )
+        runtime_groups.append(
+            {
+                "canonical_id": canonical_id,
+                "draft_card_ids": list(draft_ids),
+                "requires_merge": True,
+                "draft_cards": [deepcopy(by_id[card_id]) for card_id in draft_ids],
+                "duplicate_relations": sorted(
+                    evidence,
+                    key=lambda item: (item["left_id"], item["right_id"]),
+                ),
+            }
+        )
+
+    packed: list[list[dict[str, Any]]] = []
+    for group in runtime_groups:
+        placed = False
+        for batch_groups in packed:
+            card_count = sum(len(item["draft_cards"]) for item in batch_groups)
+            if (
+                len(batch_groups) < max_groups
+                and card_count + len(group["draft_cards"]) <= max_cards
+            ):
+                batch_groups.append(group)
+                placed = True
+                break
+        if not placed:
+            packed.append([group])
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    expected_paths: set[Path] = set()
+    entries: list[dict[str, Any]] = []
+    for ordinal, batch_groups in enumerate(packed, 1):
+        group_ids = [group["canonical_id"] for group in batch_groups]
+        batch_id = f"merge-{ordinal:04d}-{_digest(group_ids)[:12]}"
+        batch = {
+            "schema_version": SCHEMA_VERSION,
+            "batch_id": batch_id,
+            "groups": batch_groups,
+        }
+        path = output_dir / f"{batch_id}.json"
+        content = _json_bytes(batch)
+        _atomic_write(path, content)
+        expected_paths.add(path.resolve())
+        entries.append(
+            {
+                "batch_id": batch_id,
+                "path": path.name,
+                "digest": hashlib.sha256(content).hexdigest(),
+                "group_count": len(batch_groups),
+                "card_count": sum(
+                    len(group["draft_cards"]) for group in batch_groups
+                ),
+                "group_ids_digest": _digest(group_ids),
+            }
+        )
+    for stale in output_dir.glob("merge-*.json"):
+        if stale.resolve() not in expected_paths:
+            stale.unlink()
+    ordered_cards = [deepcopy(by_id[card_id]) for card_id in sorted(by_id)]
+    manifest: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "experience_merge_curation",
+        "draft_card_digest": _digest(ordered_cards),
+        "group_digest": _digest(runtime_groups),
+        "relation_digest": _digest(
+            sorted(
+                duplicate_relations,
+                key=lambda item: (item["left_id"], item["right_id"]),
+            )
+        ),
+        "group_count": len(runtime_groups),
+        "card_count": sum(len(group["draft_cards"]) for group in runtime_groups),
+        "max_groups_per_batch": max_groups,
+        "max_cards_per_batch": max_cards,
+        "batch_count": len(entries),
+        "batches": entries,
+        "batch_set_digest": _digest(entries),
+    }
+    manifest["manifest_digest"] = _manifest_digest(manifest)
+    _atomic_write(output_dir / "manifest.json", _json_bytes(manifest))
+    return manifest
+
+
+def validate_merge_output_for_batch(
+    batch: dict[str, Any], output: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Require one lineage-valid canonical experience for every merge group."""
+    if not isinstance(batch, dict) or set(batch) != {
+        "schema_version",
+        "batch_id",
+        "groups",
+    }:
+        raise ReconciliationError("merge batch fields differ from contract")
+    groups = batch.get("groups")
+    if not isinstance(groups, list) or not groups:
+        raise ReconciliationError("merge batch has no groups")
+    if not isinstance(output, dict) or set(output) != {"experiences"}:
+        raise ReconciliationError("merge output fields differ from contract")
+    experiences = output.get("experiences")
+    if not isinstance(experiences, list):
+        raise ReconciliationError("merge output experiences are not a list")
+    by_id: dict[str, dict[str, Any]] = {}
+    for card in experiences:
+        card_id = card.get("id") if isinstance(card, dict) else None
+        if not isinstance(card_id, str) or card_id in by_id:
+            raise ReconciliationError("merge output has an invalid or repeated ID")
+        by_id[card_id] = card
+    expected_ids = {
+        group.get("canonical_id") for group in groups if isinstance(group, dict)
+    }
+    if None in expected_ids or set(by_id) != expected_ids:
+        raise ReconciliationError("merge output group coverage differs from batch")
+    accepted: list[dict[str, Any]] = []
+    for group in groups:
+        required = {
+            "canonical_id",
+            "draft_card_ids",
+            "requires_merge",
+            "draft_cards",
+            "duplicate_relations",
+        }
+        if not isinstance(group, dict) or set(group) != required:
+            raise ReconciliationError("merge group fields differ from contract")
+        accepted.append(
+            validate_merge_card(group, group["draft_cards"], by_id[group["canonical_id"]])
+        )
+    return sorted(accepted, key=lambda card: card["id"])
