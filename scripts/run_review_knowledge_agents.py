@@ -278,6 +278,7 @@ def _curation_manifest_template(
     max_sources_per_batch: int,
     isolation: str,
     runner_digest: str,
+    validator_digest: str,
     event_policy_digest: str,
     codex_digest: str,
     bwrap_digest: str | None,
@@ -315,6 +316,7 @@ def _curation_manifest_template(
         "max_sources_per_batch": max_sources_per_batch,
         "isolation": isolation,
         "runner_digest": runner_digest,
+        "validator_digest": validator_digest,
         "event_policy_digest": event_policy_digest,
         "codex_digest": codex_digest,
         "bwrap_digest": bwrap_digest,
@@ -368,6 +370,7 @@ def _validate_or_create_curation_manifest(
         "max_sources_per_batch",
         "isolation",
         "runner_digest",
+        "validator_digest",
         "event_policy_digest",
         "codex_digest",
         "bwrap_digest",
@@ -900,6 +903,11 @@ def run_intent_curation(
     network_config_digest = _digest_value(proxy_environment)
     runner_path = Path(__file__).resolve()
     runner_digest = _digest_file(runner_path)
+    validator_source = inspect.getsourcefile(validate_intent_output_for_batch)
+    if validator_source is None:
+        raise CurationRunnerError("cannot locate the intent validator source")
+    validator_path = Path(validator_source).resolve()
+    validator_digest = _digest_file(validator_path)
     event_policy_digest = hashlib.sha256(
         (
             _digest_file(Path(curation_command_policy.__file__).resolve())
@@ -966,6 +974,7 @@ def run_intent_curation(
         max_sources_per_batch=max_sources_per_batch,
         isolation=isolation,
         runner_digest=runner_digest,
+        validator_digest=validator_digest,
         event_policy_digest=event_policy_digest,
         codex_digest=codex_digest,
         bwrap_digest=bwrap_digest,
@@ -1008,6 +1017,10 @@ def run_intent_curation(
             if _digest_file(runner_path) != runner_digest:
                 raise CurationRunnerError(
                     "curation runner changed before Codex execution"
+                )
+            if _digest_file(validator_path) != validator_digest:
+                raise CurationRunnerError(
+                    "intent validator changed before Codex execution"
                 )
             try:
                 current_source_set = load_partition_source_set(
@@ -1057,6 +1070,10 @@ def run_intent_curation(
                 if _digest_file(runner_path) != runner_digest:
                     raise CurationRunnerError(
                         "curation runner changed during Codex execution"
+                    )
+                if _digest_file(validator_path) != validator_digest:
+                    raise CurationRunnerError(
+                        "intent validator changed during Codex execution"
                     )
                 try:
                     current_source_set = load_partition_source_set(

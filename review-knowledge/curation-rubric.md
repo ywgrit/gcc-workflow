@@ -28,8 +28,11 @@ one disposition:
   experience cards;
 - `unresolvable_context` only when the record names the endpoint queried, the
   concrete retrieval or reconstruction attempts, and the observed failure,
-  and those facts establish that the missing context is permanently
-  unavailable rather than temporarily inaccessible;
+  and those facts establish that the required context or semantic antecedent
+  is permanently unavailable rather than temporarily inaccessible. A
+  proven-complete export may establish this only when the source itself has no
+  recoverable meaning and exhaustive same-change evidence proves that its
+  antecedent is permanently absent;
 - `ambiguous_pending_context` while necessary context is still being sought.
 
 Do not infer a semantic concern, reviewer intent, desired quality, or outcome
@@ -84,7 +87,13 @@ intent, and never use a nearby opinion merely because it is convenient. If no
 antecedent is supported after checking the exact context artifact, same-file
 roots, and same-review-event roots, retain `ambiguous_pending_context`; use
 `unresolvable_context` only after recording those exact attempts and evidence
-that the missing antecedent cannot be recovered.
+that the missing antecedent cannot be recovered. When
+`context.resolution_search.mode` is `exhaustive`, inspect every anonymous
+`same_change_review_roots` entry and the export-completeness proof. Map the
+source if that evidence establishes one unique concern. Otherwise, if the
+complete export contains no recoverable antecedent, emit
+`unresolvable_context` with the supplied endpoint and concrete attempts; never
+turn an intrinsically ambiguous token into a technical or workflow rule.
 
 A workflow-only patch-set message may preserve a narrow coordination intent
 when the message itself supports one, but it is not evidence for a code rule.

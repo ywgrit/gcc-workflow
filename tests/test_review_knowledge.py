@@ -3512,6 +3512,7 @@ else:
             self.assertEqual(self.DISABLED_FEATURES, manifest["disabled_features"])
             self.assertEqual("disabled", manifest["web_search_mode"])
             self.assertRegex(manifest["runner_digest"], r"^[0-9a-f]{64}$")
+            self.assertRegex(manifest["validator_digest"], r"^[0-9a-f]{64}$")
             self.assertRegex(manifest["event_policy_digest"], r"^[0-9a-f]{64}$")
             self.assertRegex(manifest["prompt_digest"], r"^[0-9a-f]{64}$")
             self.assertTrue(
@@ -4058,6 +4059,373 @@ else:
                 recovered["source_reasons"],
             )
 
+    def test_followup_recuration_exhausts_context_and_merges_atomically(self) -> None:
+        from scripts.build_review_knowledge import (
+            _digest_file,
+            _digest_value,
+            _load_json,
+            _source_digest_payload,
+            apply_intent_recuration,
+            merge_intent_recuration_repairs,
+            prepare_intent_recuration_runtime,
+            prepare_intent_resolution_followup_runtime,
+            read_jsonl,
+            write_json,
+            write_jsonl,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            corpus = root / "review-data"
+            source = self._source(101)
+            context_path = (
+                corpus / "context" / "hgcc" / "101" / "2" / "gcc%2Fexample.cc.json"
+            )
+            context_path.parent.mkdir(parents=True)
+            write_json(
+                context_path,
+                {
+                    "endpoint": "/changes/101/revisions/2/files/gcc%2Fexample.cc/diff",
+                    "source_digest": hashlib.sha256(b"context-source").hexdigest(),
+                },
+            )
+            source["context_digest"] = _digest_file(context_path)
+            source["context_source_digest"] = _load_json(context_path)["source_digest"]
+            source["source_digest"] = _digest_value(_source_digest_payload(source))
+
+            raw_path = corpus / "raw" / "hgcc" / "101.json"
+            raw_path.parent.mkdir(parents=True)
+            write_json(
+                raw_path,
+                {
+                    "comments": {
+                        "gcc/example.cc": [
+                            {
+                                "author": {"email": "private@example.invalid"},
+                                "change_message_id": "private-event-id",
+                                "id": source["root_id"],
+                                "message": "same problem",
+                                "patch_set": 2,
+                                "unresolved": False,
+                                "updated": "2026-04-01 00:00:00.000000000",
+                            },
+                            {
+                                "author": {"name": "Private Reviewer"},
+                                "change_message_id": "another-private-event-id",
+                                "id": "other-root",
+                                "line": 88,
+                                "message": "Use the existing helper instead.",
+                                "patch_set": 2,
+                                "unresolved": False,
+                                "updated": "2026-04-01 00:01:00.000000000",
+                            },
+                            {
+                                "author": {"name": "Private Author"},
+                                "id": "other-reply",
+                                "in_reply_to": "other-root",
+                                "message": "Done",
+                                "patch_set": 2,
+                                "unresolved": False,
+                                "updated": "2026-04-01 00:02:00.000000000",
+                            },
+                        ]
+                    }
+                },
+            )
+            context_manifest = corpus / "context-manifest.json"
+            write_json(
+                context_manifest,
+                {
+                    "completed_requests": 1,
+                    "expected_requests": 1,
+                    "failed_requests": [],
+                    "requests": [
+                        {
+                            "artifact": source["context_ref"].removeprefix(
+                                "review-data/"
+                            ),
+                            "artifact_digest": source["context_digest"],
+                            "change_number": 101,
+                            "file": source["file"],
+                            "patch_set": 2,
+                            "project": "hgcc",
+                            "source_root_ids": [source["root_id"]],
+                            "status": "completed",
+                        }
+                    ],
+                },
+            )
+
+            source_set = self._write_split(root, [source])
+            batches = self._write_batches(root, [source], max_sources=1)
+            canonical = root / "intent-ledger.jsonl"
+            original = self._intent_for_source(source)
+            original["strength"] = "gcc_domain"
+            write_jsonl(canonical, [original])
+            parent_runtime = (
+                root / ".humanize" / "gerrit-review-curation" / "repair-v1"
+            )
+            prepare_intent_recuration_runtime(
+                batches_dir=batches,
+                ledger_path=canonical,
+                output_dir=parent_runtime,
+                requested_source_ids=[],
+            )
+            pending = {
+                key: original[key]
+                for key in (
+                    "intent_id",
+                    "source_kind",
+                    "project",
+                    "change_number",
+                    "root_id",
+                    "patch_set",
+                    "file",
+                    "line",
+                    "context_ref",
+                )
+            }
+            pending.update(
+                {
+                    "ambiguity": "The shorthand antecedent is not yet established.",
+                    "disposition": "ambiguous_pending_context",
+                    "experience_ids": [],
+                    "conflicting_intent_ids": [],
+                }
+            )
+            parent_repair = root / "repair-v1.jsonl"
+            write_jsonl(parent_repair, [pending])
+
+            followup_runtime = (
+                root / ".humanize" / "gerrit-review-curation" / "repair-v2"
+            )
+            followup = prepare_intent_resolution_followup_runtime(
+                batches_dir=parent_runtime,
+                parent_selection_path=parent_runtime / "selection.json",
+                canonical_ledger_path=canonical,
+                parent_repair_ledger_path=parent_repair,
+                corpus_dir=corpus,
+                context_manifest_path=context_manifest,
+                output_dir=followup_runtime,
+            )
+
+            self.assertEqual([source["source_id"]], followup["pending_source_ids"])
+            followup_batch = _load_json(
+                next(followup_runtime.glob("intent-*.json"))
+            )
+            search = followup_batch["sources"][0]["context"]["resolution_search"]
+            self.assertEqual("exhaustive", search["mode"])
+            self.assertEqual(_digest_file(raw_path), search["raw_change_digest"])
+            self.assertEqual(
+                _digest_file(context_manifest), search["context_manifest_digest"]
+            )
+            self.assertEqual(1, search["same_change_root_count"])
+            self.assertEqual(
+                "Use the existing helper instead.",
+                search["same_change_review_roots"][0]["comments"][0]["message"],
+            )
+            serialized = json.dumps(followup_batch, ensure_ascii=False)
+            for private_value in (
+                "private@example.invalid",
+                "Private Reviewer",
+                "Private Author",
+                "private-event-id",
+                "another-private-event-id",
+            ):
+                self.assertNotIn(private_value, serialized)
+
+            followup_repair = root / "repair-v2.jsonl"
+            repaired = self._intent_for_source(source)
+            repaired["strength"] = "required reuse check"
+            write_jsonl(followup_repair, [repaired])
+            merged_repair = root / "repair-merged.jsonl"
+            merge_audit = root / "repair-merge-audit.json"
+            merge_intent_recuration_repairs(
+                parent_batches_dir=parent_runtime,
+                parent_selection_path=parent_runtime / "selection.json",
+                parent_repair_ledger_path=parent_repair,
+                followup_batches_dir=followup_runtime,
+                followup_selection_path=followup_runtime / "selection.json",
+                followup_repair_ledger_path=followup_repair,
+                output_ledger_path=merged_repair,
+                audit_path=merge_audit,
+            )
+            self.assertEqual([repaired], read_jsonl(merged_repair))
+
+            apply_intent_recuration(
+                batches_dir=parent_runtime,
+                selection_path=parent_runtime / "selection.json",
+                repair_ledger_path=merged_repair,
+                canonical_ledger_path=canonical,
+                source_set_path=source_set,
+                partition=self.PARTITION,
+                audit_path=root / "repair-application.json",
+            )
+            self.assertEqual([repaired], read_jsonl(canonical))
+
+    def test_followup_recuration_commands_have_explicit_inputs(self) -> None:
+        from scripts.build_review_knowledge import _parser
+
+        followup = _parser().parse_args(
+            [
+                "prepare-intent-resolution-followup",
+                "--batches-dir",
+                "parent-batches",
+                "--parent-selection",
+                "parent-selection.json",
+                "--ledger",
+                "intent-ledger.jsonl",
+                "--parent-repair-ledger",
+                "repair-v1.jsonl",
+                "--corpus",
+                "review-data",
+                "--context-manifest",
+                "review-data/context-manifest.json",
+                "--output-dir",
+                ".humanize/gerrit-review-curation/followup",
+            ]
+        )
+        self.assertEqual("prepare-intent-resolution-followup", followup.command)
+        self.assertEqual(Path("repair-v1.jsonl"), followup.parent_repair_ledger)
+
+        merge = _parser().parse_args(
+            [
+                "merge-intent-recuration-repairs",
+                "--parent-batches-dir",
+                "parent-batches",
+                "--parent-selection",
+                "parent-selection.json",
+                "--parent-repair-ledger",
+                "repair-v1.jsonl",
+                "--followup-batches-dir",
+                "followup-batches",
+                "--followup-selection",
+                "followup-selection.json",
+                "--followup-repair-ledger",
+                "repair-v2.jsonl",
+                "--output-ledger",
+                "repair-final.jsonl",
+                "--audit",
+                "repair-merge-audit.json",
+            ]
+        )
+        self.assertEqual("merge-intent-recuration-repairs", merge.command)
+        self.assertEqual(Path("repair-final.jsonl"), merge.output_ledger)
+
+    def test_unresolvable_followup_must_match_exhaustive_search_evidence(self) -> None:
+        from scripts.build_review_knowledge import (
+            ReviewSourceError,
+            validate_followup_resolution_disposition,
+        )
+
+        source = self._source(101)
+        attempts = [
+            "Read the exact resolved thread and its review-time context artifact.",
+            "Read every available same-file and same-review-event antecedent.",
+            "Read every other human review root and reply in the complete raw change export.",
+        ]
+        source["context"]["resolution_search"] = {
+            "mode": "exhaustive",
+            "endpoint": "/changes/101/revisions/2/files/gcc%2Fexample.cc/diff",
+            "attempts": attempts,
+        }
+        intent = {
+            key: source[key]
+            for key in (
+                "source_kind",
+                "project",
+                "change_number",
+                "root_id",
+                "patch_set",
+                "file",
+                "line",
+                "context_ref",
+            )
+        }
+        intent.update(
+            {
+                "intent_id": source["source_id"],
+                "ambiguity": "The shorthand has no recoverable antecedent.",
+                "disposition": "unresolvable_context",
+                "experience_ids": [],
+                "conflicting_intent_ids": [],
+                "unresolvable_evidence": {
+                    "endpoint": source["context"]["resolution_search"]["endpoint"],
+                    "attempts": [*attempts, "Verified the complete export."],
+                    "failure": "No unique antecedent exists in the complete export.",
+                },
+            }
+        )
+        validate_followup_resolution_disposition(source, intent)
+
+        wrong_endpoint = deepcopy(intent)
+        wrong_endpoint["unresolvable_evidence"]["endpoint"] = "/different"
+        with self.assertRaisesRegex(ReviewSourceError, "endpoint"):
+            validate_followup_resolution_disposition(source, wrong_endpoint)
+
+        missing_attempt = deepcopy(intent)
+        missing_attempt["unresolvable_evidence"]["attempts"] = attempts[1:]
+        with self.assertRaisesRegex(ReviewSourceError, "attempts"):
+            validate_followup_resolution_disposition(source, missing_attempt)
+
+    def test_identity_audit_reports_counts_without_persisting_identities(self) -> None:
+        from scripts.audit_review_knowledge import audit_identity_leakage
+        from scripts.build_review_knowledge import write_json, write_jsonl
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw_root = root / "review-data" / "raw"
+            raw_path = raw_root / "hgcc" / "101.json"
+            raw_path.parent.mkdir(parents=True)
+            write_json(
+                raw_path,
+                {
+                    "comments": {
+                        "gcc/example.cc": [
+                            {
+                                "author": {
+                                    "_account_id": 17,
+                                    "email": "alice@example.invalid",
+                                    "name": "Alice Reviewer",
+                                    "username": "alice_r",
+                                },
+                                "id": "root-101",
+                                "message": "Use the existing helper.",
+                            }
+                        ]
+                    }
+                },
+            )
+            ledger = root / "intent-ledger.jsonl"
+            clean = self._intent_for_source(self._source(101))
+            write_jsonl(ledger, [clean])
+
+            audit = audit_identity_leakage(
+                raw_root=raw_root,
+                knowledge_paths=[ledger],
+            )
+            self.assertEqual(3, audit["identity_value_count"])
+            self.assertEqual(0, audit["leak_count"])
+            serialized = json.dumps(audit, sort_keys=True).casefold()
+            for private in (
+                "alice@example.invalid",
+                "alice reviewer",
+                "alice_r",
+            ):
+                self.assertNotIn(private, serialized)
+
+            leaked = deepcopy(clean)
+            leaked["reviewer_intent"] = "Follow Alice Reviewer's preference."
+            write_jsonl(ledger, [leaked])
+            audit = audit_identity_leakage(
+                raw_root=raw_root,
+                knowledge_paths=[ledger],
+            )
+            self.assertEqual(1, audit["leak_count"])
+            self.assertEqual(1, audit["leaked_record_count"])
+            self.assertEqual(1, len(audit["leaked_record_digests"]))
+            self.assertNotIn("alice", json.dumps(audit, sort_keys=True).casefold())
+
     def test_validate_intents_requires_exact_source_coverage(self) -> None:
         from scripts.build_review_knowledge import (
             ReviewSourceError,
@@ -4503,6 +4871,8 @@ else:
         self.assertIn("related_review_roots", rubric)
         self.assertIn("review_event_roots", rubric)
         self.assertIn("corroborating antecedent evidence", rubric)
+        self.assertIn("proven-complete export", rubric)
+        self.assertIn("permanently absent", rubric)
         self.assertIn("Never merge an unrelated neighboring concern", rubric)
         self.assertIn("workflow-only", rubric)
         self.assertIn("enforcement or review priority", CURATION_PROMPT)

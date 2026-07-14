@@ -2283,6 +2283,685 @@ def prepare_intent_recuration_runtime(
     return selection
 
 
+def _load_intent_recuration_projection(
+    *,
+    batches_dir: Path,
+    selection_path: Path,
+    canonical_ledger_path: Path,
+    repair_ledger_path: Path,
+) -> dict[str, Any]:
+    """Validate and project a whole-batch repair without changing the ledger."""
+
+    manifest, batches = _load_intent_runtime_batches(batches_dir)
+    selection = _load_json(selection_path)
+    required_selection = {
+        "schema_version",
+        "input_batch_manifest_digest",
+        "input_ledger_digest",
+        "output_batch_manifest_digest",
+        "failed_batch_ids",
+        "selected_batch_count",
+        "selected_batch_ids",
+        "selected_source_count",
+        "source_reasons",
+        "selection_digest",
+    }
+    if set(selection) != required_selection:
+        raise ReviewSourceError("intent recuration selection fields differ from contract")
+    if selection.get("selection_digest") != _digest_value(
+        {key: value for key, value in selection.items() if key != "selection_digest"}
+    ):
+        raise ReviewSourceError("intent recuration selection digest mismatch")
+    if selection.get("output_batch_manifest_digest") != manifest["manifest_digest"]:
+        raise ReviewSourceError("intent recuration batch manifest digest mismatch")
+
+    selected_count = selection.get("selected_batch_count")
+    selected_ids = selection.get("selected_batch_ids")
+    failed_ids = selection.get("failed_batch_ids")
+    reasons = selection.get("source_reasons")
+    if (
+        isinstance(selected_count, bool)
+        or not isinstance(selected_count, int)
+        or selected_count < 1
+        or not isinstance(selected_ids, list)
+        or len(selected_ids) != selected_count
+        or len(selected_ids) != len(set(selected_ids))
+        or not all(isinstance(item, str) and item for item in selected_ids)
+        or not isinstance(failed_ids, list)
+        or len(failed_ids) != len(set(failed_ids))
+        or not set(failed_ids).issubset(selected_ids)
+        or not isinstance(reasons, dict)
+    ):
+        raise ReviewSourceError("intent recuration selection is malformed")
+    selected_batches = batches[:selected_count]
+    if [batch["batch_id"] for batch in selected_batches] != selected_ids:
+        raise ReviewSourceError("intent recuration selected batch order mismatch")
+    selected_source_ids = {
+        source_id for batch in selected_batches for source_id in batch["source_ids"]
+    }
+    if (
+        selection.get("selected_source_count") != len(reasons)
+        or not set(reasons).issubset(selected_source_ids)
+    ):
+        raise ReviewSourceError("intent recuration source reasons are malformed")
+    derived_selected_ids = [
+        batch["batch_id"]
+        for batch in batches
+        if set(batch["source_ids"]) & set(reasons)
+    ]
+    if derived_selected_ids != selected_ids:
+        raise ReviewSourceError("intent recuration reasons do not select frozen batches")
+
+    if not canonical_ledger_path.is_file() or not repair_ledger_path.is_file():
+        raise ReviewSourceError("canonical and repair intent ledgers must exist")
+    if selection.get("input_ledger_digest") != _digest_file(canonical_ledger_path):
+        raise ReviewSourceError("intent recuration input ledger digest mismatch")
+    existing = read_jsonl(canonical_ledger_path)
+    repair = read_jsonl(repair_ledger_path)
+    try:
+        validate_intent_batch({"intents": existing})
+        validate_intent_batch({"intents": repair})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"intent recuration ledger is invalid: {exc}") from exc
+    existing_by_id = {intent["intent_id"]: intent for intent in existing}
+    repair_by_id = {intent["intent_id"]: intent for intent in repair}
+    if len(existing_by_id) != len(existing) or len(repair_by_id) != len(repair):
+        raise ReviewSourceError("intent recuration ledger repeats an intent ID")
+
+    sources_by_id = {
+        source["source_id"]: source for batch in batches for source in batch["sources"]
+    }
+    failed_source_ids = {
+        source_id
+        for batch in selected_batches
+        if batch["batch_id"] in failed_ids
+        for source_id in batch["source_ids"]
+    }
+    if set(existing_by_id) != set(sources_by_id) - failed_source_ids:
+        raise ReviewSourceError("canonical ledger coverage differs from frozen repair")
+    if set(repair_by_id) != selected_source_ids:
+        raise ReviewSourceError("repair ledger does not exactly cover selected batches")
+
+    allowed_refs = sorted(
+        (
+            {"source_id": source_id, "source_digest": source["source_digest"]}
+            for source_id, source in sources_by_id.items()
+        ),
+        key=lambda item: item["source_id"],
+    )
+    for batch in selected_batches:
+        batch_intents = [repair_by_id[source_id] for source_id in batch["source_ids"]]
+        validate_intent_output_for_batch(
+            batch, {"intents": batch_intents}, allowed_refs
+        )
+    for intent_id, intent in existing_by_id.items():
+        source = sources_by_id[intent_id]
+        for field in _INTENT_SOURCE_BINDING_FIELDS:
+            if intent[field] != source[field]:
+                raise ReviewSourceError(
+                    f"intent {intent_id!r} changes source field {field!r}"
+                )
+
+    projected = dict(existing_by_id)
+    projected.update(repair_by_id)
+    if set(projected) != set(sources_by_id):
+        raise ReviewSourceError("projected intent repair does not cover every source")
+    return {
+        "manifest": manifest,
+        "batches": batches,
+        "selection": selection,
+        "selected_batches": selected_batches,
+        "sources_by_id": sources_by_id,
+        "existing_by_id": existing_by_id,
+        "repair_by_id": repair_by_id,
+        "projected": projected,
+        "allowed_refs": allowed_refs,
+    }
+
+
+def _raw_review_root(comment_id: str, comments_by_id: dict[str, dict[str, Any]]) -> str:
+    seen: set[str] = set()
+    current = comment_id
+    while True:
+        if current in seen:
+            raise ReviewSourceError("raw Gerrit comment reply chain contains a cycle")
+        seen.add(current)
+        comment = comments_by_id.get(current)
+        if comment is None:
+            raise ReviewSourceError("raw Gerrit comment reply chain is incomplete")
+        parent = comment.get("in_reply_to")
+        if parent is None:
+            return current
+        if not isinstance(parent, str) or not parent:
+            raise ReviewSourceError("raw Gerrit comment has an invalid reply locator")
+        current = parent
+
+
+def _safe_exhaustive_change_roots(
+    raw: dict[str, Any], *, target_root_id: str
+) -> list[dict[str, Any]]:
+    comments_by_file = raw.get("comments")
+    if not isinstance(comments_by_file, dict):
+        raise ReviewSourceError("raw Gerrit change has malformed human comments")
+    located: list[tuple[str, dict[str, Any]]] = []
+    comments_by_id: dict[str, dict[str, Any]] = {}
+    files_by_id: dict[str, str] = {}
+    for file_name, comments in comments_by_file.items():
+        if not isinstance(file_name, str) or not isinstance(comments, list):
+            raise ReviewSourceError("raw Gerrit comments use a malformed file entry")
+        for comment in comments:
+            if not isinstance(comment, dict):
+                raise ReviewSourceError("raw Gerrit comment must be an object")
+            comment_id = comment.get("id")
+            message = comment.get("message")
+            if (
+                not isinstance(comment_id, str)
+                or not comment_id
+                or not isinstance(message, str)
+                or not message.strip()
+            ):
+                raise ReviewSourceError("raw Gerrit comment lacks an ID or message")
+            if comment_id in comments_by_id:
+                raise ReviewSourceError("raw Gerrit change repeats a comment ID")
+            comments_by_id[comment_id] = comment
+            files_by_id[comment_id] = file_name
+            located.append((file_name, comment))
+
+    grouped: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    for file_name, comment in located:
+        root_id = _raw_review_root(comment["id"], comments_by_id)
+        grouped.setdefault(root_id, []).append((file_name, comment))
+    if target_root_id not in grouped:
+        raise ReviewSourceError("pending intent root is absent from raw Gerrit export")
+
+    roots: list[dict[str, Any]] = []
+    for root_id, comments in grouped.items():
+        if root_id == target_root_id:
+            continue
+        root_comment = comments_by_id[root_id]
+        root_file = files_by_id[root_id]
+        safe_comments: list[dict[str, Any]] = []
+        for file_name, comment in sorted(
+            comments,
+            key=lambda item: (
+                str(item[1].get("updated", "")),
+                item[1]["id"],
+            ),
+        ):
+            safe = {
+                field: deepcopy(comment[field])
+                for field in _COMMENT_FIELDS
+                if field in comment
+            }
+            safe["file"] = file_name
+            safe["message_digest"] = hashlib.sha256(
+                comment["message"].encode("utf-8")
+            ).hexdigest()
+            safe_comments.append(safe)
+        roots.append(
+            {
+                "relation": "same_change_export",
+                "root_id": root_id,
+                "file": root_file,
+                "line": deepcopy(root_comment.get("line")),
+                "patch_set": deepcopy(root_comment.get("patch_set")),
+                "updated": deepcopy(root_comment.get("updated")),
+                "comments": safe_comments,
+            }
+        )
+    roots.sort(
+        key=lambda item: (
+            str(item.get("updated", "")),
+            str(item.get("file", "")),
+            str(item.get("root_id", "")),
+        )
+    )
+    return roots
+
+
+def _exhaustive_resolution_search(
+    *,
+    source: dict[str, Any],
+    corpus_dir: Path,
+    context_manifest: dict[str, Any],
+    context_manifest_path: Path,
+) -> dict[str, Any]:
+    expected = context_manifest.get("expected_requests")
+    completed = context_manifest.get("completed_requests")
+    failed = context_manifest.get("failed_requests")
+    requests = context_manifest.get("requests")
+    if (
+        isinstance(expected, bool)
+        or not isinstance(expected, int)
+        or expected < 1
+        or completed != expected
+        or failed != []
+        or not isinstance(requests, list)
+        or len(requests) != expected
+    ):
+        raise ReviewSourceError("context export is not proven complete")
+
+    artifact_path = _resolve_context_ref(corpus_dir, source["context_ref"])
+    if artifact_path.is_symlink() or not artifact_path.is_file():
+        raise ReviewSourceError("pending intent context artifact is unavailable")
+    if _digest_file(artifact_path) != source["context_digest"]:
+        raise ReviewSourceError("pending intent context artifact digest mismatch")
+    artifact = _load_json(artifact_path)
+    endpoint = _require_string(artifact.get("endpoint"), "context endpoint")
+    expected_artifact = source["context_ref"]
+    if expected_artifact.startswith(f"{corpus_dir.name}/"):
+        expected_artifact = expected_artifact[len(corpus_dir.name) + 1 :]
+    matches = [
+        request
+        for request in requests
+        if isinstance(request, dict)
+        and request.get("project") == source["project"]
+        and request.get("change_number") == source["change_number"]
+        and request.get("patch_set") == source["patch_set"]
+        and request.get("file") == source["file"]
+        and request.get("artifact") == expected_artifact
+        and request.get("artifact_digest") == source["context_digest"]
+        and isinstance(request.get("source_root_ids"), list)
+        and source["root_id"] in request["source_root_ids"]
+    ]
+    if len(matches) != 1:
+        raise ReviewSourceError("pending intent lacks one completed context request")
+    request = matches[0]
+    if request.get("status") not in {"completed", "resumed"}:
+        raise ReviewSourceError("pending intent context request did not complete")
+
+    raw_path = (
+        corpus_dir
+        / "raw"
+        / source["project"]
+        / f"{source['change_number']}.json"
+    )
+    if raw_path.is_symlink() or not raw_path.is_file():
+        raise ReviewSourceError("pending intent raw Gerrit bundle is unavailable")
+    raw = _load_json(raw_path)
+    same_change_roots = _safe_exhaustive_change_roots(
+        raw, target_root_id=source["root_id"]
+    )
+    return {
+        "mode": "exhaustive",
+        "endpoint": endpoint,
+        "attempts": [
+            "Read the exact resolved thread and its review-time context artifact.",
+            "Read every available same-file and same-review-event antecedent.",
+            "Read every other human review root and reply in the complete raw change export.",
+        ],
+        "context_ref": source["context_ref"],
+        "context_digest": source["context_digest"],
+        "context_manifest_ref": f"{corpus_dir.name}/{context_manifest_path.name}",
+        "context_manifest_digest": _digest_file(context_manifest_path),
+        "context_export": {
+            "expected_requests": expected,
+            "completed_requests": completed,
+            "failed_requests": 0,
+            "request_status": request["status"],
+        },
+        "raw_change_ref": (
+            f"{corpus_dir.name}/raw/{source['project']}/"
+            f"{source['change_number']}.json"
+        ),
+        "raw_change_digest": _digest_file(raw_path),
+        "same_change_root_count": len(same_change_roots),
+        "same_change_review_roots": same_change_roots,
+    }
+
+
+def prepare_intent_resolution_followup_runtime(
+    *,
+    batches_dir: Path,
+    parent_selection_path: Path,
+    canonical_ledger_path: Path,
+    parent_repair_ledger_path: Path,
+    corpus_dir: Path,
+    context_manifest_path: Path,
+    output_dir: Path,
+) -> dict[str, Any]:
+    """Reorder pending repair batches and attach exhaustive anonymous context."""
+
+    projection = _load_intent_recuration_projection(
+        batches_dir=batches_dir,
+        selection_path=parent_selection_path,
+        canonical_ledger_path=canonical_ledger_path,
+        repair_ledger_path=parent_repair_ledger_path,
+    )
+    pending_ids = sorted(
+        intent_id
+        for intent_id, intent in projection["projected"].items()
+        if intent["disposition"] == "ambiguous_pending_context"
+    )
+    if not pending_ids:
+        raise ReviewSourceError("intent resolution follow-up has no pending sources")
+    parent_selected_ids = {
+        batch["batch_id"] for batch in projection["selected_batches"]
+    }
+    selected_ids = [
+        batch["batch_id"]
+        for batch in projection["batches"]
+        if set(batch["source_ids"]) & set(pending_ids)
+    ]
+    if not set(selected_ids).issubset(parent_selected_ids):
+        raise ReviewSourceError("pending follow-up escapes the parent repair batches")
+
+    context_manifest = _load_json(context_manifest_path)
+    rewritten: list[dict[str, Any]] = []
+    resolution_evidence: dict[str, Any] = {}
+    for original in projection["batches"]:
+        batch = deepcopy(original)
+        for source in batch["sources"]:
+            if source["source_id"] not in pending_ids:
+                continue
+            context = source.get("context")
+            if not isinstance(context, dict):
+                raise ReviewSourceError("pending source lacks its bounded context")
+            search = _exhaustive_resolution_search(
+                source=source,
+                corpus_dir=corpus_dir.resolve(),
+                context_manifest=context_manifest,
+                context_manifest_path=context_manifest_path.resolve(),
+            )
+            context["resolution_search"] = search
+            resolution_evidence[source["source_id"]] = search
+        rewritten.append(batch)
+    selected_set = set(selected_ids)
+    ordered = [batch for batch in rewritten if batch["batch_id"] in selected_set]
+    ordered.extend(batch for batch in rewritten if batch["batch_id"] not in selected_set)
+    _write_runtime_batches(output_dir, ordered)
+    output_manifest = _load_json(output_dir / "manifest.json")
+    selected_source_ids = [
+        source_id
+        for batch in ordered[: len(selected_ids)]
+        for source_id in batch["source_ids"]
+    ]
+    selection: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "intent_resolution_followup",
+        "input_batch_manifest_digest": projection["manifest"]["manifest_digest"],
+        "output_batch_manifest_digest": output_manifest["manifest_digest"],
+        "parent_selection_digest": projection["selection"]["selection_digest"],
+        "parent_selection_file_digest": _digest_file(parent_selection_path),
+        "canonical_ledger_digest": _digest_file(canonical_ledger_path),
+        "parent_repair_ledger_digest": _digest_file(parent_repair_ledger_path),
+        "context_manifest_digest": _digest_file(context_manifest_path),
+        "selected_batch_count": len(selected_ids),
+        "selected_batch_ids": selected_ids,
+        "selected_source_count": len(selected_source_ids),
+        "pending_source_ids": pending_ids,
+        "resolution_evidence_digest": _digest_value(resolution_evidence),
+    }
+    selection["selection_digest"] = _manifest_digest(selection)
+    write_json(output_dir / "selection.json", selection)
+    return selection
+
+
+def validate_followup_resolution_disposition(
+    source: dict[str, Any], intent: dict[str, Any]
+) -> None:
+    """Bind permanent failure evidence to the exhaustive search actually run."""
+
+    search = source.get("context", {}).get("resolution_search")
+    if not isinstance(search, dict) or search.get("mode") != "exhaustive":
+        raise ReviewSourceError("follow-up source lacks exhaustive search evidence")
+    if intent.get("disposition") != "unresolvable_context":
+        return
+    evidence = intent.get("unresolvable_evidence")
+    if not isinstance(evidence, dict):
+        raise ReviewSourceError("unresolvable follow-up lacks failure evidence")
+    if evidence.get("endpoint") != search.get("endpoint"):
+        raise ReviewSourceError("unresolvable follow-up endpoint differs from search")
+    expected_attempts = search.get("attempts")
+    actual_attempts = evidence.get("attempts")
+    if (
+        not isinstance(expected_attempts, list)
+        or not expected_attempts
+        or not isinstance(actual_attempts, list)
+        or len(actual_attempts) < len(expected_attempts)
+    ):
+        raise ReviewSourceError("unresolvable follow-up attempts differ from search")
+    normalized_attempts = [
+        re.sub(r"[-\s]+", "_", attempt.casefold())
+        for attempt in actual_attempts
+        if isinstance(attempt, str)
+    ]
+    required_concepts = (
+        ("exact", "thread", "context"),
+        ("same_file", "same_review_event"),
+        ("human", "review", "root", "complete"),
+    )
+    if any(
+        not any(all(token in attempt for token in concept) for attempt in normalized_attempts)
+        for concept in required_concepts
+    ):
+        raise ReviewSourceError("unresolvable follow-up attempts omit a search stage")
+
+
+def merge_intent_recuration_repairs(
+    *,
+    parent_batches_dir: Path,
+    parent_selection_path: Path,
+    parent_repair_ledger_path: Path,
+    followup_batches_dir: Path,
+    followup_selection_path: Path,
+    followup_repair_ledger_path: Path,
+    output_ledger_path: Path,
+    audit_path: Path,
+) -> dict[str, Any]:
+    """Replace complete follow-up batches in a parent repair ledger."""
+
+    if output_ledger_path.exists() or audit_path.exists():
+        raise ReviewSourceError("merged repair ledger or audit already exists")
+    followup_manifest, followup_batches = _load_intent_runtime_batches(
+        followup_batches_dir
+    )
+    followup_selection = _load_json(followup_selection_path)
+    required_followup = {
+        "schema_version",
+        "kind",
+        "input_batch_manifest_digest",
+        "output_batch_manifest_digest",
+        "parent_selection_digest",
+        "parent_selection_file_digest",
+        "canonical_ledger_digest",
+        "parent_repair_ledger_digest",
+        "context_manifest_digest",
+        "selected_batch_count",
+        "selected_batch_ids",
+        "selected_source_count",
+        "pending_source_ids",
+        "resolution_evidence_digest",
+        "selection_digest",
+    }
+    if set(followup_selection) != required_followup:
+        raise ReviewSourceError("intent resolution selection fields differ from contract")
+    if followup_selection.get("selection_digest") != _digest_value(
+        {
+            key: value
+            for key, value in followup_selection.items()
+            if key != "selection_digest"
+        }
+    ):
+        raise ReviewSourceError("intent resolution selection digest mismatch")
+    if followup_selection.get("kind") != "intent_resolution_followup":
+        raise ReviewSourceError("intent resolution selection kind is invalid")
+    if (
+        followup_selection.get("output_batch_manifest_digest")
+        != followup_manifest["manifest_digest"]
+    ):
+        raise ReviewSourceError("intent resolution runtime manifest mismatch")
+
+    parent_selection_file_digest = _digest_file(parent_selection_path)
+    parent_selection = _load_json(parent_selection_path)
+    parent_input_digest = parent_selection.get("input_ledger_digest")
+    if not isinstance(parent_input_digest, str):
+        raise ReviewSourceError("parent intent selection lacks its ledger digest")
+    parent_manifest, parent_batches = _load_intent_runtime_batches(
+        parent_batches_dir
+    )
+    if followup_selection.get("input_batch_manifest_digest") != parent_manifest[
+        "manifest_digest"
+    ]:
+        raise ReviewSourceError("follow-up input batch manifest changed")
+    if followup_selection.get("parent_selection_digest") != parent_selection.get(
+        "selection_digest"
+    ):
+        raise ReviewSourceError("follow-up parent selection changed")
+    if (
+        followup_selection.get("parent_selection_file_digest")
+        != parent_selection_file_digest
+    ):
+        raise ReviewSourceError("follow-up parent selection file changed")
+    if (
+        followup_selection.get("parent_repair_ledger_digest")
+        != _digest_file(parent_repair_ledger_path)
+    ):
+        raise ReviewSourceError("follow-up parent repair ledger changed")
+    if followup_selection.get("canonical_ledger_digest") != parent_input_digest:
+        raise ReviewSourceError("follow-up canonical ledger binding changed")
+
+    selected_count = followup_selection.get("selected_batch_count")
+    selected_ids = followup_selection.get("selected_batch_ids")
+    pending_ids = followup_selection.get("pending_source_ids")
+    if (
+        isinstance(selected_count, bool)
+        or not isinstance(selected_count, int)
+        or selected_count < 1
+        or not isinstance(selected_ids, list)
+        or len(selected_ids) != selected_count
+        or not isinstance(pending_ids, list)
+        or not pending_ids
+        or len(pending_ids) != len(set(pending_ids))
+    ):
+        raise ReviewSourceError("intent resolution selection is malformed")
+    selected_followup = followup_batches[:selected_count]
+    if [batch["batch_id"] for batch in selected_followup] != selected_ids:
+        raise ReviewSourceError("intent resolution selected batch order mismatch")
+    parent_by_batch = {batch["batch_id"]: batch for batch in parent_batches}
+    for batch in selected_followup:
+        parent = parent_by_batch.get(batch["batch_id"])
+        if parent is None or _batch_source_refs(parent) != _batch_source_refs(batch):
+            raise ReviewSourceError("follow-up batch source inventory changed")
+    selected_source_ids = {
+        source_id for batch in selected_followup for source_id in batch["source_ids"]
+    }
+    if followup_selection.get("selected_source_count") != len(selected_source_ids):
+        raise ReviewSourceError("intent resolution selected source count mismatch")
+    derived_ids = [
+        batch["batch_id"]
+        for batch in followup_batches
+        if set(batch["source_ids"]) & set(pending_ids)
+    ]
+    if derived_ids != selected_ids or not set(pending_ids).issubset(selected_source_ids):
+        raise ReviewSourceError("intent resolution pending sources changed")
+
+    parent_repair = read_jsonl(parent_repair_ledger_path)
+    followup_repair = read_jsonl(followup_repair_ledger_path)
+    try:
+        validate_intent_batch({"intents": parent_repair})
+        validate_intent_batch({"intents": followup_repair})
+    except KnowledgeValidationError as exc:
+        raise ReviewSourceError(f"intent resolution repair is invalid: {exc}") from exc
+    parent_repair_by_id = {intent["intent_id"]: intent for intent in parent_repair}
+    followup_repair_by_id = {
+        intent["intent_id"]: intent for intent in followup_repair
+    }
+    if len(parent_repair_by_id) != len(parent_repair) or len(
+        followup_repair_by_id
+    ) != len(followup_repair):
+        raise ReviewSourceError("intent resolution repair repeats an intent ID")
+    parent_selected_count = parent_selection.get("selected_batch_count")
+    if isinstance(parent_selected_count, bool) or not isinstance(
+        parent_selected_count, int
+    ):
+        raise ReviewSourceError("parent intent selection is malformed")
+    parent_selected = parent_batches[:parent_selected_count]
+    parent_source_ids = {
+        source_id for batch in parent_selected for source_id in batch["source_ids"]
+    }
+    if set(parent_repair_by_id) != parent_source_ids:
+        raise ReviewSourceError("parent repair coverage changed")
+    if set(followup_repair_by_id) != selected_source_ids:
+        raise ReviewSourceError("follow-up repair does not cover complete batches")
+    if not set(selected_ids).issubset(
+        {batch["batch_id"] for batch in parent_selected}
+    ):
+        raise ReviewSourceError("follow-up repair escapes parent repair selection")
+
+    allowed_refs = sorted(
+        (
+            ref
+            for batch in parent_batches
+            for ref in _batch_source_refs(batch)
+        ),
+        key=lambda item: item["source_id"],
+    )
+    for batch in selected_followup:
+        validate_intent_output_for_batch(
+            batch,
+            {
+                "intents": [
+                    followup_repair_by_id[source_id]
+                    for source_id in batch["source_ids"]
+                ]
+            },
+            allowed_refs,
+        )
+        sources_by_id = {
+            source["source_id"]: source for source in batch["sources"]
+        }
+        for source_id in set(batch["source_ids"]) & set(pending_ids):
+            validate_followup_resolution_disposition(
+                sources_by_id[source_id], followup_repair_by_id[source_id]
+            )
+
+    merged = dict(parent_repair_by_id)
+    merged.update(followup_repair_by_id)
+    ordered = [
+        merged[source_id]
+        for batch in parent_selected
+        for source_id in batch["source_ids"]
+    ]
+    for batch in parent_selected:
+        validate_intent_output_for_batch(
+            batch,
+            {"intents": [merged[source_id] for source_id in batch["source_ids"]]},
+            allowed_refs,
+        )
+    if any(
+        intent["disposition"] == "ambiguous_pending_context" for intent in ordered
+    ):
+        raise ReviewSourceError("merged repair ledger retains pending context")
+
+    parent_repair_digest = _digest_file(parent_repair_ledger_path)
+    followup_repair_digest = _digest_file(followup_repair_ledger_path)
+    followup_selection_digest = _digest_file(followup_selection_path)
+    if _digest_file(parent_repair_ledger_path) != parent_repair_digest:
+        raise ReviewSourceError("parent repair changed before merge write")
+    if _digest_file(followup_repair_ledger_path) != followup_repair_digest:
+        raise ReviewSourceError("follow-up repair changed before merge write")
+    if _digest_file(followup_selection_path) != followup_selection_digest:
+        raise ReviewSourceError("follow-up selection changed before merge write")
+    write_jsonl(output_ledger_path, ordered)
+    audit: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "intent_recuration_repair_merge",
+        "parent_selection_digest": parent_selection["selection_digest"],
+        "followup_selection_digest": followup_selection["selection_digest"],
+        "parent_repair_digest": parent_repair_digest,
+        "followup_repair_digest": followup_repair_digest,
+        "merged_repair_digest": _digest_file(output_ledger_path),
+        "selected_batch_count": selected_count,
+        "selected_source_count": len(selected_source_ids),
+        "resolved_pending_count": len(pending_ids),
+        "record_count": len(ordered),
+    }
+    audit["audit_digest"] = _manifest_digest(audit)
+    write_json(audit_path, audit)
+    return audit
+
+
 def apply_intent_recuration(
     *,
     batches_dir: Path,
@@ -4952,6 +5631,43 @@ def _parser() -> argparse.ArgumentParser:
     )
     apply_recuration.add_argument("--audit", type=Path, required=True)
 
+    prepare_followup = subparsers.add_parser(
+        "prepare-intent-resolution-followup"
+    )
+    prepare_followup.add_argument("--batches-dir", type=Path, required=True)
+    prepare_followup.add_argument(
+        "--parent-selection", type=Path, required=True
+    )
+    prepare_followup.add_argument("--ledger", type=Path, required=True)
+    prepare_followup.add_argument(
+        "--parent-repair-ledger", type=Path, required=True
+    )
+    prepare_followup.add_argument(
+        "--corpus", type=Path, default=Path("review-data")
+    )
+    prepare_followup.add_argument(
+        "--context-manifest", type=Path, required=True
+    )
+    prepare_followup.add_argument("--output-dir", type=Path, required=True)
+
+    merge_repairs = subparsers.add_parser("merge-intent-recuration-repairs")
+    merge_repairs.add_argument(
+        "--parent-batches-dir", type=Path, required=True
+    )
+    merge_repairs.add_argument("--parent-selection", type=Path, required=True)
+    merge_repairs.add_argument(
+        "--parent-repair-ledger", type=Path, required=True
+    )
+    merge_repairs.add_argument(
+        "--followup-batches-dir", type=Path, required=True
+    )
+    merge_repairs.add_argument("--followup-selection", type=Path, required=True)
+    merge_repairs.add_argument(
+        "--followup-repair-ledger", type=Path, required=True
+    )
+    merge_repairs.add_argument("--output-ledger", type=Path, required=True)
+    merge_repairs.add_argument("--audit", type=Path, required=True)
+
     validate_intents = subparsers.add_parser("validate-intents")
     validate_intents.add_argument("--source-set", type=Path, required=True)
     validate_intents.add_argument(
@@ -4981,6 +5697,38 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command == "merge-intent-recuration-repairs":
+            result = merge_intent_recuration_repairs(
+                parent_batches_dir=args.parent_batches_dir,
+                parent_selection_path=args.parent_selection,
+                parent_repair_ledger_path=args.parent_repair_ledger,
+                followup_batches_dir=args.followup_batches_dir,
+                followup_selection_path=args.followup_selection,
+                followup_repair_ledger_path=args.followup_repair_ledger,
+                output_ledger_path=args.output_ledger,
+                audit_path=args.audit,
+            )
+            print(json.dumps(result, sort_keys=True))
+            return 0
+
+        if args.command == "prepare-intent-resolution-followup":
+            if not _is_runtime_curation_path(args.output_dir):
+                raise ReviewSourceError(
+                    "runtime intent follow-up must stay under "
+                    ".humanize/gerrit-review-curation"
+                )
+            result = prepare_intent_resolution_followup_runtime(
+                batches_dir=args.batches_dir,
+                parent_selection_path=args.parent_selection,
+                canonical_ledger_path=args.ledger,
+                parent_repair_ledger_path=args.parent_repair_ledger,
+                corpus_dir=args.corpus,
+                context_manifest_path=args.context_manifest,
+                output_dir=args.output_dir,
+            )
+            print(json.dumps(result, sort_keys=True))
+            return 0
+
         if args.command == "apply-intent-recuration":
             result = apply_intent_recuration(
                 batches_dir=args.batches_dir,
