@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Review Experience Semantic Audit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "audits"
+  ],
+  "properties": {
+    "audits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "target_id",
+          "source_agreement",
+          "intent_quality",
+          "scope_quality",
+          "fabricated_evidence",
+          "disposition",
+          "issues",
+          "rationale"
+        ],
+        "properties": {
+          "target_id": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "source_agreement": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "uncertain"
+            ]
+          },
+          "intent_quality": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "paraphrase_only",
+              "distorted",
+              "uncertain"
+            ]
+          },
+          "scope_quality": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "overbroad",
+              "underbroad",
+              "not_applicable",
+              "uncertain"
+            ]
+          },
+          "fabricated_evidence": {
+            "$ref": "#/$defs/stringArray"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "recurate",
+              "manual_review"
+            ]
+          },
+          "issues": {
+            "$ref": "#/$defs/stringArray"
+          },
+          "rationale": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "[^\\u0009-\\u000D\\u001C-\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028-\\u2029\\u202F\\u205F\\u3000\\uFEFF]"
+    },
+    "stringArray": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      }
+    }
+  }
+}

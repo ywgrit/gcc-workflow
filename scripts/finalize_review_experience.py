@@ -14,6 +14,7 @@ if __package__ in {None, ""}:
 
 from scripts.build_review_knowledge import (
     ReviewSourceError,
+    _digest_file,
     _digest_value,
     _load_json,
     read_jsonl,
@@ -103,10 +104,15 @@ def _snapshot_manifest(
     groups: Sequence[dict[str, Any]],
     result: dict[str, Any],
     render_manifest: dict[str, Any],
+    intent_provenance: dict[str, Any],
+    intent_ledger_digest: str,
 ) -> dict[str, Any]:
     manifest: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "kind": "review_experience_snapshot",
+        "input_intent_provenance_digest": intent_provenance["audit_digest"],
+        "intent_source_set_digest": intent_provenance["source_set_digest"],
+        "intent_ledger_digest": intent_ledger_digest,
         "input_intent_digest": _digest_value(list(input_intents)),
         "candidate_set_digest": candidates.get("candidate_set_digest"),
         "draft_card_digest": _digest_value(list(draft_cards)),
@@ -132,6 +138,31 @@ def _snapshot_manifest(
     return manifest
 
 
+def _validate_input_intent_provenance(
+    intents: Sequence[dict[str, Any]], provenance: dict[str, Any]
+) -> None:
+    audit_digest = provenance.get("audit_digest") if isinstance(provenance, dict) else None
+    source_set_digest = (
+        provenance.get("source_set_digest") if isinstance(provenance, dict) else None
+    )
+    if (
+        not isinstance(provenance, dict)
+        or provenance.get("schema_version") != SCHEMA_VERSION
+        or provenance.get("kind") != "intent_recuration_application"
+        or not isinstance(audit_digest, str)
+        or audit_digest
+        != _digest_value(
+            {key: value for key, value in provenance.items() if key != "audit_digest"}
+        )
+        or not isinstance(source_set_digest, str)
+        or len(source_set_digest) != 64
+        or any(character not in "0123456789abcdef" for character in source_set_digest)
+    ):
+        raise ReconciliationError("input intent provenance differs from contract")
+    if provenance.get("ledger_records_digest") != _digest_value(list(intents)):
+        raise ReconciliationError("input intent provenance does not bind the ledger")
+
+
 def finalize_experience_snapshot(
     *,
     intents: Sequence[dict[str, Any]],
@@ -139,6 +170,7 @@ def finalize_experience_snapshot(
     draft_cards: Sequence[dict[str, Any]],
     relations: Sequence[dict[str, Any]],
     merged_cards: Sequence[dict[str, Any]],
+    intent_provenance: dict[str, Any],
     output_dir: Path,
 ) -> dict[str, Any]:
     """Validate, assemble, render, and manifest one canonical snapshot."""
@@ -148,6 +180,7 @@ def finalize_experience_snapshot(
         relations, key=lambda item: (item["left_id"], item["right_id"])
     )
     ordered_merged = sorted(merged_cards, key=lambda item: item["id"])
+    _validate_input_intent_provenance(ordered_intents, intent_provenance)
     historical = historical_card_conflicts(ordered_intents, ordered_drafts)
     groups = build_canonical_groups(
         ordered_drafts,
@@ -193,6 +226,8 @@ def finalize_experience_snapshot(
         groups=groups,
         result=result,
         render_manifest=render_manifest,
+        intent_provenance=intent_provenance,
+        intent_ledger_digest=_digest_file(output_dir / "intent-ledger.jsonl"),
     )
     write_json(output_dir / "snapshot-manifest.json", manifest)
     return manifest
@@ -226,6 +261,7 @@ def _parser() -> argparse.ArgumentParser:
     finalize.add_argument("--draft-ledger", type=Path, required=True)
     finalize.add_argument("--relations-ledger", type=Path, required=True)
     finalize.add_argument("--merged-ledger", type=Path, required=True)
+    finalize.add_argument("--intent-provenance", type=Path, required=True)
     finalize.add_argument("--output-dir", type=Path, required=True)
     return parser
 
@@ -264,12 +300,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 [list(pair) for pair in historical],
             )
         else:
+            intent_provenance = _load_json(args.intent_provenance)
+            if intent_provenance.get("ledger_digest") != _digest_file(args.intents):
+                raise ReconciliationError(
+                    "input intent provenance does not bind the ledger file"
+                )
             result = finalize_experience_snapshot(
                 intents=read_jsonl(args.intents),
                 candidates=_load_json(args.candidates),
                 draft_cards=read_jsonl(args.draft_ledger),
                 relations=_read_optional_jsonl(args.relations_ledger),
                 merged_cards=_read_optional_jsonl(args.merged_ledger),
+                intent_provenance=intent_provenance,
                 output_dir=args.output_dir,
             )
     except (OSError, ReviewSourceError, ReconciliationError) as exc:

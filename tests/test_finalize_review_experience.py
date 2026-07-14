@@ -35,8 +35,12 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
         )
 
     def test_finalize_writes_valid_canonical_snapshot_and_rendered_docs(self) -> None:
-        from scripts.build_review_knowledge import build_experience_candidates
+        from scripts.build_review_knowledge import (
+            _digest_value,
+            build_experience_candidates,
+        )
         from scripts.finalize_review_experience import finalize_experience_snapshot
+        from scripts.review_experience_audit import _validate_intent_provenance
 
         intent = mapped_intent(
             "hgcc:10:root-singleton",
@@ -51,6 +55,18 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
             source_intents=[intent["intent_id"]],
         )
         draft["status"] = "draft"
+        source_digest = "f" * 64
+        source_set_digest = _digest_value(
+            [{"source_id": intent["intent_id"], "source_digest": source_digest}]
+        )
+        input_provenance = {
+            "schema_version": 1,
+            "kind": "intent_recuration_application",
+            "ledger_digest": "a" * 64,
+            "ledger_records_digest": _digest_value([intent]),
+            "source_set_digest": source_set_digest,
+        }
+        input_provenance["audit_digest"] = _digest_value(input_provenance)
 
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "snapshot"
@@ -60,6 +76,7 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
                 draft_cards=[draft],
                 relations=[],
                 merged_cards=[],
+                intent_provenance=input_provenance,
                 output_dir=output,
             )
 
@@ -80,6 +97,30 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
             self.assertEqual("review_experience_snapshot", manifest["kind"])
             self.assertEqual(1, manifest["experience_count"])
             self.assertRegex(manifest["manifest_digest"], r"^[0-9a-f]{64}$")
+            self.assertEqual(source_set_digest, manifest["intent_source_set_digest"])
+            self.assertEqual(
+                input_provenance["audit_digest"],
+                manifest["input_intent_provenance_digest"],
+            )
+            self.assertEqual(
+                (manifest["manifest_digest"], source_set_digest),
+                _validate_intent_provenance(
+                    [final_intent],
+                    {
+                        final_intent["intent_id"]: {
+                            "source_digest": source_digest,
+                        }
+                    },
+                    manifest,
+                    experiences=experiences,
+                    groups=json.loads(
+                        (output / "reconciliation-groups.json").read_text(
+                            encoding="utf-8"
+                        )
+                    ),
+                    draft_cards=[draft],
+                ),
+            )
 
 
 if __name__ == "__main__":
