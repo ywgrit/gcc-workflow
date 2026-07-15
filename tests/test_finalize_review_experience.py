@@ -209,6 +209,156 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
             )
             self.assertEqual(1, manifest["recurated_experience_count"])
 
+    def test_recuration_provenance_requires_a_complete_accepted_run(self) -> None:
+        from scripts.build_review_knowledge import (
+            _digest_file,
+            _digest_value,
+            write_json,
+            write_jsonl,
+        )
+        from scripts.finalize_review_experience import (
+            ReconciliationError,
+            build_experience_recuration_provenance,
+            main,
+        )
+
+        base = active_experience("HG-EXP-0000000000000001")
+        rewritten = json.loads(json.dumps(base))
+        rewritten["statement"] = "Keep only the reviewer judgment supported by evidence."
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            batch_path = root / "recurate-0001-deadbeef0000.json"
+            batch = {
+                "schema_version": 1,
+                "batch_id": "recurate-0001-deadbeef0000",
+                "source_campaign_manifest_digest": "a" * 64,
+                "targets": [
+                    {
+                        "canonical_id": base["id"],
+                        "current_evidence": {"experience": base},
+                        "audit_feedback": [],
+                    }
+                ],
+            }
+            write_json(batch_path, batch)
+            ledger_path = root / "recurated-experiences.jsonl"
+            write_jsonl(ledger_path, [rewritten])
+            entry = {
+                "batch_id": batch["batch_id"],
+                "path": batch_path.name,
+                "digest": _digest_file(batch_path),
+                "bytes": batch_path.stat().st_size,
+                "experience_count": 1,
+                "experience_ids_digest": _digest_value([base["id"]]),
+                "oversized_singleton": False,
+            }
+            runtime_manifest = {
+                "schema_version": 1,
+                "kind": "review_experience_recuration",
+                "source_experience_digest": _digest_value([base]),
+                "experience_count": 1,
+                "batch_count": 1,
+                "batches": [entry],
+            }
+            runtime_manifest["manifest_digest"] = _digest_value(runtime_manifest)
+            run_manifest = {
+                "schema_version": 1,
+                "kind": "review_experience_recuration_run",
+                "runtime_manifest_digest": runtime_manifest["manifest_digest"],
+                "experience_count": 1,
+                "model": "gpt-5.6-sol",
+                "effort": "max",
+                "recurated_ledger_digest": _digest_file(ledger_path),
+                "batches": [
+                    {
+                        "batch_id": batch["batch_id"],
+                        "batch_digest": entry["digest"],
+                        "experience_count": 1,
+                        "experience_ids_digest": entry["experience_ids_digest"],
+                        "attempt_count": 1,
+                        "failures": [],
+                        "output_digest": "b" * 64,
+                        "status": "accepted",
+                        "tool_failure": None,
+                    }
+                ],
+            }
+            run_manifest["manifest_digest"] = _digest_value(run_manifest)
+
+            provenance = build_experience_recuration_provenance(
+                base_experiences=[base],
+                recurated_cards=[rewritten],
+                batches_dir=root,
+                runtime_manifest=runtime_manifest,
+                run_manifest=run_manifest,
+                recurated_ledger_digest=_digest_file(ledger_path),
+            )
+
+            self.assertEqual(_digest_value([base]), provenance["source_experience_digest"])
+            self.assertEqual(
+                run_manifest["manifest_digest"], provenance["run_manifest_digest"]
+            )
+            self.assertEqual([base["id"]], provenance["recurated_experience_ids"])
+            self.assertEqual(
+                _digest_value(
+                    {
+                        key: value
+                        for key, value in provenance.items()
+                        if key != "application_digest"
+                    }
+                ),
+                provenance["application_digest"],
+            )
+
+            base_path = root / "base-experiences.json"
+            runtime_path = root / "manifest.json"
+            run_path = root / "run-manifest.json"
+            output_path = root / "recuration-provenance.json"
+            write_json(base_path, [base])
+            write_json(runtime_path, runtime_manifest)
+            write_json(run_path, run_manifest)
+            self.assertEqual(
+                0,
+                main(
+                    [
+                        "build-recuration-provenance",
+                        "--base-experiences",
+                        str(base_path),
+                        "--batches-dir",
+                        str(root),
+                        "--recurated-ledger",
+                        str(ledger_path),
+                        "--run-manifest",
+                        str(run_path),
+                        "--output",
+                        str(output_path),
+                    ]
+                ),
+            )
+            self.assertEqual(
+                provenance,
+                json.loads(output_path.read_text(encoding="utf-8")),
+            )
+
+            run_manifest["batches"][0]["status"] = "pending"
+            run_manifest["manifest_digest"] = _digest_value(
+                {
+                    key: value
+                    for key, value in run_manifest.items()
+                    if key != "manifest_digest"
+                }
+            )
+            with self.assertRaisesRegex(ReconciliationError, "not fully accepted"):
+                build_experience_recuration_provenance(
+                    base_experiences=[base],
+                    recurated_cards=[rewritten],
+                    batches_dir=root,
+                    runtime_manifest=runtime_manifest,
+                    run_manifest=run_manifest,
+                    recurated_ledger_digest=_digest_file(ledger_path),
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
