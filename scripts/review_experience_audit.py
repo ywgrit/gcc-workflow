@@ -547,6 +547,31 @@ def _private_code_identifiers(target: dict[str, Any]) -> set[str]:
     return identifiers
 
 
+def _published_experience_identifiers(target: dict[str, Any]) -> set[str]:
+    identifiers: set[str] = set()
+
+    def visit(value: object) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key == "experience" and isinstance(item, dict):
+                    for text in _all_strings(item):
+                        identifiers.update(
+                            token.casefold()
+                            for token in re.findall(
+                                r"(?<![A-Za-z0-9_])[A-Za-z_][A-Za-z0-9_]*"
+                                r"(?![A-Za-z0-9_])",
+                                text,
+                            )
+                        )
+                visit(item)
+        elif isinstance(value, list):
+            for item in value:
+                visit(item)
+
+    visit(target)
+    return identifiers
+
+
 def _private_identifiers(target: dict[str, Any]) -> set[str]:
     identifiers: set[str] = set()
 
@@ -607,7 +632,10 @@ def _validate_sanitized_verdict_text(
         )
         if any(pattern.search(output) for output in normalized_outputs):
             raise AuditError(f"audit verdict {index} includes private source text")
-    for identifier in _private_code_identifiers(target):
+    private_code_identifiers = _private_code_identifiers(target).difference(
+        _published_experience_identifiers(target)
+    )
+    for identifier in private_code_identifiers:
         pattern = re.compile(
             rf"(?<![A-Za-z0-9_]){re.escape(identifier)}(?![A-Za-z0-9_])"
         )

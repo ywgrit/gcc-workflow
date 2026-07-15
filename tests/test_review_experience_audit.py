@@ -954,6 +954,43 @@ class ReviewExperienceAuditTests(unittest.TestCase):
             validate_audit_output(batch, {"audits": [verdict]}),
         )
 
+    def test_audit_output_allows_identifier_already_published_in_experience(self) -> None:
+        from scripts.review_experience_audit import validate_audit_output
+
+        batch = {
+            "targets": [
+                {
+                    "target_id": "experience:HG-EXP-PUBLISHED-IDENTIFIER",
+                    "target_kind": "experience",
+                    "experience": {
+                        "id": "HG-EXP-PUBLISHED-IDENTIFIER",
+                        "checks": ["Compare the summary with the ChangeLog entry."],
+                    },
+                    "contexts": [
+                        {
+                            "sources": [],
+                            "payload": {"content": ["Update ChangeLog entry"]},
+                        }
+                    ],
+                }
+            ]
+        }
+        verdict = {
+            "target_id": "experience:HG-EXP-PUBLISHED-IDENTIFIER",
+            "source_agreement": "pass",
+            "intent_quality": "pass",
+            "scope_quality": "overbroad",
+            "fabricated_evidence": [],
+            "disposition": "recurate",
+            "issues": ["The ChangeLog comparison is not supported by the source."],
+            "rationale": "The reusable judgment otherwise preserves the reviewer intent.",
+        }
+
+        self.assertEqual(
+            [verdict],
+            validate_audit_output(batch, {"audits": [verdict]}),
+        )
+
     def test_audit_output_rejects_private_text_from_another_batch_target(self) -> None:
         from scripts.review_experience_audit import AuditError, validate_audit_output
 
