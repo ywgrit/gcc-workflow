@@ -120,6 +120,19 @@ def _validate_signals(signals: object) -> dict[str, Any]:
     for field in ("interface_candidates", "added_declarations"):
         if field in signals and not isinstance(signals[field], list):
             raise ReviewContextError(f"signals.{field} must be an array")
+    if "literal_terms" in signals:
+        _string_list(signals["literal_terms"], "signals.literal_terms")
+    if "path_literal_terms" in signals:
+        path_terms = signals["path_literal_terms"]
+        if not isinstance(path_terms, dict) or any(
+            not isinstance(path, str) or not path
+            for path in path_terms
+        ):
+            raise ReviewContextError(
+                "signals.path_literal_terms must be an object keyed by path"
+            )
+        for path, terms in path_terms.items():
+            _string_list(terms, f"signals.path_literal_terms.{path}")
     return signals
 
 
@@ -183,7 +196,25 @@ def _trigger_matches(
         *signals["modified_identifiers"],
         *signals["options"],
         *signals["gcc_domains"],
+        *signals.get("literal_terms", []),
     }
+    path_literal_terms = signals.get("path_literal_terms", {})
+    if path_literal_terms:
+        signal_terms = {
+            term
+            for path, terms in path_literal_terms.items()
+            if any(
+                _path_trigger_matches(path, trigger)
+                for trigger in applicability["paths"]
+            )
+            for term in terms
+        }
+        folded_signal_terms = {term.casefold() for term in signal_terms}
+        exact_apis = {
+            api
+            for api in exact_apis
+            if api.casefold() in folded_signal_terms
+        }
     folded_terms = {item.casefold(): item for item in signal_terms}
     for trigger in applicability["keywords"]:
         if trigger in exact_apis:
@@ -244,6 +275,29 @@ def _trigger_matches(
         (item["field"], item["trigger"], item["signal"]): item for item in matches
     }
     ordered = [unique[key] for key in sorted(unique)]
+    semantic_match = any(
+        item["field"] in {"exact_api", "keywords"} for item in ordered
+    )
+    if path_literal_terms:
+        scoped_terms = {
+            term.casefold()
+            for path, terms in path_literal_terms.items()
+            if any(
+                _path_trigger_matches(path, trigger)
+                for trigger in applicability["paths"]
+            )
+            for term in terms
+        }
+        semantic_match = any(
+            keyword.casefold() in scoped_terms
+            for keyword in applicability["keywords"]
+        )
+    if (
+        card["generality"] == "case_specific"
+        and applicability["keywords"]
+        and not semantic_match
+    ):
+        return [], False
     narrow = card["generality"] in {"subsystem", "case_specific"}
     scope_rejected = narrow and bool(ordered) and not path_matches
     return ordered, scope_rejected
@@ -251,7 +305,15 @@ def _trigger_matches(
 
 def _selection_score(matches: Sequence[Mapping[str, str]], mandatory: bool) -> int:
     score = 10_000 if mandatory else 0
-    score += sum(_TRIGGER_WEIGHTS[item["field"]] for item in matches)
+    score += sum(
+        _TRIGGER_WEIGHTS[field] for field in {item["field"] for item in matches}
+    )
+    semantic_triggers = {
+        item["trigger"]
+        for item in matches
+        if item["field"] in {"exact_api", "keywords"}
+    }
+    score += 10 * min(len(semantic_triggers), 4)
     return score
 
 
@@ -356,7 +418,6 @@ def select_experiences(
                         "score": _selection_score(matches, False) + 5,
                     }
                     candidates[adjacent_id] = existing
-                    queue.append(adjacent_id)
                 else:
                     if route not in existing["routes"]:
                         existing["routes"].append(route)

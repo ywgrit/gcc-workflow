@@ -80,6 +80,33 @@ class ReviewDiffTests(unittest.TestCase):
             "commit_message", no_commit_range["signals"]["change_kinds"]
         )
 
+    def test_exposes_exact_commit_and_diff_terms_for_semantic_retrieval(self) -> None:
+        from scripts.review_diff import capture_review_state
+
+        (self.root / "tracked.cc").write_text(
+            "int checked_value; /* -fchecking */\n", encoding="utf-8"
+        )
+        git(self.root, "add", "tracked.cc")
+        git(
+            self.root,
+            "commit",
+            "-q",
+            "-m",
+            "[testsuite] Exercise dg-require-effective-target",
+        )
+
+        signals = capture_review_state(self.root, self.base)["signals"]
+
+        self.assertTrue(
+            {"-fchecking", "[testsuite]", "dg-require-effective-target"}
+            <= set(signals["literal_terms"])
+        )
+        self.assertIn("-fchecking", signals["path_literal_terms"]["tracked.cc"])
+        self.assertTrue(
+            {"[testsuite]", "dg-require-effective-target"}
+            <= set(signals["path_literal_terms"]["/COMMIT_MSG"])
+        )
+
     def test_binds_index_and_worktree_content_separately(self) -> None:
         from scripts.review_diff import capture_review_state
 
@@ -361,6 +388,10 @@ diff --git a/README.md b/README.md
                 signals["change_kinds"]
             )
         )
+        self.assertIn("shebang", signals["literal_terms"])
+        self.assertIn(
+            "shebang", signals["path_literal_terms"]["contrib/review-tool.sh"]
+        )
 
     def test_marks_source_edits_as_implementation_changes(self) -> None:
         from scripts.review_diff import extract_diff_signals
@@ -483,6 +514,8 @@ class ReviewContextBuilderTests(unittest.TestCase):
         domains: tuple[str, ...] = ("GIMPLE", "SSA"),
         apis: tuple[str, ...] = ("update_ssa",),
         change_kinds: tuple[str, ...] = ("interface",),
+        literal_terms: tuple[str, ...] = (),
+        path_literal_terms: dict[str, tuple[str, ...]] | None = None,
     ) -> dict[str, object]:
         return {
             "paths": list(paths),
@@ -497,6 +530,11 @@ class ReviewContextBuilderTests(unittest.TestCase):
             "options": [],
             "test_paths": [],
             "change_kinds": list(change_kinds),
+            "literal_terms": list(literal_terms),
+            "path_literal_terms": {
+                path: list(terms)
+                for path, terms in (path_literal_terms or {}).items()
+            },
         }
 
     @staticmethod
@@ -577,6 +615,169 @@ class ReviewContextBuilderTests(unittest.TestCase):
             api_matches,
         )
 
+    def test_case_specific_card_requires_its_semantic_keyword(self) -> None:
+        from scripts.build_review_context import select_experiences
+
+        card = self.card(
+            "HG-CHECKING-001",
+            generality="case_specific",
+            paths=("**/testsuite/**/*",),
+            languages=("c",),
+            ir=("TESTSUITE",),
+            keywords=("-fchecking",),
+            change_kinds=("test",),
+        )
+        common = {
+            "paths": ("gcc/testsuite/gcc.dg/check.c",),
+            "file_types": (".c",),
+            "domains": ("TESTSUITE",),
+            "apis": (),
+            "change_kinds": ("test",),
+        }
+
+        without_keyword = select_experiences(
+            [card],
+            self.signals(**common),
+            max_cards=1,
+            max_per_category=1,
+        )
+        with_keyword = select_experiences(
+            [card],
+            self.signals(**common, literal_terms=("-fchecking",)),
+            max_cards=1,
+            max_per_category=1,
+        )
+
+        self.assertEqual([], without_keyword["selected"])
+        self.assertEqual(
+            ["HG-CHECKING-001"],
+            [item["id"] for item in with_keyword["selected"]],
+        )
+
+    def test_selection_scores_each_trigger_dimension_once(self) -> None:
+        from scripts.build_review_context import select_experiences
+
+        broad = self.card(
+            "HG-BROAD-001",
+            category="correctness",
+            generality="gcc_domain",
+            paths=("**/*.cc", "gcc/**", "gcc/tree-ssa-*.cc"),
+            languages=("c", "c++"),
+            ir=("NONE",),
+            keywords=("unmatched",),
+            change_kinds=("implementation", "interface", "test"),
+        )
+        specific = self.card(
+            "HG-SPECIFIC-001",
+            category="correctness",
+            generality="case_specific",
+            paths=("gcc/tree-ssa-*.cc",),
+            languages=("c++",),
+            ir=("GIMPLE",),
+            keywords=("MIN_EXPR",),
+            change_kinds=("implementation",),
+        )
+
+        result = select_experiences(
+            [broad, specific],
+            self.signals(
+                change_kinds=("implementation", "interface", "test"),
+                literal_terms=("MIN_EXPR",),
+            ),
+            max_cards=1,
+            max_per_category=1,
+        )
+
+        self.assertEqual(
+            ["HG-SPECIFIC-001"],
+            [item["id"] for item in result["selected"]],
+        )
+
+    def test_case_specific_keyword_must_cooccur_with_its_path_scope(self) -> None:
+        from scripts.build_review_context import select_experiences
+
+        card = self.card(
+            "HG-COOCCURRENCE-001",
+            generality="case_specific",
+            paths=("hcc1/ipa-*.cc",),
+            ir=("IPA",),
+            keywords=("final",),
+            change_kinds=("implementation",),
+        )
+        common = {
+            "paths": (
+                "hcc1/ipa-demo.cc",
+                "testsuite/gcc.dg/hcc1/demo.c",
+            ),
+            "domains": ("IPA", "TESTSUITE"),
+            "apis": (),
+            "change_kinds": ("implementation", "test"),
+            "literal_terms": ("final",),
+        }
+
+        split = select_experiences(
+            [card],
+            self.signals(
+                **common,
+                path_literal_terms={
+                    "hcc1/ipa-demo.cc": ("alignment",),
+                    "testsuite/gcc.dg/hcc1/demo.c": ("final",),
+                },
+            ),
+            max_cards=1,
+            max_per_category=1,
+        )
+        cooccurring = select_experiences(
+            [card],
+            self.signals(
+                **common,
+                path_literal_terms={"hcc1/ipa-demo.cc": ("final",)},
+            ),
+            max_cards=1,
+            max_per_category=1,
+        )
+
+        self.assertEqual([], split["selected"])
+        self.assertEqual(
+            ["HG-COOCCURRENCE-001"],
+            [item["id"] for item in cooccurring["selected"]],
+        )
+
+    def test_keyword_match_explanation_is_scoped_to_matching_paths(self) -> None:
+        from scripts.build_review_context import select_experiences
+
+        card = self.card(
+            "HG-SCOPED-SCORE-001",
+            generality="gcc_domain",
+            paths=("hcc1/ipa-*.cc",),
+            ir=("IPA",),
+            keywords=("final",),
+            change_kinds=("implementation",),
+        )
+
+        result = select_experiences(
+            [card],
+            self.signals(
+                paths=("hcc1/ipa-demo.cc", "testsuite/gcc.dg/hcc1/demo.c"),
+                domains=("IPA", "TESTSUITE"),
+                apis=(),
+                change_kinds=("implementation", "test"),
+                literal_terms=("final",),
+                path_literal_terms={
+                    "hcc1/ipa-demo.cc": ("alignment",),
+                    "testsuite/gcc.dg/hcc1/demo.c": ("final",),
+                },
+            ),
+            max_cards=1,
+            max_per_category=1,
+        )
+
+        self.assertEqual(["HG-SCOPED-SCORE-001"], [result["selected"][0]["id"]])
+        self.assertNotIn(
+            "keywords",
+            {match["field"] for match in result["selected"][0]["matched_triggers"]},
+        )
+
     def test_case_lesson_glob_transfers_to_analogous_unrelated_scripts(self) -> None:
         from scripts.build_review_context import select_experiences
 
@@ -600,6 +801,8 @@ class ReviewContextBuilderTests(unittest.TestCase):
                         domains=(),
                         apis=(),
                         change_kinds=("script", "new_file"),
+                        literal_terms=("shebang",),
+                        path_literal_terms={path: ("shebang",)},
                     ),
                     max_cards=10,
                     max_per_category=10,
@@ -681,6 +884,37 @@ class ReviewContextBuilderTests(unittest.TestCase):
         self.assertIn("conflict", selected["HG-CONFLICT-001"]["routes"])
         self.assertEqual(
             ["HG-PRIMARY-001"], selected["HG-RELATED-001"]["expanded_from"]
+        )
+
+    def test_relationship_expansion_stops_after_one_hop(self) -> None:
+        from scripts.build_review_context import select_experiences
+
+        primary = self.card(
+            "HG-PRIMARY-001",
+            related_ids=("HG-RELATED-001",),
+        )
+        related = self.card(
+            "HG-RELATED-001",
+            paths=("other/**",),
+            keywords=("other",),
+            related_ids=("HG-TRANSITIVE-001",),
+        )
+        transitive = self.card(
+            "HG-TRANSITIVE-001",
+            paths=("third/**",),
+            keywords=("third",),
+        )
+
+        result = select_experiences(
+            [primary, related, transitive],
+            self.signals(),
+            max_cards=10,
+            max_per_category=10,
+        )
+
+        self.assertEqual(
+            {"HG-PRIMARY-001", "HG-RELATED-001"},
+            {item["id"] for item in result["selected"]},
         )
 
     def test_selection_caps_are_stable_by_score_then_id(self) -> None:

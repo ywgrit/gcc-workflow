@@ -18,6 +18,7 @@ class ReviewDiffError(RuntimeError):
 
 
 _IDENTIFIER_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
+_LITERAL_BOUNDARY_CHARACTERS = "\"'`,;:(){}<>"
 _CALL_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_:]*)\s*\(")
 _FUNCTION_DECL_RE = re.compile(
     r"^\s*(?:[A-Za-z_][A-Za-z0-9_:<>~,]*\s+|"
@@ -435,6 +436,19 @@ def _diff_text(value: bytes) -> str:
     return value.decode("utf-8", errors="replace")
 
 
+def _extract_literal_terms(text: str) -> set[str]:
+    terms = set(_IDENTIFIER_RE.findall(text))
+    for raw in re.findall(r"\S+", text):
+        term = raw.strip(_LITERAL_BOUNDARY_CHARACTERS)
+        if (
+            term
+            and len(term) <= 128
+            and not any(character.isspace() for character in term)
+        ):
+            terms.add(term)
+    return terms
+
+
 def extract_diff_signals(diff: str) -> dict[str, Any]:
     """Extract deterministic GCC-oriented signals from one unified diff."""
     if not isinstance(diff, str):
@@ -477,6 +491,20 @@ def extract_diff_signals(diff: str) -> dict[str, Any]:
 
     added_text = "\n".join(text for _, text in added)
     removed_text = "\n".join(text for _, text in removed)
+    path_text: dict[str, list[str]] = {}
+    for path, text in [*added, *removed]:
+        if path is not None:
+            path_text.setdefault(path, []).append(text)
+    literal_terms = _extract_literal_terms(added_text + "\n" + removed_text)
+    path_literal_terms = {
+        path: _extract_literal_terms("\n".join(lines))
+        for path, lines in sorted(path_text.items())
+    }
+    for path, text in added:
+        if text.lstrip().startswith("#!"):
+            literal_terms.add("shebang")
+            if path is not None:
+                path_literal_terms.setdefault(path, set()).add("shebang")
     all_text = "\n".join([*sorted(paths), added_text, removed_text])
     added_identifiers = set(_IDENTIFIER_RE.findall(added_text))
     removed_identifiers = set(_IDENTIFIER_RE.findall(removed_text))
@@ -585,6 +613,10 @@ def extract_diff_signals(diff: str) -> dict[str, Any]:
         "options": sorted(options),
         "test_paths": test_paths,
         "change_kinds": sorted(change_kinds),
+        "literal_terms": sorted(literal_terms),
+        "path_literal_terms": {
+            path: sorted(terms) for path, terms in path_literal_terms.items()
+        },
     }
 
 
@@ -607,6 +639,20 @@ def _add_commit_range_signals(
     signals["change_kinds"] = sorted(
         {*signals["change_kinds"], "commit_message"}
     )
+    messages = _diff_text(
+        _run_git(root, ["log", "--format=%B", f"{base}..{head}"])
+    )
+    signals["literal_terms"] = sorted(
+        {
+            *signals.get("literal_terms", []),
+            *_extract_literal_terms(messages),
+        }
+    )
+    path_terms = dict(signals.get("path_literal_terms", {}))
+    path_terms["/COMMIT_MSG"] = sorted(_extract_literal_terms(messages))
+    signals["path_literal_terms"] = {
+        path: list(terms) for path, terms in sorted(path_terms.items())
+    }
 
 
 def capture_review_state(

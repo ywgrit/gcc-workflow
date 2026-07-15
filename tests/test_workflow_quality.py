@@ -427,6 +427,21 @@ class WorkflowQualityTests(unittest.TestCase):
             r"gcc-review-codex-shim)",
         )
 
+    def test_gerrit_context_is_additive_to_the_ordinary_review(self) -> None:
+        overlay = read(
+            ROOT
+            / "skills"
+            / "gcc-skill"
+            / "reference"
+            / "gerrit-review-agent-overlay.md"
+        )
+        normalized = " ".join(overlay.split()).lower()
+
+        self.assertIn("two passes", normalized)
+        self.assertIn("ordinary correctness", normalized)
+        self.assertIn("context is additive", normalized)
+        self.assertIn("do not discard", normalized)
+
     def test_review_checklist_covers_mined_high_value_gates(self) -> None:
         checklist = read(GCCWIKI / "wiki" / "conventions" / "review-checklist.md")
         lowered = checklist.lower()
