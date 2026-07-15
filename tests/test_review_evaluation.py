@@ -4,7 +4,9 @@ import json
 from copy import deepcopy
 import os
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -586,6 +588,365 @@ class IsolatedTaskExporterTests(unittest.TestCase):
                 )
             self.assertEqual([], list(staging_root.iterdir()))
             self.assertFalse((root / "wrong-target-task").exists())
+
+
+class ReviewABRunnerTests(unittest.TestCase):
+    @staticmethod
+    def _git(repository: Path, *arguments: str) -> str:
+        completed = subprocess.run(
+            ["git", "-C", str(repository), *arguments],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        return completed.stdout.strip()
+
+    def _task_repo(self, root: Path) -> Path:
+        repository = root / "task"
+        repository.mkdir()
+        self._git(repository, "init", "-q")
+        self._git(repository, "config", "user.name", "A/B Test")
+        self._git(repository, "config", "user.email", "ab@example.invalid")
+        (repository / "value.c").write_text("int value = 1;\n", encoding="utf-8")
+        self._git(repository, "add", "value.c")
+        self._git(repository, "commit", "-q", "-m", "base")
+        self._git(repository, "branch", "review-base")
+        (repository / "value.c").write_text("int value = 2;\n", encoding="utf-8")
+        self._git(repository, "commit", "-q", "-am", "task")
+        self._git(repository, "branch", "-M", "review-task")
+        return repository
+
+    def test_review_arguments_freeze_model_effort_and_target(self) -> None:
+        from scripts.run_review_ab import DISABLED_CODEX_FEATURES, review_arguments
+
+        arguments = review_arguments("gpt-5.6-sol", "max")
+
+        self.assertEqual(["exec", "review"], arguments[:2])
+        self.assertIn('model="gpt-5.6-sol"', arguments)
+        self.assertIn('model_reasoning_effort="max"', arguments)
+        self.assertIn('web_search="disabled"', arguments)
+        self.assertIn("--ephemeral", arguments)
+        self.assertIn("--ignore-user-config", arguments)
+        self.assertIn("--ignore-rules", arguments)
+        for feature in DISABLED_CODEX_FEATURES:
+            pairs = [arguments[i : i + 2] for i in range(len(arguments) - 1)]
+            self.assertIn(["--disable", feature], pairs)
+        self.assertEqual(["--base", "review-base"], arguments[-2:])
+
+    def test_timeout_kills_descendants_that_start_a_new_session(self) -> None:
+        from scripts.run_review_ab import _run_process
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            child_pid_path = root / "child.pid"
+            script = """
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+
+child = subprocess.Popen(
+    [sys.executable, "-c", "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"],
+    start_new_session=True,
+)
+Path(sys.argv[1]).write_text(str(child.pid), encoding="ascii")
+child.wait()
+"""
+            started = time.monotonic()
+            returncode, _stdout, _stderr, timed_out = _run_process(
+                [sys.executable, "-c", script, str(child_pid_path)],
+                cwd=root,
+                environment=dict(os.environ),
+                timeout=1,
+            )
+
+            self.assertTrue(timed_out)
+            self.assertEqual(124, returncode)
+            self.assertLess(time.monotonic() - started, 8)
+            child_pid = int(child_pid_path.read_text(encoding="ascii"))
+            deadline = time.monotonic() + 2
+            while Path(f"/proc/{child_pid}").exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertFalse(Path(f"/proc/{child_pid}").exists())
+
+    def test_task_identity_allows_only_generated_review_context_after_run(self) -> None:
+        from scripts.run_review_ab import ReviewABError, task_tree_identity
+
+        with tempfile.TemporaryDirectory() as temporary:
+            repository = self._task_repo(Path(temporary))
+            expected = task_tree_identity(repository)
+            context = repository / ".humanize/gerrit-review/context.json"
+            context.parent.mkdir(parents=True)
+            context.write_text("{}\n", encoding="utf-8")
+
+            self.assertEqual(
+                expected,
+                task_tree_identity(repository, allow_review_runtime=True),
+            )
+            with self.assertRaisesRegex(ReviewABError, "not clean"):
+                task_tree_identity(repository)
+            (repository / "unexpected.txt").write_text("leak\n", encoding="utf-8")
+            with self.assertRaisesRegex(ReviewABError, "unexpected runtime"):
+                task_tree_identity(repository, allow_review_runtime=True)
+
+    def test_task_copy_does_not_mutate_or_hardlink_git_metadata(self) -> None:
+        from scripts.run_review_ab import _copy_task_tree
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repository = self._task_repo(root)
+            source_exclude = repository / ".git/info/exclude"
+            original = source_exclude.read_bytes()
+            destination = root / "copy"
+
+            _copy_task_tree(repository, destination)
+
+            self.assertEqual(original, source_exclude.read_bytes())
+            self.assertIn(".humanize/", (destination / ".git/info/exclude").read_text())
+            self.assertNotEqual(
+                source_exclude.stat().st_ino,
+                (destination / ".git/info/exclude").stat().st_ino,
+            )
+
+    def test_task_manifest_cannot_escape_the_frozen_task_root(self) -> None:
+        from scripts.run_review_ab import ReviewABError, load_tasks
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            tasks = root / "tasks"
+            tasks.mkdir()
+            manifest = root / "manifest.json"
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "kind": "review_ab_tasks",
+                        "tasks": [
+                            {
+                                "task_id": "TASK-ONE",
+                                "project": "hgcc",
+                                "change_number": 1,
+                                "repository": "../outside",
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ReviewABError, "unsafe"):
+                load_tasks(manifest, tasks)
+
+    def test_review_sandbox_exposes_only_declared_baseline_inputs(self) -> None:
+        from scripts.run_review_ab import review_sandbox_arguments
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            package = root / "codex-package"
+            binary = package / "vendor/arch/bin/codex"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"codex")
+            repository = root / "task"
+            repository.mkdir()
+            codex_home = root / "codex-home"
+            codex_home.mkdir()
+            runtime = root / "runtime"
+            runtime.mkdir()
+
+            arguments = review_sandbox_arguments(
+                bwrap=Path("/usr/bin/bwrap"),
+                package_root=package,
+                package_binary=binary,
+                repository=repository,
+                codex_home=codex_home,
+                runtime_directory=runtime,
+                review_arguments=("exec", "review", "--base", "review-base"),
+                treatment_control=None,
+                proxy_environment={},
+            )
+
+        self.assertIn("--unshare-all", arguments)
+        self.assertIn("--share-net", arguments)
+        self.assertNotIn("--clearenv", arguments)
+        self.assertIn(
+            ["--ro-bind", str(package.resolve()), "/opt/codex-package"],
+            [arguments[index : index + 3] for index in range(len(arguments) - 2)],
+        )
+        self.assertIn(
+            ["--ro-bind", "/etc/alternatives", "/etc/alternatives"],
+            [arguments[index : index + 3] for index in range(len(arguments) - 2)],
+        )
+        self.assertIn(
+            ["--bind", str(repository.resolve()), "/workspace"],
+            [arguments[index : index + 3] for index in range(len(arguments) - 2)],
+        )
+        self.assertIn(
+            ["--bind", str(runtime.resolve()), "/runtime"],
+            [arguments[index : index + 3] for index in range(len(arguments) - 2)],
+        )
+        self.assertIn(
+            ["--setenv", "XDG_RUNTIME_DIR", "/runtime"],
+            [arguments[index : index + 3] for index in range(len(arguments) - 2)],
+        )
+        self.assertIn(
+            ["--setenv", "GIT_CONFIG_NOSYSTEM", "1"],
+            [arguments[index : index + 3] for index in range(len(arguments) - 2)],
+        )
+        self.assertIn(
+            ["--setenv", "GIT_CONFIG_GLOBAL", "/dev/null"],
+            [arguments[index : index + 3] for index in range(len(arguments) - 2)],
+        )
+        self.assertNotIn("/control", arguments)
+        separator = arguments.index("--")
+        self.assertEqual(
+            [
+                "/opt/codex-package/vendor/arch/bin/codex",
+                "exec",
+                "review",
+                "--base",
+                "review-base",
+            ],
+            arguments[separator + 1 :],
+        )
+
+    def test_review_sandbox_mounts_treatment_control_read_only(self) -> None:
+        from scripts.run_review_ab import review_sandbox_arguments
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            package = root / "codex-package"
+            binary = package / "vendor/arch/bin/codex"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"codex")
+            repository = root / "task"
+            repository.mkdir()
+            codex_home = root / "codex-home"
+            codex_home.mkdir()
+            runtime = root / "runtime"
+            runtime.mkdir()
+            control = root / "control"
+            control.mkdir()
+
+            arguments = review_sandbox_arguments(
+                bwrap=Path("/usr/bin/bwrap"),
+                package_root=package,
+                package_binary=binary,
+                repository=repository,
+                codex_home=codex_home,
+                runtime_directory=runtime,
+                review_arguments=("exec", "review", "--base", "review-base"),
+                treatment_control={"root": control},
+                proxy_environment={"https_proxy": "http://proxy.invalid:8080"},
+            )
+
+        triples = [arguments[index : index + 3] for index in range(len(arguments) - 2)]
+        self.assertIn(["--ro-bind", str(control.resolve()), "/control"], triples)
+        self.assertIn(
+            ["--setenv", "GCC_REVIEW_GATE_CONFIG", "/control/review-config/gerrit-review-gate.json"],
+            triples,
+        )
+        self.assertIn(
+            ["--setenv", "https_proxy", "http://proxy.invalid:8080"], triples
+        )
+        separator = arguments.index("--")
+        self.assertEqual(
+            "/control/skills/gcc-skill/helpers/gcc-review-codex-shim",
+            arguments[separator + 1],
+        )
+
+    def test_run_review_ab_executes_both_arms_through_the_sandbox(self) -> None:
+        from scripts.run_review_ab import run_review_ab
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repository = self._task_repo(root)
+            package = root / "node_modules/@openai/codex-linux-x64"
+            codex = package / "vendor/arch/bin/codex"
+            codex.parent.mkdir(parents=True)
+            codex.write_bytes(b"fake codex")
+            codex.chmod(0o755)
+            auth = root / "auth.json"
+            auth.write_text("{}\n", encoding="utf-8")
+            inputs = []
+            for name in ("corpus.json", "sources.jsonl", "intents.jsonl", "experiences.json"):
+                path = root / name
+                path.write_text("[]\n", encoding="utf-8")
+                inputs.append(path)
+
+            def fake_run(**job: object) -> dict[str, object]:
+                task = job["task"]
+                return {"task_id": task["task_id"], "arm": job["arm"]}
+
+            with mock.patch(
+                "scripts.run_review_ab._run_arm", side_effect=fake_run
+            ) as run_arm:
+                run_review_ab(
+                    tasks=(
+                        {
+                            "task_id": "TASK-ONE",
+                            "project": "hgcc-plugin",
+                            "change_number": 1,
+                            "repository": repository,
+                        },
+                    ),
+                    repository_root=Path(__file__).resolve().parents[1],
+                    output_dir=root / "run",
+                    codex=codex,
+                    auth_source=auth,
+                    corpus_manifest=inputs[0],
+                    sources=inputs[1],
+                    intents=inputs[2],
+                    experiences=inputs[3],
+                    model="gpt-5.6-sol",
+                    effort="max",
+                    timeout=1800,
+                    concurrency=2,
+                    seed="sandbox-test",
+                    bwrap=Path("/usr/bin/bwrap"),
+                )
+
+        jobs = [call.kwargs for call in run_arm.call_args_list]
+        self.assertEqual(2, len(jobs))
+        for job in jobs:
+            self.assertEqual("/usr/bin/bwrap", job["command"][0])
+        baseline = next(job for job in jobs if job["arm"] == "baseline")
+        treatment = next(job for job in jobs if job["arm"] == "treatment")
+        self.assertNotIn("/control", baseline["command"])
+        self.assertIn("/control", treatment["command"])
+        self.assertIsNone(baseline["gate_runtime"])
+        self.assertIsInstance(treatment["gate_runtime"], Path)
+
+    def test_treatment_audit_rejects_a_gate_finding(self) -> None:
+        from scripts.run_review_ab import ReviewABError, validate_treatment_audit
+
+        with tempfile.TemporaryDirectory() as temporary:
+            runtime = Path(temporary)
+            audits = runtime / "gcc-workflow-agents-review-gate/audits"
+            audits.mkdir(parents=True)
+            audit = {
+                "schema_version": 1,
+                "result": "gate_finding",
+                "review_exit_status": 0,
+                "context_id": "a" * 64,
+                "snapshot_digest": "b" * 64,
+                "pre_external_state_digest": "c" * 64,
+                "post_external_state_digest": "c" * 64,
+                "pre_sealed_context_digest": "d" * 64,
+                "post_sealed_context_digest": "d" * 64,
+                "required_experience_ids": ["HG-EXP-ONE"],
+                "output_sha256": "e" * 64,
+                "failure_reason": "duplicate footer",
+            }
+            (audits / "audit-test.json").write_text(json.dumps(audit) + "\n")
+
+            with self.assertRaisesRegex(ReviewABError, "did not accept"):
+                validate_treatment_audit(
+                    runtime,
+                    expected_context_id="a" * 64,
+                    expected_experience_ids=["HG-EXP-ONE"],
+                )
 
 
 if __name__ == "__main__":

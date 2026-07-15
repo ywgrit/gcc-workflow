@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 def git(root: Path, *arguments: str) -> str:
@@ -444,6 +445,44 @@ class ReviewFooterTests(unittest.TestCase):
         self.assertTrue(result["valid"])
         self.assertEqual([], result["checked_experience_ids"])
 
+    def test_accepts_acknowledgement_before_native_codex_review_comments(self) -> None:
+        from scripts.review_gate import validate_review_footer
+
+        output = (
+            self.valid_output().rstrip("\n")
+            + "\n\nFull review comments:\n\n"
+            + "- [P1] Fix the current defect - /workspace/value.c:1-1\n"
+        )
+
+        result = validate_review_footer(
+            output,
+            exit_status=0,
+            expected_context_id=self.CONTEXT_ID,
+            expected_experience_ids=self.IDS,
+        )
+
+        self.assertTrue(result["valid"])
+        self.assertEqual(list(sorted(self.IDS)), result["checked_experience_ids"])
+
+    def test_accepts_acknowledgement_before_one_native_codex_review_comment(self) -> None:
+        from scripts.review_gate import validate_review_footer
+
+        output = (
+            self.valid_output().rstrip("\n")
+            + "\n\nReview comment:\n\n"
+            + "- [P3] Simplify the current code - /workspace/value.c:1-1\n"
+        )
+
+        result = validate_review_footer(
+            output,
+            exit_status=0,
+            expected_context_id=self.CONTEXT_ID,
+            expected_experience_ids=self.IDS,
+        )
+
+        self.assertTrue(result["valid"])
+        self.assertEqual(list(sorted(self.IDS)), result["checked_experience_ids"])
+
     def test_rejects_missing_stale_unsorted_or_incomplete_markers(self) -> None:
         from scripts.review_gate import ReviewGateError, validate_review_footer
 
@@ -558,8 +597,14 @@ if mode == "auto":
     )
 else:
     output = mode
-sys.stdout.write(output)
-raise SystemExit(int(os.environ.get("FAKE_CODEX_EXIT", "0")))
+exit_status = int(os.environ.get("FAKE_CODEX_EXIT", "0"))
+if "--output-last-message" in sys.argv:
+    output_index = sys.argv.index("--output-last-message") + 1
+    Path(sys.argv[output_index]).write_text(output, encoding="utf-8")
+    sys.stdout.write(output if exit_status else output + output)
+else:
+    sys.stdout.write(output)
+raise SystemExit(exit_status)
 """,
             encoding="utf-8",
         )
@@ -806,6 +851,25 @@ esac
             f"GERRIT_EXPERIENCES_CHECKED: {checked}\n"
         ).encode("utf-8")
 
+    def traced_developer_instructions(self) -> bytes:
+        arguments = self.read_trace()["argv"]
+        values = []
+        for index, value in enumerate(arguments):
+            if value == "-c" and index + 1 < len(arguments):
+                override = arguments[index + 1]
+                if override.startswith("developer_instructions="):
+                    values.append(json.loads(override.split("=", 1)[1]))
+        self.assertEqual(1, len(values))
+        return values[0].encode("utf-8")
+
+    def traced_review_arguments(self) -> list[str]:
+        arguments = list(self.read_trace()["argv"])
+        self.assertEqual(1, arguments.count("--output-last-message"))
+        index = arguments.index("--output-last-message")
+        output_path = Path(arguments[index + 1])
+        self.assertTrue(output_path.is_absolute())
+        return arguments[:index] + arguments[index + 2 :]
+
     def test_non_review_command_execs_real_codex_with_exact_io_and_status(self) -> None:
         result = self.run_shim(
             ("exec", "--flag", "value"),
@@ -840,6 +904,7 @@ esac
         trace = self.read_trace()
         self.assertEqual(
             [
+                "exec",
                 "review",
                 "-c",
                 "model=test",
@@ -847,13 +912,15 @@ esac
                 "HEAD",
                 "--title",
                 "Demo",
-                "-",
+                "-c",
+                mock.ANY,
             ],
-            trace["argv"],
+            self.traced_review_arguments(),
         )
-        prompt = bytes.fromhex(trace["stdin_hex"])
+        prompt = self.traced_developer_instructions()
         self.assertTrue(prompt.startswith(self.overlay.read_bytes()))
         self.assertTrue(prompt.endswith(b"caller positional instructions"))
+        self.assertEqual("", trace["stdin_hex"])
 
     def test_review_preserves_a_caller_stdin_prompt_after_the_overlay(self) -> None:
         caller = b"caller stdin instructions\nkeep exact trailing line\n"
@@ -861,10 +928,14 @@ esac
 
         self.assertEqual(0, result.returncode, result.stderr.decode())
         trace = self.read_trace()
-        self.assertEqual(["review", "--base=HEAD", "-"], trace["argv"])
-        prompt = bytes.fromhex(trace["stdin_hex"])
+        self.assertEqual(
+            ["exec", "review", "--base=HEAD", "-c", mock.ANY],
+            self.traced_review_arguments(),
+        )
+        prompt = self.traced_developer_instructions()
         self.assertTrue(prompt.startswith(self.overlay.read_bytes()))
         self.assertTrue(prompt.endswith(caller))
+        self.assertEqual("", trace["stdin_hex"])
 
     def test_review_without_a_caller_prompt_sends_only_the_overlay(self) -> None:
         result = self.run_shim(("review", "--base", "HEAD", "--strict-config"))
@@ -872,10 +943,38 @@ esac
         self.assertEqual(0, result.returncode, result.stderr.decode())
         trace = self.read_trace()
         self.assertEqual(
-            ["review", "--base", "HEAD", "--strict-config", "-"],
-            trace["argv"],
+            [
+                "exec",
+                "review",
+                "--base",
+                "HEAD",
+                "--strict-config",
+                "-c",
+                mock.ANY,
+            ],
+            self.traced_review_arguments(),
         )
-        self.assertEqual(self.overlay.read_bytes().hex(), trace["stdin_hex"])
+        self.assertEqual(self.overlay.read_bytes(), self.traced_developer_instructions())
+        self.assertEqual("", trace["stdin_hex"])
+
+    def test_exec_review_is_intercepted_and_bound_to_context(self) -> None:
+        result = self.run_shim(("exec", "review", "--base", "HEAD"))
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        self.assertEqual(self.expected_review_output(), result.stdout)
+        trace = self.read_trace()
+        self.assertEqual(
+            [
+                "exec",
+                "review",
+                "--base",
+                "HEAD",
+                "-c",
+                mock.ANY,
+            ],
+            self.traced_review_arguments(),
+        )
+        self.assertEqual(self.overlay.read_bytes(), self.traced_developer_instructions())
 
     def test_review_help_passes_through_but_help_after_separator_is_a_prompt(self) -> None:
         help_result = self.run_shim(
@@ -893,9 +992,25 @@ esac
         self.assertEqual(0, prompt_result.returncode, prompt_result.stderr.decode())
         trace = self.read_trace()
         self.assertEqual(
-            ["review", "--base", "HEAD", "--", "-"], trace["argv"]
+            [
+                "exec",
+                "review",
+                "--base",
+                "HEAD",
+                "-c",
+                mock.ANY,
+            ],
+            self.traced_review_arguments(),
         )
-        self.assertTrue(bytes.fromhex(trace["stdin_hex"]).endswith(b"--help"))
+        self.assertTrue(self.traced_developer_instructions().endswith(b"--help"))
+        self.assertEqual("", trace["stdin_hex"])
+
+    def test_review_validates_only_the_output_last_message(self) -> None:
+        result = self.run_shim(("review", "--base", "HEAD"))
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        self.assertEqual(self.expected_review_output(), result.stdout)
+        self.traced_review_arguments()
 
     def test_review_rejects_missing_duplicate_or_conflicting_targets(self) -> None:
         invalid = (
@@ -1075,6 +1190,21 @@ esac
         self.assertEqual(7, passthrough.returncode)
         self.assertEqual(b"exec output\n", passthrough.stdout)
         self.assertEqual(["exec", "--flag", "value"], self.read_trace()["argv"])
+
+
+class CanonicalReviewGateConfigTests(unittest.TestCase):
+    def test_repository_config_is_bound_to_the_published_snapshot(self) -> None:
+        from scripts.review_gate import _load_review_gate_config
+
+        repository = Path(__file__).resolve().parents[1]
+        config = _load_review_gate_config(
+            repository / "review-config/gerrit-review-gate.json"
+        )
+
+        self.assertEqual(2113, len(config["intents"]))
+        self.assertEqual(1965, len(config["experiences"]))
+        self.assertEqual("external-gcc", config["target"]["project"])
+        self.assertEqual(0, config["target"]["change_number"])
 
 
 if __name__ == "__main__":

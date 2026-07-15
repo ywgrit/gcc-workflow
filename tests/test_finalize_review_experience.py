@@ -221,6 +221,240 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
             )
             self.assertEqual(1, manifest["recurated_experience_count"])
 
+    def test_apply_recuration_cli_writes_a_digest_bound_candidate_ledger(self) -> None:
+        from scripts.build_review_knowledge import _digest_value, write_json, write_jsonl
+        from scripts.finalize_review_experience import main
+
+        base = active_experience("HG-EXP-0000000000000001")
+        rewritten = json.loads(json.dumps(base))
+        rewritten["statement"] = "Keep only the judgment supported by evidence."
+        provenance = {
+            "schema_version": 1,
+            "kind": "experience_recuration_application",
+            "source_experience_digest": _digest_value([base]),
+            "recurated_experience_ids": [rewritten["id"]],
+            "recurated_experience_digest": _digest_value([rewritten]),
+            "run_manifest_digest": "a" * 64,
+            "verification_evidence_by_experience": {
+                rewritten["id"]: {
+                    "current_source": [],
+                    "authoritative_sources": [],
+                }
+            },
+        }
+        provenance["application_digest"] = _digest_value(provenance)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            base_path = root / "base.json"
+            ledger_path = root / "recurated.jsonl"
+            provenance_path = root / "provenance.json"
+            output_path = root / "candidate.json"
+            write_json(base_path, [base])
+            write_jsonl(ledger_path, [rewritten])
+            write_json(provenance_path, provenance)
+
+            self.assertEqual(
+                0,
+                main(
+                    [
+                        "apply-recuration",
+                        "--base-experiences",
+                        str(base_path),
+                        "--recurated-ledger",
+                        str(ledger_path),
+                        "--recuration-provenance",
+                        str(provenance_path),
+                        "--output",
+                        str(output_path),
+                    ]
+                ),
+            )
+            self.assertEqual(
+                [rewritten],
+                json.loads(output_path.read_text(encoding="utf-8")),
+            )
+
+    def test_revise_snapshot_layers_recuration_over_a_valid_source_snapshot(self) -> None:
+        from scripts.build_review_knowledge import (
+            _digest_value,
+            build_experience_candidates,
+            validate_rendered_experience_knowledge,
+            write_json,
+            write_jsonl,
+        )
+        from scripts.finalize_review_experience import (
+            finalize_experience_snapshot,
+            main,
+            revise_experience_snapshot,
+        )
+
+        intent = mapped_intent(
+            "hgcc:30:root-revision",
+            ["DRAFT:hgcc:30:root-revision:1"],
+            change_number=30,
+            root_id="root-revision",
+        )
+        candidates = build_experience_candidates([intent])
+        candidate_id = candidates["clusters"][0]["candidate_id"]
+        draft = active_experience(
+            f"DRAFT-CARD:{candidate_id}:1",
+            source_intents=[intent["intent_id"]],
+        )
+        draft["status"] = "draft"
+        intent_provenance = {
+            "schema_version": 1,
+            "kind": "intent_recuration_application",
+            "ledger_digest": "a" * 64,
+            "ledger_records_digest": _digest_value([intent]),
+            "source_set_digest": "b" * 64,
+        }
+        intent_provenance["audit_digest"] = _digest_value(intent_provenance)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            output = root / "revised"
+            finalize_experience_snapshot(
+                intents=[intent],
+                candidates=candidates,
+                draft_cards=[draft],
+                relations=[],
+                merged_cards=[],
+                intent_provenance=intent_provenance,
+                output_dir=source,
+            )
+            base_cards = json.loads(
+                (source / "experiences.json").read_text(encoding="utf-8")
+            )
+            rewritten = json.loads(json.dumps(base_cards[0]))
+            rewritten["statement"] = "Keep this revised, evidence-bound judgment."
+            provenance = {
+                "schema_version": 1,
+                "kind": "experience_recuration_application",
+                "source_experience_digest": _digest_value(base_cards),
+                "recurated_experience_ids": [rewritten["id"]],
+                "recurated_experience_digest": _digest_value([rewritten]),
+                "run_manifest_digest": "c" * 64,
+                "verification_evidence_by_experience": {
+                    rewritten["id"]: {
+                        "current_source": [],
+                        "authoritative_sources": [],
+                    }
+                },
+            }
+            provenance["application_digest"] = _digest_value(provenance)
+
+            manifest = revise_experience_snapshot(
+                source_snapshot=source,
+                draft_cards=[draft],
+                recurated_cards=[rewritten],
+                recuration_provenance=provenance,
+                output_dir=output,
+            )
+
+            source_manifest = json.loads(
+                (source / "snapshot-manifest.json").read_text(encoding="utf-8")
+            )
+            revised_cards = json.loads(
+                (output / "experiences.json").read_text(encoding="utf-8")
+            )
+            revised_intents = [
+                json.loads(line)
+                for line in (output / "intent-ledger.jsonl")
+                .read_text(encoding="utf-8")
+                .splitlines()
+                if line
+            ]
+            self.assertEqual([rewritten], revised_cards)
+            self.assertEqual(
+                source_manifest["manifest_digest"],
+                manifest["source_snapshot_manifest_digest"],
+            )
+            self.assertEqual(1, manifest["snapshot_revision"])
+            self.assertEqual(1, manifest["cumulative_recurated_experience_count"])
+            self.assertEqual(
+                provenance["application_digest"],
+                manifest["recuration_application_digest"],
+            )
+            self.assertEqual(
+                _digest_value(
+                    {
+                        key: value
+                        for key, value in manifest.items()
+                        if key != "manifest_digest"
+                    }
+                ),
+                manifest["manifest_digest"],
+            )
+            validate_rendered_experience_knowledge(
+                revised_intents,
+                revised_cards,
+                output,
+            )
+
+            draft_path = root / "draft.jsonl"
+            recurated_path = root / "recurated.jsonl"
+            provenance_path = root / "recuration-provenance.json"
+            cli_output = root / "revised-cli"
+            write_jsonl(draft_path, [draft])
+            write_jsonl(recurated_path, [rewritten])
+            write_json(provenance_path, provenance)
+            self.assertEqual(
+                0,
+                main(
+                    [
+                        "revise",
+                        "--source-snapshot",
+                        str(source),
+                        "--draft-ledger",
+                        str(draft_path),
+                        "--recurated-ledger",
+                        str(recurated_path),
+                        "--recuration-provenance",
+                        str(provenance_path),
+                        "--output-dir",
+                        str(cli_output),
+                    ]
+                ),
+            )
+            self.assertEqual(
+                revised_cards,
+                json.loads(
+                    (cli_output / "experiences.json").read_text(encoding="utf-8")
+                ),
+            )
+
+            rewritten_again = json.loads(json.dumps(revised_cards[0]))
+            rewritten_again["statement"] = "Keep the second evidence-bound revision."
+            second_provenance = {
+                "schema_version": 1,
+                "kind": "experience_recuration_application",
+                "source_experience_digest": _digest_value(revised_cards),
+                "recurated_experience_ids": [rewritten_again["id"]],
+                "recurated_experience_digest": _digest_value([rewritten_again]),
+                "run_manifest_digest": "d" * 64,
+                "verification_evidence_by_experience": {
+                    rewritten_again["id"]: {
+                        "current_source": [],
+                        "authoritative_sources": [],
+                    }
+                },
+            }
+            second_provenance["application_digest"] = _digest_value(
+                second_provenance
+            )
+            second_output = root / "revised-twice"
+            second_manifest = revise_experience_snapshot(
+                source_snapshot=output,
+                draft_cards=[draft],
+                recurated_cards=[rewritten_again],
+                recuration_provenance=second_provenance,
+                output_dir=second_output,
+            )
+            self.assertEqual(2, second_manifest["snapshot_revision"])
+            self.assertEqual(1, second_manifest["cumulative_recurated_experience_count"])
+
     def test_recuration_provenance_requires_a_complete_accepted_run(self) -> None:
         from scripts.build_review_knowledge import (
             _digest_file,

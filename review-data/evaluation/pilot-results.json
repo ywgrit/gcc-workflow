@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "kind": "gerrit_grounded_review_pilot",
+  "date": "2026-07-15",
+  "knowledge_snapshot": {
+    "partition": "evaluation-train",
+    "source_count": 2113,
+    "intent_count": 2113,
+    "experience_count": 1965,
+    "relation_count": 6366,
+    "snapshot_revision": 2,
+    "experience_digest": "cc2753c2a4de3a760b6c780a78c1830f6dee9a45aad47488240dc401817bc65d",
+    "manifest_digest": "eaa06cf482d071c3fc403d29f0b37123e84eda628923e7381fca2616590b0c3d"
+  },
+  "protocol": {
+    "model": "gpt-5.6-sol",
+    "reasoning_effort": "max",
+    "timeout_seconds": 1800,
+    "same_sealed_task_per_pair": true,
+    "fresh_session_per_arm": true,
+    "humanize_source_modified": false
+  },
+  "participating_replay": {
+    "interpretation": "contaminated_diagnostic_only",
+    "task_count": 3,
+    "target_root_count": 4,
+    "baseline_semantic_matches": 1,
+    "treatment_semantic_matches": 3,
+    "baseline_recall": 0.25,
+    "treatment_recall": 0.75,
+    "recall_delta_points": 50.0,
+    "run_manifest_digest": "923a5d917475b79b56c579a8a11b3c97f0570d26984759c6b5e07ca6078c6da1"
+  },
+  "blind_replay": {
+    "task_count": 2,
+    "target_root_count": 19,
+    "independent_adjudicator_count": 2,
+    "baseline_supported_findings": 8,
+    "treatment_supported_findings": 11,
+    "baseline_unsupported_findings": 0,
+    "treatment_unsupported_findings": 0,
+    "baseline_semantic_matches_range": [
+      0,
+      1
+    ],
+    "treatment_semantic_matches_range": [
+      3,
+      4
+    ],
+    "robust_treatment_match_gain": 3,
+    "robust_recall_delta_points": 15.7895,
+    "treatment_only_matches": [
+      "hgcc:62177:7a2c5aa4_587adfcb",
+      "hgcc:62177:19ac7c91_7b60067b",
+      "hgcc:62177:7842a74f_ffc1284c"
+    ],
+    "shared_disputed_match": "hgcc:62177:155907bc_309ed243",
+    "run_manifest_digest": "4b15da72f7e36110bfb3de135c5f79f3a4a4cd1a0c716cd1f449f3555ad0ce94",
+    "caveats": [
+      "The pilot is below the predeclared minimum of 12 Hygon tasks and 40 behavioral roots.",
+      "The two manual adjudication sessions were anonymous and order-swapped but were not enclosed by the A/B runner's Bubblewrap sandbox."
+    ]
+  },
+  "real_task_generalization": {
+    "task_count": 2,
+    "baseline_supported_findings": 1,
+    "treatment_supported_findings": 2,
+    "baseline_unsupported_findings": 0,
+    "treatment_unsupported_findings": 0,
+    "tasks": [
+      {
+        "task_id": "TASK-4661B2DD6B0085B3",
+        "summary": "Replace the fixed genscev additive-term arrays with auto_vec storage and add a 128-term regression.",
+        "development_commit": "0bce664ebcd504b740a491754e0dc99ad50b8081",
+        "baseline_supported_findings": 0,
+        "treatment_supported_findings": 0,
+        "run_manifest_digest": "95770ad868a7957a348d3e8b21e8bb1da062966a4d68b144a6af5d6a2bf15cc9",
+        "interpretation": "No added false positive; the treatment context and acknowledgement gate completed successfully."
+      },
+      {
+        "task_id": "TASK-FEEFAC240DA7D742",
+        "summary": "Replace a SPEC-shaped loop-matrix-exp workaround with a representation-based POEV overflow bailout.",
+        "reviewed_development_commit": "d1119c5ef30715c8fbdb65a9f72dc9520be3357f",
+        "review_fix_commit": "8952ce68894862354a7bc75690019ab3ec2fb8f0",
+        "baseline_supported_findings": 1,
+        "treatment_supported_findings": 2,
+        "treatment_only_supported_findings": [
+          {
+            "file": "testsuite/gcc.dg/hcc1/tree-ssa/loop_matrix_exp-neg-24.c",
+            "line": 2,
+            "concern": "A plugin pass dump must be requested through -fdump-tree-all rather than -fdump-tree-loop-matrix-exp."
+          }
+        ],
+        "shared_supported_findings": [
+          {
+            "file": "hcc1/tree-ssa-loop-matrix-exp.cc",
+            "line": 1541,
+            "concern": "The overflow failure path stopped analysis of all later loops instead of only the oversized loop."
+          }
+        ],
+        "run_manifest_digest": "5ddb93e3b5b1b79db55abb7ac1fecbdd7efc0fb8df2c6605f66e815e3772963b",
+        "verification": [
+          "The hcc1plugin CMake target builds after the review fixes.",
+          "The regression source passes host GCC syntax checking.",
+          "Existing loop-matrix-exp tests use -fdump-tree-all with the loop-matrix-exp scan suffix.",
+          "Runtime DejaGNU execution remains pending because the available driver does not match the GCC 12.3 plugin ABI."
+        ]
+      }
+    ]
+  },
+  "decision": {
+    "status": "positive_pilot_not_rollout",
+    "rationale": "The treatment improved blind historical recall and found one additional supported issue on an independently developed real Pass patch without increasing unsupported findings. The sample remains too small for the predeclared rollout gate."
+  }
+}

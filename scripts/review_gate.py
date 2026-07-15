@@ -100,8 +100,11 @@ _LIMIT_FIELDS = frozenset(
 _CODEX_VALUE_OPTIONS = frozenset(
     {"-c", "--config", "--enable", "--disable", "--base", "--commit", "--title"}
 )
-_CODEX_FLAG_OPTIONS = frozenset({"--strict-config"})
+_CODEX_FLAG_OPTIONS = frozenset(
+    {"--ephemeral", "--ignore-rules", "--ignore-user-config", "--strict-config"}
+)
 _MAX_CALLER_PROMPT_BYTES = 8 * 1024 * 1024
+_MAX_REVIEW_OUTPUT_BYTES = 8 * 1024 * 1024
 
 
 def _canonical_digest(value: object) -> str:
@@ -1015,11 +1018,11 @@ def _load_review_gate_config(config_path: Path) -> dict[str, Any]:
 def _parse_review_arguments(arguments: Sequence[str]) -> dict[str, Any]:
     if not arguments or arguments[0] != "review":
         raise ReviewGateError("internal shim parser requires a review command")
-    transformed = list(arguments)
     base_values: list[str] = []
     conflicting_targets: list[str] = []
     prompt_index: int | None = None
     prompt_value: str | None = None
+    separator_index: int | None = None
     index = 1
     options_ended = False
     while index < len(arguments):
@@ -1032,6 +1035,7 @@ def _parse_review_arguments(arguments: Sequence[str]) -> dict[str, Any]:
             index += 1
             continue
         if value == "--":
+            separator_index = index
             options_ended = True
             index += 1
             continue
@@ -1080,10 +1084,10 @@ def _parse_review_arguments(arguments: Sequence[str]) -> dict[str, Any]:
         raise ReviewGateError("Gerrit-grounded review requires exactly one --base")
     if conflicting_targets:
         raise ReviewGateError("--base cannot be combined with another review target")
-    if prompt_index is None:
-        transformed.append("-")
-    else:
-        transformed[prompt_index] = "-"
+    excluded = {value for value in (prompt_index, separator_index) if value is not None}
+    transformed = [
+        value for index, value in enumerate(arguments) if index not in excluded
+    ]
     return {
         "review_base": base_values[0],
         "arguments": transformed,
@@ -1119,6 +1123,14 @@ def _compose_review_prompt(overlay: bytes, caller: bytes | None) -> bytes:
         return overlay
     separator = b"\n---\n\n" if overlay.endswith(b"\n") else b"\n\n---\n\n"
     return overlay + separator + caller
+
+
+def _developer_instructions_override(content: bytes) -> str:
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ReviewGateError("review overlay and caller prompt must be UTF-8") from exc
+    return f"developer_instructions={json.dumps(text, ensure_ascii=True)}"
 
 
 def _prepare_context_for_review(
@@ -1185,6 +1197,7 @@ def _run_review_shim(real_codex: Path, arguments: Sequence[str]) -> int:
         raise ReviewGateError("GCC_REVIEW_GATE_CONFIG is required for codex review")
     config = _load_review_gate_config(Path(config_locator))
     prompt = _compose_review_prompt(config["overlay_bytes"], caller)
+    instruction_override = _developer_instructions_override(prompt)
     project_root = _project_root(Path.cwd())
     with review_runtime(project_root) as runtime:
         snapshot = _prepare_context_for_review(
@@ -1193,6 +1206,7 @@ def _run_review_shim(real_codex: Path, arguments: Sequence[str]) -> int:
             config=config,
         )
         output_path = runtime["work_directory"] / "codex-review-output"
+        last_message_path = runtime["work_directory"] / "codex-review-final"
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0)
         descriptor = os.open(output_path, flags, 0o600)
         try:
@@ -1201,9 +1215,17 @@ def _run_review_shim(real_codex: Path, arguments: Sequence[str]) -> int:
                 descriptor = -1
                 try:
                     completed = subprocess.run(
-                        [str(real_codex), *parsed["arguments"]],
+                        [
+                            str(real_codex),
+                            "exec",
+                            *parsed["arguments"],
+                            "-c",
+                            instruction_override,
+                            "--output-last-message",
+                            str(last_message_path),
+                        ],
                         cwd=project_root,
-                        input=prompt,
+                        stdin=subprocess.DEVNULL,
                         stdout=stream,
                         stderr=subprocess.STDOUT,
                         check=False,
@@ -1215,7 +1237,23 @@ def _run_review_shim(real_codex: Path, arguments: Sequence[str]) -> int:
         finally:
             if descriptor >= 0:
                 os.close(descriptor)
-        output_bytes = output_path.read_bytes()
+        selected_output_path = (
+            last_message_path if completed.returncode == 0 else output_path
+        )
+        try:
+            output_metadata = selected_output_path.lstat()
+        except OSError as exc:
+            raise ReviewGateError(
+                f"real Codex review did not produce its final response: {exc}"
+            ) from exc
+        if (
+            stat.S_ISLNK(output_metadata.st_mode)
+            or not stat.S_ISREG(output_metadata.st_mode)
+            or output_metadata.st_uid != os.getuid()
+            or output_metadata.st_size > _MAX_REVIEW_OUTPUT_BYTES
+        ):
+            raise ReviewGateError("real Codex review final response is unsafe")
+        output_bytes = _read_regular(selected_output_path, output_metadata)
         try:
             output = output_bytes.decode("utf-8")
         except UnicodeDecodeError as exc:
@@ -1241,9 +1279,12 @@ def codex_shim_main(arguments: Sequence[str] | None = None) -> int:
     argv = list(sys.argv[1:] if arguments is None else arguments)
     try:
         real_codex = _real_codex_path(os.environ.get("GCC_REVIEW_REAL_CODEX"))
-        if not argv or argv[0] != "review" or _is_review_help(argv):
+        review_argv = (
+            argv[1:] if len(argv) > 1 and argv[:2] == ["exec", "review"] else argv
+        )
+        if not review_argv or review_argv[0] != "review" or _is_review_help(review_argv):
             os.execv(real_codex, [str(real_codex), *argv])
-        return _run_review_shim(real_codex, argv)
+        return _run_review_shim(real_codex, review_argv)
     except ReviewGateError as exc:
         print(f"gcc-review gate: {exc}", file=sys.stderr)
         return 2
@@ -1314,9 +1355,30 @@ def validate_review_footer(
     expected_context_line = f"{_CONTEXT_MARKER}{expected_context_id}"
     checked_value = ", ".join(expected_ids) if expected_ids else "none"
     expected_experience_line = f"{_EXPERIENCE_MARKER}{checked_value}"
-    if lines[-2:] != [expected_context_line, expected_experience_line]:
+    try:
+        context_index = lines.index(expected_context_line)
+    except ValueError as exc:
         raise ReviewGateError(
-            "review output does not end with the exact current acknowledgement"
+            "review output does not contain the exact current acknowledgement"
+        ) from exc
+    if lines[context_index : context_index + 2] != [
+        expected_context_line,
+        expected_experience_line,
+    ]:
+        raise ReviewGateError(
+            "review output does not contain the exact current acknowledgement"
+        )
+    trailing = lines[context_index + 2 :]
+    native_review_headings = ("Review comment:", "Full review comments:")
+    native_review_layout = (
+        len(trailing) >= 2
+        and trailing[0] == ""
+        and trailing[1] in native_review_headings
+        and sum(lines.count(heading) for heading in native_review_headings) == 1
+    )
+    if trailing and not native_review_layout:
+        raise ReviewGateError(
+            "review output acknowledgement is not final in the model or native review summary"
         )
     return {
         "valid": True,

@@ -1,0 +1,60 @@
+{
+  "blocking": {
+    "acknowledgement": true,
+    "missing_evidence": true,
+    "state_change": true
+  },
+  "knowledge": {
+    "corpus_manifest": {
+      "path": "review-data/evaluation/corpus-split.json",
+      "sha256": "596e1e2af022d7fc175ab35282be4e10213295f285e6e18abe3466b6f4ffacde"
+    },
+    "experience_base": {
+      "path": "review-knowledge/evaluation-train/experiences.json",
+      "sha256": "1da6a2b1bcdcf2f45beb16456e4e6d7326c3155df83958ad582d233a6e08ec41"
+    },
+    "intent_ledger": {
+      "path": "review-knowledge/evaluation-train/intent-ledger.jsonl",
+      "sha256": "182af868ba12619ef765ffad64015d14c554324b51775ce88277c92bc616d1d7"
+    },
+    "sources": {
+      "path": "review-data/evaluation/evaluation-train-sources.jsonl",
+      "sha256": "52363a26597f71a3601632fcb4204c1a5c7f5b290950376a24fdcd373a51a13a"
+    }
+  },
+  "overlay": {
+    "path": "skills/gcc-skill/reference/gerrit-review-agent-overlay.md",
+    "sha256": "a4a519c58374f49f6b069614e0774d5aebe4ca2f3859e0b777135febc112987a"
+  },
+  "retrieval": {
+    "gerrit_base_url": "https://gerrit.hygon.cn",
+    "limits": {
+      "max_excerpt_chars": 1200,
+      "max_experiences": 8,
+      "max_experiences_per_category": 3,
+      "max_threads": 12,
+      "max_threads_per_category": 4,
+      "max_threads_per_experience": 3
+    },
+    "mandatory_experience_ids": []
+  },
+  "runtime": {
+    "context_directory": ".humanize/gerrit-review",
+    "optional_humanize_paths": []
+  },
+  "schema_version": 1,
+  "schemas": {
+    "experience_batch": {
+      "path": "review-knowledge/schemas/experience-batch.schema.json",
+      "sha256": "f5a3bfa4c1f2dcf1dce7d1f993314e39c0d0bfbd44ed9a9287a3f5bf45e8015d"
+    },
+    "intent_batch": {
+      "path": "review-knowledge/schemas/intent-batch.schema.json",
+      "sha256": "b2bdc3b413822098421bff33dcb6e225c573fbc0cd848a155d1ee71b88ff0f74"
+    }
+  },
+  "target": {
+    "change_number": 0,
+    "project": "external-gcc"
+  }
+}

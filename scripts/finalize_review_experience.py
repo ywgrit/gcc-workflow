@@ -66,6 +66,26 @@ def _read_json_array(path: Path) -> list[dict[str, Any]]:
     return value
 
 
+def _read_json_string_array(path: Path) -> list[str]:
+    try:
+        value = json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=lambda token: (_ for _ in ()).throw(
+                ReviewSourceError(f"JSON contains non-finite number {token}")
+            ),
+        )
+    except ReviewSourceError:
+        raise
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ReviewSourceError(f"cannot read JSON array from {path}: {exc}") from exc
+    if not isinstance(value, list) or any(
+        not isinstance(item, str) or not item for item in value
+    ):
+        raise ReviewSourceError(f"{path} must contain an array of nonempty strings")
+    return value
+
+
 def historical_card_conflicts(
     intents: Sequence[dict[str, Any]], draft_cards: Sequence[dict[str, Any]]
 ) -> list[tuple[str, str]]:
@@ -712,6 +732,146 @@ def apply_recurated_cards(
     return [base_by_id[card["id"]] for card in ordered_base]
 
 
+def revise_experience_snapshot(
+    *,
+    source_snapshot: Path,
+    draft_cards: Sequence[dict[str, Any]],
+    recurated_cards: Sequence[dict[str, Any]],
+    recuration_provenance: dict[str, Any],
+    output_dir: Path,
+) -> dict[str, Any]:
+    """Apply one audited recuration layer to an immutable canonical snapshot."""
+    if output_dir.exists():
+        raise ReconciliationError("revised snapshot output already exists")
+    manifest = _load_json(source_snapshot / "snapshot-manifest.json")
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("schema_version") != SCHEMA_VERSION
+        or manifest.get("kind") != "review_experience_snapshot"
+        or manifest.get("manifest_digest")
+        != _digest_value(
+            {key: value for key, value in manifest.items() if key != "manifest_digest"}
+        )
+    ):
+        raise ReconciliationError("source snapshot manifest is invalid")
+
+    intents_path = source_snapshot / "intent-ledger.jsonl"
+    intents = read_jsonl(intents_path)
+    experiences = _read_json_array(source_snapshot / "experiences.json")
+    groups = _read_json_array(source_snapshot / "reconciliation-groups.json")
+    lineage = _read_json_array(source_snapshot / "reconciliation-lineage.json")
+    relations = read_jsonl(source_snapshot / "relation-ledger.jsonl")
+    merged_cards = _read_json_array(source_snapshot / "merged-experiences.json")
+    ordered_drafts = sorted(draft_cards, key=lambda card: card["id"])
+    expected = {
+        "intent_ledger_digest": _digest_file(intents_path),
+        "intent_digest": _digest_value(sorted(intents, key=lambda item: item["intent_id"])),
+        "experience_digest": _digest_value(
+            sorted(experiences, key=lambda item: item["id"])
+        ),
+        "canonical_group_digest": _digest_value(groups),
+        "lineage_digest": _digest_value(lineage),
+        "relation_digest": _digest_value(relations),
+        "merged_card_digest": _digest_value(merged_cards),
+        "draft_card_digest": _digest_value(ordered_drafts),
+    }
+    if any(manifest.get(field) != digest for field, digest in expected.items()):
+        raise ReconciliationError("source snapshot artifacts differ from manifest")
+    counts = {
+        "intent_count": len(intents),
+        "experience_count": len(experiences),
+        "canonical_group_count": len(groups),
+        "relation_count": len(relations),
+        "merged_group_count": len(merged_cards),
+        "draft_card_count": len(ordered_drafts),
+    }
+    if any(manifest.get(field) != count for field, count in counts.items()):
+        raise ReconciliationError("source snapshot counts differ from manifest")
+    validate_complete_experience_snapshot(intents, experiences)
+    validate_rendered_experience_knowledge(intents, experiences, source_snapshot)
+
+    revised = apply_recurated_cards(
+        experiences,
+        recurated_cards,
+        recuration_provenance,
+    )
+    validate_complete_experience_snapshot(intents, revised)
+    source_ids_path = source_snapshot / "recurated-experience-ids.json"
+    source_ids: list[str] = []
+    if source_ids_path.exists():
+        loaded_ids = _read_json_string_array(source_ids_path)
+        expected_source_id_count = manifest.get(
+            "cumulative_recurated_experience_count",
+            manifest.get("recurated_experience_count"),
+        )
+        if (
+            loaded_ids != sorted(set(loaded_ids))
+            or expected_source_id_count != len(loaded_ids)
+            or not set(loaded_ids) <= {card["id"] for card in experiences}
+        ):
+            raise ReconciliationError("source recuration inventory is invalid")
+        source_ids = loaded_ids
+    cumulative_ids = sorted(
+        set(source_ids) | set(recuration_provenance["recurated_experience_ids"])
+    )
+
+    render_manifest = render_experience_knowledge(intents, revised, output_dir)
+    write_jsonl(output_dir / "intent-ledger.jsonl", intents)
+    write_json(output_dir / "experiences.json", revised)
+    write_json(output_dir / "reconciliation-groups.json", groups)
+    write_json(output_dir / "reconciliation-lineage.json", lineage)
+    write_jsonl(output_dir / "relation-ledger.jsonl", relations)
+    write_json(output_dir / "merged-experiences.json", merged_cards)
+    write_json(output_dir / "recurated-experience-ids.json", cumulative_ids)
+    validate_rendered_experience_knowledge(intents, revised, output_dir)
+
+    run_digests = recuration_provenance.get("run_manifest_digests") or [
+        recuration_provenance["run_manifest_digest"]
+    ]
+    runtime_digests = recuration_provenance.get(
+        "source_recuration_manifest_digests", []
+    )
+    ledger_digests = recuration_provenance.get("recurated_ledger_digests", [])
+    revised_manifest = {
+        key: value for key, value in manifest.items() if key != "manifest_digest"
+    }
+    revised_manifest.update(
+        {
+            "source_snapshot_manifest_digest": manifest["manifest_digest"],
+            "snapshot_revision": manifest.get("snapshot_revision", 0) + 1,
+            "base_experience_digest": manifest["experience_digest"],
+            "experience_digest": _digest_value(revised),
+            "render_manifest_digest": render_manifest["manifest_digest"],
+            "recuration_application_digest": recuration_provenance[
+                "application_digest"
+            ],
+            "recurated_experience_digest": recuration_provenance[
+                "recurated_experience_digest"
+            ],
+            "recurated_experience_count": len(
+                recuration_provenance["recurated_experience_ids"]
+            ),
+            "recuration_run_count": len(run_digests),
+            "recuration_run_manifest_digests": run_digests,
+            "cumulative_recurated_experience_count": len(cumulative_ids),
+            "cumulative_recurated_experience_ids_digest": _digest_value(
+                cumulative_ids
+            ),
+        }
+    )
+    if runtime_digests:
+        revised_manifest["recuration_runtime_manifest_digests"] = runtime_digests
+    if ledger_digests:
+        revised_manifest["recuration_ledger_digests"] = ledger_digests
+    if len(run_digests) == 1:
+        revised_manifest["recuration_run_manifest_digest"] = run_digests[0]
+    else:
+        revised_manifest.pop("recuration_run_manifest_digest", None)
+    revised_manifest["manifest_digest"] = _digest_value(revised_manifest)
+    write_json(output_dir / "snapshot-manifest.json", revised_manifest)
+    return revised_manifest
+
+
 def finalize_experience_snapshot(
     *,
     intents: Sequence[dict[str, Any]],
@@ -835,6 +995,21 @@ def _parser() -> argparse.ArgumentParser:
     )
     provenance.add_argument("--output", type=Path, required=True)
 
+    apply_recuration = subparsers.add_parser("apply-recuration")
+    apply_recuration.add_argument("--base-experiences", type=Path, required=True)
+    apply_recuration.add_argument("--recurated-ledger", type=Path, required=True)
+    apply_recuration.add_argument(
+        "--recuration-provenance", type=Path, required=True
+    )
+    apply_recuration.add_argument("--output", type=Path, required=True)
+
+    revise = subparsers.add_parser("revise")
+    revise.add_argument("--source-snapshot", type=Path, required=True)
+    revise.add_argument("--draft-ledger", type=Path, required=True)
+    revise.add_argument("--recurated-ledger", type=Path, required=True)
+    revise.add_argument("--recuration-provenance", type=Path, required=True)
+    revise.add_argument("--output-dir", type=Path, required=True)
+
     finalize = subparsers.add_parser("finalize")
     finalize.add_argument("--intents", type=Path, required=True)
     finalize.add_argument("--candidates", type=Path, required=True)
@@ -922,6 +1097,29 @@ def main(argv: Sequence[str] | None = None) -> int:
                 run_bundles=run_bundles,
             )
             write_json(args.output, result)
+        elif args.command == "apply-recuration":
+            provenance = _load_json(args.recuration_provenance)
+            recurated_cards = read_jsonl(args.recurated_ledger)
+            experiences = apply_recurated_cards(
+                _read_json_array(args.base_experiences),
+                recurated_cards,
+                provenance,
+            )
+            write_json(args.output, experiences)
+            result = {
+                "experience_count": len(experiences),
+                "experience_digest": _digest_value(experiences),
+                "recurated_experience_count": len(recurated_cards),
+                "recuration_application_digest": provenance["application_digest"],
+            }
+        elif args.command == "revise":
+            result = revise_experience_snapshot(
+                source_snapshot=args.source_snapshot,
+                draft_cards=read_jsonl(args.draft_ledger),
+                recurated_cards=read_jsonl(args.recurated_ledger),
+                recuration_provenance=_load_json(args.recuration_provenance),
+                output_dir=args.output_dir,
+            )
         else:
             intent_provenance = _load_json(args.intent_provenance)
             if intent_provenance.get("ledger_digest") != _digest_file(args.intents):
