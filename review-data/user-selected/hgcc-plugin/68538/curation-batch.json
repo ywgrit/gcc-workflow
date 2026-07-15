@@ -1,0 +1,6131 @@
+{
+  "batch_id": "user-selected-hgcc-plugin-68538",
+  "kind": "user_selected_intent_curation",
+  "schema_version": 1,
+  "selection_policy": "The user explicitly selected this change for experience curation regardless of Gerrit status. Preserve the observed open outcome; do not infer acceptance.",
+  "source_count": 28,
+  "sources": [
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "e48a8ebb_22c521d0",
+          "line": 142,
+          "message": "数据结构字段重复：\n和awc_exit_iv_kind语义重复，都表达“这个 loop 的 IV 类型暂时识别成什么”",
+          "message_digest": "78b317ad081ccdedbad9e83b7c093dd101d0e45e6beb5182107831669fca3655",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 160,
+        "lines": [
+          {
+            "line": 124,
+            "target": false,
+            "text": "  DO_WHILE_POST_IV_UPDATE_FORM,"
+          },
+          {
+            "line": 125,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 126,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 127,
+            "target": false,
+            "text": "const char *loop_form_names[] = {"
+          },
+          {
+            "line": 128,
+            "target": false,
+            "text": "  \"expected_form, ie: 'for(;n!=limit;++n){}'\","
+          },
+          {
+            "line": 129,
+            "target": false,
+            "text": "  \"while_pre_iv_update_form, ie: 'while(++n!=limit){}'\","
+          },
+          {
+            "line": 130,
+            "target": false,
+            "text": "  \"while_post_iv_update_form, ie: 'while(n++!=limit){}'\","
+          },
+          {
+            "line": 131,
+            "target": false,
+            "text": "  \"do_while_pre_iv_update_form, ie: 'do{}while(++n!=limit);'\","
+          },
+          {
+            "line": 132,
+            "target": false,
+            "text": "  \"do_while_post_iv_update_form, ie: 'do{}while(n++!=limit);'\","
+          },
+          {
+            "line": 133,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 134,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 135,
+            "target": false,
+            "text": "enum awc_access_kind"
+          },
+          {
+            "line": 136,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 137,
+            "target": false,
+            "text": "  AWC_ACCESS_NONE,"
+          },
+          {
+            "line": 138,
+            "target": false,
+            "text": "  AWC_ACCESS_ARRAY_REF,"
+          },
+          {
+            "line": 139,
+            "target": false,
+            "text": "  AWC_ACCESS_MEM_REF,"
+          },
+          {
+            "line": 140,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 141,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 142,
+            "target": true,
+            "text": "enum awc_iv_kind"
+          },
+          {
+            "line": 143,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 144,
+            "target": false,
+            "text": "  AWC_IV_SCALAR,"
+          },
+          {
+            "line": 145,
+            "target": false,
+            "text": "  AWC_IV_POINTER,"
+          },
+          {
+            "line": 146,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 147,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 148,
+            "target": false,
+            "text": "enum awc_exit_iv_kind"
+          },
+          {
+            "line": 149,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 150,
+            "target": false,
+            "text": "  AWC_EXIT_IV_UNKNOWN,"
+          },
+          {
+            "line": 151,
+            "target": false,
+            "text": "  AWC_EXIT_IV_SCALAR,"
+          },
+          {
+            "line": 152,
+            "target": false,
+            "text": "  AWC_EXIT_IV_POINTER,"
+          },
+          {
+            "line": 153,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 154,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 155,
+            "target": false,
+            "text": "struct awc_access_desc"
+          },
+          {
+            "line": 156,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 157,
+            "target": false,
+            "text": "  gimple *load_stmt;"
+          },
+          {
+            "line": 158,
+            "target": false,
+            "text": "  tree scalar;"
+          },
+          {
+            "line": 159,
+            "target": false,
+            "text": "  tree base;"
+          },
+          {
+            "line": 160,
+            "target": false,
+            "text": "  tree addr;"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 124
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 142,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "e48a8ebb_22c521d0",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:e48a8ebb_22c521d0",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "9c3ecbb9_5a8c98d3",
+          "line": 155,
+          "message": "awc_access_desc::step、awc_access_group::step、awc_access_group::valid、awc_pointer_iv_info::derived_peer_scalar 都只在记录/识别阶段赋值或自校验，后续变换没有消费，可以删除字段和赋值。",
+          "message_digest": "c7418ecddeb1209485ff92057b5fd410bbf551d7fff68749a9e790a0096f24b3",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 173,
+        "lines": [
+          {
+            "line": 137,
+            "target": false,
+            "text": "  AWC_ACCESS_NONE,"
+          },
+          {
+            "line": 138,
+            "target": false,
+            "text": "  AWC_ACCESS_ARRAY_REF,"
+          },
+          {
+            "line": 139,
+            "target": false,
+            "text": "  AWC_ACCESS_MEM_REF,"
+          },
+          {
+            "line": 140,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 141,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 142,
+            "target": false,
+            "text": "enum awc_iv_kind"
+          },
+          {
+            "line": 143,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 144,
+            "target": false,
+            "text": "  AWC_IV_SCALAR,"
+          },
+          {
+            "line": 145,
+            "target": false,
+            "text": "  AWC_IV_POINTER,"
+          },
+          {
+            "line": 146,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 147,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 148,
+            "target": false,
+            "text": "enum awc_exit_iv_kind"
+          },
+          {
+            "line": 149,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 150,
+            "target": false,
+            "text": "  AWC_EXIT_IV_UNKNOWN,"
+          },
+          {
+            "line": 151,
+            "target": false,
+            "text": "  AWC_EXIT_IV_SCALAR,"
+          },
+          {
+            "line": 152,
+            "target": false,
+            "text": "  AWC_EXIT_IV_POINTER,"
+          },
+          {
+            "line": 153,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 154,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 155,
+            "target": true,
+            "text": "struct awc_access_desc"
+          },
+          {
+            "line": 156,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 157,
+            "target": false,
+            "text": "  gimple *load_stmt;"
+          },
+          {
+            "line": 158,
+            "target": false,
+            "text": "  tree scalar;"
+          },
+          {
+            "line": 159,
+            "target": false,
+            "text": "  tree base;"
+          },
+          {
+            "line": 160,
+            "target": false,
+            "text": "  tree addr;"
+          },
+          {
+            "line": 161,
+            "target": false,
+            "text": "  HOST_WIDE_INT addr_offset;"
+          },
+          {
+            "line": 162,
+            "target": false,
+            "text": "  HOST_WIDE_INT access_offset;"
+          },
+          {
+            "line": 163,
+            "target": false,
+            "text": "  tree index;"
+          },
+          {
+            "line": 164,
+            "target": false,
+            "text": "  tree driver;"
+          },
+          {
+            "line": 165,
+            "target": false,
+            "text": "  tree mismatch_scalar;"
+          },
+          {
+            "line": 166,
+            "target": false,
+            "text": "  tree elem_type;"
+          },
+          {
+            "line": 167,
+            "target": false,
+            "text": "  unsigned HOST_WIDE_INT elem_size;"
+          },
+          {
+            "line": 168,
+            "target": false,
+            "text": "  HOST_WIDE_INT step;"
+          },
+          {
+            "line": 169,
+            "target": false,
+            "text": "  awc_access_kind kind;"
+          },
+          {
+            "line": 170,
+            "target": false,
+            "text": "  bool current_side;"
+          },
+          {
+            "line": 171,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 172,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 173,
+            "target": false,
+            "text": "struct awc_access_group"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 137
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 155,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "9c3ecbb9_5a8c98d3",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:9c3ecbb9_5a8c98d3",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "b9657c02_f419bfb6",
+          "line": 166,
+          "message": "数据结构字段重复：\nawc_access_desc::elem_type / elem_size\nawc_access_group::elem_type / elem_size\nawc_element_info::type / size\n这三层都在保存元素类型/大小",
+          "message_digest": "5c108bc8c636cf00ae63b7dc9dec9bd75d826f21a3ec0ed825a761bee66cd3f0",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 184,
+        "lines": [
+          {
+            "line": 148,
+            "target": false,
+            "text": "enum awc_exit_iv_kind"
+          },
+          {
+            "line": 149,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 150,
+            "target": false,
+            "text": "  AWC_EXIT_IV_UNKNOWN,"
+          },
+          {
+            "line": 151,
+            "target": false,
+            "text": "  AWC_EXIT_IV_SCALAR,"
+          },
+          {
+            "line": 152,
+            "target": false,
+            "text": "  AWC_EXIT_IV_POINTER,"
+          },
+          {
+            "line": 153,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 154,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 155,
+            "target": false,
+            "text": "struct awc_access_desc"
+          },
+          {
+            "line": 156,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 157,
+            "target": false,
+            "text": "  gimple *load_stmt;"
+          },
+          {
+            "line": 158,
+            "target": false,
+            "text": "  tree scalar;"
+          },
+          {
+            "line": 159,
+            "target": false,
+            "text": "  tree base;"
+          },
+          {
+            "line": 160,
+            "target": false,
+            "text": "  tree addr;"
+          },
+          {
+            "line": 161,
+            "target": false,
+            "text": "  HOST_WIDE_INT addr_offset;"
+          },
+          {
+            "line": 162,
+            "target": false,
+            "text": "  HOST_WIDE_INT access_offset;"
+          },
+          {
+            "line": 163,
+            "target": false,
+            "text": "  tree index;"
+          },
+          {
+            "line": 164,
+            "target": false,
+            "text": "  tree driver;"
+          },
+          {
+            "line": 165,
+            "target": false,
+            "text": "  tree mismatch_scalar;"
+          },
+          {
+            "line": 166,
+            "target": true,
+            "text": "  tree elem_type;"
+          },
+          {
+            "line": 167,
+            "target": false,
+            "text": "  unsigned HOST_WIDE_INT elem_size;"
+          },
+          {
+            "line": 168,
+            "target": false,
+            "text": "  HOST_WIDE_INT step;"
+          },
+          {
+            "line": 169,
+            "target": false,
+            "text": "  awc_access_kind kind;"
+          },
+          {
+            "line": 170,
+            "target": false,
+            "text": "  bool current_side;"
+          },
+          {
+            "line": 171,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 172,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 173,
+            "target": false,
+            "text": "struct awc_access_group"
+          },
+          {
+            "line": 174,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 175,
+            "target": false,
+            "text": "  awc_access_desc accesses[2];"
+          },
+          {
+            "line": 176,
+            "target": false,
+            "text": "  tree elem_type;"
+          },
+          {
+            "line": 177,
+            "target": false,
+            "text": "  unsigned HOST_WIDE_INT elem_size;"
+          },
+          {
+            "line": 178,
+            "target": false,
+            "text": "  HOST_WIDE_INT step;"
+          },
+          {
+            "line": 179,
+            "target": false,
+            "text": "  unsigned count;"
+          },
+          {
+            "line": 180,
+            "target": false,
+            "text": "  bool valid;"
+          },
+          {
+            "line": 181,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 182,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 183,
+            "target": false,
+            "text": "struct awc_primary_iv_info"
+          },
+          {
+            "line": 184,
+            "target": false,
+            "text": "{"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 148
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 166,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "b9657c02_f419bfb6",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:b9657c02_f419bfb6",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "e4a6a668_4dde3dac",
+          "line": 235,
+          "message": "未使用变量：\n只有初始化和赋值，并没有使用，可以删除",
+          "message_digest": "509d3ee4a14f810fb72e8d8c3d0090c45f73912a490916d1dfbe00157c08211a",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 253,
+        "lines": [
+          {
+            "line": 217,
+            "target": false,
+            "text": "  tree raw_mismatch_iv;"
+          },
+          {
+            "line": 218,
+            "target": false,
+            "text": "  tree direct_mismatch_iv;"
+          },
+          {
+            "line": 219,
+            "target": false,
+            "text": "  tree peer_mismatch_iv;"
+          },
+          {
+            "line": 220,
+            "target": false,
+            "text": "  tree peer_raw_mismatch_iv;"
+          },
+          {
+            "line": 221,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 222,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 223,
+            "target": false,
+            "text": "struct awc_exit_info"
+          },
+          {
+            "line": 224,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 225,
+            "target": false,
+            "text": "  edge iv_cond_exit_edge;"
+          },
+          {
+            "line": 226,
+            "target": false,
+            "text": "  edge arr_cond_exit_edge;"
+          },
+          {
+            "line": 227,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 228,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 229,
+            "target": false,
+            "text": "struct awc_element_info"
+          },
+          {
+            "line": 230,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 231,
+            "target": false,
+            "text": "  HOST_WIDE_INT access_direction; /* 1 for forward, -1 for backward.  */"
+          },
+          {
+            "line": 232,
+            "target": false,
+            "text": "  unsigned HOST_WIDE_INT widen_factor;"
+          },
+          {
+            "line": 233,
+            "target": false,
+            "text": "  tree type;"
+          },
+          {
+            "line": 234,
+            "target": false,
+            "text": "  unsigned HOST_WIDE_INT size;"
+          },
+          {
+            "line": 235,
+            "target": true,
+            "text": "  tree ptr_type;"
+          },
+          {
+            "line": 236,
+            "target": false,
+            "text": "  tree widen_type_node;"
+          },
+          {
+            "line": 237,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 238,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 239,
+            "target": false,
+            "text": "/* The useful information of origin loop.  */"
+          },
+          {
+            "line": 240,
+            "target": false,
+            "text": "struct ori_loop_info"
+          },
+          {
+            "line": 241,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 242,
+            "target": false,
+            "text": "  awc_iv_kind iv_kind;"
+          },
+          {
+            "line": 243,
+            "target": false,
+            "text": "  awc_primary_iv_info iv;"
+          },
+          {
+            "line": 244,
+            "target": false,
+            "text": "  awc_pointer_iv_info pointer;"
+          },
+          {
+            "line": 245,
+            "target": false,
+            "text": "  awc_exit_info exits;"
+          },
+          {
+            "line": 246,
+            "target": false,
+            "text": "  awc_element_info element;"
+          },
+          {
+            "line": 247,
+            "target": false,
+            "text": "  awc_access_group access_group;"
+          },
+          {
+            "line": 248,
+            "target": false,
+            "text": "  tree mismatch_iv;"
+          },
+          {
+            "line": 249,
+            "target": false,
+            "text": "  loop_form form;"
+          },
+          {
+            "line": 250,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 251,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 252,
+            "target": false,
+            "text": "static ori_loop_info oli;"
+          },
+          {
+            "line": 253,
+            "target": false,
+            "text": "/* Number of optimization loop */"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 217
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 235,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "e4a6a668_4dde3dac",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:e4a6a668_4dde3dac",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "ba1a3077_5fbbd085",
+          "line": 259,
+          "message": "单点调用的 reset helper 只是逐字段清零，和结构整体清零重复：\nreset_primary_iv_info / reset_pointer_iv_info / reset_exit_info / reset_element_info 都只被 reset_ori_loop_struct 调用，且大部分字段都是 NULL/0/false 初始化。可以用 memset(&oli, 0, sizeof(oli)) 加少量特殊字段恢复，删除这些 helper。",
+          "message_digest": "fefe7b798132a5be19f79af9fca000a5a986b6a88435dc6810240ec0fccf632e",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 277,
+        "lines": [
+          {
+            "line": 241,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 242,
+            "target": false,
+            "text": "  awc_iv_kind iv_kind;"
+          },
+          {
+            "line": 243,
+            "target": false,
+            "text": "  awc_primary_iv_info iv;"
+          },
+          {
+            "line": 244,
+            "target": false,
+            "text": "  awc_pointer_iv_info pointer;"
+          },
+          {
+            "line": 245,
+            "target": false,
+            "text": "  awc_exit_info exits;"
+          },
+          {
+            "line": 246,
+            "target": false,
+            "text": "  awc_element_info element;"
+          },
+          {
+            "line": 247,
+            "target": false,
+            "text": "  awc_access_group access_group;"
+          },
+          {
+            "line": 248,
+            "target": false,
+            "text": "  tree mismatch_iv;"
+          },
+          {
+            "line": 249,
+            "target": false,
+            "text": "  loop_form form;"
+          },
+          {
+            "line": 250,
+            "target": false,
+            "text": "};"
+          },
+          {
+            "line": 251,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 252,
+            "target": false,
+            "text": "static ori_loop_info oli;"
+          },
+          {
+            "line": 253,
+            "target": false,
+            "text": "/* Number of optimization loop */"
+          },
+          {
+            "line": 254,
+            "target": false,
+            "text": "static int num_awc_loops = 0;"
+          },
+          {
+            "line": 255,
+            "target": false,
+            "text": "/* Loops which will be processed in current function. */"
+          },
+          {
+            "line": 256,
+            "target": false,
+            "text": "static auto_vec<loop_p> worklist;"
+          },
+          {
+            "line": 257,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 258,
+            "target": false,
+            "text": "static void"
+          },
+          {
+            "line": 259,
+            "target": true,
+            "text": "reset_primary_iv_info (awc_primary_iv_info *iv)"
+          },
+          {
+            "line": 260,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 261,
+            "target": false,
+            "text": "  iv->ssa = NULL_TREE;"
+          },
+          {
+            "line": 262,
+            "target": false,
+            "text": "  iv->base = NULL_TREE;"
+          },
+          {
+            "line": 263,
+            "target": false,
+            "text": "  iv->ub = NULL_TREE;"
+          },
+          {
+            "line": 264,
+            "target": false,
+            "text": "  iv->update = NULL_TREE;"
+          },
+          {
+            "line": 265,
+            "target": false,
+            "text": "  iv->op_in_cond_stmt = NULL_TREE;"
+          },
+          {
+            "line": 266,
+            "target": false,
+            "text": "  iv->cond_index_view = NULL_TREE;"
+          },
+          {
+            "line": 267,
+            "target": false,
+            "text": "  iv->step = 0;"
+          },
+          {
+            "line": 268,
+            "target": false,
+            "text": "  iv->type = NULL_TREE;"
+          },
+          {
+            "line": 269,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 270,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 271,
+            "target": false,
+            "text": "static void"
+          },
+          {
+            "line": 272,
+            "target": false,
+            "text": "reset_pointer_iv_info (awc_pointer_iv_info *pointer)"
+          },
+          {
+            "line": 273,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 274,
+            "target": false,
+            "text": "  pointer->peer = NULL_TREE;"
+          },
+          {
+            "line": 275,
+            "target": false,
+            "text": "  pointer->peer_base = NULL_TREE;"
+          },
+          {
+            "line": 276,
+            "target": false,
+            "text": "  pointer->peer_ub = NULL_TREE;"
+          },
+          {
+            "line": 277,
+            "target": false,
+            "text": "  pointer->peer_update = NULL_TREE;"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 241
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 259,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "ba1a3077_5fbbd085",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:ba1a3077_5fbbd085",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "8ec817f0_77b5d9bb",
+          "line": 499,
+          "message": "多处 header pointer PHI 遍历都重复 dyn_cast、空判断、POINTER_TYPE 过滤。已有 get_loop_header_pointer_phis 后，应让 scalar_loop_header_pointer_phis_safe_p、loop_header_pointer_phi_update_stmt_p、scale_loop_header_pointer_phi_updates、pointer PHI ordinal 查询以及 scalar aux pointer epilogue 处理复用它。",
+          "message_digest": "ed329e2e08aec8fcee488a3d503dee8734a34d0ff344a6e045ea9c4e13c63db4",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 517,
+        "lines": [
+          {
+            "line": 481,
+            "target": false,
+            "text": "      auto use_bb = gimple_bb (gu);"
+          },
+          {
+            "line": 482,
+            "target": false,
+            "text": "      if (!use_bb || use_bb->loop_father != loop)"
+          },
+          {
+            "line": 483,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 484,
+            "target": false,
+            "text": "      if (gu == update_stmt)"
+          },
+          {
+            "line": 485,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 486,
+            "target": false,
+            "text": "      if (is_gimple_debug (gu))"
+          },
+          {
+            "line": 487,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 488,
+            "target": false,
+            "text": "      if (dump_file)"
+          },
+          {
+            "line": 489,
+            "target": false,
+            "text": "\tfprintf (dump_file, \"non-AWC pointer PHI use is not supported\\n\");"
+          },
+          {
+            "line": 490,
+            "target": false,
+            "text": "      HCLOG_MISS_LOC_DISTANT_AUTO ("
+          },
+          {
+            "line": 491,
+            "target": false,
+            "text": "\tgu, \"Non-AWC pointer PHI use is not supported.\");"
+          },
+          {
+            "line": 492,
+            "target": false,
+            "text": "      return false;"
+          },
+          {
+            "line": 493,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 494,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 495,
+            "target": false,
+            "text": "  return true;"
+          },
+          {
+            "line": 496,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 497,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 498,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 499,
+            "target": true,
+            "text": "scalar_loop_header_pointer_phis_safe_p (loop_p loop)"
+          },
+          {
+            "line": 500,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 501,
+            "target": false,
+            "text": "  if (!loop || oli.iv_kind == AWC_IV_POINTER)"
+          },
+          {
+            "line": 502,
+            "target": false,
+            "text": "    return true;"
+          },
+          {
+            "line": 503,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 504,
+            "target": false,
+            "text": "  for (auto gsi = gsi_start_nonvirtual_phis (loop->header); !gsi_end_p (gsi);"
+          },
+          {
+            "line": 505,
+            "target": false,
+            "text": "       gsi_next_nonvirtual_phi (&gsi))"
+          },
+          {
+            "line": 506,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 507,
+            "target": false,
+            "text": "      auto phi = dyn_cast<gphi *> (gsi_stmt (gsi));"
+          },
+          {
+            "line": 508,
+            "target": false,
+            "text": "      if (!phi)"
+          },
+          {
+            "line": 509,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 510,
+            "target": false,
+            "text": "      auto ptr = gimple_phi_result (phi);"
+          },
+          {
+            "line": 511,
+            "target": false,
+            "text": "      if (TREE_CODE (TREE_TYPE (ptr)) != POINTER_TYPE)"
+          },
+          {
+            "line": 512,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 513,
+            "target": false,
+            "text": "      if (!scalar_loop_pointer_phi_safe_p (loop, ptr))"
+          },
+          {
+            "line": 514,
+            "target": false,
+            "text": "\treturn false;"
+          },
+          {
+            "line": 515,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 516,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 517,
+            "target": false,
+            "text": "  return true;"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 481
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 499,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "8ec817f0_77b5d9bb",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:8ec817f0_77b5d9bb",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "782484aa_7d2041ab",
+          "line": 643,
+          "message": "这里其实也是出口数量判断，前面record_loop_exit_info保证了两个出口，这里判断就多余了",
+          "message_digest": "09735c2d8e5128643439d1faad0cf1ae2a42923989956644a0dab776c4ca9d6c",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 661,
+        "lines": [
+          {
+            "line": 625,
+            "target": false,
+            "text": "  if (!scalar_loop_header_pointer_phis_safe_p (loop))"
+          },
+          {
+            "line": 626,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 627,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 628,
+            "target": false,
+            "text": "  auto bbs = get_loop_body_in_bfs_order (loop);"
+          },
+          {
+            "line": 629,
+            "target": false,
+            "text": "  for (unsigned i = 0; i < loop->num_nodes; ++i)"
+          },
+          {
+            "line": 630,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 631,
+            "target": false,
+            "text": "      auto bb = bbs[i];"
+          },
+          {
+            "line": 632,
+            "target": false,
+            "text": "      if (bb == iv_cond_bb || bb == arr_cond_bb || bb == latch)"
+          },
+          {
+            "line": 633,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 634,
+            "target": false,
+            "text": "      if (!single_succ_p (bb))"
+          },
+          {
+            "line": 635,
+            "target": false,
+            "text": "\t{"
+          },
+          {
+            "line": 636,
+            "target": false,
+            "text": "\t  free (bbs);"
+          },
+          {
+            "line": 637,
+            "target": false,
+            "text": "\t  return false;"
+          },
+          {
+            "line": 638,
+            "target": false,
+            "text": "\t}"
+          },
+          {
+            "line": 639,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 640,
+            "target": false,
+            "text": "      edge e;"
+          },
+          {
+            "line": 641,
+            "target": false,
+            "text": "      edge_iterator ei;"
+          },
+          {
+            "line": 642,
+            "target": false,
+            "text": "      FOR_EACH_EDGE (e, ei, bb->succs)"
+          },
+          {
+            "line": 643,
+            "target": true,
+            "text": "\tif (e->dest->loop_father != loop)"
+          },
+          {
+            "line": 644,
+            "target": false,
+            "text": "\t  {"
+          },
+          {
+            "line": 645,
+            "target": false,
+            "text": "\t    free (bbs);"
+          },
+          {
+            "line": 646,
+            "target": false,
+            "text": "\t    return false;"
+          },
+          {
+            "line": 647,
+            "target": false,
+            "text": "\t  }"
+          },
+          {
+            "line": 648,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 649,
+            "target": false,
+            "text": "      if (!bb_contains_only_labels_nops_p (bb))"
+          },
+          {
+            "line": 650,
+            "target": false,
+            "text": "\t{"
+          },
+          {
+            "line": 651,
+            "target": false,
+            "text": "\t  free (bbs);"
+          },
+          {
+            "line": 652,
+            "target": false,
+            "text": "\t  return false;"
+          },
+          {
+            "line": 653,
+            "target": false,
+            "text": "\t}"
+          },
+          {
+            "line": 654,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 655,
+            "target": false,
+            "text": "  free (bbs);"
+          },
+          {
+            "line": 656,
+            "target": false,
+            "text": "  return true;"
+          },
+          {
+            "line": 657,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 658,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 659,
+            "target": false,
+            "text": "/*Judge whether this gimple is the gcond of IV */"
+          },
+          {
+            "line": 660,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 661,
+            "target": false,
+            "text": "iv_cond_stmt_p (gimple *g, tree iv)"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 625
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 643,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "782484aa_7d2041ab",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:782484aa_7d2041ab",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "d7c97055_d9a66ac7",
+          "line": 683,
+          "message": "只服务某个 switch/case 或单个扫描循环的 predicate/helper 可以并回局部逻辑：\narr_cond_stmt_p、ptr_derived_arr_cond_stmt_p、check_arr_cond_bb_mem_ref、normalize_pointer_guard_operands 这类函数没有独立复用价值，只是某个 case 或循环里的局部判断。把它们并回调用点后可以删除额外参数、out-param 和重复的局部变量",
+          "message_digest": "918fb27972146dfd8bddb91e3e1f1b31cff5fc3639c588fc822dfaebba9e6528",
+          "patch_set": 3,
+          "range": {
+            "end_character": 15,
+            "end_line": 683,
+            "start_character": 0,
+            "start_line": 683
+          },
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 701,
+        "lines": [
+          {
+            "line": 665,
+            "target": false,
+            "text": "  auto cond_lhs = gimple_cond_lhs (g);"
+          },
+          {
+            "line": 666,
+            "target": false,
+            "text": "  auto cond_rhs = gimple_cond_rhs (g);"
+          },
+          {
+            "line": 667,
+            "target": false,
+            "text": "  if (TREE_CODE (cond_lhs) != SSA_NAME && TREE_CODE (cond_rhs) != SSA_NAME)"
+          },
+          {
+            "line": 668,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 669,
+            "target": false,
+            "text": "  /* Gcond must have just 1 SSA_NAME related to IV */"
+          },
+          {
+            "line": 670,
+            "target": false,
+            "text": "  auto iv_update = get_iv_update (iv);"
+          },
+          {
+            "line": 671,
+            "target": false,
+            "text": "  auto iv_ub = get_iv_ub_from_stmt (iv, g);"
+          },
+          {
+            "line": 672,
+            "target": false,
+            "text": "  auto oldest_cond_lhs = get_oldest_ssa_with_type_conv (cond_lhs);"
+          },
+          {
+            "line": 673,
+            "target": false,
+            "text": "  auto oldest_cond_rhs = get_oldest_ssa_with_type_conv (cond_rhs);"
+          },
+          {
+            "line": 674,
+            "target": false,
+            "text": "  if (((iv_update == oldest_cond_lhs || iv == oldest_cond_lhs)"
+          },
+          {
+            "line": 675,
+            "target": false,
+            "text": "       && iv_ub == cond_rhs)"
+          },
+          {
+            "line": 676,
+            "target": false,
+            "text": "      || ((iv_update == oldest_cond_rhs || iv == oldest_cond_rhs)"
+          },
+          {
+            "line": 677,
+            "target": false,
+            "text": "\t  && iv_ub == cond_lhs))"
+          },
+          {
+            "line": 678,
+            "target": false,
+            "text": "    return true;"
+          },
+          {
+            "line": 679,
+            "target": false,
+            "text": "  return false;"
+          },
+          {
+            "line": 680,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 681,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 682,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 683,
+            "target": true,
+            "text": "arr_cond_stmt_p (gimple *g, tree iv)"
+          },
+          {
+            "line": 684,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 685,
+            "target": false,
+            "text": "  if (!g || !iv || gimple_code (g) != GIMPLE_COND)"
+          },
+          {
+            "line": 686,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 687,
+            "target": false,
+            "text": "  auto cond_lhs = gimple_cond_lhs (g);"
+          },
+          {
+            "line": 688,
+            "target": false,
+            "text": "  auto cond_rhs = gimple_cond_rhs (g);"
+          },
+          {
+            "line": 689,
+            "target": false,
+            "text": "  if (TREE_CODE (cond_lhs) != SSA_NAME && TREE_CODE (cond_rhs) != SSA_NAME)"
+          },
+          {
+            "line": 690,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 691,
+            "target": false,
+            "text": "  auto iv_update = get_iv_update (iv);"
+          },
+          {
+            "line": 692,
+            "target": false,
+            "text": "  auto iv_ub = get_single_exit_loop_iv_ub (iv);"
+          },
+          {
+            "line": 693,
+            "target": false,
+            "text": "  auto oldest_cond_lhs = get_oldest_ssa_with_type_conv (cond_lhs);"
+          },
+          {
+            "line": 694,
+            "target": false,
+            "text": "  auto oldest_cond_rhs = get_oldest_ssa_with_type_conv (cond_rhs);"
+          },
+          {
+            "line": 695,
+            "target": false,
+            "text": "  /* Gcond must have 0 SSA_NAME related to induction variable */"
+          },
+          {
+            "line": 696,
+            "target": false,
+            "text": "  if (same_ssa_name_var_p (cond_lhs, iv) || same_ssa_name_var_p (cond_rhs, iv))"
+          },
+          {
+            "line": 697,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 698,
+            "target": false,
+            "text": "  if (((iv_update == oldest_cond_lhs || iv == oldest_cond_lhs)"
+          },
+          {
+            "line": 699,
+            "target": false,
+            "text": "       && iv_ub == oldest_cond_rhs)"
+          },
+          {
+            "line": 700,
+            "target": false,
+            "text": "      || ((iv_update == oldest_cond_rhs || iv == oldest_cond_rhs)"
+          },
+          {
+            "line": 701,
+            "target": false,
+            "text": "\t  && iv_ub == oldest_cond_lhs))"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 665
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 683,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "d7c97055_d9a66ac7",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:d7c97055_d9a66ac7",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "cf1e78cc_cf09c2fc",
+          "line": 962,
+          "message": "重复解析同一种 IR 的 helper 可以复用已有 helper：\npointer_update_stmt_p 和 scalar_aux_pointer_update_info 都解析 pointer IV update 的 base/update/step；pointer_update_stmt_p 只需要复用 scalar_aux_pointer_update_info 后补充正步长/fit shwi 检查。",
+          "message_digest": "31069a9eca6fbc017326a184a2e72cc56b4aaa396b382cad1a509289af347f5c",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 980,
+        "lines": [
+          {
+            "line": 944,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 945,
+            "target": false,
+            "text": "      if (!view || TREE_CODE (view) != SSA_NAME"
+          },
+          {
+            "line": 946,
+            "target": false,
+            "text": "\t  || TREE_CODE (TREE_TYPE (view)) == POINTER_TYPE)"
+          },
+          {
+            "line": 947,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 948,
+            "target": false,
+            "text": "      auto iv = get_loop_header_scalar_iv_for_cond_view (loop, cond, view);"
+          },
+          {
+            "line": 949,
+            "target": false,
+            "text": "      if (iv)"
+          },
+          {
+            "line": 950,
+            "target": false,
+            "text": "\t{"
+          },
+          {
+            "line": 951,
+            "target": false,
+            "text": "\t  if (cond_index_view)"
+          },
+          {
+            "line": 952,
+            "target": false,
+            "text": "\t    *cond_index_view = view;"
+          },
+          {
+            "line": 953,
+            "target": false,
+            "text": "\t  return iv;"
+          },
+          {
+            "line": 954,
+            "target": false,
+            "text": "\t}"
+          },
+          {
+            "line": 955,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 956,
+            "target": false,
+            "text": "  return NULL_TREE;"
+          },
+          {
+            "line": 957,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 958,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 959,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 960,
+            "target": false,
+            "text": "pointer_update_stmt_p (tree ptr, tree *base, tree *update, tree *step)"
+          },
+          {
+            "line": 961,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 962,
+            "target": true,
+            "text": "  auto ptr_base = get_iv_base (ptr);"
+          },
+          {
+            "line": 963,
+            "target": false,
+            "text": "  auto ptr_update = get_iv_update (ptr);"
+          },
+          {
+            "line": 964,
+            "target": false,
+            "text": "  if (!ptr_base || !ptr_update || TREE_CODE (ptr_update) != SSA_NAME)"
+          },
+          {
+            "line": 965,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 966,
+            "target": false,
+            "text": "  auto update_stmt = SSA_NAME_DEF_STMT (ptr_update);"
+          },
+          {
+            "line": 967,
+            "target": false,
+            "text": "  if (!update_stmt || !is_gimple_assign (update_stmt)"
+          },
+          {
+            "line": 968,
+            "target": false,
+            "text": "      || gimple_assign_rhs_code (update_stmt) != POINTER_PLUS_EXPR)"
+          },
+          {
+            "line": 969,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 970,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 971,
+            "target": false,
+            "text": "  auto rhs1 = gimple_assign_rhs1 (update_stmt);"
+          },
+          {
+            "line": 972,
+            "target": false,
+            "text": "  auto rhs2 = gimple_assign_rhs2 (update_stmt);"
+          },
+          {
+            "line": 973,
+            "target": false,
+            "text": "  tree ptr_step = NULL_TREE;"
+          },
+          {
+            "line": 974,
+            "target": false,
+            "text": "  if (rhs1 == ptr)"
+          },
+          {
+            "line": 975,
+            "target": false,
+            "text": "    ptr_step = rhs2;"
+          },
+          {
+            "line": 976,
+            "target": false,
+            "text": "  else"
+          },
+          {
+            "line": 977,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 978,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 979,
+            "target": false,
+            "text": "  if (!ptr_step || TREE_CODE (ptr_step) != INTEGER_CST"
+          },
+          {
+            "line": 980,
+            "target": false,
+            "text": "      || !tree_fits_shwi_p (ptr_step) || tree_to_shwi (ptr_step) <= 0)"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 944
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 962,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "cf1e78cc_cf09c2fc",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:cf1e78cc_cf09c2fc",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "3f8267a9_16272161",
+          "line": 1024,
+          "message": "删除了调用点但 helper 残留",
+          "message_digest": "16cf9d06b0a247f9650e3e96d27f90c31c666b487bee7cdb3f78e04bc66c4e3e",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 1042,
+        "lines": [
+          {
+            "line": 1006,
+            "target": false,
+            "text": "  tree update = NULL_TREE;"
+          },
+          {
+            "line": 1007,
+            "target": false,
+            "text": "  tree step = NULL_TREE;"
+          },
+          {
+            "line": 1008,
+            "target": false,
+            "text": "  if (!pointer_update_stmt_p (ptr, NULL, &update, &step) || op != update)"
+          },
+          {
+            "line": 1009,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1010,
+            "target": false,
+            "text": "  if (access_ptr)"
+          },
+          {
+            "line": 1011,
+            "target": false,
+            "text": "    *access_ptr = op;"
+          },
+          {
+            "line": 1012,
+            "target": false,
+            "text": "  if (access_offset)"
+          },
+          {
+            "line": 1013,
+            "target": false,
+            "text": "    *access_offset = tree_to_shwi (step);"
+          },
+          {
+            "line": 1014,
+            "target": false,
+            "text": "  return true;"
+          },
+          {
+            "line": 1015,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 1016,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1017,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 1018,
+            "target": false,
+            "text": "record_access_element_type (gimple *g, tree elem_type);"
+          },
+          {
+            "line": 1019,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1020,
+            "target": false,
+            "text": "static tree"
+          },
+          {
+            "line": 1021,
+            "target": false,
+            "text": "strip_nop_ssa (tree t, int depth);"
+          },
+          {
+            "line": 1022,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1023,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 1024,
+            "target": true,
+            "text": "load_from_pointer_driver_p (tree op, tree ptr)"
+          },
+          {
+            "line": 1025,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 1026,
+            "target": false,
+            "text": "  if (!op || TREE_CODE (op) != SSA_NAME)"
+          },
+          {
+            "line": 1027,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1028,
+            "target": false,
+            "text": "  auto g = SSA_NAME_DEF_STMT (op);"
+          },
+          {
+            "line": 1029,
+            "target": false,
+            "text": "  if (!g || !is_gimple_assign (g))"
+          },
+          {
+            "line": 1030,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1031,
+            "target": false,
+            "text": "  auto mem_ref = gimple_assign_rhs1 (g);"
+          },
+          {
+            "line": 1032,
+            "target": false,
+            "text": "  if (gimple_assign_rhs_code (g) == INDIRECT_REF)"
+          },
+          {
+            "line": 1033,
+            "target": false,
+            "text": "    return TREE_OPERAND (mem_ref, 0) == ptr;"
+          },
+          {
+            "line": 1034,
+            "target": false,
+            "text": "  if (gimple_assign_rhs_code (g) != MEM_REF)"
+          },
+          {
+            "line": 1035,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1036,
+            "target": false,
+            "text": "  auto addr = TREE_OPERAND (mem_ref, 0);"
+          },
+          {
+            "line": 1037,
+            "target": false,
+            "text": "  auto off = TREE_OPERAND (mem_ref, 1);"
+          },
+          {
+            "line": 1038,
+            "target": false,
+            "text": "  return addr == ptr && TREE_CODE (off) == INTEGER_CST && integer_zerop (off);"
+          },
+          {
+            "line": 1039,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 1040,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1041,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 1042,
+            "target": false,
+            "text": "pointer_plus_cst_from_p (tree ptr, tree base, HOST_WIDE_INT *offset = NULL)"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 1006
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 1024,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "3f8267a9_16272161",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:3f8267a9_16272161",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "44997985_2a87639d",
+          "line": 1175,
+          "message": "同一种 GIMPLE 解析前缀应抽成公共 helper：\npointer_diff_from_current_or_plus_p、pointer_diff_phi_from_current_p、pointer_diff_offset_p 都重复 strip_nop_ssa + SSA_NAME + POINTER_DIFF_EXPR + rhs1/rhs2 提取，可以抽成 pointer_diff_operands_p；抽完后只剩一个调用点的pointer_diff_from_current_p 也应删除。",
+          "message_digest": "72498700f09e087351d46090c15492281266fdb96311c12e6f5a4cc27cef269b",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 1193,
+        "lines": [
+          {
+            "line": 1157,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 1158,
+            "target": false,
+            "text": "pointer_diff_from_current_p (tree offset, tree current_ptr, tree *start_ptr)"
+          },
+          {
+            "line": 1159,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 1160,
+            "target": false,
+            "text": "  offset = strip_nop_ssa (offset, 16);"
+          },
+          {
+            "line": 1161,
+            "target": false,
+            "text": "  if (!offset || TREE_CODE (offset) != SSA_NAME)"
+          },
+          {
+            "line": 1162,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1163,
+            "target": false,
+            "text": "  auto g = SSA_NAME_DEF_STMT (offset);"
+          },
+          {
+            "line": 1164,
+            "target": false,
+            "text": "  if (!g || !is_gimple_assign (g)"
+          },
+          {
+            "line": 1165,
+            "target": false,
+            "text": "      || gimple_assign_rhs_code (g) != POINTER_DIFF_EXPR)"
+          },
+          {
+            "line": 1166,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1167,
+            "target": false,
+            "text": "  if (gimple_assign_rhs1 (g) != current_ptr)"
+          },
+          {
+            "line": 1168,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1169,
+            "target": false,
+            "text": "  if (start_ptr)"
+          },
+          {
+            "line": 1170,
+            "target": false,
+            "text": "    *start_ptr = gimple_assign_rhs2 (g);"
+          },
+          {
+            "line": 1171,
+            "target": false,
+            "text": "  return true;"
+          },
+          {
+            "line": 1172,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 1173,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1174,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 1175,
+            "target": true,
+            "text": "pointer_diff_from_current_or_plus_p (tree offset, tree current_ptr,"
+          },
+          {
+            "line": 1176,
+            "target": false,
+            "text": "\t\t\t\t     tree *start_ptr,"
+          },
+          {
+            "line": 1177,
+            "target": false,
+            "text": "\t\t\t\t     HOST_WIDE_INT *ptr_offset = NULL)"
+          },
+          {
+            "line": 1178,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 1179,
+            "target": false,
+            "text": "  tree start = NULL_TREE;"
+          },
+          {
+            "line": 1180,
+            "target": false,
+            "text": "  if (pointer_diff_from_current_p (offset, current_ptr, &start))"
+          },
+          {
+            "line": 1181,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 1182,
+            "target": false,
+            "text": "      if (start_ptr)"
+          },
+          {
+            "line": 1183,
+            "target": false,
+            "text": "\t*start_ptr = start;"
+          },
+          {
+            "line": 1184,
+            "target": false,
+            "text": "      if (ptr_offset)"
+          },
+          {
+            "line": 1185,
+            "target": false,
+            "text": "\t*ptr_offset = 0;"
+          },
+          {
+            "line": 1186,
+            "target": false,
+            "text": "      return true;"
+          },
+          {
+            "line": 1187,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 1188,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1189,
+            "target": false,
+            "text": "  offset = strip_nop_ssa (offset, 16);"
+          },
+          {
+            "line": 1190,
+            "target": false,
+            "text": "  if (!offset || TREE_CODE (offset) != SSA_NAME)"
+          },
+          {
+            "line": 1191,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1192,
+            "target": false,
+            "text": "  auto g = SSA_NAME_DEF_STMT (offset);"
+          },
+          {
+            "line": 1193,
+            "target": false,
+            "text": "  if (!g || !is_gimple_assign (g)"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 1157
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 1175,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "44997985_2a87639d",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:44997985_2a87639d",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "6a36d7eb_dcea1f3a",
+          "line": 1370,
+          "message": "恒为true/false的if判断：\n在1355-1363行被赋成 oli.iv.ssa 或 oli.pointer.peer，否则已经 return false，这里判断 access_driver 是否属于这两者是重复校验",
+          "message_digest": "7eb282f678873a8c856d59b2242a16fe8b8f574d91e62a8dc070e822fc15bd56",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 1388,
+        "lines": [
+          {
+            "line": 1352,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1353,
+            "target": false,
+            "text": "  tree access_driver = NULL_TREE;"
+          },
+          {
+            "line": 1354,
+            "target": false,
+            "text": "  HOST_WIDE_INT driver_offset = 0;"
+          },
+          {
+            "line": 1355,
+            "target": false,
+            "text": "  if (pointer_plus_cst_from_p (driver, oli.iv.ssa, &driver_offset))"
+          },
+          {
+            "line": 1356,
+            "target": false,
+            "text": "    access_driver = oli.iv.ssa;"
+          },
+          {
+            "line": 1357,
+            "target": false,
+            "text": "  else if (driver == oli.pointer.peer)"
+          },
+          {
+            "line": 1358,
+            "target": false,
+            "text": "    access_driver = oli.pointer.peer;"
+          },
+          {
+            "line": 1359,
+            "target": false,
+            "text": "  else if (!oli.pointer.peer_derived_from_iv"
+          },
+          {
+            "line": 1360,
+            "target": false,
+            "text": "\t   && pointer_plus_cst_from_p (driver, oli.pointer.peer, &driver_offset))"
+          },
+          {
+            "line": 1361,
+            "target": false,
+            "text": "    access_driver = oli.pointer.peer;"
+          },
+          {
+            "line": 1362,
+            "target": false,
+            "text": "  else"
+          },
+          {
+            "line": 1363,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1364,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1365,
+            "target": false,
+            "text": "  access_offset = driver_offset + mem_offset;"
+          },
+          {
+            "line": 1366,
+            "target": false,
+            "text": "  auto step = oli.iv.step < 0 ? -oli.iv.step : oli.iv.step;"
+          },
+          {
+            "line": 1367,
+            "target": false,
+            "text": "  if (access_offset < 0 || step == 0 || access_offset % step != 0)"
+          },
+          {
+            "line": 1368,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1369,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1370,
+            "target": true,
+            "text": "  if (access_driver != oli.iv.ssa && access_driver != oli.pointer.peer)"
+          },
+          {
+            "line": 1371,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1372,
+            "target": false,
+            "text": "  if (!record_access_element_type (g, TREE_TYPE (rhs)))"
+          },
+          {
+            "line": 1373,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 1374,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1375,
+            "target": false,
+            "text": "  desc->load_stmt = g;"
+          },
+          {
+            "line": 1376,
+            "target": false,
+            "text": "  desc->scalar = op;"
+          },
+          {
+            "line": 1377,
+            "target": false,
+            "text": "  desc->base = access_driver == oli.iv.ssa ? oli.iv.base : oli.pointer.peer_base;"
+          },
+          {
+            "line": 1378,
+            "target": false,
+            "text": "  desc->addr = driver;"
+          },
+          {
+            "line": 1379,
+            "target": false,
+            "text": "  desc->addr_offset = gimple_assign_rhs_code (g) == MEM_REF ? mem_offset : 0;"
+          },
+          {
+            "line": 1380,
+            "target": false,
+            "text": "  desc->access_offset = access_offset;"
+          },
+          {
+            "line": 1381,
+            "target": false,
+            "text": "  desc->index = driver;"
+          },
+          {
+            "line": 1382,
+            "target": false,
+            "text": "  desc->driver = access_driver;"
+          },
+          {
+            "line": 1383,
+            "target": false,
+            "text": "  desc->current_side"
+          },
+          {
+            "line": 1384,
+            "target": false,
+            "text": "    = oli.pointer.peer_derived_from_iv"
+          },
+          {
+            "line": 1385,
+            "target": false,
+            "text": "\t? op == oli.pointer.derived_current_scalar"
+          },
+          {
+            "line": 1386,
+            "target": false,
+            "text": "\t: access_driver == oli.iv.ssa;"
+          },
+          {
+            "line": 1387,
+            "target": false,
+            "text": "  desc->elem_type = TREE_TYPE (rhs);"
+          },
+          {
+            "line": 1388,
+            "target": false,
+            "text": "  desc->elem_size = oli.access_group.elem_size;"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 1352
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 1370,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "6a36d7eb_dcea1f3a",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:6a36d7eb_dcea1f3a",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "d8d7d75e_14d0ae36",
+          "line": 1810,
+          "message": "在进行了某判断之后调用函数fun，函数fun内部再一次进行同样的判断：\n该函数和后续的ptr_arr_cond_stmt_p，都有code != EQ_EXPR && code != NE_EXPR的判断，可以提前到 arr-cond 识别的公共路径。\n后面的record_loop_arr_cond_bb_info必然经历过前面两个函数，所以检查是多余的。",
+          "message_digest": "a9e0699930da924de8747cbe1c8cc76dacef218502c4a9e9063e5d048881ad25",
+          "patch_set": 3,
+          "range": {
+            "end_character": 39,
+            "end_line": 1810,
+            "start_character": 12,
+            "start_line": 1810
+          },
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 1828,
+        "lines": [
+          {
+            "line": 1792,
+            "target": false,
+            "text": "\t  auto e = exit_edges[i];"
+          },
+          {
+            "line": 1793,
+            "target": false,
+            "text": "\t  bool exit_on_true = e->flags & EDGE_TRUE_VALUE;"
+          },
+          {
+            "line": 1794,
+            "target": false,
+            "text": "\t  auto stmt = last_stmt (e->src);"
+          },
+          {
+            "line": 1795,
+            "target": false,
+            "text": "\t  if (pointer_guard_cond_p (stmt, ptr, &ub, exit_on_true,"
+          },
+          {
+            "line": 1796,
+            "target": false,
+            "text": "\t\t\t\t    &guard_access_ptr, &guard_canonical_code,"
+          },
+          {
+            "line": 1797,
+            "target": false,
+            "text": "\t\t\t\t    &guard_access_offset))"
+          },
+          {
+            "line": 1798,
+            "target": false,
+            "text": "\t    {"
+          },
+          {
+            "line": 1799,
+            "target": false,
+            "text": "\t      guard = stmt;"
+          },
+          {
+            "line": 1800,
+            "target": false,
+            "text": "\t      guard_exit_edge = e;"
+          },
+          {
+            "line": 1801,
+            "target": false,
+            "text": "\t    }"
+          },
+          {
+            "line": 1802,
+            "target": false,
+            "text": "\t  else if (pointer_diff_guard_cond_p (stmt, ptr, &ub, exit_on_true))"
+          },
+          {
+            "line": 1803,
+            "target": false,
+            "text": "\t    {"
+          },
+          {
+            "line": 1804,
+            "target": false,
+            "text": "\t      guard = stmt;"
+          },
+          {
+            "line": 1805,
+            "target": false,
+            "text": "\t      guard_exit_edge = e;"
+          },
+          {
+            "line": 1806,
+            "target": false,
+            "text": "\t      guard_access_offset = oli.pointer.iv_guard_access_offset;"
+          },
+          {
+            "line": 1807,
+            "target": false,
+            "text": "\t      guard_canonical_code = oli.pointer.iv_guard_canonical_code;"
+          },
+          {
+            "line": 1808,
+            "target": false,
+            "text": "\t      matched_diff_guard = true;"
+          },
+          {
+            "line": 1809,
+            "target": false,
+            "text": "\t    }"
+          },
+          {
+            "line": 1810,
+            "target": true,
+            "text": "\t  else if (ptr_derived_arr_cond_stmt_p (stmt, ptr, &peer_addr,"
+          },
+          {
+            "line": 1811,
+            "target": false,
+            "text": "\t\t\t\t\t\t&peer_root, &start_ptr))"
+          },
+          {
+            "line": 1812,
+            "target": false,
+            "text": "\t    arr_exit_edge = e;"
+          },
+          {
+            "line": 1813,
+            "target": false,
+            "text": "\t}"
+          },
+          {
+            "line": 1814,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1815,
+            "target": false,
+            "text": "      if (!guard_exit_edge || !arr_exit_edge || !ub || !peer_addr"
+          },
+          {
+            "line": 1816,
+            "target": false,
+            "text": "\t  || !peer_root || !start_ptr)"
+          },
+          {
+            "line": 1817,
+            "target": false,
+            "text": "\t{"
+          },
+          {
+            "line": 1818,
+            "target": false,
+            "text": "\t  if (matched_diff_guard)"
+          },
+          {
+            "line": 1819,
+            "target": false,
+            "text": "\t    clear_pointer_diff_guard_info ();"
+          },
+          {
+            "line": 1820,
+            "target": false,
+            "text": "\t  return false;"
+          },
+          {
+            "line": 1821,
+            "target": false,
+            "text": "\t}"
+          },
+          {
+            "line": 1822,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1823,
+            "target": false,
+            "text": "      oli.iv_kind = AWC_IV_POINTER;"
+          },
+          {
+            "line": 1824,
+            "target": false,
+            "text": "      oli.iv.ssa = ptr;"
+          },
+          {
+            "line": 1825,
+            "target": false,
+            "text": "      oli.iv.ub = ub;"
+          },
+          {
+            "line": 1826,
+            "target": false,
+            "text": "      oli.pointer.peer = peer_addr;"
+          },
+          {
+            "line": 1827,
+            "target": false,
+            "text": "      oli.pointer.peer_base = peer_root;"
+          },
+          {
+            "line": 1828,
+            "target": false,
+            "text": "      oli.pointer.peer_delta_start = start_ptr;"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 1792
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 1810,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "d8d7d75e_14d0ae36",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:d8d7d75e_14d0ae36",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "403efcef_9c8e0474",
+          "line": 1985,
+          "message": "在进行了某判断之后调用函数fun，函数fun内部再一次进行同样的判断:\n此处做了出口数量是否为2的判断，后续调用的子函数record_pointer_loop_exit_info内又做了相同的判断",
+          "message_digest": "84dd61362472cf18acfe3784f4399d9bf4ae0bd5b02c77f598a23eb423aa4a28",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2003,
+        "lines": [
+          {
+            "line": 1967,
+            "target": false,
+            "text": "  oli.exits.arr_cond_exit_edge = info.arr_cond_exit_edge;"
+          },
+          {
+            "line": 1968,
+            "target": false,
+            "text": "  return true;"
+          },
+          {
+            "line": 1969,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 1970,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1971,
+            "target": false,
+            "text": "/* Record the exit information in the original loop including exit edge,"
+          },
+          {
+            "line": 1972,
+            "target": false,
+            "text": "   exit bb block, exit condition stmt,"
+          },
+          {
+            "line": 1973,
+            "target": false,
+            "text": "   eg: exit_eX origin_exit_bbX cond_stmtX.  */"
+          },
+          {
+            "line": 1974,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 1975,
+            "target": false,
+            "text": "record_loop_exit_info (loop_p loop)"
+          },
+          {
+            "line": 1976,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 1977,
+            "target": false,
+            "text": "  if (oli.exits.iv_cond_exit_edge || oli.exits.arr_cond_exit_edge)"
+          },
+          {
+            "line": 1978,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 1979,
+            "target": false,
+            "text": "      HCLOG_MISS_LOC_DISTANT_AUTO ("
+          },
+          {
+            "line": 1980,
+            "target": false,
+            "text": "\tloop, \"The original loop info contains non-cleared exit_edges.\");"
+          },
+          {
+            "line": 1981,
+            "target": false,
+            "text": "      return false;"
+          },
+          {
+            "line": 1982,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 1983,
+            "target": false,
+            "text": "  auto_vec<edge> exit_edges = get_loop_exit_edges (loop);"
+          },
+          {
+            "line": 1984,
+            "target": false,
+            "text": "  auto n = exit_edges.length ();"
+          },
+          {
+            "line": 1985,
+            "target": true,
+            "text": "  if (n != 2)"
+          },
+          {
+            "line": 1986,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 1987,
+            "target": false,
+            "text": "      HCLOG_MISS_LOC_DISTANT_AUTO (loop,"
+          },
+          {
+            "line": 1988,
+            "target": false,
+            "text": "\t\t\t\t   \"The number of loop exit edges is not 2.\");"
+          },
+          {
+            "line": 1989,
+            "target": false,
+            "text": "      return false;"
+          },
+          {
+            "line": 1990,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 1991,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 1992,
+            "target": false,
+            "text": "  switch (classify_loop_exit_iv_kind (loop, exit_edges))"
+          },
+          {
+            "line": 1993,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 1994,
+            "target": false,
+            "text": "    case AWC_EXIT_IV_POINTER:"
+          },
+          {
+            "line": 1995,
+            "target": false,
+            "text": "      return record_pointer_loop_exit_info (loop, exit_edges);"
+          },
+          {
+            "line": 1996,
+            "target": false,
+            "text": "    case AWC_EXIT_IV_SCALAR:"
+          },
+          {
+            "line": 1997,
+            "target": false,
+            "text": "      return record_scalar_loop_exit_info (loop, exit_edges);"
+          },
+          {
+            "line": 1998,
+            "target": false,
+            "text": "    case AWC_EXIT_IV_UNKNOWN:"
+          },
+          {
+            "line": 1999,
+            "target": false,
+            "text": "      HCLOG_MISS_LOC_DISTANT_AUTO (loop,"
+          },
+          {
+            "line": 2000,
+            "target": false,
+            "text": "\t\t\t\t   \"Neither of the two loop exit conditions is \""
+          },
+          {
+            "line": 2001,
+            "target": false,
+            "text": "\t\t\t\t   \"an iv cond or an arr cond.\");"
+          },
+          {
+            "line": 2002,
+            "target": false,
+            "text": "      return false;"
+          },
+          {
+            "line": 2003,
+            "target": false,
+            "text": "    }"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 1967
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 1985,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "403efcef_9c8e0474",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:403efcef_9c8e0474",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "adeb32a0_ef1cd3d9",
+          "line": 2111,
+          "message": "逻辑分叉为A B两条路径，函数fun只在路径A上被调用，但内部又判断 if(B)：\n该函数在scalar-only 路线上，不涉及pointer相关内容",
+          "message_digest": "01981007fe4622b06160e0597253e61bd2ab047bd01eca97f8874230bc09bda9",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2129,
+        "lines": [
+          {
+            "line": 2093,
+            "target": false,
+            "text": "\t     && affine_index_has_only_invariant_offset (loop, rhs2, driver,"
+          },
+          {
+            "line": 2094,
+            "target": false,
+            "text": "\t\t\t\t\t\t\tdepth - 1);"
+          },
+          {
+            "line": 2095,
+            "target": false,
+            "text": "    case MULT_EXPR:"
+          },
+          {
+            "line": 2096,
+            "target": false,
+            "text": "      if (TREE_CODE (rhs1) == INTEGER_CST)"
+          },
+          {
+            "line": 2097,
+            "target": false,
+            "text": "\treturn affine_index_has_only_invariant_offset (loop, rhs2, driver,"
+          },
+          {
+            "line": 2098,
+            "target": false,
+            "text": "\t\t\t\t\t\t       depth - 1);"
+          },
+          {
+            "line": 2099,
+            "target": false,
+            "text": "      if (TREE_CODE (rhs2) == INTEGER_CST)"
+          },
+          {
+            "line": 2100,
+            "target": false,
+            "text": "\treturn affine_index_has_only_invariant_offset (loop, rhs1, driver,"
+          },
+          {
+            "line": 2101,
+            "target": false,
+            "text": "\t\t\t\t\t\t       depth - 1);"
+          },
+          {
+            "line": 2102,
+            "target": false,
+            "text": "      return false;"
+          },
+          {
+            "line": 2103,
+            "target": false,
+            "text": "    default:"
+          },
+          {
+            "line": 2104,
+            "target": false,
+            "text": "      return false;"
+          },
+          {
+            "line": 2105,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2106,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2107,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2108,
+            "target": false,
+            "text": "static tree"
+          },
+          {
+            "line": 2109,
+            "target": false,
+            "text": "get_access_index_driver (loop_p loop, tree index)"
+          },
+          {
+            "line": 2110,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2111,
+            "target": true,
+            "text": "  if (oli.iv_kind == AWC_IV_POINTER)"
+          },
+          {
+            "line": 2112,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2113,
+            "target": false,
+            "text": "      bool uses_iv = expr_uses_driver_p (index, oli.iv.ssa, oli.pointer.peer)"
+          },
+          {
+            "line": 2114,
+            "target": false,
+            "text": "\t\t     || expr_uses_driver_p (index, oli.iv.update,"
+          },
+          {
+            "line": 2115,
+            "target": false,
+            "text": "\t\t\t\t\t    oli.pointer.peer_update);"
+          },
+          {
+            "line": 2116,
+            "target": false,
+            "text": "      bool uses_peer = expr_uses_driver_p (index, oli.pointer.peer, oli.iv.ssa)"
+          },
+          {
+            "line": 2117,
+            "target": false,
+            "text": "\t\t       || expr_uses_driver_p (index, oli.pointer.peer_update,"
+          },
+          {
+            "line": 2118,
+            "target": false,
+            "text": "\t\t\t\t\t      oli.iv.update);"
+          },
+          {
+            "line": 2119,
+            "target": false,
+            "text": "      if (uses_iv == uses_peer)"
+          },
+          {
+            "line": 2120,
+            "target": false,
+            "text": "\treturn NULL_TREE;"
+          },
+          {
+            "line": 2121,
+            "target": false,
+            "text": "      tree driver = uses_iv ? oli.iv.ssa : oli.pointer.peer;"
+          },
+          {
+            "line": 2122,
+            "target": false,
+            "text": "      if (!affine_index_has_only_invariant_offset (loop, index, driver))"
+          },
+          {
+            "line": 2123,
+            "target": false,
+            "text": "\treturn NULL_TREE;"
+          },
+          {
+            "line": 2124,
+            "target": false,
+            "text": "      return driver;"
+          },
+          {
+            "line": 2125,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2126,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2127,
+            "target": false,
+            "text": "  bool uses_iv = expr_uses_driver_p (index, oli.iv.ssa, oli.iv.update);"
+          },
+          {
+            "line": 2128,
+            "target": false,
+            "text": "  bool uses_iv_update = expr_uses_driver_p (index, oli.iv.update, oli.iv.ssa);"
+          },
+          {
+            "line": 2129,
+            "target": false,
+            "text": "  if (uses_iv == uses_iv_update)"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2093
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2111,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "adeb32a0_ef1cd3d9",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:adeb32a0_ef1cd3d9",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "6f5eecfd_07f9a15e",
+          "line": 2122,
+          "message": "先用 expr_uses_driver_p 递归扫描 index 是否使用某个 driver，再用 affine_index_has_only_invariant_offset 递归扫描同一表达式是否合法。后者递归时可以顺手记录是否见过 driver，从而删除 expr_uses_driver_p。",
+          "message_digest": "6b90adbb86113bfa90a8d37fcea726264c952a4be8707ad60e30910fa6a532ea",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2140,
+        "lines": [
+          {
+            "line": 2104,
+            "target": false,
+            "text": "      return false;"
+          },
+          {
+            "line": 2105,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2106,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2107,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2108,
+            "target": false,
+            "text": "static tree"
+          },
+          {
+            "line": 2109,
+            "target": false,
+            "text": "get_access_index_driver (loop_p loop, tree index)"
+          },
+          {
+            "line": 2110,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2111,
+            "target": false,
+            "text": "  if (oli.iv_kind == AWC_IV_POINTER)"
+          },
+          {
+            "line": 2112,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2113,
+            "target": false,
+            "text": "      bool uses_iv = expr_uses_driver_p (index, oli.iv.ssa, oli.pointer.peer)"
+          },
+          {
+            "line": 2114,
+            "target": false,
+            "text": "\t\t     || expr_uses_driver_p (index, oli.iv.update,"
+          },
+          {
+            "line": 2115,
+            "target": false,
+            "text": "\t\t\t\t\t    oli.pointer.peer_update);"
+          },
+          {
+            "line": 2116,
+            "target": false,
+            "text": "      bool uses_peer = expr_uses_driver_p (index, oli.pointer.peer, oli.iv.ssa)"
+          },
+          {
+            "line": 2117,
+            "target": false,
+            "text": "\t\t       || expr_uses_driver_p (index, oli.pointer.peer_update,"
+          },
+          {
+            "line": 2118,
+            "target": false,
+            "text": "\t\t\t\t\t      oli.iv.update);"
+          },
+          {
+            "line": 2119,
+            "target": false,
+            "text": "      if (uses_iv == uses_peer)"
+          },
+          {
+            "line": 2120,
+            "target": false,
+            "text": "\treturn NULL_TREE;"
+          },
+          {
+            "line": 2121,
+            "target": false,
+            "text": "      tree driver = uses_iv ? oli.iv.ssa : oli.pointer.peer;"
+          },
+          {
+            "line": 2122,
+            "target": true,
+            "text": "      if (!affine_index_has_only_invariant_offset (loop, index, driver))"
+          },
+          {
+            "line": 2123,
+            "target": false,
+            "text": "\treturn NULL_TREE;"
+          },
+          {
+            "line": 2124,
+            "target": false,
+            "text": "      return driver;"
+          },
+          {
+            "line": 2125,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2126,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2127,
+            "target": false,
+            "text": "  bool uses_iv = expr_uses_driver_p (index, oli.iv.ssa, oli.iv.update);"
+          },
+          {
+            "line": 2128,
+            "target": false,
+            "text": "  bool uses_iv_update = expr_uses_driver_p (index, oli.iv.update, oli.iv.ssa);"
+          },
+          {
+            "line": 2129,
+            "target": false,
+            "text": "  if (uses_iv == uses_iv_update)"
+          },
+          {
+            "line": 2130,
+            "target": false,
+            "text": "    return NULL_TREE;"
+          },
+          {
+            "line": 2131,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2132,
+            "target": false,
+            "text": "  tree driver = uses_iv ? oli.iv.ssa : oli.iv.update;"
+          },
+          {
+            "line": 2133,
+            "target": false,
+            "text": "  if (!affine_index_has_only_invariant_offset (loop, index, driver))"
+          },
+          {
+            "line": 2134,
+            "target": false,
+            "text": "    return NULL_TREE;"
+          },
+          {
+            "line": 2135,
+            "target": false,
+            "text": "  return driver;"
+          },
+          {
+            "line": 2136,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2137,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2138,
+            "target": false,
+            "text": "static tree"
+          },
+          {
+            "line": 2139,
+            "target": false,
+            "text": "check_arr_cond_bb_mem_ref (gimple *g, awc_access_desc *desc)"
+          },
+          {
+            "line": 2140,
+            "target": false,
+            "text": "{"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2104
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2122,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "6f5eecfd_07f9a15e",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:6f5eecfd_07f9a15e",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "ce341e2b_e732b088",
+          "line": 2129,
+          "message": "某个if分支其实是前面（后面）的if分支已经包含在内的特殊情况：\n这里==成立的时候，可能两边都是true或者两边都是false。如果两边都是true，这部分其实是重复的，因为后面的 affine/invariant 检查会拒绝这种情况",
+          "message_digest": "aea3c7588d406801adf75e329b03e8d0d8690b40e55e73d33e13620620c4375a",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2147,
+        "lines": [
+          {
+            "line": 2111,
+            "target": false,
+            "text": "  if (oli.iv_kind == AWC_IV_POINTER)"
+          },
+          {
+            "line": 2112,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2113,
+            "target": false,
+            "text": "      bool uses_iv = expr_uses_driver_p (index, oli.iv.ssa, oli.pointer.peer)"
+          },
+          {
+            "line": 2114,
+            "target": false,
+            "text": "\t\t     || expr_uses_driver_p (index, oli.iv.update,"
+          },
+          {
+            "line": 2115,
+            "target": false,
+            "text": "\t\t\t\t\t    oli.pointer.peer_update);"
+          },
+          {
+            "line": 2116,
+            "target": false,
+            "text": "      bool uses_peer = expr_uses_driver_p (index, oli.pointer.peer, oli.iv.ssa)"
+          },
+          {
+            "line": 2117,
+            "target": false,
+            "text": "\t\t       || expr_uses_driver_p (index, oli.pointer.peer_update,"
+          },
+          {
+            "line": 2118,
+            "target": false,
+            "text": "\t\t\t\t\t      oli.iv.update);"
+          },
+          {
+            "line": 2119,
+            "target": false,
+            "text": "      if (uses_iv == uses_peer)"
+          },
+          {
+            "line": 2120,
+            "target": false,
+            "text": "\treturn NULL_TREE;"
+          },
+          {
+            "line": 2121,
+            "target": false,
+            "text": "      tree driver = uses_iv ? oli.iv.ssa : oli.pointer.peer;"
+          },
+          {
+            "line": 2122,
+            "target": false,
+            "text": "      if (!affine_index_has_only_invariant_offset (loop, index, driver))"
+          },
+          {
+            "line": 2123,
+            "target": false,
+            "text": "\treturn NULL_TREE;"
+          },
+          {
+            "line": 2124,
+            "target": false,
+            "text": "      return driver;"
+          },
+          {
+            "line": 2125,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2126,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2127,
+            "target": false,
+            "text": "  bool uses_iv = expr_uses_driver_p (index, oli.iv.ssa, oli.iv.update);"
+          },
+          {
+            "line": 2128,
+            "target": false,
+            "text": "  bool uses_iv_update = expr_uses_driver_p (index, oli.iv.update, oli.iv.ssa);"
+          },
+          {
+            "line": 2129,
+            "target": true,
+            "text": "  if (uses_iv == uses_iv_update)"
+          },
+          {
+            "line": 2130,
+            "target": false,
+            "text": "    return NULL_TREE;"
+          },
+          {
+            "line": 2131,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2132,
+            "target": false,
+            "text": "  tree driver = uses_iv ? oli.iv.ssa : oli.iv.update;"
+          },
+          {
+            "line": 2133,
+            "target": false,
+            "text": "  if (!affine_index_has_only_invariant_offset (loop, index, driver))"
+          },
+          {
+            "line": 2134,
+            "target": false,
+            "text": "    return NULL_TREE;"
+          },
+          {
+            "line": 2135,
+            "target": false,
+            "text": "  return driver;"
+          },
+          {
+            "line": 2136,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2137,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2138,
+            "target": false,
+            "text": "static tree"
+          },
+          {
+            "line": 2139,
+            "target": false,
+            "text": "check_arr_cond_bb_mem_ref (gimple *g, awc_access_desc *desc)"
+          },
+          {
+            "line": 2140,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2141,
+            "target": false,
+            "text": "  if (!g || !is_gimple_assign (g) || gimple_assign_rhs_code (g) != MEM_REF)"
+          },
+          {
+            "line": 2142,
+            "target": false,
+            "text": "    return NULL_TREE;"
+          },
+          {
+            "line": 2143,
+            "target": false,
+            "text": "  auto mem_ref = gimple_assign_rhs1 (g);"
+          },
+          {
+            "line": 2144,
+            "target": false,
+            "text": "  auto arg0 = TREE_OPERAND (mem_ref, 0);"
+          },
+          {
+            "line": 2145,
+            "target": false,
+            "text": "  auto arg1 = TREE_OPERAND (mem_ref, 1);"
+          },
+          {
+            "line": 2146,
+            "target": false,
+            "text": "  auto arg0_type = TREE_TYPE (arg0);"
+          },
+          {
+            "line": 2147,
+            "target": false,
+            "text": "  if (TREE_CODE (arg0_type) != POINTER_TYPE || TREE_CODE (arg0) != SSA_NAME"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2111
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2129,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "ce341e2b_e732b088",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:ce341e2b_e732b088",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "cb45aec5_aee55d73",
+          "line": 2156,
+          "message": "逻辑分叉为A B两条路径，函数fun只在路径A上被调用，但内部又判断 if(B)：\n该函数在scalar-only 路线上，不涉及pointer相关内容",
+          "message_digest": "01981007fe4622b06160e0597253e61bd2ab047bd01eca97f8874230bc09bda9",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2174,
+        "lines": [
+          {
+            "line": 2138,
+            "target": false,
+            "text": "static tree"
+          },
+          {
+            "line": 2139,
+            "target": false,
+            "text": "check_arr_cond_bb_mem_ref (gimple *g, awc_access_desc *desc)"
+          },
+          {
+            "line": 2140,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2141,
+            "target": false,
+            "text": "  if (!g || !is_gimple_assign (g) || gimple_assign_rhs_code (g) != MEM_REF)"
+          },
+          {
+            "line": 2142,
+            "target": false,
+            "text": "    return NULL_TREE;"
+          },
+          {
+            "line": 2143,
+            "target": false,
+            "text": "  auto mem_ref = gimple_assign_rhs1 (g);"
+          },
+          {
+            "line": 2144,
+            "target": false,
+            "text": "  auto arg0 = TREE_OPERAND (mem_ref, 0);"
+          },
+          {
+            "line": 2145,
+            "target": false,
+            "text": "  auto arg1 = TREE_OPERAND (mem_ref, 1);"
+          },
+          {
+            "line": 2146,
+            "target": false,
+            "text": "  auto arg0_type = TREE_TYPE (arg0);"
+          },
+          {
+            "line": 2147,
+            "target": false,
+            "text": "  if (TREE_CODE (arg0_type) != POINTER_TYPE || TREE_CODE (arg0) != SSA_NAME"
+          },
+          {
+            "line": 2148,
+            "target": false,
+            "text": "      || TREE_CODE (arg1) != INTEGER_CST || TREE_INT_CST_LOW (arg1) != 0)"
+          },
+          {
+            "line": 2149,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2150,
+            "target": false,
+            "text": "      HCLOG_MISS_LOC_DISTANT_AUTO ("
+          },
+          {
+            "line": 2151,
+            "target": false,
+            "text": "\tg, \"Accept only MEM_REFs that are a direct dereference of an SSA \""
+          },
+          {
+            "line": 2152,
+            "target": false,
+            "text": "\t   \"pointer with zero offset.\");"
+          },
+          {
+            "line": 2153,
+            "target": false,
+            "text": "      return NULL_TREE;"
+          },
+          {
+            "line": 2154,
+            "target": false,
+            "text": "\t}"
+          },
+          {
+            "line": 2155,
+            "target": false,
+            "text": "  auto arr_ele_addr_stmt = SSA_NAME_DEF_STMT (arg0);"
+          },
+          {
+            "line": 2156,
+            "target": true,
+            "text": "  if (oli.iv_kind == AWC_IV_POINTER"
+          },
+          {
+            "line": 2157,
+            "target": false,
+            "text": "      && (arg0 == oli.iv.ssa || arg0 == oli.pointer.peer))"
+          },
+          {
+            "line": 2158,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2159,
+            "target": false,
+            "text": "      auto arr_ele_type = TREE_TYPE (mem_ref);"
+          },
+          {
+            "line": 2160,
+            "target": false,
+            "text": "      if (!record_access_element_type (g, arr_ele_type))"
+          },
+          {
+            "line": 2161,
+            "target": false,
+            "text": "\treturn NULL_TREE;"
+          },
+          {
+            "line": 2162,
+            "target": false,
+            "text": "      desc->load_stmt = g;"
+          },
+          {
+            "line": 2163,
+            "target": false,
+            "text": "      desc->scalar = gimple_get_lhs (g);"
+          },
+          {
+            "line": 2164,
+            "target": false,
+            "text": "      desc->base = arg0 == oli.iv.ssa ? oli.iv.base : oli.pointer.peer_base;"
+          },
+          {
+            "line": 2165,
+            "target": false,
+            "text": "      desc->addr = arg0;"
+          },
+          {
+            "line": 2166,
+            "target": false,
+            "text": "      desc->index = arg0;"
+          },
+          {
+            "line": 2167,
+            "target": false,
+            "text": "      desc->elem_type = arr_ele_type;"
+          },
+          {
+            "line": 2168,
+            "target": false,
+            "text": "      desc->elem_size = oli.access_group.elem_size;"
+          },
+          {
+            "line": 2169,
+            "target": false,
+            "text": "      desc->kind = AWC_ACCESS_MEM_REF;"
+          },
+          {
+            "line": 2170,
+            "target": false,
+            "text": "      return arg0;"
+          },
+          {
+            "line": 2171,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2172,
+            "target": false,
+            "text": "  if (gimple_bb (arr_ele_addr_stmt) != gimple_bb (g))"
+          },
+          {
+            "line": 2173,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2174,
+            "target": false,
+            "text": "      HCLOG_MISS_LOC_DISTANT_AUTO ("
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2138
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2156,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "cb45aec5_aee55d73",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:cb45aec5_aee55d73",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "543c66a5_8f920005",
+          "line": 2187,
+          "message": "两个 ref helper 初始形态不同但后续填充 desc 完全一样时，应抽公共填充逻辑：\ncheck_arr_cond_bb_mem_ref 和 check_arr_cond_bb_indirect_ref 在通过各自形态检查后，都执行 record_access_element_type、check_arr_cond_bb_pointer_plus、填充 load_stmt/scalar/addr/index/kind 的同一段逻辑，可以合并为 check_arr_cond_bb_pointer_access。",
+          "message_digest": "31d3c4c8bd6caa3a2c2243aaad799fdcb2b459d0af1d4699e7d9fc96b36d42d0",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2205,
+        "lines": [
+          {
+            "line": 2169,
+            "target": false,
+            "text": "      desc->kind = AWC_ACCESS_MEM_REF;"
+          },
+          {
+            "line": 2170,
+            "target": false,
+            "text": "      return arg0;"
+          },
+          {
+            "line": 2171,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2172,
+            "target": false,
+            "text": "  if (gimple_bb (arr_ele_addr_stmt) != gimple_bb (g))"
+          },
+          {
+            "line": 2173,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2174,
+            "target": false,
+            "text": "      HCLOG_MISS_LOC_DISTANT_AUTO ("
+          },
+          {
+            "line": 2175,
+            "target": false,
+            "text": "\tg,"
+          },
+          {
+            "line": 2176,
+            "target": false,
+            "text": "\t\"The base pointer must be defined in the same basic block as the use.\");"
+          },
+          {
+            "line": 2177,
+            "target": false,
+            "text": "      return NULL_TREE;"
+          },
+          {
+            "line": 2178,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2179,
+            "target": false,
+            "text": "  auto arr_ele_type = TREE_TYPE (mem_ref);"
+          },
+          {
+            "line": 2180,
+            "target": false,
+            "text": "  if (!record_access_element_type (g, arr_ele_type))"
+          },
+          {
+            "line": 2181,
+            "target": false,
+            "text": "    return NULL_TREE;"
+          },
+          {
+            "line": 2182,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2183,
+            "target": false,
+            "text": "  auto index = check_arr_cond_bb_pointer_plus (SSA_NAME_DEF_STMT (arg0), desc);"
+          },
+          {
+            "line": 2184,
+            "target": false,
+            "text": "  if (!index)"
+          },
+          {
+            "line": 2185,
+            "target": false,
+            "text": "    return NULL_TREE;"
+          },
+          {
+            "line": 2186,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2187,
+            "target": true,
+            "text": "  desc->load_stmt = g;"
+          },
+          {
+            "line": 2188,
+            "target": false,
+            "text": "  desc->scalar = gimple_get_lhs (g);"
+          },
+          {
+            "line": 2189,
+            "target": false,
+            "text": "  desc->addr = arg0;"
+          },
+          {
+            "line": 2190,
+            "target": false,
+            "text": "  desc->index = index;"
+          },
+          {
+            "line": 2191,
+            "target": false,
+            "text": "  desc->elem_type = arr_ele_type;"
+          },
+          {
+            "line": 2192,
+            "target": false,
+            "text": "  desc->elem_size = oli.access_group.elem_size;"
+          },
+          {
+            "line": 2193,
+            "target": false,
+            "text": "  desc->kind = AWC_ACCESS_MEM_REF;"
+          },
+          {
+            "line": 2194,
+            "target": false,
+            "text": "  return index;"
+          },
+          {
+            "line": 2195,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2196,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2197,
+            "target": false,
+            "text": "static tree"
+          },
+          {
+            "line": 2198,
+            "target": false,
+            "text": "check_arr_cond_bb_indirect_ref (gimple *g, awc_access_desc *desc)"
+          },
+          {
+            "line": 2199,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2200,
+            "target": false,
+            "text": "  if (!g || !is_gimple_assign (g)"
+          },
+          {
+            "line": 2201,
+            "target": false,
+            "text": "      || gimple_assign_rhs_code (g) != INDIRECT_REF)"
+          },
+          {
+            "line": 2202,
+            "target": false,
+            "text": "    return NULL_TREE;"
+          },
+          {
+            "line": 2203,
+            "target": false,
+            "text": "  auto indirect_ref = gimple_assign_rhs1 (g);"
+          },
+          {
+            "line": 2204,
+            "target": false,
+            "text": "  auto arg0 = TREE_OPERAND (indirect_ref, 0);"
+          },
+          {
+            "line": 2205,
+            "target": false,
+            "text": "  if (TREE_CODE (arg0) != SSA_NAME)"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2169
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2187,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "543c66a5_8f920005",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:543c66a5_8f920005",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "1c8151f9_b4b43534",
+          "line": 2251,
+          "message": "在进行了某判断之后调用函数fun，函数fun内部再一次进行同样的判断：\n这里判断了if (!g || !is_gimple_assign (g))，后续调用的check_arr_cond_bb_*_ref系列3个helper，又做了同样的检查",
+          "message_digest": "1082b0d2a65da3117d70422cf936a164694e894906351b0e7451e7a9d5f35a13",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2269,
+        "lines": [
+          {
+            "line": 2233,
+            "target": false,
+            "text": "    return NULL_TREE;"
+          },
+          {
+            "line": 2234,
+            "target": false,
+            "text": "  auto op0 = TREE_OPERAND (array_ref, 0);"
+          },
+          {
+            "line": 2235,
+            "target": false,
+            "text": "  auto op1 = TREE_OPERAND (array_ref, 1);"
+          },
+          {
+            "line": 2236,
+            "target": false,
+            "text": "  desc->load_stmt = g;"
+          },
+          {
+            "line": 2237,
+            "target": false,
+            "text": "  desc->scalar = gimple_get_lhs (g);"
+          },
+          {
+            "line": 2238,
+            "target": false,
+            "text": "  desc->base = op0;"
+          },
+          {
+            "line": 2239,
+            "target": false,
+            "text": "  desc->addr = NULL_TREE;"
+          },
+          {
+            "line": 2240,
+            "target": false,
+            "text": "  desc->index = op1;"
+          },
+          {
+            "line": 2241,
+            "target": false,
+            "text": "  desc->elem_type = arr_ele_type;"
+          },
+          {
+            "line": 2242,
+            "target": false,
+            "text": "  desc->elem_size = oli.access_group.elem_size;"
+          },
+          {
+            "line": 2243,
+            "target": false,
+            "text": "  desc->kind = AWC_ACCESS_ARRAY_REF;"
+          },
+          {
+            "line": 2244,
+            "target": false,
+            "text": "  return op1;"
+          },
+          {
+            "line": 2245,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2246,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2247,
+            "target": false,
+            "text": "static tree"
+          },
+          {
+            "line": 2248,
+            "target": false,
+            "text": "check_arr_cond_bb_index (gimple *g, awc_access_desc *desc)"
+          },
+          {
+            "line": 2249,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2250,
+            "target": false,
+            "text": "  auto arr_cond_bb = oli.exits.arr_cond_exit_edge->src;"
+          },
+          {
+            "line": 2251,
+            "target": true,
+            "text": "  if (!g || !is_gimple_assign (g) || gimple_bb (g) != arr_cond_bb)"
+          },
+          {
+            "line": 2252,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2253,
+            "target": false,
+            "text": "      HCLOG_MISS_LOC_DISTANT_AUTO ("
+          },
+          {
+            "line": 2254,
+            "target": false,
+            "text": "\tg, \"The GIMPLE form of the array condition is invalid.\");"
+          },
+          {
+            "line": 2255,
+            "target": false,
+            "text": "      return NULL_TREE;"
+          },
+          {
+            "line": 2256,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2257,
+            "target": false,
+            "text": "  auto rhs_code = gimple_assign_rhs_code (g);"
+          },
+          {
+            "line": 2258,
+            "target": false,
+            "text": "  if (rhs_code != MEM_REF && rhs_code != ARRAY_REF && rhs_code != INDIRECT_REF)"
+          },
+          {
+            "line": 2259,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2260,
+            "target": false,
+            "text": "      HCLOG_MISS_LOC_DISTANT_AUTO ("
+          },
+          {
+            "line": 2261,
+            "target": false,
+            "text": "\tg, \"The RHS of the array condition is not a memory or array reference.\");"
+          },
+          {
+            "line": 2262,
+            "target": false,
+            "text": "      return NULL_TREE;"
+          },
+          {
+            "line": 2263,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2264,
+            "target": false,
+            "text": "  auto index = check_arr_cond_bb_array_ref (g, desc);"
+          },
+          {
+            "line": 2265,
+            "target": false,
+            "text": "  if (index)"
+          },
+          {
+            "line": 2266,
+            "target": false,
+            "text": "    return index;"
+          },
+          {
+            "line": 2267,
+            "target": false,
+            "text": "  index = check_arr_cond_bb_mem_ref (g, desc);"
+          },
+          {
+            "line": 2268,
+            "target": false,
+            "text": "  if (index)"
+          },
+          {
+            "line": 2269,
+            "target": false,
+            "text": "    return index;"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2233
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2251,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "1c8151f9_b4b43534",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:1c8151f9_b4b43534",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "3e6dbc99_40845949",
+          "line": 2378,
+          "message": "恒为true/false的if判断：\n该函数的调用者record_scalar_arr_cond_bb_info函数内有for (unsigned i = 0; i < 2; ++i)，说明循环固定只跑两次，任意一侧失败，函数就 return false，能走这个if条件，说明两侧都成功，那 count 必然就是 2",
+          "message_digest": "d3e425f891edbf89e7a67689bda4bb69cf808fbd3c512ccc9c4cbf09b96eb65b",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2396,
+        "lines": [
+          {
+            "line": 2360,
+            "target": false,
+            "text": "  for (unsigned i = 0; i < 2; ++i)"
+          },
+          {
+            "line": 2361,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2362,
+            "target": false,
+            "text": "      auto &access = oli.access_group.accesses[i];"
+          },
+          {
+            "line": 2363,
+            "target": false,
+            "text": "      if (!refresh_scalar_access_desc_after_iv_rewrite (loop, &access))"
+          },
+          {
+            "line": 2364,
+            "target": false,
+            "text": "\treturn false;"
+          },
+          {
+            "line": 2365,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2366,
+            "target": false,
+            "text": "  oli.access_group.valid = true;"
+          },
+          {
+            "line": 2367,
+            "target": false,
+            "text": "  return true;"
+          },
+          {
+            "line": 2368,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2369,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2370,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 2371,
+            "target": false,
+            "text": "finalize_scalar_access_group_drivers (loop_p loop, gimple *iv_update_stmt,"
+          },
+          {
+            "line": 2372,
+            "target": false,
+            "text": "\t\t\t\t      basic_block arr_cond_bb)"
+          },
+          {
+            "line": 2373,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2374,
+            "target": false,
+            "text": "  if (TREE_CODE (TREE_TYPE (oli.iv.ssa)) == POINTER_TYPE"
+          },
+          {
+            "line": 2375,
+            "target": false,
+            "text": "      || TREE_CODE (TREE_TYPE (oli.iv.update)) == POINTER_TYPE)"
+          },
+          {
+            "line": 2376,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2377,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2378,
+            "target": true,
+            "text": "  if (oli.access_group.count != 2)"
+          },
+          {
+            "line": 2379,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2380,
+            "target": false,
+            "text": "  auto driver0 = oli.access_group.accesses[0].driver;"
+          },
+          {
+            "line": 2381,
+            "target": false,
+            "text": "  auto driver1 = oli.access_group.accesses[1].driver;"
+          },
+          {
+            "line": 2382,
+            "target": false,
+            "text": "  if ((driver0 == oli.iv.ssa && driver1 == oli.iv.update)"
+          },
+          {
+            "line": 2383,
+            "target": false,
+            "text": "      || (driver0 == oli.iv.update && driver1 == oli.iv.ssa))"
+          },
+          {
+            "line": 2384,
+            "target": false,
+            "text": "    return normalize_scalar_accesses_to_iv_update_driver (loop, iv_update_stmt,"
+          },
+          {
+            "line": 2385,
+            "target": false,
+            "text": "\t\t\t\t\t\t\t  arr_cond_bb);"
+          },
+          {
+            "line": 2386,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2387,
+            "target": false,
+            "text": "  if (driver0 != driver1)"
+          },
+          {
+            "line": 2388,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2389,
+            "target": false,
+            "text": "  oli.access_group.valid = true;"
+          },
+          {
+            "line": 2390,
+            "target": false,
+            "text": "  return true;"
+          },
+          {
+            "line": 2391,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2392,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2393,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 2394,
+            "target": false,
+            "text": "record_pointer_arr_cond_bb_info (loop_p loop, tree cond_ops[2])"
+          },
+          {
+            "line": 2395,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2396,
+            "target": false,
+            "text": "  for (unsigned i = 0; i < 2; ++i)"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2360
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2378,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "3e6dbc99_40845949",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:3e6dbc99_40845949",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "fe4e9656_6729f0da",
+          "line": 2582,
+          "message": "单调用 evidence/check helper 如果只服务一个上层 guard，可以改成局部布尔块：\nderived_peer_exit_phis_supported_p、runtime_peer_bound_same_object_evidence_p 只服务 check_ori_loop_info 或 record_pointer_peer_bound_from_iv_guard_p 的一个 guard。合并后可以复用外层已经检查过的条件，删除重复入口判断。",
+          "message_digest": "0442c03f46f55eb9d6f6676305ff37e32cb237d302a273efd84282ee7a41efa8",
+          "patch_set": 3,
+          "range": {
+            "end_character": 41,
+            "end_line": 2582,
+            "start_character": 7,
+            "start_line": 2582
+          },
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2600,
+        "lines": [
+          {
+            "line": 2564,
+            "target": false,
+            "text": "      if (iv_cond_exit_on_true)"
+          },
+          {
+            "line": 2565,
+            "target": false,
+            "text": "\treturn false;"
+          },
+          {
+            "line": 2566,
+            "target": false,
+            "text": "      break;"
+          },
+          {
+            "line": 2567,
+            "target": false,
+            "text": "    case EQ_EXPR:"
+          },
+          {
+            "line": 2568,
+            "target": false,
+            "text": "      if (!iv_cond_exit_on_true)"
+          },
+          {
+            "line": 2569,
+            "target": false,
+            "text": "\treturn false;"
+          },
+          {
+            "line": 2570,
+            "target": false,
+            "text": "      break;"
+          },
+          {
+            "line": 2571,
+            "target": false,
+            "text": "    case LE_EXPR:"
+          },
+          {
+            "line": 2572,
+            "target": false,
+            "text": "    case LT_EXPR:"
+          },
+          {
+            "line": 2573,
+            "target": false,
+            "text": "      if (oli.iv.step > 0 && iv_cond_exit_on_true)"
+          },
+          {
+            "line": 2574,
+            "target": false,
+            "text": "\treturn false;"
+          },
+          {
+            "line": 2575,
+            "target": false,
+            "text": "      if (oli.iv.step < 0 && !iv_cond_exit_on_true)"
+          },
+          {
+            "line": 2576,
+            "target": false,
+            "text": "\treturn false;"
+          },
+          {
+            "line": 2577,
+            "target": false,
+            "text": "      break;"
+          },
+          {
+            "line": 2578,
+            "target": false,
+            "text": "    default:"
+          },
+          {
+            "line": 2579,
+            "target": false,
+            "text": "      return false;"
+          },
+          {
+            "line": 2580,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2581,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2582,
+            "target": true,
+            "text": "  if (!derived_peer_exit_phis_supported_p ())"
+          },
+          {
+            "line": 2583,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2584,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2585,
+            "target": false,
+            "text": "  tree max_niters = NULL_TREE;"
+          },
+          {
+            "line": 2586,
+            "target": false,
+            "text": "  if (oli.iv_kind != AWC_IV_POINTER)"
+          },
+          {
+            "line": 2587,
+            "target": false,
+            "text": "    max_niters = get_loop_max_niters_with_iv (oli.iv.ssa, iv_cond_stmt);"
+          },
+          {
+            "line": 2588,
+            "target": false,
+            "text": "  for (unsigned i = 0; i < oli.access_group.count; ++i)"
+          },
+          {
+            "line": 2589,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2590,
+            "target": false,
+            "text": "      auto &access = oli.access_group.accesses[i];"
+          },
+          {
+            "line": 2591,
+            "target": false,
+            "text": "      auto base_type = TREE_TYPE (access.base);"
+          },
+          {
+            "line": 2592,
+            "target": false,
+            "text": "      if ((access.kind == AWC_ACCESS_MEM_REF"
+          },
+          {
+            "line": 2593,
+            "target": false,
+            "text": "\t   && TREE_CODE (base_type) != POINTER_TYPE)"
+          },
+          {
+            "line": 2594,
+            "target": false,
+            "text": "\t  || (access.kind == AWC_ACCESS_ARRAY_REF"
+          },
+          {
+            "line": 2595,
+            "target": false,
+            "text": "\t      && TREE_CODE (base_type) != ARRAY_TYPE"
+          },
+          {
+            "line": 2596,
+            "target": false,
+            "text": "\t      && TREE_CODE (base_type) != POINTER_TYPE))"
+          },
+          {
+            "line": 2597,
+            "target": false,
+            "text": "\treturn false;"
+          },
+          {
+            "line": 2598,
+            "target": false,
+            "text": "      auto arr_ele_type = access.elem_type;"
+          },
+          {
+            "line": 2599,
+            "target": false,
+            "text": "      if (TREE_CODE (arr_ele_type) != INTEGER_TYPE)"
+          },
+          {
+            "line": 2600,
+            "target": false,
+            "text": "\treturn false;"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2564
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2582,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "fe4e9656_6729f0da",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:fe4e9656_6729f0da",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "3b2add15_e0080dd4",
+          "line": 2618,
+          "message": "不同函数里的间接重复检查：\n这里检查元素大小是否相等，但此前函数record_access_element_type里检查了元素类型是否相等，对这个pass来说，是重复检查",
+          "message_digest": "2b0cbbb17ad6afc57067542c6d112600d2a0b0694b59f04fdc6bccac1341da2e",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2636,
+        "lines": [
+          {
+            "line": 2600,
+            "target": false,
+            "text": "\treturn false;"
+          },
+          {
+            "line": 2601,
+            "target": false,
+            "text": "      auto num_arr_ele_size = (unsigned HOST_WIDE_INT) TREE_INT_CST_LOW ("
+          },
+          {
+            "line": 2602,
+            "target": false,
+            "text": "\tTYPE_SIZE_UNIT (arr_ele_type));"
+          },
+          {
+            "line": 2603,
+            "target": false,
+            "text": "      if (oli.iv_kind == AWC_IV_POINTER"
+          },
+          {
+            "line": 2604,
+            "target": false,
+            "text": "\t  && (unsigned HOST_WIDE_INT) (oli.iv.step < 0 ? -oli.iv.step"
+          },
+          {
+            "line": 2605,
+            "target": false,
+            "text": "\t\t\t\t\t\t\t   : oli.iv.step)"
+          },
+          {
+            "line": 2606,
+            "target": false,
+            "text": "\t       != num_arr_ele_size)"
+          },
+          {
+            "line": 2607,
+            "target": false,
+            "text": "\t{"
+          },
+          {
+            "line": 2608,
+            "target": false,
+            "text": "\t  HCLOG_MISS_LOC_DISTANT_AUTO ("
+          },
+          {
+            "line": 2609,
+            "target": false,
+            "text": "\t    loop, \"Pointer IV step does not match element size, cannot \""
+          },
+          {
+            "line": 2610,
+            "target": false,
+            "text": "\t\t  \"optimize.\");"
+          },
+          {
+            "line": 2611,
+            "target": false,
+            "text": "\t  if (dump_file)"
+          },
+          {
+            "line": 2612,
+            "target": false,
+            "text": "\t    fprintf (dump_file,"
+          },
+          {
+            "line": 2613,
+            "target": false,
+            "text": "\t\t     \"pointer iv step does not match element size, cannot optimize\\n\");"
+          },
+          {
+            "line": 2614,
+            "target": false,
+            "text": "\t  return false;"
+          },
+          {
+            "line": 2615,
+            "target": false,
+            "text": "\t}"
+          },
+          {
+            "line": 2616,
+            "target": false,
+            "text": "      if (!oli.element.size)"
+          },
+          {
+            "line": 2617,
+            "target": false,
+            "text": "\toli.element.size = num_arr_ele_size;"
+          },
+          {
+            "line": 2618,
+            "target": true,
+            "text": "      else if (oli.element.size != num_arr_ele_size)"
+          },
+          {
+            "line": 2619,
+            "target": false,
+            "text": "\t{"
+          },
+          {
+            "line": 2620,
+            "target": false,
+            "text": "\t  HCLOG_MISS_LOC_DISTANT_AUTO ("
+          },
+          {
+            "line": 2621,
+            "target": false,
+            "text": "\t    loop,"
+          },
+          {
+            "line": 2622,
+            "target": false,
+            "text": "\t    \"Two array element sizes are different, cannot optimize.\");"
+          },
+          {
+            "line": 2623,
+            "target": false,
+            "text": "\t  if (dump_file)"
+          },
+          {
+            "line": 2624,
+            "target": false,
+            "text": "\t    fprintf ("
+          },
+          {
+            "line": 2625,
+            "target": false,
+            "text": "\t      dump_file,"
+          },
+          {
+            "line": 2626,
+            "target": false,
+            "text": "\t      \"two array element's size is different, cannot optimize\\n\");"
+          },
+          {
+            "line": 2627,
+            "target": false,
+            "text": "\t  return false;"
+          },
+          {
+            "line": 2628,
+            "target": false,
+            "text": "\t}"
+          },
+          {
+            "line": 2629,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2630,
+            "target": false,
+            "text": "      auto max_widen_arr_ele_size"
+          },
+          {
+            "line": 2631,
+            "target": false,
+            "text": "\t= TREE_INT_CST_LOW (TYPE_SIZE_UNIT (long_unsigned_type_node));"
+          },
+          {
+            "line": 2632,
+            "target": false,
+            "text": "      unsigned HOST_WIDE_INT max_widen_factor"
+          },
+          {
+            "line": 2633,
+            "target": false,
+            "text": "\t= max_widen_arr_ele_size / num_arr_ele_size;"
+          },
+          {
+            "line": 2634,
+            "target": false,
+            "text": "      if (max_widen_factor <= 1)"
+          },
+          {
+            "line": 2635,
+            "target": false,
+            "text": "\t{"
+          },
+          {
+            "line": 2636,
+            "target": false,
+            "text": "\t  HCLOG_MISS_LOC_DISTANT_AUTO ("
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2600
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2618,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "3b2add15_e0080dd4",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:3b2add15_e0080dd4",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "092b8cab_6967ecd0",
+          "line": 2724,
+          "message": "重复解析同一种 IR 的 helper 可以复用已有 helper：\npointer_plus_offset_p 和 pointer_plus_base_offset_p 都解析 POINTER_PLUS_EXPR；前者可以复用后者后比较 base。",
+          "message_digest": "c33349379643bf5cb86e1b03299d42fbc62c52ca6a44c58367f385ef35676066",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2742,
+        "lines": [
+          {
+            "line": 2706,
+            "target": false,
+            "text": "      auto g = SSA_NAME_DEF_STMT (t);"
+          },
+          {
+            "line": 2707,
+            "target": false,
+            "text": "      if (!g || !is_gimple_assign (g))"
+          },
+          {
+            "line": 2708,
+            "target": false,
+            "text": "\tbreak;"
+          },
+          {
+            "line": 2709,
+            "target": false,
+            "text": "      auto code = gimple_assign_rhs_code (g);"
+          },
+          {
+            "line": 2710,
+            "target": false,
+            "text": "      if (code != NOP_EXPR && code != CONVERT_EXPR)"
+          },
+          {
+            "line": 2711,
+            "target": false,
+            "text": "\tbreak;"
+          },
+          {
+            "line": 2712,
+            "target": false,
+            "text": "      t = gimple_assign_rhs1 (g);"
+          },
+          {
+            "line": 2713,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2714,
+            "target": false,
+            "text": "  return t;"
+          },
+          {
+            "line": 2715,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2716,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2717,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 2718,
+            "target": false,
+            "text": "pointer_plus_offset_p (tree ptr, tree base, tree *offset)"
+          },
+          {
+            "line": 2719,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2720,
+            "target": false,
+            "text": "  if (!ptr || TREE_CODE (ptr) != SSA_NAME)"
+          },
+          {
+            "line": 2721,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2722,
+            "target": false,
+            "text": "  auto g = SSA_NAME_DEF_STMT (ptr);"
+          },
+          {
+            "line": 2723,
+            "target": false,
+            "text": "  if (!g || !is_gimple_assign (g)"
+          },
+          {
+            "line": 2724,
+            "target": true,
+            "text": "      || gimple_assign_rhs_code (g) != POINTER_PLUS_EXPR)"
+          },
+          {
+            "line": 2725,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2726,
+            "target": false,
+            "text": "  if (gimple_assign_rhs1 (g) != base)"
+          },
+          {
+            "line": 2727,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2728,
+            "target": false,
+            "text": "  if (offset)"
+          },
+          {
+            "line": 2729,
+            "target": false,
+            "text": "    *offset = strip_nop_ssa (gimple_assign_rhs2 (g));"
+          },
+          {
+            "line": 2730,
+            "target": false,
+            "text": "  return true;"
+          },
+          {
+            "line": 2731,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2732,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2733,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 2734,
+            "target": false,
+            "text": "pointer_plus_base_offset_p (tree ptr, tree *base, tree *offset)"
+          },
+          {
+            "line": 2735,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2736,
+            "target": false,
+            "text": "  if (!ptr || TREE_CODE (ptr) != SSA_NAME)"
+          },
+          {
+            "line": 2737,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2738,
+            "target": false,
+            "text": "  auto g = SSA_NAME_DEF_STMT (ptr);"
+          },
+          {
+            "line": 2739,
+            "target": false,
+            "text": "  if (!g || !is_gimple_assign (g)"
+          },
+          {
+            "line": 2740,
+            "target": false,
+            "text": "      || gimple_assign_rhs_code (g) != POINTER_PLUS_EXPR)"
+          },
+          {
+            "line": 2741,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2742,
+            "target": false,
+            "text": "  if (base)"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2706
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2724,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "092b8cab_6967ecd0",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:092b8cab_6967ecd0",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "a0307a04_d9687b1a",
+          "line": 2728,
+          "message": "恒为true/false的if判断：\n该函数的所有调用点里，offset传参都非空，if(offset)恒为true",
+          "message_digest": "3f21dff0cd4505b028d546bb3afc9f0f23aa3a1450d01017c0c134a083dfe5ef",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2746,
+        "lines": [
+          {
+            "line": 2710,
+            "target": false,
+            "text": "      if (code != NOP_EXPR && code != CONVERT_EXPR)"
+          },
+          {
+            "line": 2711,
+            "target": false,
+            "text": "\tbreak;"
+          },
+          {
+            "line": 2712,
+            "target": false,
+            "text": "      t = gimple_assign_rhs1 (g);"
+          },
+          {
+            "line": 2713,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 2714,
+            "target": false,
+            "text": "  return t;"
+          },
+          {
+            "line": 2715,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2716,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2717,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 2718,
+            "target": false,
+            "text": "pointer_plus_offset_p (tree ptr, tree base, tree *offset)"
+          },
+          {
+            "line": 2719,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2720,
+            "target": false,
+            "text": "  if (!ptr || TREE_CODE (ptr) != SSA_NAME)"
+          },
+          {
+            "line": 2721,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2722,
+            "target": false,
+            "text": "  auto g = SSA_NAME_DEF_STMT (ptr);"
+          },
+          {
+            "line": 2723,
+            "target": false,
+            "text": "  if (!g || !is_gimple_assign (g)"
+          },
+          {
+            "line": 2724,
+            "target": false,
+            "text": "      || gimple_assign_rhs_code (g) != POINTER_PLUS_EXPR)"
+          },
+          {
+            "line": 2725,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2726,
+            "target": false,
+            "text": "  if (gimple_assign_rhs1 (g) != base)"
+          },
+          {
+            "line": 2727,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2728,
+            "target": true,
+            "text": "  if (offset)"
+          },
+          {
+            "line": 2729,
+            "target": false,
+            "text": "    *offset = strip_nop_ssa (gimple_assign_rhs2 (g));"
+          },
+          {
+            "line": 2730,
+            "target": false,
+            "text": "  return true;"
+          },
+          {
+            "line": 2731,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2732,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2733,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 2734,
+            "target": false,
+            "text": "pointer_plus_base_offset_p (tree ptr, tree *base, tree *offset)"
+          },
+          {
+            "line": 2735,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2736,
+            "target": false,
+            "text": "  if (!ptr || TREE_CODE (ptr) != SSA_NAME)"
+          },
+          {
+            "line": 2737,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2738,
+            "target": false,
+            "text": "  auto g = SSA_NAME_DEF_STMT (ptr);"
+          },
+          {
+            "line": 2739,
+            "target": false,
+            "text": "  if (!g || !is_gimple_assign (g)"
+          },
+          {
+            "line": 2740,
+            "target": false,
+            "text": "      || gimple_assign_rhs_code (g) != POINTER_PLUS_EXPR)"
+          },
+          {
+            "line": 2741,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2742,
+            "target": false,
+            "text": "  if (base)"
+          },
+          {
+            "line": 2743,
+            "target": false,
+            "text": "    *base = gimple_assign_rhs1 (g);"
+          },
+          {
+            "line": 2744,
+            "target": false,
+            "text": "  if (offset)"
+          },
+          {
+            "line": 2745,
+            "target": false,
+            "text": "    *offset = strip_nop_ssa (gimple_assign_rhs2 (g));"
+          },
+          {
+            "line": 2746,
+            "target": false,
+            "text": "  return true;"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2710
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2728,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "a0307a04_d9687b1a",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:a0307a04_d9687b1a",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "e21bef1e_92a2ad50",
+          "line": 2940,
+          "message": "某个if分支其实是前面（后面）的if分支已经包含在内的特殊情况：\n该if分支其实也属于2917行的if判断分支：root + offset_base + offset_cst，只是offset_base为NULL",
+          "message_digest": "8f349c2a5f690964d6f75f0d3a79098fcc5e930934f2b33cd99cca22992ce7b6",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 2958,
+        "lines": [
+          {
+            "line": 2922,
+            "target": false,
+            "text": "\t\t\t\t    depth - 1)"
+          },
+          {
+            "line": 2923,
+            "target": false,
+            "text": "      && peer_affine_root == iv_affine_root"
+          },
+          {
+            "line": 2924,
+            "target": false,
+            "text": "      && same_optional_offset_base_p (peer_offset_base, iv_offset_base)"
+          },
+          {
+            "line": 2925,
+            "target": false,
+            "text": "      && peer_offset_cst <= iv_offset_cst)"
+          },
+          {
+            "line": 2926,
+            "target": false,
+            "text": "    return true;"
+          },
+          {
+            "line": 2927,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2928,
+            "target": false,
+            "text": "  tree peer_root = NULL_TREE;"
+          },
+          {
+            "line": 2929,
+            "target": false,
+            "text": "  tree peer_offset = NULL_TREE;"
+          },
+          {
+            "line": 2930,
+            "target": false,
+            "text": "  tree iv_root = NULL_TREE;"
+          },
+          {
+            "line": 2931,
+            "target": false,
+            "text": "  tree iv_offset = NULL_TREE;"
+          },
+          {
+            "line": 2932,
+            "target": false,
+            "text": "  if (!pointer_plus_base_offset_p (peer_base, &peer_root, &peer_offset)"
+          },
+          {
+            "line": 2933,
+            "target": false,
+            "text": "      || !pointer_plus_base_offset_p (iv_base, &iv_root, &iv_offset))"
+          },
+          {
+            "line": 2934,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2935,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2936,
+            "target": false,
+            "text": "  if (operand_equal_p (peer_offset, iv_offset, 0)"
+          },
+          {
+            "line": 2937,
+            "target": false,
+            "text": "      && pointer_base_not_after_p (peer_root, iv_root, depth - 1))"
+          },
+          {
+            "line": 2938,
+            "target": false,
+            "text": "    return true;"
+          },
+          {
+            "line": 2939,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2940,
+            "target": true,
+            "text": "  return peer_root == iv_root"
+          },
+          {
+            "line": 2941,
+            "target": false,
+            "text": "\t && constant_offset_not_after_p (peer_offset, iv_offset);"
+          },
+          {
+            "line": 2942,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 2943,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2944,
+            "target": false,
+            "text": "static bool"
+          },
+          {
+            "line": 2945,
+            "target": false,
+            "text": "pointer_bounds_have_equal_remaining_p (tree peer_ub, tree peer_base,"
+          },
+          {
+            "line": 2946,
+            "target": false,
+            "text": "\t\t\t\t       tree iv_ub, tree iv_base,"
+          },
+          {
+            "line": 2947,
+            "target": false,
+            "text": "\t\t\t\t       int depth = 8)"
+          },
+          {
+            "line": 2948,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 2949,
+            "target": false,
+            "text": "  if (depth <= 0)"
+          },
+          {
+            "line": 2950,
+            "target": false,
+            "text": "    return false;"
+          },
+          {
+            "line": 2951,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 2952,
+            "target": false,
+            "text": "  tree peer_off = NULL_TREE;"
+          },
+          {
+            "line": 2953,
+            "target": false,
+            "text": "  tree iv_off = NULL_TREE;"
+          },
+          {
+            "line": 2954,
+            "target": false,
+            "text": "  if (pointer_plus_offset_p (peer_ub, peer_base, &peer_off))"
+          },
+          {
+            "line": 2955,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 2956,
+            "target": false,
+            "text": "      if (pointer_diff_offset_p (peer_off, iv_ub, iv_base))"
+          },
+          {
+            "line": 2957,
+            "target": false,
+            "text": "\treturn true;"
+          },
+          {
+            "line": 2958,
+            "target": false,
+            "text": ""
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 2922
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 2940,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "e21bef1e_92a2ad50",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:e21bef1e_92a2ad50",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "5f014e88_6663fe32",
+          "line": 5028,
+          "message": "临时查询 helper 如果结果马上消费，适合合并：\ncurrent_side_residual_compare_ptr、scalar_residual_compare_iv、derived_peer_mismatch_scalar_for_load、create_scalar_aux_pointer_mismatch 这类 helper 都是在 transform 的同一小段流程里查找/构造一个临时值并立即使用。调用点没有其他复用者时，拆成函数会引入额外参数和返回值，代码量更大",
+          "message_digest": "28bf5804b0ae0354770fd265214f8fa0ae38a6e538f5ed69944d9d09dc0c2d85",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 5046,
+        "lines": [
+          {
+            "line": 5010,
+            "target": false,
+            "text": "      auto insert_gsi = gsi_for_stmt (stmt);"
+          },
+          {
+            "line": 5011,
+            "target": false,
+            "text": "      auto access_ptr = fold_build_pointer_plus_hwi (epilogue_loop_iv, offset);"
+          },
+          {
+            "line": 5012,
+            "target": false,
+            "text": "      return force_gimple_operand_gsi (&insert_gsi, access_ptr, true, NULL_TREE,"
+          },
+          {
+            "line": 5013,
+            "target": false,
+            "text": "\t\t\t\t       true, GSI_SAME_STMT);"
+          },
+          {
+            "line": 5014,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 5015,
+            "target": false,
+            "text": "  return NULL_TREE;"
+          },
+          {
+            "line": 5016,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 5017,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 5018,
+            "target": false,
+            "text": "static void"
+          },
+          {
+            "line": 5019,
+            "target": false,
+            "text": "fixup_derived_peer_residual_exit_iv (edge exit_edge, tree epilogue_loop_iv,"
+          },
+          {
+            "line": 5020,
+            "target": false,
+            "text": "\t\t\t\t     bool normalized_from_non_expected)"
+          },
+          {
+            "line": 5021,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 5022,
+            "target": false,
+            "text": "  if (oli.iv_kind != AWC_IV_POINTER || !oli.pointer.peer_derived_from_iv"
+          },
+          {
+            "line": 5023,
+            "target": false,
+            "text": "      || !exit_edge || !epilogue_loop_iv)"
+          },
+          {
+            "line": 5024,
+            "target": false,
+            "text": "    return;"
+          },
+          {
+            "line": 5025,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 5026,
+            "target": false,
+            "text": "  HOST_WIDE_INT compare_offset = 0;"
+          },
+          {
+            "line": 5027,
+            "target": false,
+            "text": "  auto compare_ptr"
+          },
+          {
+            "line": 5028,
+            "target": true,
+            "text": "    = current_side_residual_compare_ptr (exit_edge, epilogue_loop_iv,"
+          },
+          {
+            "line": 5029,
+            "target": false,
+            "text": "\t\t\t\t\t &compare_offset);"
+          },
+          {
+            "line": 5030,
+            "target": false,
+            "text": "  if (!compare_ptr)"
+          },
+          {
+            "line": 5031,
+            "target": false,
+            "text": "    return;"
+          },
+          {
+            "line": 5032,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 5033,
+            "target": false,
+            "text": "  auto exit_bb = exit_edge->dest;"
+          },
+          {
+            "line": 5034,
+            "target": false,
+            "text": "  for (auto gsi = gsi_start_nonvirtual_phis (exit_bb); !gsi_end_p (gsi);"
+          },
+          {
+            "line": 5035,
+            "target": false,
+            "text": "       gsi_next_nonvirtual_phi (&gsi))"
+          },
+          {
+            "line": 5036,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 5037,
+            "target": false,
+            "text": "      auto phi = dyn_cast<gphi *> (gsi_stmt (gsi));"
+          },
+          {
+            "line": 5038,
+            "target": false,
+            "text": "      if (!phi)"
+          },
+          {
+            "line": 5039,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 5040,
+            "target": false,
+            "text": "      auto lhs = gimple_phi_result (phi);"
+          },
+          {
+            "line": 5041,
+            "target": false,
+            "text": "      if (TREE_CODE (TREE_TYPE (lhs)) != POINTER_TYPE)"
+          },
+          {
+            "line": 5042,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 5043,
+            "target": false,
+            "text": "      auto old_def = PHI_ARG_DEF_FROM_EDGE (phi, exit_edge);"
+          },
+          {
+            "line": 5044,
+            "target": false,
+            "text": "      if (old_def == epilogue_loop_iv && compare_offset"
+          },
+          {
+            "line": 5045,
+            "target": false,
+            "text": "\t  && !normalized_from_non_expected"
+          },
+          {
+            "line": 5046,
+            "target": false,
+            "text": "\t  && compare_offset == current_pointer_access_offset ())"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 5010
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 5028,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "5f014e88_6663fe32",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:5f014e88_6663fe32",
+      "source_kind": "inline_root"
+    },
+    {
+      "change_number": 68538,
+      "comments": [
+        {
+          "commit_id": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+          "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "id": "76c109b2_9c319162",
+          "line": 5366,
+          "message": "单调用薄包装 helper 适合在唯一调用点内联：\n多处 static helper 只剩“定义 + 一个调用”，而函数体只是顺序调用已有 helper、转发参数、或返回一个临时查询结果。比如 set_scalar_aux_pointer_epilogue_phi_args、get_epilogue_loop_peer_iv、record_dual_pointer_iv_loop_info、trans_loop_to_expected_form 及其 trans_* 子 helper、set_epilogue_missing_header_phi_args、record_scalar_aux_pointer_mismatch_defs 等。唯一调用点上下文已经足够明确时，保留这些 helper 会增加代码量和跳转成本。",
+          "message_digest": "dd86eecd38e43d9961d30ea427e71f19d4f2f7ecfdbfdedf55150f60837e224c",
+          "patch_set": 3,
+          "unresolved": true,
+          "updated": "2026-07-14 03:33:09.000000000"
+        }
+      ],
+      "context": {
+        "end_line": 5384,
+        "lines": [
+          {
+            "line": 5348,
+            "target": false,
+            "text": "      if (TREE_CODE (TREE_TYPE (lhs)) != POINTER_TYPE)"
+          },
+          {
+            "line": 5349,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 5350,
+            "target": false,
+            "text": "      if (same_ssa_name_var_p (lhs, ptr))"
+          },
+          {
+            "line": 5351,
+            "target": false,
+            "text": "\treturn lhs;"
+          },
+          {
+            "line": 5352,
+            "target": false,
+            "text": "    }"
+          },
+          {
+            "line": 5353,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 5354,
+            "target": false,
+            "text": "  auto phi_by_ordinal = get_nth_loop_header_pointer_phi (epilogue_loop, ordinal);"
+          },
+          {
+            "line": 5355,
+            "target": false,
+            "text": "  if (phi_by_ordinal)"
+          },
+          {
+            "line": 5356,
+            "target": false,
+            "text": "    return phi_by_ordinal;"
+          },
+          {
+            "line": 5357,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 5358,
+            "target": false,
+            "text": "  auto phi_by_base = get_loop_header_phi_with_base (epilogue_loop, base);"
+          },
+          {
+            "line": 5359,
+            "target": false,
+            "text": "  if (phi_by_base)"
+          },
+          {
+            "line": 5360,
+            "target": false,
+            "text": "    return phi_by_base;"
+          },
+          {
+            "line": 5361,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 5362,
+            "target": false,
+            "text": "  return NULL_TREE;"
+          },
+          {
+            "line": 5363,
+            "target": false,
+            "text": "}"
+          },
+          {
+            "line": 5364,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 5365,
+            "target": false,
+            "text": "static void"
+          },
+          {
+            "line": 5366,
+            "target": true,
+            "text": "set_scalar_aux_pointer_epilogue_phi_args (loop_p loop, loop_p epilogue_loop,"
+          },
+          {
+            "line": 5367,
+            "target": false,
+            "text": "\t\t\t\t\t  edge e)"
+          },
+          {
+            "line": 5368,
+            "target": false,
+            "text": "{"
+          },
+          {
+            "line": 5369,
+            "target": false,
+            "text": "  unsigned ordinal = 0;"
+          },
+          {
+            "line": 5370,
+            "target": false,
+            "text": "  for (auto gsi = gsi_start_nonvirtual_phis (loop->header); !gsi_end_p (gsi);"
+          },
+          {
+            "line": 5371,
+            "target": false,
+            "text": "       gsi_next_nonvirtual_phi (&gsi))"
+          },
+          {
+            "line": 5372,
+            "target": false,
+            "text": "    {"
+          },
+          {
+            "line": 5373,
+            "target": false,
+            "text": "      auto phi = dyn_cast<gphi *> (gsi_stmt (gsi));"
+          },
+          {
+            "line": 5374,
+            "target": false,
+            "text": "      if (!phi)"
+          },
+          {
+            "line": 5375,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 5376,
+            "target": false,
+            "text": "      auto ptr = gimple_phi_result (phi);"
+          },
+          {
+            "line": 5377,
+            "target": false,
+            "text": "      if (TREE_CODE (TREE_TYPE (ptr)) != POINTER_TYPE)"
+          },
+          {
+            "line": 5378,
+            "target": false,
+            "text": "\tcontinue;"
+          },
+          {
+            "line": 5379,
+            "target": false,
+            "text": ""
+          },
+          {
+            "line": 5380,
+            "target": false,
+            "text": "      tree base = NULL_TREE;"
+          },
+          {
+            "line": 5381,
+            "target": false,
+            "text": "      if (!scalar_aux_pointer_update_info (ptr, &base, NULL, NULL))"
+          },
+          {
+            "line": 5382,
+            "target": false,
+            "text": "\t{"
+          },
+          {
+            "line": 5383,
+            "target": false,
+            "text": "\t  ++ordinal;"
+          },
+          {
+            "line": 5384,
+            "target": false,
+            "text": "\t  continue;"
+          }
+        ],
+        "revision": "2807ba129b5badb19d7992f478a4b1275fb0bfe9",
+        "start_line": 5348
+      },
+      "context_ref": "review-data/user-selected/hgcc-plugin/68538/3/hcc1%2Ftree-ssa-loop-array-widen-compare.cc.json",
+      "file": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+      "line": 5366,
+      "observed_outcome": "open_thread_at_capture",
+      "patch_set": 3,
+      "project": "hgcc-plugin",
+      "root_id": "76c109b2_9c319162",
+      "selection_basis": "explicit_user_request",
+      "source_id": "hgcc-plugin:68538:76c109b2_9c319162",
+      "source_kind": "inline_root"
+    }
+  ]
+}

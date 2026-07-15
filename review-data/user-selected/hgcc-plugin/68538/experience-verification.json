@@ -1,0 +1,322 @@
+{
+  "candidate_evidence": [
+    {
+      "authoritative_sources": [
+        {
+          "evidence_id": "gccwiki:wiki/conventions/review-checklist.md:1f992bac5985",
+          "excerpt": "---\nid: convention-review-checklist\ntitle: GCC Upstream Patch Review Checklist\ntype: convention\nconvention_type: review-checklist\ntags:\n  - changelog\nconfidence: verified\nsources:\n  - gccint\nrelated:\n  - convention-patch-format\n  - convention-changelog\n---\n\n## Scope and Evidence\n\n- The review base is explicit, current, and limited to the task diff\n- Every finding cites current file and line evidence and a concrete failure mode\n- Historical review comments are search leads, not proof about current code\n\n## Existing API and Redundancy\n\n- Every new or visibility-expanded interface has current callers documented\n- Existing helpers, passes, `match.pd`, shared utilities, target hooks, and\n  history were searched by both symbol and operation\n- Single-caller wrappers, unused or constant-valued parameters, duplicate\n  checks, and repeated ownership logic have a demonstrated purpose\n- File-local declarations are `static`; shared declarations are in a header\n\n## Transformation Legality\n\n- Tree, GIMPLE, RTL, and SSA kinds are validated before casts or dereferences\n- Side effects, volatile accesses, trapping, overflow, aliasing, control\n  dependence, and loop-carried dependence are preserved\n- Virtual PHIs, VDEF/VUSE, EH and abnormal edges, LTO stages, target modes, and\n  unsupported loop or CFG forms are handled where applicable\n\n## SSA, CFG, and memory SSA\n\n- CFG mutations preserve iterator and edge validity\n- SSA and memory SSA updates use current pass-manager mechanisms where possible\n- Invalidated analyses are identified, recomputed, or conservatively discarded\n- Dumps or checking builds validate structural assumptions\n\n## Resource lifetime\n\n- Ownership is traced through success, early-return, and failure paths\n- Loop-body arrays, data references, vectors, bitmaps, hashes, and allocated\n  objects follow their current API contracts\n- Established RAII containers are used when their semantics match the lifetime\n\n## Performance\n\n- The patch avoids repeated whole-function scans and needless analysis\n  recomputation in hot compiler paths\n- Compile-time cost and generated-code performance are both considered\n- Heuristics have evidence and use existing hooks, cost models, options, or\n  `--param` rather than unexplained target-independent constants\n\n## Coding Standards\n\n- Code follows GCC formatting conventions\n- Function and variable naming is consistent with surrounding code\n- No trailing whitespace or tab characters\n- Uses GCC idioms: `gcc_assert()`, `gcc_unreachable()`\n\n## Changelog\n\n- Entry follows the exact GCC format\n- Describes what changed (not why)\n- Lists every modified file\n- Functions listed in parentheses\n\n## Testsuite\n\n- New tests follow naming conventions\n- Each test has appropriate `dg-do` and `dg-options`\n- Positive, negative, boundary, and unsupported cases are covered as applicable\n- Test options reach the changed pass and the oracle distinguishes over- and\n  under-optimization\n- Dump counts are used when pattern presence alone is insufficient\n- Runtime oracles avoid undefined behavior, dead computations, and unstable data\n- Runtime bug-fix tests include a `main()` returning 0 on success\n\n## Testing\n\n- Bootstrap completes on x86_64-linux-gnu\n- `make check-gcc` passes with zero regressions\n- Cross-target smoke test on aarch64 (no ICE)\n\n## Documentation\n\n- New flags documented in `gcc/doc/invoke.texi`\n- New params documented in `gcc/doc/invoke.texi`\n",
+          "kind": "gccwiki_page",
+          "matched_signals": [
+            "duplicate_checks",
+            "single_caller_wrappers",
+            "unused_state",
+            "existing_helpers",
+            "explicit_invariants"
+          ],
+          "page_digest": "1f992bac5985c84a4bcad006da17f75bd7e4ba4e4df35f18f605a9c95124a68d",
+          "path": "wiki/conventions/review-checklist.md",
+          "truncated": false
+        }
+      ],
+      "candidate_id": "CAND-36EF6F7FB27A3709",
+      "current_source": [
+        {
+          "change_number": 68538,
+          "commit": "dd3f6a52fbe761948c77dc322424dc7d93f5550d",
+          "content_digest": "9fd89b67964eaec059813f706c2167f91496c952da8a0285afbce5f47c018574",
+          "evidence_id": "gerrit-current:hgcc-plugin:68538:ps6:CAND-36EF6F7FB27A3709",
+          "excerpt": "[awc_access_desc] lines 153-157\n153: };\n154: \n155: struct awc_access_desc\n156: {\n157:   gimple *load_stmt;\n\n[awc_access_group] lines 171-175\n171: };\n172: \n173: struct awc_access_group\n174: {\n175:   awc_access_desc accesses[2];\n\n[awc_element_info] lines 227-231\n227: };\n228: \n229: struct awc_element_info\n230: {\n231:   HOST_WIDE_INT access_direction; /* 1 for forward, -1 for backward.  */\n\n[awc_exit_iv_kind] lines 146-150\n146: };\n147: \n148: enum awc_exit_iv_kind\n149: {\n150:   AWC_EXIT_IV_UNKNOWN,",
+          "kind": "user_selected_current_patch_set",
+          "matched_terms": [
+            "awc_access_desc",
+            "awc_access_group",
+            "awc_element_info",
+            "awc_exit_iv_kind"
+          ],
+          "patch_set": 6,
+          "path": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "project": "hgcc-plugin"
+        }
+      ],
+      "limitations": [
+        "user_selected_change_is_open",
+        "comments_target_patch_set_3_but_current_source_is_patch_set_6",
+        "no_reviewer_acceptance_or_author_acknowledgement_is_inferred"
+      ]
+    },
+    {
+      "authoritative_sources": [
+        {
+          "evidence_id": "gccwiki:wiki/conventions/review-checklist.md:1f992bac5985",
+          "excerpt": "---\nid: convention-review-checklist\ntitle: GCC Upstream Patch Review Checklist\ntype: convention\nconvention_type: review-checklist\ntags:\n  - changelog\nconfidence: verified\nsources:\n  - gccint\nrelated:\n  - convention-patch-format\n  - convention-changelog\n---\n\n## Scope and Evidence\n\n- The review base is explicit, current, and limited to the task diff\n- Every finding cites current file and line evidence and a concrete failure mode\n- Historical review comments are search leads, not proof about current code\n\n## Existing API and Redundancy\n\n- Every new or visibility-expanded interface has current callers documented\n- Existing helpers, passes, `match.pd`, shared utilities, target hooks, and\n  history were searched by both symbol and operation\n- Single-caller wrappers, unused or constant-valued parameters, duplicate\n  checks, and repeated ownership logic have a demonstrated purpose\n- File-local declarations are `static`; shared declarations are in a header\n\n## Transformation Legality\n\n- Tree, GIMPLE, RTL, and SSA kinds are validated before casts or dereferences\n- Side effects, volatile accesses, trapping, overflow, aliasing, control\n  dependence, and loop-carried dependence are preserved\n- Virtual PHIs, VDEF/VUSE, EH and abnormal edges, LTO stages, target modes, and\n  unsupported loop or CFG forms are handled where applicable\n\n## SSA, CFG, and memory SSA\n\n- CFG mutations preserve iterator and edge validity\n- SSA and memory SSA updates use current pass-manager mechanisms where possible\n- Invalidated analyses are identified, recomputed, or conservatively discarded\n- Dumps or checking builds validate structural assumptions\n\n## Resource lifetime\n\n- Ownership is traced through success, early-return, and failure paths\n- Loop-body arrays, data references, vectors, bitmaps, hashes, and allocated\n  objects follow their current API contracts\n- Established RAII containers are used when their semantics match the lifetime\n\n## Performance\n\n- The patch avoids repeated whole-function scans and needless analysis\n  recomputation in hot compiler paths\n- Compile-time cost and generated-code performance are both considered\n- Heuristics have evidence and use existing hooks, cost models, options, or\n  `--param` rather than unexplained target-independent constants\n\n## Coding Standards\n\n- Code follows GCC formatting conventions\n- Function and variable naming is consistent with surrounding code\n- No trailing whitespace or tab characters\n- Uses GCC idioms: `gcc_assert()`, `gcc_unreachable()`\n\n## Changelog\n\n- Entry follows the exact GCC format\n- Describes what changed (not why)\n- Lists every modified file\n- Functions listed in parentheses\n\n## Testsuite\n\n- New tests follow naming conventions\n- Each test has appropriate `dg-do` and `dg-options`\n- Positive, negative, boundary, and unsupported cases are covered as applicable\n- Test options reach the changed pass and the oracle distinguishes over- and\n  under-optimization\n- Dump counts are used when pattern presence alone is insufficient\n- Runtime oracles avoid undefined behavior, dead computations, and unstable data\n- Runtime bug-fix tests include a `main()` returning 0 on success\n\n## Testing\n\n- Bootstrap completes on x86_64-linux-gnu\n- `make check-gcc` passes with zero regressions\n- Cross-target smoke test on aarch64 (no ICE)\n\n## Documentation\n\n- New flags documented in `gcc/doc/invoke.texi`\n- New params documented in `gcc/doc/invoke.texi`\n",
+          "kind": "gccwiki_page",
+          "matched_signals": [
+            "duplicate_checks",
+            "single_caller_wrappers",
+            "unused_state",
+            "existing_helpers",
+            "explicit_invariants"
+          ],
+          "page_digest": "1f992bac5985c84a4bcad006da17f75bd7e4ba4e4df35f18f605a9c95124a68d",
+          "path": "wiki/conventions/review-checklist.md",
+          "truncated": false
+        }
+      ],
+      "candidate_id": "CAND-FEB0845826FCBB08",
+      "current_source": [
+        {
+          "change_number": 68538,
+          "commit": "dd3f6a52fbe761948c77dc322424dc7d93f5550d",
+          "content_digest": "9fd89b67964eaec059813f706c2167f91496c952da8a0285afbce5f47c018574",
+          "evidence_id": "gerrit-current:hgcc-plugin:68538:ps6:CAND-FEB0845826FCBB08",
+          "excerpt": "[arr_cond_stmt_p] lines 681-685\n681: \n682: static bool\n683: arr_cond_stmt_p (gimple *g, tree iv)\n684: {\n685:   if (!g || !iv || gimple_code (g) != GIMPLE_COND)\n\n[check_arr_cond_bb_mem_ref] lines 2137-2141\n2137: \n2138: static tree\n2139: check_arr_cond_bb_mem_ref (gimple *g, awc_access_desc *desc)\n2140: {\n2141:   if (!g || !is_gimple_assign (g) || gimple_assign_rhs_code (g) != MEM_REF)\n\n[create_scalar_aux_pointer_mismatch] lines 5417-5421\n5417: \n5418: static tree\n5419: create_scalar_aux_pointer_mismatch (tree ptr, tree ptr_step,\n5420: \t\t\t\t    basic_block mismatch_bb)\n5421: {\n\n[current_side_residual_compare_ptr] lines 4981-4985\n4981: \n4982: static tree\n4983: current_side_residual_compare_ptr (edge exit_edge, tree epilogue_loop_iv,\n4984: \t\t\t\t   HOST_WIDE_INT *access_offset = NULL)\n4985: {",
+          "kind": "user_selected_current_patch_set",
+          "matched_terms": [
+            "arr_cond_stmt_p",
+            "check_arr_cond_bb_mem_ref",
+            "create_scalar_aux_pointer_mismatch",
+            "current_side_residual_compare_ptr"
+          ],
+          "patch_set": 6,
+          "path": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "project": "hgcc-plugin"
+        }
+      ],
+      "limitations": [
+        "user_selected_change_is_open",
+        "comments_target_patch_set_3_but_current_source_is_patch_set_6",
+        "no_reviewer_acceptance_or_author_acknowledgement_is_inferred"
+      ]
+    },
+    {
+      "authoritative_sources": [
+        {
+          "evidence_id": "gccwiki:wiki/conventions/review-checklist.md:1f992bac5985",
+          "excerpt": "---\nid: convention-review-checklist\ntitle: GCC Upstream Patch Review Checklist\ntype: convention\nconvention_type: review-checklist\ntags:\n  - changelog\nconfidence: verified\nsources:\n  - gccint\nrelated:\n  - convention-patch-format\n  - convention-changelog\n---\n\n## Scope and Evidence\n\n- The review base is explicit, current, and limited to the task diff\n- Every finding cites current file and line evidence and a concrete failure mode\n- Historical review comments are search leads, not proof about current code\n\n## Existing API and Redundancy\n\n- Every new or visibility-expanded interface has current callers documented\n- Existing helpers, passes, `match.pd`, shared utilities, target hooks, and\n  history were searched by both symbol and operation\n- Single-caller wrappers, unused or constant-valued parameters, duplicate\n  checks, and repeated ownership logic have a demonstrated purpose\n- File-local declarations are `static`; shared declarations are in a header\n\n## Transformation Legality\n\n- Tree, GIMPLE, RTL, and SSA kinds are validated before casts or dereferences\n- Side effects, volatile accesses, trapping, overflow, aliasing, control\n  dependence, and loop-carried dependence are preserved\n- Virtual PHIs, VDEF/VUSE, EH and abnormal edges, LTO stages, target modes, and\n  unsupported loop or CFG forms are handled where applicable\n\n## SSA, CFG, and memory SSA\n\n- CFG mutations preserve iterator and edge validity\n- SSA and memory SSA updates use current pass-manager mechanisms where possible\n- Invalidated analyses are identified, recomputed, or conservatively discarded\n- Dumps or checking builds validate structural assumptions\n\n## Resource lifetime\n\n- Ownership is traced through success, early-return, and failure paths\n- Loop-body arrays, data references, vectors, bitmaps, hashes, and allocated\n  objects follow their current API contracts\n- Established RAII containers are used when their semantics match the lifetime\n\n## Performance\n\n- The patch avoids repeated whole-function scans and needless analysis\n  recomputation in hot compiler paths\n- Compile-time cost and generated-code performance are both considered\n- Heuristics have evidence and use existing hooks, cost models, options, or\n  `--param` rather than unexplained target-independent constants\n\n## Coding Standards\n\n- Code follows GCC formatting conventions\n- Function and variable naming is consistent with surrounding code\n- No trailing whitespace or tab characters\n- Uses GCC idioms: `gcc_assert()`, `gcc_unreachable()`\n\n## Changelog\n\n- Entry follows the exact GCC format\n- Describes what changed (not why)\n- Lists every modified file\n- Functions listed in parentheses\n\n## Testsuite\n\n- New tests follow naming conventions\n- Each test has appropriate `dg-do` and `dg-options`\n- Positive, negative, boundary, and unsupported cases are covered as applicable\n- Test options reach the changed pass and the oracle distinguishes over- and\n  under-optimization\n- Dump counts are used when pattern presence alone is insufficient\n- Runtime oracles avoid undefined behavior, dead computations, and unstable data\n- Runtime bug-fix tests include a `main()` returning 0 on success\n\n## Testing\n\n- Bootstrap completes on x86_64-linux-gnu\n- `make check-gcc` passes with zero regressions\n- Cross-target smoke test on aarch64 (no ICE)\n\n## Documentation\n\n- New flags documented in `gcc/doc/invoke.texi`\n- New params documented in `gcc/doc/invoke.texi`\n",
+          "kind": "gccwiki_page",
+          "matched_signals": [
+            "duplicate_checks",
+            "single_caller_wrappers",
+            "unused_state",
+            "existing_helpers",
+            "explicit_invariants"
+          ],
+          "page_digest": "1f992bac5985c84a4bcad006da17f75bd7e4ba4e4df35f18f605a9c95124a68d",
+          "path": "wiki/conventions/review-checklist.md",
+          "truncated": false
+        }
+      ],
+      "candidate_id": "CAND-437AF425D44AF0AA",
+      "current_source": [
+        {
+          "change_number": 68538,
+          "commit": "dd3f6a52fbe761948c77dc322424dc7d93f5550d",
+          "content_digest": "9fd89b67964eaec059813f706c2167f91496c952da8a0285afbce5f47c018574",
+          "evidence_id": "gerrit-current:hgcc-plugin:68538:ps6:CAND-437AF425D44AF0AA",
+          "excerpt": "[HOST_WIDE_INT] lines 159-163\n159:   tree base;\n160:   tree addr;\n161:   HOST_WIDE_INT addr_offset;\n162:   HOST_WIDE_INT access_offset;\n163:   tree index;\n\n[POINTER_DIFF_EXPR] lines 1163-1167\n1163:   auto g = SSA_NAME_DEF_STMT (offset);\n1164:   if (!g || !is_gimple_assign (g)\n1165:       || gimple_assign_rhs_code (g) != POINTER_DIFF_EXPR)\n1166:     return false;\n1167:   if (gimple_assign_rhs1 (g) != current_ptr)\n\n[POINTER_PLUS_EXPR] lines 445-449\n445:   auto update_stmt = SSA_NAME_DEF_STMT (ptr_update);\n446:   if (!update_stmt || !is_gimple_assign (update_stmt)\n447:       || gimple_assign_rhs_code (update_stmt) != POINTER_PLUS_EXPR)\n448:     return false;\n449:   if (gimple_assign_rhs1 (update_stmt) != ptr)\n\n[get_loop_header_pointer_phis] lines 705-709\n705: \n706: static auto_vec<tree>\n707: get_loop_header_pointer_phis (loop_p loop)\n708: {\n709:   auto_vec<tree> phis;",
+          "kind": "user_selected_current_patch_set",
+          "matched_terms": [
+            "HOST_WIDE_INT",
+            "POINTER_DIFF_EXPR",
+            "POINTER_PLUS_EXPR",
+            "get_loop_header_pointer_phis"
+          ],
+          "patch_set": 6,
+          "path": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "project": "hgcc-plugin"
+        }
+      ],
+      "limitations": [
+        "user_selected_change_is_open",
+        "comments_target_patch_set_3_but_current_source_is_patch_set_6",
+        "no_reviewer_acceptance_or_author_acknowledgement_is_inferred"
+      ]
+    },
+    {
+      "authoritative_sources": [
+        {
+          "evidence_id": "gccwiki:wiki/conventions/review-checklist.md:1f992bac5985",
+          "excerpt": "---\nid: convention-review-checklist\ntitle: GCC Upstream Patch Review Checklist\ntype: convention\nconvention_type: review-checklist\ntags:\n  - changelog\nconfidence: verified\nsources:\n  - gccint\nrelated:\n  - convention-patch-format\n  - convention-changelog\n---\n\n## Scope and Evidence\n\n- The review base is explicit, current, and limited to the task diff\n- Every finding cites current file and line evidence and a concrete failure mode\n- Historical review comments are search leads, not proof about current code\n\n## Existing API and Redundancy\n\n- Every new or visibility-expanded interface has current callers documented\n- Existing helpers, passes, `match.pd`, shared utilities, target hooks, and\n  history were searched by both symbol and operation\n- Single-caller wrappers, unused or constant-valued parameters, duplicate\n  checks, and repeated ownership logic have a demonstrated purpose\n- File-local declarations are `static`; shared declarations are in a header\n\n## Transformation Legality\n\n- Tree, GIMPLE, RTL, and SSA kinds are validated before casts or dereferences\n- Side effects, volatile accesses, trapping, overflow, aliasing, control\n  dependence, and loop-carried dependence are preserved\n- Virtual PHIs, VDEF/VUSE, EH and abnormal edges, LTO stages, target modes, and\n  unsupported loop or CFG forms are handled where applicable\n\n## SSA, CFG, and memory SSA\n\n- CFG mutations preserve iterator and edge validity\n- SSA and memory SSA updates use current pass-manager mechanisms where possible\n- Invalidated analyses are identified, recomputed, or conservatively discarded\n- Dumps or checking builds validate structural assumptions\n\n## Resource lifetime\n\n- Ownership is traced through success, early-return, and failure paths\n- Loop-body arrays, data references, vectors, bitmaps, hashes, and allocated\n  objects follow their current API contracts\n- Established RAII containers are used when their semantics match the lifetime\n\n## Performance\n\n- The patch avoids repeated whole-function scans and needless analysis\n  recomputation in hot compiler paths\n- Compile-time cost and generated-code performance are both considered\n- Heuristics have evidence and use existing hooks, cost models, options, or\n  `--param` rather than unexplained target-independent constants\n\n## Coding Standards\n\n- Code follows GCC formatting conventions\n- Function and variable naming is consistent with surrounding code\n- No trailing whitespace or tab characters\n- Uses GCC idioms: `gcc_assert()`, `gcc_unreachable()`\n\n## Changelog\n\n- Entry follows the exact GCC format\n- Describes what changed (not why)\n- Lists every modified file\n- Functions listed in parentheses\n\n## Testsuite\n\n- New tests follow naming conventions\n- Each test has appropriate `dg-do` and `dg-options`\n- Positive, negative, boundary, and unsupported cases are covered as applicable\n- Test options reach the changed pass and the oracle distinguishes over- and\n  under-optimization\n- Dump counts are used when pattern presence alone is insufficient\n- Runtime oracles avoid undefined behavior, dead computations, and unstable data\n- Runtime bug-fix tests include a `main()` returning 0 on success\n\n## Testing\n\n- Bootstrap completes on x86_64-linux-gnu\n- `make check-gcc` passes with zero regressions\n- Cross-target smoke test on aarch64 (no ICE)\n\n## Documentation\n\n- New flags documented in `gcc/doc/invoke.texi`\n- New params documented in `gcc/doc/invoke.texi`\n",
+          "kind": "gccwiki_page",
+          "matched_signals": [
+            "duplicate_checks",
+            "single_caller_wrappers",
+            "unused_state",
+            "existing_helpers",
+            "explicit_invariants"
+          ],
+          "page_digest": "1f992bac5985c84a4bcad006da17f75bd7e4ba4e4df35f18f605a9c95124a68d",
+          "path": "wiki/conventions/review-checklist.md",
+          "truncated": false
+        }
+      ],
+      "candidate_id": "CAND-48498DFB6E032312",
+      "current_source": [
+        {
+          "change_number": 68538,
+          "commit": "dd3f6a52fbe761948c77dc322424dc7d93f5550d",
+          "content_digest": "9fd89b67964eaec059813f706c2167f91496c952da8a0285afbce5f47c018574",
+          "evidence_id": "gerrit-current:hgcc-plugin:68538:ps6:CAND-48498DFB6E032312",
+          "excerpt": "[MEM_REF] lines 1032-1036\n1032:   if (gimple_assign_rhs_code (g) == INDIRECT_REF)\n1033:     return TREE_OPERAND (mem_ref, 0) == ptr;\n1034:   if (gimple_assign_rhs_code (g) != MEM_REF)\n1035:     return false;\n1036:   auto addr = TREE_OPERAND (mem_ref, 0);\n\n[record_access_element_type] lines 1016-1020\n1016: \n1017: static bool\n1018: record_access_element_type (gimple *g, tree elem_type);\n1019: \n1020: static tree",
+          "kind": "user_selected_current_patch_set",
+          "matched_terms": [
+            "MEM_REF",
+            "record_access_element_type"
+          ],
+          "patch_set": 6,
+          "path": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "project": "hgcc-plugin"
+        }
+      ],
+      "limitations": [
+        "user_selected_change_is_open",
+        "comments_target_patch_set_3_but_current_source_is_patch_set_6",
+        "no_reviewer_acceptance_or_author_acknowledgement_is_inferred"
+      ]
+    },
+    {
+      "authoritative_sources": [
+        {
+          "evidence_id": "gccwiki:wiki/conventions/review-checklist.md:1f992bac5985",
+          "excerpt": "---\nid: convention-review-checklist\ntitle: GCC Upstream Patch Review Checklist\ntype: convention\nconvention_type: review-checklist\ntags:\n  - changelog\nconfidence: verified\nsources:\n  - gccint\nrelated:\n  - convention-patch-format\n  - convention-changelog\n---\n\n## Scope and Evidence\n\n- The review base is explicit, current, and limited to the task diff\n- Every finding cites current file and line evidence and a concrete failure mode\n- Historical review comments are search leads, not proof about current code\n\n## Existing API and Redundancy\n\n- Every new or visibility-expanded interface has current callers documented\n- Existing helpers, passes, `match.pd`, shared utilities, target hooks, and\n  history were searched by both symbol and operation\n- Single-caller wrappers, unused or constant-valued parameters, duplicate\n  checks, and repeated ownership logic have a demonstrated purpose\n- File-local declarations are `static`; shared declarations are in a header\n\n## Transformation Legality\n\n- Tree, GIMPLE, RTL, and SSA kinds are validated before casts or dereferences\n- Side effects, volatile accesses, trapping, overflow, aliasing, control\n  dependence, and loop-carried dependence are preserved\n- Virtual PHIs, VDEF/VUSE, EH and abnormal edges, LTO stages, target modes, and\n  unsupported loop or CFG forms are handled where applicable\n\n## SSA, CFG, and memory SSA\n\n- CFG mutations preserve iterator and edge validity\n- SSA and memory SSA updates use current pass-manager mechanisms where possible\n- Invalidated analyses are identified, recomputed, or conservatively discarded\n- Dumps or checking builds validate structural assumptions\n\n## Resource lifetime\n\n- Ownership is traced through success, early-return, and failure paths\n- Loop-body arrays, data references, vectors, bitmaps, hashes, and allocated\n  objects follow their current API contracts\n- Established RAII containers are used when their semantics match the lifetime\n\n## Performance\n\n- The patch avoids repeated whole-function scans and needless analysis\n  recomputation in hot compiler paths\n- Compile-time cost and generated-code performance are both considered\n- Heuristics have evidence and use existing hooks, cost models, options, or\n  `--param` rather than unexplained target-independent constants\n\n## Coding Standards\n\n- Code follows GCC formatting conventions\n- Function and variable naming is consistent with surrounding code\n- No trailing whitespace or tab characters\n- Uses GCC idioms: `gcc_assert()`, `gcc_unreachable()`\n\n## Changelog\n\n- Entry follows the exact GCC format\n- Describes what changed (not why)\n- Lists every modified file\n- Functions listed in parentheses\n\n## Testsuite\n\n- New tests follow naming conventions\n- Each test has appropriate `dg-do` and `dg-options`\n- Positive, negative, boundary, and unsupported cases are covered as applicable\n- Test options reach the changed pass and the oracle distinguishes over- and\n  under-optimization\n- Dump counts are used when pattern presence alone is insufficient\n- Runtime oracles avoid undefined behavior, dead computations, and unstable data\n- Runtime bug-fix tests include a `main()` returning 0 on success\n\n## Testing\n\n- Bootstrap completes on x86_64-linux-gnu\n- `make check-gcc` passes with zero regressions\n- Cross-target smoke test on aarch64 (no ICE)\n\n## Documentation\n\n- New flags documented in `gcc/doc/invoke.texi`\n- New params documented in `gcc/doc/invoke.texi`\n",
+          "kind": "gccwiki_page",
+          "matched_signals": [
+            "duplicate_checks",
+            "single_caller_wrappers",
+            "unused_state",
+            "existing_helpers",
+            "explicit_invariants"
+          ],
+          "page_digest": "1f992bac5985c84a4bcad006da17f75bd7e4ba4e4df35f18f605a9c95124a68d",
+          "path": "wiki/conventions/review-checklist.md",
+          "truncated": false
+        }
+      ],
+      "candidate_id": "CAND-BCF3F9854849F3E0",
+      "current_source": [
+        {
+          "change_number": 68538,
+          "commit": "dd3f6a52fbe761948c77dc322424dc7d93f5550d",
+          "content_digest": "9fd89b67964eaec059813f706c2167f91496c952da8a0285afbce5f47c018574",
+          "evidence_id": "gerrit-current:hgcc-plugin:68538:ps6:CAND-BCF3F9854849F3E0",
+          "excerpt": "[EQ_EXPR] lines 1437-1441\n1437:     return false;\n1438:   auto code = gimple_cond_code (g);\n1439:   if (code != EQ_EXPR && code != NE_EXPR)\n1440:     return false;\n1441: \n\n[NE_EXPR] lines 1437-1441\n1437:     return false;\n1438:   auto code = gimple_cond_code (g);\n1439:   if (code != EQ_EXPR && code != NE_EXPR)\n1440:     return false;\n1441: \n\n[access_driver] lines 1351-1355\n1351:     return false;\n1352: \n1353:   tree access_driver = NULL_TREE;\n1354:   HOST_WIDE_INT driver_offset = 0;\n1355:   if (pointer_plus_cst_from_p (driver, oli.iv.ssa, &driver_offset))\n\n[record_access_element_type] lines 1016-1020\n1016: \n1017: static bool\n1018: record_access_element_type (gimple *g, tree elem_type);\n1019: \n1020: static tree",
+          "kind": "user_selected_current_patch_set",
+          "matched_terms": [
+            "EQ_EXPR",
+            "NE_EXPR",
+            "access_driver",
+            "record_access_element_type"
+          ],
+          "patch_set": 6,
+          "path": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "project": "hgcc-plugin"
+        }
+      ],
+      "limitations": [
+        "user_selected_change_is_open",
+        "comments_target_patch_set_3_but_current_source_is_patch_set_6",
+        "no_reviewer_acceptance_or_author_acknowledgement_is_inferred"
+      ]
+    },
+    {
+      "authoritative_sources": [
+        {
+          "evidence_id": "gccwiki:wiki/conventions/review-checklist.md:1f992bac5985",
+          "excerpt": "---\nid: convention-review-checklist\ntitle: GCC Upstream Patch Review Checklist\ntype: convention\nconvention_type: review-checklist\ntags:\n  - changelog\nconfidence: verified\nsources:\n  - gccint\nrelated:\n  - convention-patch-format\n  - convention-changelog\n---\n\n## Scope and Evidence\n\n- The review base is explicit, current, and limited to the task diff\n- Every finding cites current file and line evidence and a concrete failure mode\n- Historical review comments are search leads, not proof about current code\n\n## Existing API and Redundancy\n\n- Every new or visibility-expanded interface has current callers documented\n- Existing helpers, passes, `match.pd`, shared utilities, target hooks, and\n  history were searched by both symbol and operation\n- Single-caller wrappers, unused or constant-valued parameters, duplicate\n  checks, and repeated ownership logic have a demonstrated purpose\n- File-local declarations are `static`; shared declarations are in a header\n\n## Transformation Legality\n\n- Tree, GIMPLE, RTL, and SSA kinds are validated before casts or dereferences\n- Side effects, volatile accesses, trapping, overflow, aliasing, control\n  dependence, and loop-carried dependence are preserved\n- Virtual PHIs, VDEF/VUSE, EH and abnormal edges, LTO stages, target modes, and\n  unsupported loop or CFG forms are handled where applicable\n\n## SSA, CFG, and memory SSA\n\n- CFG mutations preserve iterator and edge validity\n- SSA and memory SSA updates use current pass-manager mechanisms where possible\n- Invalidated analyses are identified, recomputed, or conservatively discarded\n- Dumps or checking builds validate structural assumptions\n\n## Resource lifetime\n\n- Ownership is traced through success, early-return, and failure paths\n- Loop-body arrays, data references, vectors, bitmaps, hashes, and allocated\n  objects follow their current API contracts\n- Established RAII containers are used when their semantics match the lifetime\n\n## Performance\n\n- The patch avoids repeated whole-function scans and needless analysis\n  recomputation in hot compiler paths\n- Compile-time cost and generated-code performance are both considered\n- Heuristics have evidence and use existing hooks, cost models, options, or\n  `--param` rather than unexplained target-independent constants\n\n## Coding Standards\n\n- Code follows GCC formatting conventions\n- Function and variable naming is consistent with surrounding code\n- No trailing whitespace or tab characters\n- Uses GCC idioms: `gcc_assert()`, `gcc_unreachable()`\n\n## Changelog\n\n- Entry follows the exact GCC format\n- Describes what changed (not why)\n- Lists every modified file\n- Functions listed in parentheses\n\n## Testsuite\n\n- New tests follow naming conventions\n- Each test has appropriate `dg-do` and `dg-options`\n- Positive, negative, boundary, and unsupported cases are covered as applicable\n- Test options reach the changed pass and the oracle distinguishes over- and\n  under-optimization\n- Dump counts are used when pattern presence alone is insufficient\n- Runtime oracles avoid undefined behavior, dead computations, and unstable data\n- Runtime bug-fix tests include a `main()` returning 0 on success\n\n## Testing\n\n- Bootstrap completes on x86_64-linux-gnu\n- `make check-gcc` passes with zero regressions\n- Cross-target smoke test on aarch64 (no ICE)\n\n## Documentation\n\n- New flags documented in `gcc/doc/invoke.texi`\n- New params documented in `gcc/doc/invoke.texi`\n",
+          "kind": "gccwiki_page",
+          "matched_signals": [
+            "duplicate_checks",
+            "single_caller_wrappers",
+            "unused_state",
+            "existing_helpers",
+            "explicit_invariants"
+          ],
+          "page_digest": "1f992bac5985c84a4bcad006da17f75bd7e4ba4e4df35f18f605a9c95124a68d",
+          "path": "wiki/conventions/review-checklist.md",
+          "truncated": false
+        }
+      ],
+      "candidate_id": "CAND-348DFDA9BA14E557",
+      "current_source": [
+        {
+          "change_number": 68538,
+          "commit": "dd3f6a52fbe761948c77dc322424dc7d93f5550d",
+          "content_digest": "9fd89b67964eaec059813f706c2167f91496c952da8a0285afbce5f47c018574",
+          "evidence_id": "gerrit-current:hgcc-plugin:68538:ps6:CAND-348DFDA9BA14E557",
+          "excerpt": "[uses_iv] lines 2111-2115\n2111:   if (oli.iv_kind == AWC_IV_POINTER)\n2112:     {\n2113:       bool uses_iv = expr_uses_driver_p (index, oli.iv.ssa, oli.pointer.peer)\n2114: \t\t     || expr_uses_driver_p (index, oli.iv.update,\n2115: \t\t\t\t\t    oli.pointer.peer_update);\n\n[uses_iv_update] lines 2126-2130\n2126: \n2127:   bool uses_iv = expr_uses_driver_p (index, oli.iv.ssa, oli.iv.update);\n2128:   bool uses_iv_update = expr_uses_driver_p (index, oli.iv.update, oli.iv.ssa);\n2129:   if (uses_iv == uses_iv_update)\n2130:     return NULL_TREE;",
+          "kind": "user_selected_current_patch_set",
+          "matched_terms": [
+            "uses_iv",
+            "uses_iv_update"
+          ],
+          "patch_set": 6,
+          "path": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "project": "hgcc-plugin"
+        }
+      ],
+      "limitations": [
+        "user_selected_change_is_open",
+        "comments_target_patch_set_3_but_current_source_is_patch_set_6",
+        "no_reviewer_acceptance_or_author_acknowledgement_is_inferred"
+      ]
+    },
+    {
+      "authoritative_sources": [
+        {
+          "evidence_id": "gccwiki:wiki/conventions/review-checklist.md:1f992bac5985",
+          "excerpt": "---\nid: convention-review-checklist\ntitle: GCC Upstream Patch Review Checklist\ntype: convention\nconvention_type: review-checklist\ntags:\n  - changelog\nconfidence: verified\nsources:\n  - gccint\nrelated:\n  - convention-patch-format\n  - convention-changelog\n---\n\n## Scope and Evidence\n\n- The review base is explicit, current, and limited to the task diff\n- Every finding cites current file and line evidence and a concrete failure mode\n- Historical review comments are search leads, not proof about current code\n\n## Existing API and Redundancy\n\n- Every new or visibility-expanded interface has current callers documented\n- Existing helpers, passes, `match.pd`, shared utilities, target hooks, and\n  history were searched by both symbol and operation\n- Single-caller wrappers, unused or constant-valued parameters, duplicate\n  checks, and repeated ownership logic have a demonstrated purpose\n- File-local declarations are `static`; shared declarations are in a header\n\n## Transformation Legality\n\n- Tree, GIMPLE, RTL, and SSA kinds are validated before casts or dereferences\n- Side effects, volatile accesses, trapping, overflow, aliasing, control\n  dependence, and loop-carried dependence are preserved\n- Virtual PHIs, VDEF/VUSE, EH and abnormal edges, LTO stages, target modes, and\n  unsupported loop or CFG forms are handled where applicable\n\n## SSA, CFG, and memory SSA\n\n- CFG mutations preserve iterator and edge validity\n- SSA and memory SSA updates use current pass-manager mechanisms where possible\n- Invalidated analyses are identified, recomputed, or conservatively discarded\n- Dumps or checking builds validate structural assumptions\n\n## Resource lifetime\n\n- Ownership is traced through success, early-return, and failure paths\n- Loop-body arrays, data references, vectors, bitmaps, hashes, and allocated\n  objects follow their current API contracts\n- Established RAII containers are used when their semantics match the lifetime\n\n## Performance\n\n- The patch avoids repeated whole-function scans and needless analysis\n  recomputation in hot compiler paths\n- Compile-time cost and generated-code performance are both considered\n- Heuristics have evidence and use existing hooks, cost models, options, or\n  `--param` rather than unexplained target-independent constants\n\n## Coding Standards\n\n- Code follows GCC formatting conventions\n- Function and variable naming is consistent with surrounding code\n- No trailing whitespace or tab characters\n- Uses GCC idioms: `gcc_assert()`, `gcc_unreachable()`\n\n## Changelog\n\n- Entry follows the exact GCC format\n- Describes what changed (not why)\n- Lists every modified file\n- Functions listed in parentheses\n\n## Testsuite\n\n- New tests follow naming conventions\n- Each test has appropriate `dg-do` and `dg-options`\n- Positive, negative, boundary, and unsupported cases are covered as applicable\n- Test options reach the changed pass and the oracle distinguishes over- and\n  under-optimization\n- Dump counts are used when pattern presence alone is insufficient\n- Runtime oracles avoid undefined behavior, dead computations, and unstable data\n- Runtime bug-fix tests include a `main()` returning 0 on success\n\n## Testing\n\n- Bootstrap completes on x86_64-linux-gnu\n- `make check-gcc` passes with zero regressions\n- Cross-target smoke test on aarch64 (no ICE)\n\n## Documentation\n\n- New flags documented in `gcc/doc/invoke.texi`\n- New params documented in `gcc/doc/invoke.texi`\n",
+          "kind": "gccwiki_page",
+          "matched_signals": [
+            "duplicate_checks",
+            "single_caller_wrappers",
+            "unused_state",
+            "existing_helpers",
+            "explicit_invariants"
+          ],
+          "page_digest": "1f992bac5985c84a4bcad006da17f75bd7e4ba4e4df35f18f605a9c95124a68d",
+          "path": "wiki/conventions/review-checklist.md",
+          "truncated": false
+        }
+      ],
+      "candidate_id": "CAND-587C0F342B3939CA",
+      "current_source": [
+        {
+          "change_number": 68538,
+          "commit": "dd3f6a52fbe761948c77dc322424dc7d93f5550d",
+          "content_digest": "9fd89b67964eaec059813f706c2167f91496c952da8a0285afbce5f47c018574",
+          "evidence_id": "gerrit-current:hgcc-plugin:68538:ps6:CAND-587C0F342B3939CA",
+          "excerpt": "[load_from_pointer_driver_p] lines 1022-1026\n1022: \n1023: static bool\n1024: load_from_pointer_driver_p (tree op, tree ptr)\n1025: {\n1026:   if (!op || TREE_CODE (op) != SSA_NAME)",
+          "kind": "user_selected_current_patch_set",
+          "matched_terms": [
+            "load_from_pointer_driver_p"
+          ],
+          "patch_set": 6,
+          "path": "hcc1/tree-ssa-loop-array-widen-compare.cc",
+          "project": "hgcc-plugin"
+        }
+      ],
+      "limitations": [
+        "user_selected_change_is_open",
+        "comments_target_patch_set_3_but_current_source_is_patch_set_6",
+        "no_reviewer_acceptance_or_author_acknowledgement_is_inferred"
+      ]
+    }
+  ],
+  "candidate_set_digest": "4ae0875a3e0cd2855ab0c9698a9fd2ecf95d0f28cc9e3bf747addd4fdd9f563b",
+  "cutoff": "2026-07-14T03:38:02Z",
+  "evidence_digest": "7bf6d4bddeb41028cf20171c643a0da4691fe4d511629e8c896a6a9310b193f7",
+  "gccwiki": {
+    "page_count": 1,
+    "root": "skills/gccwiki",
+    "snapshot_digest": "1f992bac5985c84a4bcad006da17f75bd7e4ba4e4df35f18f605a9c95124a68d"
+  },
+  "schema_version": 1,
+  "upstream_gcc": {
+    "commit": "dd3f6a52fbe761948c77dc322424dc7d93f5550d",
+    "commit_timestamp": "2026-07-14 03:37:53.000000000",
+    "remote": "https://gerrit.hygon.cn/hgcc-plugin",
+    "scope": "user-selected hgcc-plugin patch set 6 source file",
+    "tree": "9fd89b67964eaec059813f706c2167f91496c952da8a0285afbce5f47c018574"
+  },
+  "verified_on": "2026-07-14"
+}
