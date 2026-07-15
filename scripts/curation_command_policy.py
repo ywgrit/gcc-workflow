@@ -11,6 +11,7 @@ from typing import AbstractSet
 
 
 _SED_LINE_PRINT_RE = re.compile(r"^(?:[0-9]+|\$)(?:,(?:[0-9]+|\$))?p$")
+_SED_LINE_COUNT_RE = re.compile(r"^(?:[0-9]+|\$)=$")
 _SED_PATTERN_PRINT_RE = re.compile(r"^/(?:\\.|[^/\n])*/p$")
 _JQ_VARIABLE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _JQ_FORBIDDEN_FILTER_RE = re.compile(
@@ -90,6 +91,7 @@ def _is_safe_sed(arguments: list[str], allowed_files: AbstractSet[str]) -> bool:
         return False
     return bool(
         _SED_LINE_PRINT_RE.fullmatch(script)
+        or _SED_LINE_COUNT_RE.fullmatch(script)
         or _SED_PATTERN_PRINT_RE.fullmatch(script)
     )
 

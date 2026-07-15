@@ -167,6 +167,12 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
             )
             rewritten = json.loads(json.dumps(base_cards[0]))
             rewritten["statement"] = "Use the narrow reviewer judgment supported by evidence."
+            supplemental_evidence_id = (
+                "upstream-gcc:0123456789ab:gcc/tree-ssa-loop-ch.cc:138"
+            )
+            rewritten["verification"]["current_source"].append(
+                supplemental_evidence_id
+            )
             recuration_provenance = {
                 "schema_version": 1,
                 "kind": "experience_recuration_application",
@@ -174,6 +180,12 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
                 "recurated_experience_ids": [rewritten["id"]],
                 "recurated_experience_digest": _digest_value([rewritten]),
                 "run_manifest_digest": "c" * 64,
+                "verification_evidence_by_experience": {
+                    rewritten["id"]: {
+                        "current_source": [supplemental_evidence_id],
+                        "authoritative_sources": [],
+                    }
+                },
             }
             recuration_provenance["application_digest"] = _digest_value(
                 recuration_provenance
@@ -221,6 +233,7 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
             build_experience_recuration_provenance,
             main,
         )
+        from scripts.review_experience_audit import _digest, _manifest_digest
 
         base = active_experience("HG-EXP-0000000000000001")
         rewritten = json.loads(json.dumps(base))
@@ -250,18 +263,18 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
                 "digest": _digest_file(batch_path),
                 "bytes": batch_path.stat().st_size,
                 "experience_count": 1,
-                "experience_ids_digest": _digest_value([base["id"]]),
+                "experience_ids_digest": _digest([base["id"]]),
                 "oversized_singleton": False,
             }
             runtime_manifest = {
                 "schema_version": 1,
                 "kind": "review_experience_recuration",
-                "source_experience_digest": _digest_value([base]),
+                "source_experience_digest": _digest([base]),
                 "experience_count": 1,
                 "batch_count": 1,
                 "batches": [entry],
             }
-            runtime_manifest["manifest_digest"] = _digest_value(runtime_manifest)
+            runtime_manifest["manifest_digest"] = _manifest_digest(runtime_manifest)
             run_manifest = {
                 "schema_version": 1,
                 "kind": "review_experience_recuration_run",
@@ -284,7 +297,7 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
                     }
                 ],
             }
-            run_manifest["manifest_digest"] = _digest_value(run_manifest)
+            run_manifest["manifest_digest"] = _manifest_digest(run_manifest)
 
             provenance = build_experience_recuration_provenance(
                 base_experiences=[base],
@@ -342,13 +355,7 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
             )
 
             run_manifest["batches"][0]["status"] = "pending"
-            run_manifest["manifest_digest"] = _digest_value(
-                {
-                    key: value
-                    for key, value in run_manifest.items()
-                    if key != "manifest_digest"
-                }
-            )
+            run_manifest["manifest_digest"] = _manifest_digest(run_manifest)
             with self.assertRaisesRegex(ReconciliationError, "not fully accepted"):
                 build_experience_recuration_provenance(
                     base_experiences=[base],
@@ -372,6 +379,7 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
             build_experience_recuration_provenance,
             main,
         )
+        from scripts.review_experience_audit import _digest, _manifest_digest
 
         first = active_experience("HG-EXP-0000000000000011")
         second = active_experience("HG-EXP-0000000000000012")
@@ -408,7 +416,7 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
                     ],
                 }
                 write_json(batch_path, batch)
-                ids_digest = _digest_value([card_id])
+                ids_digest = _digest([card_id])
                 batch_digest = _digest_file(batch_path)
                 entries.append(
                     {
@@ -438,12 +446,12 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
             runtime = {
                 "schema_version": 1,
                 "kind": "review_experience_recuration",
-                "source_experience_digest": _digest_value(source_cards),
+                "source_experience_digest": _digest(source_cards),
                 "experience_count": len(source_cards),
                 "batch_count": len(entries),
                 "batches": entries,
             }
-            runtime["manifest_digest"] = _digest_value(runtime)
+            runtime["manifest_digest"] = _manifest_digest(runtime)
             write_json(directory / "manifest.json", runtime)
             ledger_path = directory / "recurated-experiences.jsonl"
             write_jsonl(ledger_path, output_cards)
@@ -457,7 +465,7 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
                 "recurated_ledger_digest": _digest_file(ledger_path),
                 "batches": states,
             }
-            run["manifest_digest"] = _digest_value(run)
+            run["manifest_digest"] = _manifest_digest(run)
             write_json(directory / "run-manifest.json", run)
             return {
                 "batches_dir": directory,

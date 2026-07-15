@@ -34,6 +34,10 @@ from scripts.review_reconciliation import (
     prepare_merge_runtime,
     prepare_relation_runtime,
 )
+from scripts.review_experience_audit import (
+    _digest as _audit_digest,
+    _manifest_digest as _audit_manifest_digest,
+)
 from scripts.review_knowledge import KnowledgeValidationError, validate_experience_batch
 
 
@@ -232,13 +236,40 @@ def _validated_manifest_digest(
         or manifest.get("schema_version") != SCHEMA_VERSION
         or manifest.get("kind") != kind
         or not isinstance(digest, str)
-        or digest
-        != _digest_value(
-            {key: value for key, value in manifest.items() if key != "manifest_digest"}
-        )
+        or digest != _audit_manifest_digest(manifest)
     ):
         raise ReconciliationError(f"{label} differs from contract")
     return digest
+
+
+def _recuration_verification_ids(
+    evidence: dict[str, Any], *, batch_id: str
+) -> dict[str, set[str]]:
+    records = evidence.get("verification_evidence", [])
+    if not isinstance(records, list):
+        raise ReconciliationError(
+            f"recuration batch {batch_id!r} has invalid verification evidence"
+        )
+    result = {"current_source": set(), "authoritative_sources": set()}
+    for record in records:
+        if not isinstance(record, dict):
+            raise ReconciliationError(
+                f"recuration batch {batch_id!r} has invalid verification evidence"
+            )
+        for field in result:
+            items = record.get(field)
+            if not isinstance(items, list):
+                raise ReconciliationError(
+                    f"recuration batch {batch_id!r} has invalid verification evidence"
+                )
+            for item in items:
+                evidence_id = item.get("evidence_id") if isinstance(item, dict) else None
+                if not isinstance(evidence_id, str) or not evidence_id:
+                    raise ReconciliationError(
+                        f"recuration batch {batch_id!r} has invalid verification evidence"
+                    )
+                result[field].add(evidence_id)
+    return result
 
 
 def build_experience_recuration_provenance(
@@ -300,6 +331,7 @@ def build_experience_recuration_provenance(
 
     selected_source_by_id: dict[str, dict[str, Any]] = {}
     accepted_cards_by_id: dict[str, dict[str, Any]] = {}
+    accepted_verification_by_id: dict[str, dict[str, set[str]]] = {}
     run_summaries: list[dict[str, Any]] = []
     for ordinal, bundle in enumerate(normalized_bundles, 1):
         required = {
@@ -402,6 +434,7 @@ def build_experience_recuration_provenance(
             ):
                 raise ReconciliationError(f"recuration batch {batch_id!r} is invalid")
             batch_ids: list[str] = []
+            batch_verification_by_id: dict[str, dict[str, set[str]]] = {}
             for target in targets:
                 experience_id = (
                     target.get("canonical_id") if isinstance(target, dict) else None
@@ -426,12 +459,18 @@ def build_experience_recuration_provenance(
                 if prior_source is not None and prior_source != source_card:
                     raise ReconciliationError("recuration runs disagree on a source card")
                 selected_source_by_id[experience_id] = source_card
+                batch_verification_by_id[experience_id] = (
+                    _recuration_verification_ids(
+                        evidence,
+                        batch_id=batch_id,
+                    )
+                )
                 batch_ids.append(experience_id)
                 bundle_source_ids.append(experience_id)
                 bundle_source_cards.append(source_card)
             if (
                 len(batch_ids) != len(set(batch_ids))
-                or _digest_value(batch_ids) != entry.get("experience_ids_digest")
+                or _audit_digest(batch_ids) != entry.get("experience_ids_digest")
             ):
                 raise ReconciliationError(
                     f"recuration batch {batch_id!r} coverage changed"
@@ -459,13 +498,21 @@ def build_experience_recuration_provenance(
                 ):
                     raise ReconciliationError("accepted recuration batch is invalid")
                 accepted_ids.update(batch_ids)
+                for experience_id in batch_ids:
+                    accepted = accepted_verification_by_id.setdefault(
+                        experience_id,
+                        {"current_source": set(), "authoritative_sources": set()},
+                    )
+                    supplied = batch_verification_by_id[experience_id]
+                    for field in accepted:
+                        accepted[field].update(supplied[field])
 
         if (
             len(bundle_source_ids) != len(set(bundle_source_ids))
             or bundle_runtime.get("experience_count") != len(bundle_source_ids)
             or bundle_run.get("experience_count") != len(bundle_source_ids)
             or bundle_runtime.get("source_experience_digest")
-            != _digest_value(bundle_source_cards)
+            != _audit_digest(bundle_source_cards)
         ):
             raise ReconciliationError("recuration source coverage is invalid")
         if set(bundle_cards_by_id) != accepted_ids:
@@ -527,6 +574,16 @@ def build_experience_recuration_provenance(
         ),
         "recurated_experience_ids": ordered_selected_ids,
         "recurated_experience_digest": _digest_value(ordered_recurated),
+        "verification_evidence_by_experience": {
+            experience_id: {
+                field: sorted(values)
+                for field, values in accepted_verification_by_id.get(
+                    experience_id,
+                    {"current_source": set(), "authoritative_sources": set()},
+                ).items()
+            }
+            for experience_id in ordered_selected_ids
+        },
         "recurated_ledger_digests": [
             item["recurated_ledger_digest"] for item in run_summaries
         ],
@@ -607,6 +664,12 @@ def apply_recurated_cards(
         card["id"] not in base_by_id for card in ordered_recurated
     ):
         raise ReconciliationError("recurated experience coverage is invalid")
+    evidence_by_id = provenance.get("verification_evidence_by_experience", {})
+    if not isinstance(evidence_by_id, dict) or (
+        evidence_by_id
+        and sorted(evidence_by_id) != [card["id"] for card in ordered_recurated]
+    ):
+        raise ReconciliationError("recuration verification evidence is invalid")
     for card in ordered_recurated:
         base = base_by_id[card["id"]]
         for field in ("status", "source_intents", "related_ids", "conflicts"):
@@ -621,6 +684,30 @@ def apply_recurated_cards(
             raise ReconciliationError(
                 f"recurated experience {card['id']!r} changes verification date"
             )
+        supplied = evidence_by_id.get(
+            card["id"], {"current_source": [], "authoritative_sources": []}
+        )
+        if not isinstance(supplied, dict) or set(supplied) != {
+            "current_source",
+            "authoritative_sources",
+        }:
+            raise ReconciliationError("recuration verification evidence is invalid")
+        for field in ("current_source", "authoritative_sources"):
+            supplied_ids = supplied[field]
+            if (
+                not isinstance(supplied_ids, list)
+                or supplied_ids != sorted(set(supplied_ids))
+                or any(not isinstance(item, str) or not item for item in supplied_ids)
+            ):
+                raise ReconciliationError("recuration verification evidence is invalid")
+            added_ids = set(card["verification"][field]) - set(
+                base["verification"][field]
+            )
+            if not added_ids <= set(supplied_ids):
+                raise ReconciliationError(
+                    f"recurated experience {card['id']!r} cites unsupplied "
+                    "verification evidence"
+                )
         base_by_id[card["id"]] = card
     return [base_by_id[card["id"]] for card in ordered_base]
 
@@ -663,10 +750,6 @@ def finalize_experience_snapshot(
         raise ReconciliationError(
             "recurated cards and recuration provenance must be supplied together"
         )
-    if recurated_cards is not None and recuration_provenance is not None:
-        canonical = apply_recurated_cards(
-            canonical, recurated_cards, recuration_provenance
-        )
     payload = build_reconciliation_payload(ordered_drafts, groups, canonical)
     result = reconcile_experience_snapshot(
         ordered_intents,
@@ -674,6 +757,11 @@ def finalize_experience_snapshot(
         ordered_drafts,
         payload,
     )
+    if recurated_cards is not None and recuration_provenance is not None:
+        result["experiences"] = apply_recurated_cards(
+            result["experiences"], recurated_cards, recuration_provenance
+        )
+        result["experience_digest"] = _digest_value(result["experiences"])
     validate_complete_experience_snapshot(result["intents"], result["experiences"])
 
     output_dir.mkdir(parents=True, exist_ok=True)

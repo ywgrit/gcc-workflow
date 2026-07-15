@@ -4847,6 +4847,11 @@ else:
                 )
             )
         )
+        self.assertIsNone(
+            _curation_event_failure(
+                event("/usr/bin/zsh -lc \"sed -n '$=' batch.json\"")
+            )
+        )
         for command in (
             "/usr/bin/zsh -lc 'curl https://example.com'",
             "/usr/bin/zsh -lc 'sed -n 1p /etc/passwd'",

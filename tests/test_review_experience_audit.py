@@ -214,6 +214,31 @@ class ReviewExperienceAuditTests(unittest.TestCase):
         )
         self.assertEqual(["broad_generality"], experience_targets[0]["reasons"])
 
+    def test_selection_can_audit_an_explicit_experience_set_without_sampling(self) -> None:
+        from scripts.review_experience_audit import select_audit_targets
+
+        targets = select_audit_targets(
+            self.intents,
+            [self.normal, self.broad, self.conflicted],
+            singleton_ids=set(),
+            seed="explicit-recuration-audit",
+            required_experience_ids=[self.normal["id"], self.broad["id"]],
+        )
+
+        by_id = {target["target_id"]: target for target in targets}
+        self.assertEqual(
+            {
+                "experience:HG-EXP-NORMAL",
+                "experience:HG-EXP-BROAD",
+                "intent:hgcc:4:unresolvable",
+            },
+            set(by_id),
+        )
+        self.assertEqual(
+            ["explicit_recuration_audit"],
+            by_id["experience:HG-EXP-NORMAL"]["reasons"],
+        )
+
     def test_selection_rejects_pending_intents_instead_of_omitting_them(self) -> None:
         from scripts.review_experience_audit import AuditError, select_audit_targets
 

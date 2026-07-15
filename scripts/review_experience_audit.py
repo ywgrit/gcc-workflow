@@ -215,6 +215,7 @@ def select_audit_targets(
     sample_size: int = 300,
     minimum_sample_floor: int = 300,
     source_outcomes_by_intent: dict[str, str] | None = None,
+    required_experience_ids: Iterable[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Select all risk targets plus a deterministic stratified card sample."""
     if not isinstance(seed, str) or not seed.strip():
@@ -267,24 +268,46 @@ def select_audit_targets(
         cards_by_id[card_id] = card
 
     selected: dict[str, dict[str, Any]] = {}
-    for card_id, card in cards_by_id.items():
-        reasons: set[str] = set()
-        generality = card.get("generality")
-        if generality == "cross_cutting" and card.get("status") == "active":
-            reasons.add("broad_generality")
-        if card.get("status") == "conflicted" or card.get("conflicts"):
-            reasons.add("conflicted")
-        if card_id in singleton_set and generality != "case_specific":
-            reasons.add("promoted_singleton")
-        if reasons:
+    required_ids: list[str] | None = None
+    if required_experience_ids is not None:
+        required_ids = list(required_experience_ids)
+        if (
+            any(not isinstance(card_id, str) or not card_id for card_id in required_ids)
+            or len(required_ids) != len(set(required_ids))
+        ):
+            raise AuditError("required audit experience IDs are invalid")
+        missing = sorted(set(required_ids) - set(cards_by_id))
+        if missing:
+            raise AuditError(f"required audit experiences are missing: {missing!r}")
+        for card_id in required_ids:
+            card = cards_by_id[card_id]
             target_id = f"experience:{card_id}"
             selected[target_id] = {
                 "target_id": target_id,
                 "target_kind": "experience",
                 "record_id": card_id,
-                "reasons": sorted(reasons),
+                "reasons": ["explicit_recuration_audit"],
                 "stratum": _experience_stratum(card),
             }
+    else:
+        for card_id, card in cards_by_id.items():
+            reasons: set[str] = set()
+            generality = card.get("generality")
+            if generality == "cross_cutting" and card.get("status") == "active":
+                reasons.add("broad_generality")
+            if card.get("status") == "conflicted" or card.get("conflicts"):
+                reasons.add("conflicted")
+            if card_id in singleton_set and generality != "case_specific":
+                reasons.add("promoted_singleton")
+            if reasons:
+                target_id = f"experience:{card_id}"
+                selected[target_id] = {
+                    "target_id": target_id,
+                    "target_kind": "experience",
+                    "record_id": card_id,
+                    "reasons": sorted(reasons),
+                    "stratum": _experience_stratum(card),
+                }
     for intent_id, intent in intents_by_id.items():
         if intent.get("disposition") != "unresolvable_context":
             continue
@@ -296,6 +319,9 @@ def select_audit_targets(
             "reasons": ["unresolvable_context"],
             "stratum": f"{_project_from_intent(intent_id)}|unresolvable_context",
         }
+
+    if required_ids is not None:
+        return [selected[target_id] for target_id in sorted(selected)]
 
     covered_intents = {
         intent_id
@@ -1505,6 +1531,7 @@ def prepare_audit_campaign(
     output_dir: Path,
     sample_size: int = 300,
     max_targets: int = 2,
+    required_experience_ids: Iterable[str] | None = None,
 ) -> dict[str, Any]:
     """Freeze one target selection and prepare two independently ordered audits."""
     normalized_sessions = _validate_campaign_sessions(sessions)
@@ -1534,6 +1561,7 @@ def prepare_audit_campaign(
             intent_id: source.get("outcome")
             for intent_id, source in curation_sources_by_id.items()
         },
+        required_experience_ids=required_experience_ids,
     )
     if not targets:
         raise AuditError("audit campaign target selection is empty")
@@ -2104,6 +2132,7 @@ def _parser() -> argparse.ArgumentParser:
     prepare.add_argument("--output-dir", type=Path, required=True)
     prepare.add_argument("--sample-size", type=int, default=300)
     prepare.add_argument("--max-targets", type=int, default=2)
+    prepare.add_argument("--experience-ids", type=Path)
 
     score = subparsers.add_parser("score")
     score.add_argument("--campaign-dir", type=Path, required=True)
@@ -2135,6 +2164,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise AuditError("verification evidence must be an object")
             if not isinstance(split, dict):
                 raise AuditError("source split must be an object")
+            required_experience_ids = (
+                _load_json(args.experience_ids)
+                if args.experience_ids is not None
+                else None
+            )
+            if required_experience_ids is not None and (
+                not isinstance(required_experience_ids, list)
+                or any(not isinstance(item, str) for item in required_experience_ids)
+            ):
+                raise AuditError("experience ID input must be a string array")
             curation_sources = build_curation_source_index(
                 _load_jsonl(args.source_set),
                 split,
@@ -2169,6 +2208,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 output_dir=args.output_dir,
                 sample_size=args.sample_size,
                 max_targets=args.max_targets,
+                required_experience_ids=required_experience_ids,
             )
         else:
             ledger_specs = [_named_spec(value, "ledger") for value in args.ledger]
