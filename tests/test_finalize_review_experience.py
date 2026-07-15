@@ -359,6 +359,219 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
                     recurated_ledger_digest=_digest_file(ledger_path),
                 )
 
+    def test_recuration_provenance_combines_primary_and_supplemental_runs(self) -> None:
+        from scripts.build_review_knowledge import (
+            _digest_file,
+            _digest_value,
+            write_json,
+            write_jsonl,
+        )
+        from scripts.finalize_review_experience import (
+            _snapshot_manifest,
+            apply_recurated_cards,
+            build_experience_recuration_provenance,
+            main,
+        )
+
+        first = active_experience("HG-EXP-0000000000000011")
+        second = active_experience("HG-EXP-0000000000000012")
+        rewritten_first = json.loads(json.dumps(first))
+        rewritten_second = json.loads(json.dumps(second))
+        rewritten_first["statement"] = "Primary accepted rewrite."
+        rewritten_second["statement"] = "Supplemental accepted rewrite."
+
+        def run_bundle(
+            root: Path,
+            name: str,
+            source_cards: list[dict[str, object]],
+            accepted_ids: set[str],
+            output_cards: list[dict[str, object]],
+        ) -> dict[str, object]:
+            directory = root / name
+            directory.mkdir()
+            entries = []
+            states = []
+            for ordinal, card in enumerate(source_cards, 1):
+                card_id = str(card["id"])
+                batch_id = f"recurate-{ordinal:04d}-{name}"
+                batch_path = directory / f"{batch_id}.json"
+                batch = {
+                    "schema_version": 1,
+                    "batch_id": batch_id,
+                    "source_campaign_manifest_digest": "a" * 64,
+                    "targets": [
+                        {
+                            "canonical_id": card_id,
+                            "current_evidence": {"experience": card},
+                            "audit_feedback": [],
+                        }
+                    ],
+                }
+                write_json(batch_path, batch)
+                ids_digest = _digest_value([card_id])
+                batch_digest = _digest_file(batch_path)
+                entries.append(
+                    {
+                        "batch_id": batch_id,
+                        "path": batch_path.name,
+                        "digest": batch_digest,
+                        "bytes": batch_path.stat().st_size,
+                        "experience_count": 1,
+                        "experience_ids_digest": ids_digest,
+                        "oversized_singleton": False,
+                    }
+                )
+                accepted = card_id in accepted_ids
+                states.append(
+                    {
+                        "batch_id": batch_id,
+                        "batch_digest": batch_digest,
+                        "experience_count": 1,
+                        "experience_ids_digest": ids_digest,
+                        "attempt_count": 1,
+                        "failures": [] if accepted else [{"attempt": 1, "failure": "failed"}],
+                        "output_digest": "b" * 64 if accepted else None,
+                        "status": "accepted" if accepted else "failed",
+                        "tool_failure": None if accepted else "failed",
+                    }
+                )
+            runtime = {
+                "schema_version": 1,
+                "kind": "review_experience_recuration",
+                "source_experience_digest": _digest_value(source_cards),
+                "experience_count": len(source_cards),
+                "batch_count": len(entries),
+                "batches": entries,
+            }
+            runtime["manifest_digest"] = _digest_value(runtime)
+            write_json(directory / "manifest.json", runtime)
+            ledger_path = directory / "recurated-experiences.jsonl"
+            write_jsonl(ledger_path, output_cards)
+            run = {
+                "schema_version": 1,
+                "kind": "review_experience_recuration_run",
+                "runtime_manifest_digest": runtime["manifest_digest"],
+                "experience_count": len(source_cards),
+                "model": "gpt-5.6-sol",
+                "effort": "max",
+                "recurated_ledger_digest": _digest_file(ledger_path),
+                "batches": states,
+            }
+            run["manifest_digest"] = _digest_value(run)
+            write_json(directory / "run-manifest.json", run)
+            return {
+                "batches_dir": directory,
+                "runtime_manifest": runtime,
+                "run_manifest": run,
+                "recurated_cards": output_cards,
+                "recurated_ledger_digest": _digest_file(ledger_path),
+            }
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            primary = run_bundle(
+                root,
+                "primary",
+                [first, second],
+                {first["id"]},
+                [rewritten_first],
+            )
+            supplemental = run_bundle(
+                root,
+                "supplemental",
+                [second],
+                {second["id"]},
+                [rewritten_second],
+            )
+            provenance = build_experience_recuration_provenance(
+                base_experiences=[first, second],
+                recurated_cards=[rewritten_first, rewritten_second],
+                run_bundles=[primary, supplemental],
+            )
+
+            self.assertEqual(
+                [
+                    primary["run_manifest"]["manifest_digest"],
+                    supplemental["run_manifest"]["manifest_digest"],
+                ],
+                provenance["run_manifest_digests"],
+            )
+            self.assertEqual(
+                [rewritten_first, rewritten_second],
+                apply_recurated_cards(
+                    [first, second],
+                    [rewritten_first, rewritten_second],
+                    provenance,
+                ),
+            )
+            snapshot = _snapshot_manifest(
+                input_intents=[],
+                candidates={},
+                draft_cards=[],
+                relations=[],
+                merged_cards=[],
+                historical_conflicts=[],
+                groups=[],
+                result={
+                    "intent_digest": "a" * 64,
+                    "experience_digest": "b" * 64,
+                    "lineage_digest": "c" * 64,
+                    "intents": [],
+                    "experiences": [],
+                },
+                render_manifest={"manifest_digest": "d" * 64},
+                intent_provenance={
+                    "audit_digest": "e" * 64,
+                    "source_set_digest": "f" * 64,
+                },
+                intent_ledger_digest="1" * 64,
+                base_experience_digest=provenance["source_experience_digest"],
+                recuration_provenance=provenance,
+            )
+            self.assertEqual(
+                provenance["run_manifest_digests"],
+                snapshot["recuration_run_manifest_digests"],
+            )
+
+            base_path = root / "base-experiences.json"
+            aggregate_path = root / "aggregate-recurated.jsonl"
+            output_path = root / "recuration-provenance.json"
+            write_json(base_path, [first, second])
+            write_jsonl(aggregate_path, [rewritten_first, rewritten_second])
+            self.assertEqual(
+                0,
+                main(
+                    [
+                        "build-recuration-provenance",
+                        "--base-experiences",
+                        str(base_path),
+                        "--batches-dir",
+                        str(primary["batches_dir"]),
+                        "--primary-recurated-ledger",
+                        str(Path(primary["batches_dir"]) / "recurated-experiences.jsonl"),
+                        "--recurated-ledger",
+                        str(aggregate_path),
+                        "--run-manifest",
+                        str(Path(primary["batches_dir"]) / "run-manifest.json"),
+                        "--supplemental-batches-dir",
+                        str(supplemental["batches_dir"]),
+                        "--supplemental-recurated-ledger",
+                        str(
+                            Path(supplemental["batches_dir"])
+                            / "recurated-experiences.jsonl"
+                        ),
+                        "--supplemental-run-manifest",
+                        str(Path(supplemental["batches_dir"]) / "run-manifest.json"),
+                        "--output",
+                        str(output_path),
+                    ]
+                ),
+            )
+            self.assertEqual(
+                provenance,
+                json.loads(output_path.read_text(encoding="utf-8")),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

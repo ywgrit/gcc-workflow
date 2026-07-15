@@ -157,6 +157,21 @@ def _snapshot_manifest(
         "canonical_group_count": len(groups),
     }
     if recuration_provenance is not None:
+        run_digests = recuration_provenance.get("run_manifest_digests") or [
+            recuration_provenance["run_manifest_digest"]
+        ]
+        runtime_digests = recuration_provenance.get(
+            "source_recuration_manifest_digests"
+        ) or (
+            [recuration_provenance["source_recuration_manifest_digest"]]
+            if "source_recuration_manifest_digest" in recuration_provenance
+            else []
+        )
+        ledger_digests = recuration_provenance.get("recurated_ledger_digests") or (
+            [recuration_provenance["recurated_ledger_digest"]]
+            if "recurated_ledger_digest" in recuration_provenance
+            else []
+        )
         manifest.update(
             {
                 "base_experience_digest": base_experience_digest,
@@ -169,11 +184,16 @@ def _snapshot_manifest(
                 "recurated_experience_count": len(
                     recuration_provenance["recurated_experience_ids"]
                 ),
-                "recuration_run_manifest_digest": recuration_provenance[
-                    "run_manifest_digest"
-                ],
+                "recuration_run_count": len(run_digests),
+                "recuration_run_manifest_digests": run_digests,
             }
         )
+        if runtime_digests:
+            manifest["recuration_runtime_manifest_digests"] = runtime_digests
+        if ledger_digests:
+            manifest["recuration_ledger_digests"] = ledger_digests
+        if len(run_digests) == 1:
+            manifest["recuration_run_manifest_digest"] = run_digests[0]
     manifest["manifest_digest"] = _digest_value(manifest)
     return manifest
 
@@ -225,12 +245,13 @@ def build_experience_recuration_provenance(
     *,
     base_experiences: Sequence[dict[str, Any]],
     recurated_cards: Sequence[dict[str, Any]],
-    batches_dir: Path,
-    runtime_manifest: dict[str, Any],
-    run_manifest: dict[str, Any],
-    recurated_ledger_digest: str,
+    batches_dir: Path | None = None,
+    runtime_manifest: dict[str, Any] | None = None,
+    run_manifest: dict[str, Any] | None = None,
+    recurated_ledger_digest: str | None = None,
+    run_bundles: Sequence[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Bind a complete accepted recuration run to its source and output cards."""
+    """Bind accepted primary and supplemental runs to one output ledger."""
     ordered_base = sorted(base_experiences, key=lambda card: card["id"])
     ordered_recurated = sorted(recurated_cards, key=lambda card: card["id"])
     try:
@@ -245,133 +266,287 @@ def build_experience_recuration_provenance(
     ):
         raise ReconciliationError("recuration experience ledger repeats an ID")
 
-    runtime_digest = _validated_manifest_digest(
-        runtime_manifest,
-        kind="review_experience_recuration",
-        label="recuration runtime manifest",
-    )
-    run_digest = _validated_manifest_digest(
-        run_manifest,
-        kind="review_experience_recuration_run",
-        label="recuration run manifest",
-    )
-    if run_manifest.get("runtime_manifest_digest") != runtime_digest:
-        raise ReconciliationError("recuration run belongs to a different runtime")
-    if run_manifest.get("recurated_ledger_digest") != recurated_ledger_digest:
-        raise ReconciliationError("recuration run does not bind the output ledger")
-
-    entries = runtime_manifest.get("batches")
-    states = run_manifest.get("batches")
-    if (
-        not isinstance(entries, list)
-        or runtime_manifest.get("batch_count") != len(entries)
-        or not isinstance(states, list)
-        or len(states) != len(entries)
-    ):
-        raise ReconciliationError("recuration batch inventory is invalid")
-    states_by_id = {
-        state.get("batch_id"): state for state in states if isinstance(state, dict)
-    }
-    if len(states_by_id) != len(states):
-        raise ReconciliationError("recuration run repeats a batch")
-
-    selected_ids: list[str] = []
-    selected_source_cards: list[dict[str, Any]] = []
-    batches_root = batches_dir.resolve()
-    for entry in entries:
-        if not isinstance(entry, dict):
-            raise ReconciliationError("recuration batch inventory is invalid")
-        batch_id = entry.get("batch_id")
-        path_value = entry.get("path")
+    if run_bundles is None:
         if (
-            not isinstance(batch_id, str)
-            or not batch_id
-            or not isinstance(path_value, str)
-            or not path_value
-            or Path(path_value).name != path_value
+            batches_dir is None
+            or runtime_manifest is None
+            or run_manifest is None
+            or recurated_ledger_digest is None
         ):
-            raise ReconciliationError("recuration batch identity is invalid")
-        batch_path = batches_root / path_value
-        if (
-            batch_path.is_symlink()
-            or not batch_path.is_file()
-            or _digest_file(batch_path) != entry.get("digest")
-            or batch_path.stat().st_size != entry.get("bytes")
-        ):
-            raise ReconciliationError(f"recuration batch {batch_id!r} changed")
-        batch = _load_json(batch_path)
-        targets = batch.get("targets")
-        if (
-            batch.get("schema_version") != SCHEMA_VERSION
-            or batch.get("batch_id") != batch_id
-            or not isinstance(targets, list)
-            or entry.get("experience_count") != len(targets)
-        ):
-            raise ReconciliationError(f"recuration batch {batch_id!r} is invalid")
-        batch_ids: list[str] = []
-        for target in targets:
-            experience_id = target.get("canonical_id") if isinstance(target, dict) else None
-            evidence = (
-                target.get("current_evidence") if isinstance(target, dict) else None
+            raise ReconciliationError("recuration run bundle is incomplete")
+        normalized_bundles: list[dict[str, Any]] = [
+            {
+                "batches_dir": batches_dir,
+                "runtime_manifest": runtime_manifest,
+                "run_manifest": run_manifest,
+                "recurated_cards": ordered_recurated,
+                "recurated_ledger_digest": recurated_ledger_digest,
+            }
+        ]
+    else:
+        if any(
+            value is not None
+            for value in (
+                batches_dir,
+                runtime_manifest,
+                run_manifest,
+                recurated_ledger_digest,
             )
-            source_card = evidence.get("experience") if isinstance(evidence, dict) else None
+        ):
+            raise ReconciliationError("legacy and multi-run recuration inputs conflict")
+        normalized_bundles = list(run_bundles)
+        if not normalized_bundles:
+            raise ReconciliationError("recuration requires at least one run bundle")
+
+    selected_source_by_id: dict[str, dict[str, Any]] = {}
+    accepted_cards_by_id: dict[str, dict[str, Any]] = {}
+    run_summaries: list[dict[str, Any]] = []
+    for ordinal, bundle in enumerate(normalized_bundles, 1):
+        required = {
+            "batches_dir",
+            "runtime_manifest",
+            "run_manifest",
+            "recurated_cards",
+            "recurated_ledger_digest",
+        }
+        if not isinstance(bundle, dict) or set(bundle) != required:
+            raise ReconciliationError(f"recuration run bundle {ordinal} is invalid")
+        bundle_root = bundle["batches_dir"]
+        bundle_runtime = bundle["runtime_manifest"]
+        bundle_run = bundle["run_manifest"]
+        bundle_cards = bundle["recurated_cards"]
+        bundle_ledger_digest = bundle["recurated_ledger_digest"]
+        if not isinstance(bundle_root, Path) or not isinstance(bundle_cards, list):
+            raise ReconciliationError(f"recuration run bundle {ordinal} is invalid")
+        ordered_bundle_cards = sorted(bundle_cards, key=lambda card: card["id"])
+        try:
+            validate_experience_batch({"experiences": ordered_bundle_cards})
+        except (KeyError, KnowledgeValidationError) as exc:
+            raise ReconciliationError(
+                f"recuration run bundle {ordinal} output is invalid: {exc}"
+            ) from exc
+        bundle_cards_by_id = {card["id"]: card for card in ordered_bundle_cards}
+        if len(bundle_cards_by_id) != len(ordered_bundle_cards):
+            raise ReconciliationError("recuration run output repeats an ID")
+
+        runtime_digest = _validated_manifest_digest(
+            bundle_runtime,
+            kind="review_experience_recuration",
+            label="recuration runtime manifest",
+        )
+        run_digest = _validated_manifest_digest(
+            bundle_run,
+            kind="review_experience_recuration_run",
+            label="recuration run manifest",
+        )
+        if bundle_run.get("runtime_manifest_digest") != runtime_digest:
+            raise ReconciliationError("recuration run belongs to a different runtime")
+        if (
+            not isinstance(bundle_ledger_digest, str)
+            or len(bundle_ledger_digest) != 64
+            or any(
+                character not in "0123456789abcdef"
+                for character in bundle_ledger_digest
+            )
+            or bundle_run.get("recurated_ledger_digest") != bundle_ledger_digest
+        ):
+            raise ReconciliationError("recuration run does not bind the output ledger")
+
+        entries = bundle_runtime.get("batches")
+        states = bundle_run.get("batches")
+        if (
+            not isinstance(entries, list)
+            or bundle_runtime.get("batch_count") != len(entries)
+            or not isinstance(states, list)
+            or len(states) != len(entries)
+        ):
+            raise ReconciliationError("recuration batch inventory is invalid")
+        states_by_id = {
+            state.get("batch_id"): state for state in states if isinstance(state, dict)
+        }
+        if len(states_by_id) != len(states):
+            raise ReconciliationError("recuration run repeats a batch")
+
+        bundle_source_ids: list[str] = []
+        bundle_source_cards: list[dict[str, Any]] = []
+        accepted_ids: set[str] = set()
+        batches_root = bundle_root.resolve()
+        for entry in entries:
+            if not isinstance(entry, dict):
+                raise ReconciliationError("recuration batch inventory is invalid")
+            batch_id = entry.get("batch_id")
+            path_value = entry.get("path")
             if (
-                not isinstance(experience_id, str)
-                or not experience_id
-                or not isinstance(source_card, dict)
-                or source_card.get("id") != experience_id
-                or base_by_id.get(experience_id) != source_card
+                not isinstance(batch_id, str)
+                or not batch_id
+                or not isinstance(path_value, str)
+                or not path_value
+                or Path(path_value).name != path_value
+            ):
+                raise ReconciliationError("recuration batch identity is invalid")
+            batch_path = batches_root / path_value
+            if (
+                batch_path.is_symlink()
+                or not batch_path.is_file()
+                or _digest_file(batch_path) != entry.get("digest")
+                or batch_path.stat().st_size != entry.get("bytes")
+            ):
+                raise ReconciliationError(f"recuration batch {batch_id!r} changed")
+            batch = _load_json(batch_path)
+            targets = batch.get("targets")
+            if (
+                batch.get("schema_version") != SCHEMA_VERSION
+                or batch.get("batch_id") != batch_id
+                or not isinstance(targets, list)
+                or entry.get("experience_count") != len(targets)
+            ):
+                raise ReconciliationError(f"recuration batch {batch_id!r} is invalid")
+            batch_ids: list[str] = []
+            for target in targets:
+                experience_id = (
+                    target.get("canonical_id") if isinstance(target, dict) else None
+                )
+                evidence = (
+                    target.get("current_evidence") if isinstance(target, dict) else None
+                )
+                source_card = (
+                    evidence.get("experience") if isinstance(evidence, dict) else None
+                )
+                if (
+                    not isinstance(experience_id, str)
+                    or not experience_id
+                    or not isinstance(source_card, dict)
+                    or source_card.get("id") != experience_id
+                    or base_by_id.get(experience_id) != source_card
+                ):
+                    raise ReconciliationError(
+                        f"recuration batch {batch_id!r} does not bind its source card"
+                    )
+                prior_source = selected_source_by_id.get(experience_id)
+                if prior_source is not None and prior_source != source_card:
+                    raise ReconciliationError("recuration runs disagree on a source card")
+                selected_source_by_id[experience_id] = source_card
+                batch_ids.append(experience_id)
+                bundle_source_ids.append(experience_id)
+                bundle_source_cards.append(source_card)
+            if (
+                len(batch_ids) != len(set(batch_ids))
+                or _digest_value(batch_ids) != entry.get("experience_ids_digest")
             ):
                 raise ReconciliationError(
-                    f"recuration batch {batch_id!r} does not bind its source card"
+                    f"recuration batch {batch_id!r} coverage changed"
                 )
-            batch_ids.append(experience_id)
-            selected_ids.append(experience_id)
-            selected_source_cards.append(source_card)
-        if (
-            len(batch_ids) != len(set(batch_ids))
-            or _digest_value(batch_ids) != entry.get("experience_ids_digest")
-        ):
-            raise ReconciliationError(f"recuration batch {batch_id!r} coverage changed")
-        state = states_by_id.get(batch_id)
-        if (
-            not isinstance(state, dict)
-            or state.get("batch_digest") != entry.get("digest")
-            or state.get("experience_count") != entry.get("experience_count")
-            or state.get("experience_ids_digest") != entry.get("experience_ids_digest")
-            or state.get("status") != "accepted"
-            or state.get("tool_failure") is not None
-            or not isinstance(state.get("output_digest"), str)
-        ):
-            raise ReconciliationError("recuration run is not fully accepted")
+            state = states_by_id.get(batch_id)
+            if (
+                not isinstance(state, dict)
+                or state.get("batch_digest") != entry.get("digest")
+                or state.get("experience_count") != entry.get("experience_count")
+                or state.get("experience_ids_digest")
+                != entry.get("experience_ids_digest")
+                or state.get("status") not in {"accepted", "failed", "pending"}
+            ):
+                raise ReconciliationError("recuration run batch state is invalid")
+            if state["status"] == "accepted":
+                output_digest = state.get("output_digest")
+                if (
+                    state.get("tool_failure") is not None
+                    or not isinstance(output_digest, str)
+                    or len(output_digest) != 64
+                    or any(
+                        character not in "0123456789abcdef"
+                        for character in output_digest
+                    )
+                ):
+                    raise ReconciliationError("accepted recuration batch is invalid")
+                accepted_ids.update(batch_ids)
 
+        if (
+            len(bundle_source_ids) != len(set(bundle_source_ids))
+            or bundle_runtime.get("experience_count") != len(bundle_source_ids)
+            or bundle_run.get("experience_count") != len(bundle_source_ids)
+            or bundle_runtime.get("source_experience_digest")
+            != _digest_value(bundle_source_cards)
+        ):
+            raise ReconciliationError("recuration source coverage is invalid")
+        if set(bundle_cards_by_id) != accepted_ids:
+            raise ReconciliationError("recuration run is not fully accepted")
+        for experience_id, card in bundle_cards_by_id.items():
+            base = base_by_id[experience_id]
+            for field in ("status", "source_intents", "related_ids", "conflicts"):
+                if card[field] != base[field]:
+                    raise ReconciliationError(
+                        f"recurated experience {experience_id!r} changes frozen field {field!r}"
+                    )
+            if (
+                card["verification"]["last_verified"]
+                != base["verification"]["last_verified"]
+            ):
+                raise ReconciliationError(
+                    f"recurated experience {experience_id!r} changes verification date"
+                )
+            prior = accepted_cards_by_id.get(experience_id)
+            if prior is not None and prior != card:
+                raise ReconciliationError("accepted recuration runs disagree on output")
+            accepted_cards_by_id[experience_id] = card
+        run_summaries.append(
+            {
+                "runtime_manifest_digest": runtime_digest,
+                "run_manifest_digest": run_digest,
+                "recurated_ledger_digest": bundle_ledger_digest,
+                "accepted_experience_count": len(accepted_ids),
+                "accepted_experience_ids_digest": _digest_value(sorted(accepted_ids)),
+                "model": bundle_run.get("model"),
+                "effort": bundle_run.get("effort"),
+            }
+        )
+
+    ordered_selected_ids = sorted(selected_source_by_id)
     if (
-        len(selected_ids) != len(set(selected_ids))
-        or runtime_manifest.get("experience_count") != len(selected_ids)
-        or run_manifest.get("experience_count") != len(selected_ids)
-        or runtime_manifest.get("source_experience_digest")
-        != _digest_value(selected_source_cards)
+        sorted(recurated_by_id) != ordered_selected_ids
+        or accepted_cards_by_id != recurated_by_id
     ):
-        raise ReconciliationError("recuration source coverage is invalid")
-    ordered_selected_ids = sorted(selected_ids)
-    if sorted(recurated_by_id) != ordered_selected_ids:
         raise ReconciliationError("recuration output coverage is invalid")
+    model_effort = {(item["model"], item["effort"]) for item in run_summaries}
+    if len(model_effort) != 1 or any(
+        not isinstance(value, str) or not value
+        for pair in model_effort
+        for value in pair
+    ):
+        raise ReconciliationError("recuration runs use inconsistent model settings")
+    model, effort = next(iter(model_effort))
 
     provenance: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "kind": "experience_recuration_application",
         "source_experience_digest": _digest_value(ordered_base),
-        "source_recuration_manifest_digest": runtime_digest,
-        "selected_source_experience_digest": runtime_manifest[
-            "source_experience_digest"
+        "source_recuration_manifest_digests": [
+            item["runtime_manifest_digest"] for item in run_summaries
         ],
+        "selected_source_experience_digest": _digest_value(
+            [selected_source_by_id[experience_id] for experience_id in ordered_selected_ids]
+        ),
         "recurated_experience_ids": ordered_selected_ids,
         "recurated_experience_digest": _digest_value(ordered_recurated),
-        "recurated_ledger_digest": recurated_ledger_digest,
-        "run_manifest_digest": run_digest,
-        "model": run_manifest.get("model"),
-        "effort": run_manifest.get("effort"),
+        "recurated_ledger_digests": [
+            item["recurated_ledger_digest"] for item in run_summaries
+        ],
+        "run_manifest_digests": [item["run_manifest_digest"] for item in run_summaries],
+        "runs": run_summaries,
+        "model": model,
+        "effort": effort,
     }
+    if len(run_summaries) == 1:
+        provenance.update(
+            {
+                "source_recuration_manifest_digest": run_summaries[0][
+                    "runtime_manifest_digest"
+                ],
+                "recurated_ledger_digest": run_summaries[0][
+                    "recurated_ledger_digest"
+                ],
+                "run_manifest_digest": run_summaries[0]["run_manifest_digest"],
+            }
+        )
     provenance["application_digest"] = _digest_value(provenance)
     return provenance
 
@@ -403,11 +578,23 @@ def apply_recurated_cards(
         != [card["id"] for card in ordered_recurated]
     ):
         raise ReconciliationError("experience recuration provenance differs from contract")
-    run_digest = provenance.get("run_manifest_digest")
+    run_digests = provenance.get("run_manifest_digests")
+    if run_digests is None:
+        run_digests = [provenance.get("run_manifest_digest")]
     if (
-        not isinstance(run_digest, str)
-        or len(run_digest) != 64
-        or any(character not in "0123456789abcdef" for character in run_digest)
+        not isinstance(run_digests, list)
+        or not run_digests
+        or len(run_digests) != len(set(run_digests))
+        or any(
+            not isinstance(run_digest, str)
+            or len(run_digest) != 64
+            or any(character not in "0123456789abcdef" for character in run_digest)
+            for run_digest in run_digests
+        )
+        or (
+            provenance.get("run_manifest_digest") is not None
+            and run_digests != [provenance["run_manifest_digest"]]
+        )
     ):
         raise ReconciliationError("experience recuration run digest is invalid")
     try:
@@ -546,8 +733,18 @@ def _parser() -> argparse.ArgumentParser:
     provenance = subparsers.add_parser("build-recuration-provenance")
     provenance.add_argument("--base-experiences", type=Path, required=True)
     provenance.add_argument("--batches-dir", type=Path, required=True)
+    provenance.add_argument("--primary-recurated-ledger", type=Path)
     provenance.add_argument("--recurated-ledger", type=Path, required=True)
     provenance.add_argument("--run-manifest", type=Path, required=True)
+    provenance.add_argument(
+        "--supplemental-batches-dir", type=Path, action="append", default=[]
+    )
+    provenance.add_argument(
+        "--supplemental-recurated-ledger", type=Path, action="append", default=[]
+    )
+    provenance.add_argument(
+        "--supplemental-run-manifest", type=Path, action="append", default=[]
+    )
     provenance.add_argument("--output", type=Path, required=True)
 
     finalize = subparsers.add_parser("finalize")
@@ -597,13 +794,44 @@ def main(argv: Sequence[str] | None = None) -> int:
                 [list(pair) for pair in historical],
             )
         elif args.command == "build-recuration-provenance":
+            supplemental_counts = {
+                len(args.supplemental_batches_dir),
+                len(args.supplemental_recurated_ledger),
+                len(args.supplemental_run_manifest),
+            }
+            if len(supplemental_counts) != 1:
+                raise ReconciliationError(
+                    "supplemental recuration inputs must be supplied together"
+                )
+            primary_ledger = args.primary_recurated_ledger or args.recurated_ledger
+            run_bundles = [
+                {
+                    "batches_dir": args.batches_dir,
+                    "runtime_manifest": _load_json(args.batches_dir / "manifest.json"),
+                    "run_manifest": _load_json(args.run_manifest),
+                    "recurated_cards": read_jsonl(primary_ledger),
+                    "recurated_ledger_digest": _digest_file(primary_ledger),
+                }
+            ]
+            for batches_dir, ledger, run_manifest in zip(
+                args.supplemental_batches_dir,
+                args.supplemental_recurated_ledger,
+                args.supplemental_run_manifest,
+                strict=True,
+            ):
+                run_bundles.append(
+                    {
+                        "batches_dir": batches_dir,
+                        "runtime_manifest": _load_json(batches_dir / "manifest.json"),
+                        "run_manifest": _load_json(run_manifest),
+                        "recurated_cards": read_jsonl(ledger),
+                        "recurated_ledger_digest": _digest_file(ledger),
+                    }
+                )
             result = build_experience_recuration_provenance(
                 base_experiences=_read_json_array(args.base_experiences),
                 recurated_cards=read_jsonl(args.recurated_ledger),
-                batches_dir=args.batches_dir,
-                runtime_manifest=_load_json(args.batches_dir / "manifest.json"),
-                run_manifest=_load_json(args.run_manifest),
-                recurated_ledger_digest=_digest_file(args.recurated_ledger),
+                run_bundles=run_bundles,
             )
             write_json(args.output, result)
         else:
