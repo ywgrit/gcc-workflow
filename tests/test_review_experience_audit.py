@@ -843,6 +843,117 @@ class ReviewExperienceAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(AuditError, "private source text"):
             validate_audit_output(batch, {"audits": [verdict]})
 
+    def test_audit_output_allows_generic_long_word_from_code_like_context(self) -> None:
+        from scripts.review_experience_audit import validate_audit_output
+
+        batch = {
+            "targets": [
+                {
+                    "target_id": "experience:HG-EXP-GENERIC-WORD",
+                    "target_kind": "experience",
+                    "contexts": [
+                        {
+                            "sources": [],
+                            "payload": {
+                                "content": ["if (ready) perform transformation;"]
+                            },
+                        }
+                    ],
+                }
+            ]
+        }
+        verdict = {
+            "target_id": "experience:HG-EXP-GENERIC-WORD",
+            "source_agreement": "pass",
+            "intent_quality": "pass",
+            "scope_quality": "pass",
+            "fabricated_evidence": [],
+            "disposition": "accept",
+            "issues": [],
+            "rationale": "The evidence supports the bounded transformation judgment.",
+        }
+
+        self.assertEqual(
+            [verdict],
+            validate_audit_output(batch, {"audits": [verdict]}),
+        )
+
+    def test_audit_output_allows_generic_two_word_engineering_term(self) -> None:
+        from scripts.review_experience_audit import validate_audit_output
+
+        batch = {
+            "targets": [
+                {
+                    "target_id": "experience:HG-EXP-GENERIC-TERM",
+                    "target_kind": "experience",
+                    "contexts": [
+                        {
+                            "sources": [
+                                {
+                                    "comments": [
+                                        {
+                                            "message": (
+                                                "The caller establishes an ownership "
+                                                "contract before release."
+                                            )
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                }
+            ]
+        }
+        verdict = {
+            "target_id": "experience:HG-EXP-GENERIC-TERM",
+            "source_agreement": "pass",
+            "intent_quality": "pass",
+            "scope_quality": "pass",
+            "fabricated_evidence": [],
+            "disposition": "accept",
+            "issues": [],
+            "rationale": "The ownership contract is supported by the evidence.",
+        }
+
+        self.assertEqual(
+            [verdict],
+            validate_audit_output(batch, {"audits": [verdict]}),
+        )
+
+    def test_audit_output_allows_short_generic_line_fragment(self) -> None:
+        from scripts.review_experience_audit import validate_audit_output
+
+        batch = {
+            "targets": [
+                {
+                    "target_id": "experience:HG-EXP-GENERIC-FRAGMENT",
+                    "target_kind": "experience",
+                    "contexts": [
+                        {
+                            "sources": [],
+                            "payload": {"content": ["scope and"]},
+                        }
+                    ],
+                }
+            ]
+        }
+        verdict = {
+            "target_id": "experience:HG-EXP-GENERIC-FRAGMENT",
+            "source_agreement": "pass",
+            "intent_quality": "pass",
+            "scope_quality": "pass",
+            "fabricated_evidence": [],
+            "disposition": "accept",
+            "issues": [],
+            "rationale": "The scope and enforcement remain bounded.",
+        }
+
+        self.assertEqual(
+            [verdict],
+            validate_audit_output(batch, {"audits": [verdict]}),
+        )
+
     def test_audit_output_rejects_private_text_from_another_batch_target(self) -> None:
         from scripts.review_experience_audit import AuditError, validate_audit_output
 

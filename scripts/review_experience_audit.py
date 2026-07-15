@@ -481,7 +481,7 @@ def _private_source_fragments(target: dict[str, Any]) -> set[str]:
             if normalized:
                 fragments.add(normalized)
             words = normalized.split()
-            for width in range(2, min(6, len(words)) + 1):
+            for width in range(4, min(6, len(words)) + 1):
                 for index in range(len(words) - width + 1):
                     fragment = " ".join(words[index : index + width])
                     if len(fragment) >= _MIN_PRIVATE_WORD_FRAGMENT_CHARS:
@@ -532,7 +532,6 @@ def _private_code_identifiers(target: dict[str, Any]) -> set[str]:
         raw.extend(_all_strings(context.get("curation_context")))
     raw.extend(_strings_for_key(target, "excerpt"))
     for value in raw:
-        code_like = re.search(r"[;{}()\[\]=<>]|::|->", value) is not None
         for token in re.findall(
             r"(?<![A-Za-z0-9_])[A-Za-z_][A-Za-z0-9_]*(?![A-Za-z0-9_])",
             value,
@@ -541,7 +540,6 @@ def _private_code_identifiers(target: dict[str, Any]) -> set[str]:
                 len(token) >= 4
                 and (
                     "_" in token
-                    or (code_like and len(token) >= 12)
                     or re.search(r"[a-z][A-Z]", token) is not None
                 )
             ):
@@ -589,8 +587,7 @@ def _validate_sanitized_verdict_text(
         cjk_fragment = _CJK_RUN_RE.fullmatch(fragment) is not None
         if any(
             output == fragment
-            or (len(fragment) >= 16 and fragment in output)
-            or (len(words) >= 2 and fragment in output)
+            or (len(words) >= 4 and fragment in output)
             or (len(fragment) >= 4 and code_like and fragment in output)
             or (cjk_fragment and fragment in output)
             for output in normalized_outputs
@@ -600,8 +597,7 @@ def _validate_sanitized_verdict_text(
         lexical_words = lexical_fragment.split()
         if lexical_fragment and any(
             output == lexical_fragment
-            or (len(lexical_fragment) >= 16 and lexical_fragment in output)
-            or (len(lexical_words) >= 2 and lexical_fragment in output)
+            or (len(lexical_words) >= 4 and lexical_fragment in output)
             for output in lexical_outputs
         ):
             raise AuditError(f"audit verdict {index} includes private source text")
