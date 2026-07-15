@@ -322,6 +322,7 @@ def _run_attempt(
     package_binary: Path | None,
     source_codex_home: Path | None,
     proxy_environment: dict[str, str],
+    prompt: str = MERGE_PROMPT,
 ) -> tuple[int, Path, str | None]:
     safe_batch_id = _SAFE_COMPONENT_RE.sub("_", batch_id)
     attempt_dir = runtime_dir / "attempts" / safe_batch_id / f"attempt-{attempt_number:04d}"
@@ -382,7 +383,7 @@ def _run_attempt(
         try:
             completed = subprocess.run(
                 arguments,
-                input=MERGE_PROMPT,
+                input=prompt,
                 text=True,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,

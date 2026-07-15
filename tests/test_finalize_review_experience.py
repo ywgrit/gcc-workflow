@@ -122,6 +122,93 @@ class FinalizeReviewExperienceTests(unittest.TestCase):
                 ),
             )
 
+    def test_finalize_applies_digest_bound_recuration_without_changing_lineage(self) -> None:
+        from scripts.build_review_knowledge import (
+            _digest_value,
+            build_experience_candidates,
+        )
+        from scripts.finalize_review_experience import finalize_experience_snapshot
+
+        intent = mapped_intent(
+            "hgcc:20:root-recurate",
+            ["DRAFT:hgcc:20:root-recurate:1"],
+            change_number=20,
+            root_id="root-recurate",
+        )
+        candidates = build_experience_candidates([intent])
+        candidate_id = candidates["clusters"][0]["candidate_id"]
+        draft = active_experience(
+            f"DRAFT-CARD:{candidate_id}:1",
+            source_intents=[intent["intent_id"]],
+        )
+        draft["status"] = "draft"
+        input_provenance = {
+            "schema_version": 1,
+            "kind": "intent_recuration_application",
+            "ledger_digest": "a" * 64,
+            "ledger_records_digest": _digest_value([intent]),
+            "source_set_digest": "b" * 64,
+        }
+        input_provenance["audit_digest"] = _digest_value(input_provenance)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            finalize_experience_snapshot(
+                intents=[intent],
+                candidates=candidates,
+                draft_cards=[draft],
+                relations=[],
+                merged_cards=[],
+                intent_provenance=input_provenance,
+                output_dir=root / "base",
+            )
+            base_cards = json.loads(
+                (root / "base" / "experiences.json").read_text(encoding="utf-8")
+            )
+            rewritten = json.loads(json.dumps(base_cards[0]))
+            rewritten["statement"] = "Use the narrow reviewer judgment supported by evidence."
+            recuration_provenance = {
+                "schema_version": 1,
+                "kind": "experience_recuration_application",
+                "source_experience_digest": _digest_value(base_cards),
+                "recurated_experience_ids": [rewritten["id"]],
+                "recurated_experience_digest": _digest_value([rewritten]),
+                "run_manifest_digest": "c" * 64,
+            }
+            recuration_provenance["application_digest"] = _digest_value(
+                recuration_provenance
+            )
+
+            manifest = finalize_experience_snapshot(
+                intents=[intent],
+                candidates=candidates,
+                draft_cards=[draft],
+                relations=[],
+                merged_cards=[],
+                intent_provenance=input_provenance,
+                output_dir=root / "recurated",
+                recurated_cards=[rewritten],
+                recuration_provenance=recuration_provenance,
+            )
+
+            final_cards = json.loads(
+                (root / "recurated" / "experiences.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            final_intent = json.loads(
+                (root / "recurated" / "intent-ledger.jsonl").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(rewritten, final_cards[0])
+            self.assertEqual([rewritten["id"]], final_intent["experience_ids"])
+            self.assertEqual(
+                recuration_provenance["application_digest"],
+                manifest["recuration_application_digest"],
+            )
+            self.assertEqual(1, manifest["recurated_experience_count"])
+
 
 if __name__ == "__main__":
     unittest.main()

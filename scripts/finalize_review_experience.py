@@ -33,6 +33,7 @@ from scripts.review_reconciliation import (
     prepare_merge_runtime,
     prepare_relation_runtime,
 )
+from scripts.review_knowledge import KnowledgeValidationError, validate_experience_batch
 
 
 SCHEMA_VERSION = 1
@@ -106,6 +107,8 @@ def _snapshot_manifest(
     render_manifest: dict[str, Any],
     intent_provenance: dict[str, Any],
     intent_ledger_digest: str,
+    base_experience_digest: str | None = None,
+    recuration_provenance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     manifest: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
@@ -134,6 +137,24 @@ def _snapshot_manifest(
         "historical_conflict_count": len(historical_conflicts),
         "canonical_group_count": len(groups),
     }
+    if recuration_provenance is not None:
+        manifest.update(
+            {
+                "base_experience_digest": base_experience_digest,
+                "recuration_application_digest": recuration_provenance[
+                    "application_digest"
+                ],
+                "recurated_experience_digest": recuration_provenance[
+                    "recurated_experience_digest"
+                ],
+                "recurated_experience_count": len(
+                    recuration_provenance["recurated_experience_ids"]
+                ),
+                "recuration_run_manifest_digest": recuration_provenance[
+                    "run_manifest_digest"
+                ],
+            }
+        )
     manifest["manifest_digest"] = _digest_value(manifest)
     return manifest
 
@@ -163,6 +184,68 @@ def _validate_input_intent_provenance(
         raise ReconciliationError("input intent provenance does not bind the ledger")
 
 
+def apply_recurated_cards(
+    canonical: Sequence[dict[str, Any]],
+    recurated_cards: Sequence[dict[str, Any]],
+    provenance: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Replace semantic cards while preserving canonical identity and lineage."""
+    ordered_base = sorted(canonical, key=lambda card: card["id"])
+    ordered_recurated = sorted(recurated_cards, key=lambda card: card["id"])
+    application_digest = (
+        provenance.get("application_digest") if isinstance(provenance, dict) else None
+    )
+    if (
+        not isinstance(provenance, dict)
+        or provenance.get("schema_version") != SCHEMA_VERSION
+        or provenance.get("kind") != "experience_recuration_application"
+        or not isinstance(application_digest, str)
+        or application_digest
+        != _digest_value(
+            {key: value for key, value in provenance.items() if key != "application_digest"}
+        )
+        or provenance.get("source_experience_digest") != _digest_value(ordered_base)
+        or provenance.get("recurated_experience_digest")
+        != _digest_value(ordered_recurated)
+        or provenance.get("recurated_experience_ids")
+        != [card["id"] for card in ordered_recurated]
+    ):
+        raise ReconciliationError("experience recuration provenance differs from contract")
+    run_digest = provenance.get("run_manifest_digest")
+    if (
+        not isinstance(run_digest, str)
+        or len(run_digest) != 64
+        or any(character not in "0123456789abcdef" for character in run_digest)
+    ):
+        raise ReconciliationError("experience recuration run digest is invalid")
+    try:
+        validate_experience_batch({"experiences": ordered_recurated})
+    except KnowledgeValidationError as exc:
+        raise ReconciliationError(f"recurated experiences are invalid: {exc}") from exc
+
+    base_by_id = {card["id"]: card for card in ordered_base}
+    if len(base_by_id) != len(ordered_base) or any(
+        card["id"] not in base_by_id for card in ordered_recurated
+    ):
+        raise ReconciliationError("recurated experience coverage is invalid")
+    for card in ordered_recurated:
+        base = base_by_id[card["id"]]
+        for field in ("status", "source_intents", "related_ids", "conflicts"):
+            if card[field] != base[field]:
+                raise ReconciliationError(
+                    f"recurated experience {card['id']!r} changes frozen field {field!r}"
+                )
+        if (
+            card["verification"]["last_verified"]
+            != base["verification"]["last_verified"]
+        ):
+            raise ReconciliationError(
+                f"recurated experience {card['id']!r} changes verification date"
+            )
+        base_by_id[card["id"]] = card
+    return [base_by_id[card["id"]] for card in ordered_base]
+
+
 def finalize_experience_snapshot(
     *,
     intents: Sequence[dict[str, Any]],
@@ -172,6 +255,8 @@ def finalize_experience_snapshot(
     merged_cards: Sequence[dict[str, Any]],
     intent_provenance: dict[str, Any],
     output_dir: Path,
+    recurated_cards: Sequence[dict[str, Any]] | None = None,
+    recuration_provenance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Validate, assemble, render, and manifest one canonical snapshot."""
     ordered_intents = sorted(intents, key=lambda item: item["intent_id"])
@@ -194,6 +279,15 @@ def finalize_experience_snapshot(
         relations=ordered_relations,
         historical_conflicts=historical,
     )
+    base_experience_digest = _digest_value(canonical)
+    if (recurated_cards is None) != (recuration_provenance is None):
+        raise ReconciliationError(
+            "recurated cards and recuration provenance must be supplied together"
+        )
+    if recurated_cards is not None and recuration_provenance is not None:
+        canonical = apply_recurated_cards(
+            canonical, recurated_cards, recuration_provenance
+        )
     payload = build_reconciliation_payload(ordered_drafts, groups, canonical)
     result = reconcile_experience_snapshot(
         ordered_intents,
@@ -228,6 +322,8 @@ def finalize_experience_snapshot(
         render_manifest=render_manifest,
         intent_provenance=intent_provenance,
         intent_ledger_digest=_digest_file(output_dir / "intent-ledger.jsonl"),
+        base_experience_digest=base_experience_digest,
+        recuration_provenance=recuration_provenance,
     )
     write_json(output_dir / "snapshot-manifest.json", manifest)
     return manifest
@@ -262,6 +358,8 @@ def _parser() -> argparse.ArgumentParser:
     finalize.add_argument("--relations-ledger", type=Path, required=True)
     finalize.add_argument("--merged-ledger", type=Path, required=True)
     finalize.add_argument("--intent-provenance", type=Path, required=True)
+    finalize.add_argument("--recurated-ledger", type=Path)
+    finalize.add_argument("--recuration-provenance", type=Path)
     finalize.add_argument("--output-dir", type=Path, required=True)
     return parser
 
@@ -313,6 +411,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 merged_cards=_read_optional_jsonl(args.merged_ledger),
                 intent_provenance=intent_provenance,
                 output_dir=args.output_dir,
+                recurated_cards=(
+                    read_jsonl(args.recurated_ledger)
+                    if args.recurated_ledger is not None
+                    else None
+                ),
+                recuration_provenance=(
+                    _load_json(args.recuration_provenance)
+                    if args.recuration_provenance is not None
+                    else None
+                ),
             )
     except (OSError, ReviewSourceError, ReconciliationError) as exc:
         print(f"error: {exc}", file=sys.stderr)
