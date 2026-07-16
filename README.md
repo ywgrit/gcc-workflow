@@ -155,14 +155,18 @@ base, inventories new interfaces, proves current callers and reuse searches,
 and reports only findings supported by the current checkout. Historical Gerrit
 comments are retrieval hints, never findings by themselves.
 
-For an opted-in Gerrit-grounded Humanize round, use the GCC-owned gate wrapper
-with the versioned config from this repository. It regenerates the context for
+Gerrit-grounded two-stage review is the default for every Humanize review round
+in this GCC workflow. The agent uses the GCC-owned gate wrapper with the
+versioned config from this repository. It regenerates the context for
 the actual `codex review` invocation, captures an independent ordinary review
 while that context is unreadable, and passes its candidates to a second
 Gerrit-grounded verification review. Only the verified, deduplicated second
 result is exposed. The installed Humanize gate is called without modifying
 Humanize source; calling it directly bypasses the project-local two-stage
-enforcement.
+enforcement and is forbidden. Wrapper or configuration failure blocks the
+round; it must not fall back to the direct Humanize gate.
+The wrapper resolves the versioned config from its own repository by default;
+normal Humanize use does not need a review flag or `--config` argument.
 
 Do not copy the config, overlay, or shim into a GCC checkout. Keep those files
 in `gcc-workflow-agents`; only the ignored, private

@@ -18,14 +18,17 @@ gate_module="$workflow_root/scripts/review_gate.py"
     || die "repository-owned Codex shim is missing or not executable"
 [[ -f "$gate_module" ]] || die "review gate module is missing"
 
-config_argument=""
+config_argument="$workflow_root/review-config/gerrit-review-gate.json"
+config_explicit=false
 declare -a humanize_arguments=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --config)
-            [[ -z "$config_argument" ]] || die "--config may be supplied only once"
+            [[ "$config_explicit" == false ]] \
+                || die "--config may be supplied only once"
             [[ $# -ge 2 && -n "$2" ]] || die "--config requires a path"
             config_argument="$2"
+            config_explicit=true
             shift 2
             ;;
         --config=*)
@@ -45,7 +48,6 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
-[[ -n "$config_argument" ]] || die "--config PATH is required"
 
 python_command="$(command -v python3 || true)"
 [[ -n "$python_command" ]] || die "python3 is required"

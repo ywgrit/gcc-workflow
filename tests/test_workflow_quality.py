@@ -404,23 +404,23 @@ class WorkflowQualityTests(unittest.TestCase):
             normalized = " ".join(text.split())
             self.assertIn("helpers/gcc-rlcr-stop-gate.sh", normalized)
             self.assertIn("review-config/gerrit-review-gate.json", normalized)
-            self.assertIn("every opted-in Humanize review round", normalized)
+            self.assertIn("every Humanize review round", normalized)
+            self.assertIn("default", normalized.lower())
+            self.assertIn("must not invoke the direct Humanize gate", normalized)
             self.assertIn(".humanize/gerrit-review/context.md", normalized)
 
         combined = " ".join((agents + skill + readme + usage).split())
         self.assertIn("Humanize source remains unchanged", combined)
         self.assertIn("direct Humanize gate bypasses", combined)
+        self.assertNotIn("opted-in Humanize", combined)
         self.assertIn("Do not copy the config, overlay, or shim", combined)
         self.assertIn(
             '"$GCC_WORKFLOW_AGENTS/skills/gcc-skill/helpers/'
             'gcc-rlcr-stop-gate.sh"',
             usage,
         )
-        self.assertIn(
-            '"$GCC_WORKFLOW_AGENTS/review-config/'
-            'gerrit-review-gate.json"',
-            usage,
-        )
+        self.assertIn('normal path does not require `--config`', usage)
+        self.assertIn('--project-root "$PWD"', usage)
         self.assertNotRegex(
             usage,
             r"cp\s+.*(?:gerrit-review-gate\.json|gerrit-review-agent-overlay|"

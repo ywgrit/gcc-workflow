@@ -84,22 +84,26 @@ this repository's workflow rules.
 
 ### Gerrit-grounded review gate
 
-Set the canonical workflow checkout once, then invoke the repository-owned gate
-from the GCC task worktree for every opted-in Humanize review round:
+Set the canonical workflow checkout once. For normal Humanize use in this GCC
+workflow, every review round invokes the repository-owned gate from the GCC
+task worktree by default:
 
 ```bash
 export GCC_WORKFLOW_AGENTS="$HOME/gcc-workflow-agents"
 "$GCC_WORKFLOW_AGENTS/skills/gcc-skill/helpers/gcc-rlcr-stop-gate.sh" \
-  --config \
-  "$GCC_WORKFLOW_AGENTS/review-config/gerrit-review-gate.json" \
   --project-root "$PWD"
 ```
+
+The normal path does not require `--config`; the wrapper resolves the versioned
+config beside itself. Use an explicit `--config PATH` only to run a deliberately
+pinned evaluation snapshot.
 
 The wrapper validates the pinned knowledge and instruction digests, generates
 `.humanize/gerrit-review/context.json` and `context.md` for the actual diff,
 and invokes the installed Humanize stop gate unchanged. Humanize source remains
 unchanged. Calling the direct Humanize gate bypasses these project-local checks
-and is not a supported command for an opted-in round.
+and is forbidden. A missing wrapper or invalid configuration blocks the round;
+never fall back to the direct Humanize gate.
 
 Do not copy the config, overlay, or shim into the compiler repository. They stay
 in `gcc-workflow-agents`; the ignored `.humanize/gerrit-review/` directory is

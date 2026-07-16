@@ -64,16 +64,20 @@ an RLCR loop.
 - Findings must cite current file/line evidence and a concrete failure mode.
   If private retrieval is unavailable, note that and continue the review.
 
-For Gerrit-grounded review, every opted-in Humanize review round must use
-`gcc-skill/helpers/gcc-rlcr-stop-gate.sh` with the repository-owned
+Gerrit-grounded two-stage review is the default for this GCC workflow. Every
+Humanize review round must use `gcc-skill/helpers/gcc-rlcr-stop-gate.sh` with
+the repository-owned
 `review-config/gerrit-review-gate.json`. The wrapper regenerates and seals
 `.humanize/gerrit-review/context.md` for the actual review base and diff before
 the review agent runs. It first captures an ordinary review while the Gerrit
 context is unreadable, then requires a second reviewer to verify those
 candidates and apply the sealed Gerrit experience. Only the deduplicated second
 result is returned, and either stage failing blocks acceptance. Humanize source
-remains unchanged. Calling the direct Humanize gate bypasses this project-local
-enforcement and is unsupported for an opted-in round.
+remains unchanged. The agent must not invoke the direct Humanize gate; doing so
+bypasses this project-local enforcement. A missing or failed GCC wrapper is a
+blocking infrastructure error and must never fall back to the direct gate.
+The wrapper loads that repository config by default; normal Humanize rounds do
+not require a separate review option or `--config` argument.
 
 ## Pass Development
 When the user asks to develop a GCC pass:

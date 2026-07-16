@@ -1434,6 +1434,32 @@ esac
         )
         self.assertEqual(humanize_before, humanize.read_bytes())
 
+    def test_normal_gcc_humanize_round_enables_two_stage_review_by_default(
+        self,
+    ) -> None:
+        wrapper, humanize_before = self.prepare_wrapper_snapshot()
+
+        result = self.run_wrapper(
+            wrapper,
+            ("--project-root", str(self.project)),
+            mode="review",
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        self.assertEqual(self.expected_review_output(), result.stdout)
+        traces = self.read_traces()
+        self.assertEqual(2, len(traces))
+        self.assertFalse(traces[0]["context_readable"])
+        self.assertTrue(traces[1]["context_readable"])
+        audits = self.read_gate_audits()
+        self.assertEqual(1, len(audits))
+        self.assertEqual(2, audits[0]["schema_version"])
+        self.assertEqual("accepted", audits[0]["result"])
+        humanize = (
+            self.home / ".agents/skills/humanize/scripts/rlcr-stop-gate.sh"
+        )
+        self.assertEqual(humanize_before, humanize.read_bytes())
+
     def test_gcc_wrapper_exposes_gate_p1_and_nonreview_passthrough(self) -> None:
         wrapper, _ = self.prepare_wrapper_snapshot()
         missing = self.run_wrapper(

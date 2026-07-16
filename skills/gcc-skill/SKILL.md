@@ -62,8 +62,8 @@ approving GCC internals decisions.
    mode. Keep unavailable private retrieval and residual test risk separate
    from findings.
 
-For Gerrit-grounded review, every opted-in Humanize review round must invoke
-`helpers/gcc-rlcr-stop-gate.sh` with
+Gerrit-grounded two-stage review is the default for this GCC workflow. Every
+Humanize review round must invoke `helpers/gcc-rlcr-stop-gate.sh` with
 `review-config/gerrit-review-gate.json` from the same pinned
 `gcc-workflow-agents` snapshot. The resulting
 `.humanize/gerrit-review/context.md` is a per-round input, not a reusable
@@ -71,7 +71,12 @@ approval from an earlier diff. The gate captures an ordinary review with that
 context unreadable, then gives its untrusted candidates plus the sealed context
 to a verification review. The final acknowledgement binds both the context and
 the exact candidate digest. Humanize source remains unchanged; calling the
-direct Humanize gate bypasses the repository-owned two-stage checks.
+direct Humanize gate bypasses the repository-owned two-stage checks. The agent
+must not invoke the direct Humanize gate, and a missing or failed wrapper is a
+blocking infrastructure error rather than permission to fall back.
+The wrapper loads the same repository's config by default, so normal Humanize
+rounds pass only their ordinary gate arguments; `--config` is an explicit
+snapshot override, not an opt-in switch.
 
 ## Humanize Handoff
 
