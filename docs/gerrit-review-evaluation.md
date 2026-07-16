@@ -42,13 +42,20 @@ part of the corpus snapshot and must be managed deliberately.
 4. Give the agent the task description, base, pre-comment diff, current source
    needed for context, and allowed public GCCWiki evidence.
 5. Hide the real thread, later patch sets, outcome, and Gerrit identities.
-6. Run four modes on the same changes: fixed control, structured experience
-   only, original-thread retrieval only, and the approved hybrid.
-7. Normalize agent findings into file, location, failure mode, category, and
+6. Run the raw ordinary Codex baseline and the production two-stage treatment
+   on the same sealed patch with the same model, effort, timeout, and fresh
+   session settings. The treatment first captures ordinary candidates, then
+   verifies them while applying the bounded hybrid context.
+7. Require the treatment's private schema-v2 gate audit to bind both stage
+   statuses, the exact ordinary final-message digest, the sealed context, and
+   the final output. Do not accept a legacy single-stage audit.
+8. Normalize agent findings into file, location, failure mode, category, and
    severity. Deduplicate findings before matching.
-8. Have an adjudicator match each finding to at most one historical root by
-   semantics, not keyword overlap, and verify unsupported findings against the
-   pre-comment tree.
+9. Reveal the original Gerrit roots only after both review outputs finish. Use
+   two anonymous, order-swapped adjudicators to match each finding to at most
+   one root by semantics, not keyword overlap, and verify unsupported findings
+   against the pre-comment tree. Resolve disagreements with a third blind
+   adjudication; never choose the more favorable score automatically.
 
 Score already adjudicated JSONL runs with:
 

@@ -67,8 +67,11 @@ For Gerrit-grounded review, every opted-in Humanize review round must invoke
 `review-config/gerrit-review-gate.json` from the same pinned
 `gcc-workflow-agents` snapshot. The resulting
 `.humanize/gerrit-review/context.md` is a per-round input, not a reusable
-approval from an earlier diff. Humanize source remains unchanged; calling the
-direct Humanize gate bypasses the repository-owned context and footer checks.
+approval from an earlier diff. The gate captures an ordinary review with that
+context unreadable, then gives its untrusted candidates plus the sealed context
+to a verification review. The final acknowledgement binds both the context and
+the exact candidate digest. Humanize source remains unchanged; calling the
+direct Humanize gate bypasses the repository-owned two-stage checks.
 
 ## Humanize Handoff
 

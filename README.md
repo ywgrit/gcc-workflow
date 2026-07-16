@@ -157,9 +157,12 @@ comments are retrieval hints, never findings by themselves.
 
 For an opted-in Gerrit-grounded Humanize round, use the GCC-owned gate wrapper
 with the versioned config from this repository. It regenerates the context for
-the actual `codex review` invocation and calls the installed Humanize gate
-without modifying Humanize source. Calling the direct Humanize gate bypasses
-the project-local context/footer enforcement.
+the actual `codex review` invocation, captures an independent ordinary review
+while that context is unreadable, and passes its candidates to a second
+Gerrit-grounded verification review. Only the verified, deduplicated second
+result is exposed. The installed Humanize gate is called without modifying
+Humanize source; calling it directly bypasses the project-local two-stage
+enforcement.
 
 Do not copy the config, overlay, or shim into a GCC checkout. Keep those files
 in `gcc-workflow-agents`; only the ignored, private

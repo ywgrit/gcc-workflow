@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -409,6 +410,7 @@ class ReviewGateStateTests(unittest.TestCase):
 
 class ReviewFooterTests(unittest.TestCase):
     CONTEXT_ID = "a" * 64
+    CANDIDATE_DIGEST = "c" * 64
     IDS = ("HG-CFG-002", "HG-SSA-001")
 
     def valid_output(self, *, ids: tuple[str, ...] | None = None) -> str:
@@ -418,6 +420,8 @@ class ReviewFooterTests(unittest.TestCase):
             "No findings.\n\n"
             f"GERRIT_REVIEW_CONTEXT: {self.CONTEXT_ID}\n"
             f"GERRIT_EXPERIENCES_CHECKED: {checked}\n"
+            "ORDINARY_REVIEW_CANDIDATES_CHECKED: "
+            f"{self.CANDIDATE_DIGEST}\n"
         )
 
     def test_accepts_exact_final_sorted_complete_markers(self) -> None:
@@ -428,10 +432,12 @@ class ReviewFooterTests(unittest.TestCase):
             exit_status=0,
             expected_context_id=self.CONTEXT_ID,
             expected_experience_ids=self.IDS,
+            expected_candidate_digest=self.CANDIDATE_DIGEST,
         )
 
         self.assertTrue(result["valid"])
         self.assertEqual(list(sorted(self.IDS)), result["checked_experience_ids"])
+        self.assertEqual(self.CANDIDATE_DIGEST, result["candidate_digest"])
 
     def test_accepts_explicit_none_for_an_empty_selection(self) -> None:
         from scripts.review_gate import validate_review_footer
@@ -441,6 +447,7 @@ class ReviewFooterTests(unittest.TestCase):
             exit_status=0,
             expected_context_id=self.CONTEXT_ID,
             expected_experience_ids=(),
+            expected_candidate_digest=self.CANDIDATE_DIGEST,
         )
         self.assertTrue(result["valid"])
         self.assertEqual([], result["checked_experience_ids"])
@@ -459,6 +466,7 @@ class ReviewFooterTests(unittest.TestCase):
             exit_status=0,
             expected_context_id=self.CONTEXT_ID,
             expected_experience_ids=self.IDS,
+            expected_candidate_digest=self.CANDIDATE_DIGEST,
         )
 
         self.assertTrue(result["valid"])
@@ -478,6 +486,7 @@ class ReviewFooterTests(unittest.TestCase):
             exit_status=0,
             expected_context_id=self.CONTEXT_ID,
             expected_experience_ids=self.IDS,
+            expected_candidate_digest=self.CANDIDATE_DIGEST,
         )
 
         self.assertTrue(result["valid"])
@@ -493,6 +502,11 @@ class ReviewFooterTests(unittest.TestCase):
                 "HG-CFG-002, HG-SSA-001", "HG-SSA-001, HG-CFG-002"
             ),
             self.valid_output().replace("HG-CFG-002, HG-SSA-001", "HG-SSA-001"),
+            self.valid_output().replace(self.CANDIDATE_DIGEST, "d" * 64),
+            self.valid_output().replace(
+                f"ORDINARY_REVIEW_CANDIDATES_CHECKED: {self.CANDIDATE_DIGEST}\n",
+                "",
+            ),
         )
         for output in invalid:
             with self.subTest(output=output), self.assertRaises(ReviewGateError):
@@ -501,6 +515,7 @@ class ReviewFooterTests(unittest.TestCase):
                     exit_status=0,
                     expected_context_id=self.CONTEXT_ID,
                     expected_experience_ids=self.IDS,
+                    expected_candidate_digest=self.CANDIDATE_DIGEST,
                 )
 
     def test_rejects_spoofed_or_mid_output_markers(self) -> None:
@@ -511,6 +526,10 @@ class ReviewFooterTests(unittest.TestCase):
             "GERRIT_REVIEW_CONTEXT: " + self.CONTEXT_ID + "\n" + self.valid_output(),
             "> GERRIT_EXPERIENCES_CHECKED: HG-CFG-002, HG-SSA-001\n"
             + self.valid_output(),
+            "> ORDINARY_REVIEW_CANDIDATES_CHECKED: "
+            + self.CANDIDATE_DIGEST
+            + "\n"
+            + self.valid_output(),
         ):
             with self.subTest(output=output), self.assertRaises(ReviewGateError):
                 validate_review_footer(
@@ -518,6 +537,7 @@ class ReviewFooterTests(unittest.TestCase):
                     exit_status=0,
                     expected_context_id=self.CONTEXT_ID,
                     expected_experience_ids=self.IDS,
+                    expected_candidate_digest=self.CANDIDATE_DIGEST,
                 )
 
     def test_rejects_nonzero_underlying_review_status(self) -> None:
@@ -529,10 +549,12 @@ class ReviewFooterTests(unittest.TestCase):
                 exit_status=7,
                 expected_context_id=self.CONTEXT_ID,
                 expected_experience_ids=self.IDS,
+                expected_candidate_digest=self.CANDIDATE_DIGEST,
             )
 
 
 class CodexShimTests(unittest.TestCase):
+    ORDINARY_OUTPUT = "Ordinary candidate finding.\n"
     SHIM = (
         Path(__file__).resolve().parents[1]
         / "skills/gcc-skill/helpers/gcc-review-codex-shim"
@@ -566,15 +588,27 @@ class CodexShimTests(unittest.TestCase):
         self.fake_codex = self.sandbox / "real-codex"
         self.fake_codex.write_text(
             """#!/usr/bin/env python3
+import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 payload = sys.stdin.buffer.read()
 context_path = Path.cwd() / ".humanize/gerrit-review/context.json"
-context = json.loads(context_path.read_text()) if context_path.exists() else None
+trace_path = Path(os.environ["FAKE_CODEX_TRACE"])
+traces = json.loads(trace_path.read_text()) if trace_path.exists() else []
+call_index = len(traces)
+context_readable = os.access(context_path, os.R_OK)
+context = (
+    json.loads(context_path.read_text())
+    if call_index > 0 and context_readable
+    else None
+)
 trace = {
+    "call_index": call_index,
+    "context_readable": context_readable,
     "argv": sys.argv[1:],
     "stdin_hex": payload.hex(),
     "shim_environment": {
@@ -583,24 +617,62 @@ trace = {
         if key.startswith("GCC_REVIEW_")
     },
 }
-Path(os.environ["FAKE_CODEX_TRACE"]).write_text(
-    json.dumps(trace, sort_keys=True), encoding="utf-8"
-)
+traces.append(trace)
+trace_path.write_text(json.dumps(traces, sort_keys=True), encoding="utf-8")
 mode = os.environ.get("FAKE_CODEX_OUTPUT", "auto")
-if mode == "auto":
+output_sequence = json.loads(os.environ.get("FAKE_CODEX_OUTPUTS", "[]"))
+requested_output_size = int(os.environ.get("FAKE_CODEX_OUTPUT_SIZE", "0"))
+ordinary_output = os.environ.get(
+    "FAKE_CODEX_ORDINARY_OUTPUT", "Ordinary candidate finding.\\n"
+)
+if requested_output_size:
+    output = "x" * requested_output_size
+elif output_sequence:
+    output = output_sequence[min(trace["call_index"], len(output_sequence) - 1)]
+elif mode == "auto" and trace["call_index"] == 0:
+    output = ordinary_output
+elif mode == "auto":
     ids = context["acknowledgement"]["required_experience_ids"]
     checked = ", ".join(ids) if ids else "none"
+    overrides = [
+        json.loads(sys.argv[index + 1].split("=", 1)[1])
+        for index, value in enumerate(sys.argv[:-1])
+        if value == "-c"
+        and sys.argv[index + 1].startswith("developer_instructions=")
+    ]
+    candidate_match = re.search(
+        r"ORDINARY_REVIEW_CANDIDATE_SHA256: ([0-9a-f]{64})",
+        overrides[-1] if overrides else "",
+    )
+    candidate_digest = candidate_match.group(1) if candidate_match else "missing"
     output = (
         "Fake review output.\\n\\n"
         f"GERRIT_REVIEW_CONTEXT: {context['context_id']}\\n"
         f"GERRIT_EXPERIENCES_CHECKED: {checked}\\n"
+        f"ORDINARY_REVIEW_CANDIDATES_CHECKED: {candidate_digest}\\n"
     )
 else:
     output = mode
-exit_status = int(os.environ.get("FAKE_CODEX_EXIT", "0"))
+exit_sequence = json.loads(os.environ.get("FAKE_CODEX_EXITS", "[]"))
+exit_status = (
+    int(exit_sequence[min(trace["call_index"], len(exit_sequence) - 1)])
+    if exit_sequence
+    else int(os.environ.get("FAKE_CODEX_EXIT", "0"))
+)
+if os.environ.get("FAKE_CODEX_MUTATE_ON_CALL") == str(trace["call_index"]):
+    (Path.cwd() / "tracked.cc").write_text("int mutated_by_review;\\n")
+if os.environ.get("FAKE_CODEX_MUTATE_PATH_ON_CALL") == str(trace["call_index"]):
+    Path(os.environ["FAKE_CODEX_MUTATE_PATH"]).write_text("mutated by review\\n")
 if "--output-last-message" in sys.argv:
     output_index = sys.argv.index("--output-last-message") + 1
-    Path(sys.argv[output_index]).write_text(output, encoding="utf-8")
+    output_path = Path(sys.argv[output_index])
+    final_kind = os.environ.get("FAKE_CODEX_FINAL_KIND", "text")
+    if final_kind == "symlink":
+        output_path.symlink_to("/dev/null")
+    elif final_kind == "invalid_utf8":
+        output_path.write_bytes(b"\\xff")
+    else:
+        output_path.write_text(output, encoding="utf-8")
     sys.stdout.write(output if exit_status else output + output)
 else:
     sys.stdout.write(output)
@@ -813,6 +885,12 @@ esac
         stdin: bytes = b"",
         output: str = "auto",
         exit_status: int = 0,
+        outputs: tuple[str, ...] = (),
+        exit_statuses: tuple[int, ...] = (),
+        mutate_on_call: int | None = None,
+        mutate_path: Path | None = None,
+        output_size: int = 0,
+        final_kind: str = "text",
     ) -> subprocess.CompletedProcess[bytes]:
         self.trace.unlink(missing_ok=True)
         environment = os.environ.copy()
@@ -824,8 +902,18 @@ esac
                 "FAKE_CODEX_TRACE": str(self.trace),
                 "FAKE_CODEX_OUTPUT": output,
                 "FAKE_CODEX_EXIT": str(exit_status),
+                "FAKE_CODEX_OUTPUTS": json.dumps(outputs),
+                "FAKE_CODEX_EXITS": json.dumps(exit_statuses),
+                "FAKE_CODEX_ORDINARY_OUTPUT": self.ORDINARY_OUTPUT,
+                "FAKE_CODEX_OUTPUT_SIZE": str(output_size),
+                "FAKE_CODEX_FINAL_KIND": final_kind,
             }
         )
+        if mutate_on_call is not None:
+            environment["FAKE_CODEX_MUTATE_ON_CALL"] = str(mutate_on_call)
+        if mutate_path is not None:
+            environment["FAKE_CODEX_MUTATE_PATH_ON_CALL"] = str(mutate_on_call)
+            environment["FAKE_CODEX_MUTATE_PATH"] = str(mutate_path)
         return subprocess.run(
             [str(self.SHIM), *arguments],
             cwd=self.project,
@@ -836,23 +924,26 @@ esac
             check=False,
         )
 
-    def read_trace(self) -> dict[str, object]:
-        return json.loads(self.trace.read_text())
+    def read_traces(self) -> list[dict[str, object]]:
+        traces = json.loads(self.trace.read_text())
+        self.assertIsInstance(traces, list)
+        return traces
 
-    def expected_review_output(self) -> bytes:
-        context = json.loads(
-            (self.project / ".humanize/gerrit-review/context.json").read_text()
-        )
-        ids = context["acknowledgement"]["required_experience_ids"]
-        checked = ", ".join(ids) if ids else "none"
-        return (
-            "Fake review output.\n\n"
-            f"GERRIT_REVIEW_CONTEXT: {context['context_id']}\n"
-            f"GERRIT_EXPERIENCES_CHECKED: {checked}\n"
-        ).encode("utf-8")
+    def read_trace(self, index: int = -1) -> dict[str, object]:
+        return self.read_traces()[index]
 
-    def traced_developer_instructions(self) -> bytes:
-        arguments = self.read_trace()["argv"]
+    def read_gate_audits(self) -> list[dict[str, object]]:
+        audit_directory = self.xdg / "gcc-workflow-agents-review-gate/audits"
+        return [
+            json.loads(path.read_text())
+            for path in sorted(audit_directory.glob("audit-*.json"))
+        ]
+
+    def developer_instructions_from_trace(
+        self, trace: dict[str, object]
+    ) -> bytes:
+        arguments = trace["argv"]
+        self.assertIsInstance(arguments, list)
         values = []
         for index, value in enumerate(arguments):
             if value == "-c" and index + 1 < len(arguments):
@@ -862,13 +953,35 @@ esac
         self.assertEqual(1, len(values))
         return values[0].encode("utf-8")
 
-    def traced_review_arguments(self) -> list[str]:
-        arguments = list(self.read_trace()["argv"])
+    def review_arguments_from_trace(self, trace: dict[str, object]) -> list[str]:
+        arguments = list(trace["argv"])
         self.assertEqual(1, arguments.count("--output-last-message"))
         index = arguments.index("--output-last-message")
         output_path = Path(arguments[index + 1])
         self.assertTrue(output_path.is_absolute())
         return arguments[:index] + arguments[index + 2 :]
+
+    def expected_review_output(self) -> bytes:
+        context = json.loads(
+            (self.project / ".humanize/gerrit-review/context.json").read_text()
+        )
+        ids = context["acknowledgement"]["required_experience_ids"]
+        checked = ", ".join(ids) if ids else "none"
+        candidate_digest = hashlib.sha256(
+            self.ORDINARY_OUTPUT.encode("utf-8")
+        ).hexdigest()
+        return (
+            "Fake review output.\n\n"
+            f"GERRIT_REVIEW_CONTEXT: {context['context_id']}\n"
+            f"GERRIT_EXPERIENCES_CHECKED: {checked}\n"
+            f"ORDINARY_REVIEW_CANDIDATES_CHECKED: {candidate_digest}\n"
+        ).encode("utf-8")
+
+    def traced_developer_instructions(self) -> bytes:
+        return self.developer_instructions_from_trace(self.read_trace())
+
+    def traced_review_arguments(self) -> list[str]:
+        return self.review_arguments_from_trace(self.read_trace())
 
     def test_non_review_command_execs_real_codex_with_exact_io_and_status(self) -> None:
         result = self.run_shim(
@@ -919,7 +1032,8 @@ esac
         )
         prompt = self.traced_developer_instructions()
         self.assertTrue(prompt.startswith(self.overlay.read_bytes()))
-        self.assertTrue(prompt.endswith(b"caller positional instructions"))
+        self.assertIn(b"caller positional instructions", prompt)
+        self.assertIn(b"ORDINARY_REVIEW_CANDIDATE_SHA256", prompt)
         self.assertEqual("", trace["stdin_hex"])
 
     def test_review_preserves_a_caller_stdin_prompt_after_the_overlay(self) -> None:
@@ -934,7 +1048,8 @@ esac
         )
         prompt = self.traced_developer_instructions()
         self.assertTrue(prompt.startswith(self.overlay.read_bytes()))
-        self.assertTrue(prompt.endswith(caller))
+        self.assertIn(caller, prompt)
+        self.assertIn(b"ORDINARY_REVIEW_CANDIDATE_SHA256", prompt)
         self.assertEqual("", trace["stdin_hex"])
 
     def test_review_without_a_caller_prompt_sends_only_the_overlay(self) -> None:
@@ -954,7 +1069,9 @@ esac
             ],
             self.traced_review_arguments(),
         )
-        self.assertEqual(self.overlay.read_bytes(), self.traced_developer_instructions())
+        prompt = self.traced_developer_instructions()
+        self.assertTrue(prompt.startswith(self.overlay.read_bytes()))
+        self.assertIn(b"ORDINARY_REVIEW_CANDIDATE_SHA256", prompt)
         self.assertEqual("", trace["stdin_hex"])
 
     def test_exec_review_is_intercepted_and_bound_to_context(self) -> None:
@@ -974,7 +1091,9 @@ esac
             ],
             self.traced_review_arguments(),
         )
-        self.assertEqual(self.overlay.read_bytes(), self.traced_developer_instructions())
+        prompt = self.traced_developer_instructions()
+        self.assertTrue(prompt.startswith(self.overlay.read_bytes()))
+        self.assertIn(b"ORDINARY_REVIEW_CANDIDATE_SHA256", prompt)
 
     def test_review_help_passes_through_but_help_after_separator_is_a_prompt(self) -> None:
         help_result = self.run_shim(
@@ -1002,7 +1121,7 @@ esac
             ],
             self.traced_review_arguments(),
         )
-        self.assertTrue(self.traced_developer_instructions().endswith(b"--help"))
+        self.assertIn(b"--help", self.traced_developer_instructions())
         self.assertEqual("", trace["stdin_hex"])
 
     def test_review_validates_only_the_output_last_message(self) -> None:
@@ -1011,6 +1130,152 @@ esac
         self.assertEqual(0, result.returncode, result.stderr.decode())
         self.assertEqual(self.expected_review_output(), result.stdout)
         self.traced_review_arguments()
+
+    def test_review_runs_ordinary_then_grounded_verification_and_returns_only_final(self) -> None:
+        result = self.run_shim(("review", "--base", "HEAD"))
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        self.assertEqual(self.expected_review_output(), result.stdout)
+        self.assertNotIn(self.ORDINARY_OUTPUT.encode("utf-8"), result.stdout)
+        traces = self.read_traces()
+        self.assertEqual(2, len(traces))
+        self.assertFalse(traces[0]["context_readable"])
+        self.assertTrue(traces[1]["context_readable"])
+        ordinary_prompt = self.developer_instructions_from_trace(traces[0])
+        verification_prompt = self.developer_instructions_from_trace(traces[1])
+        self.assertIn(b"independent ordinary code review", ordinary_prompt)
+        self.assertNotIn(self.overlay.read_bytes(), ordinary_prompt)
+        self.assertTrue(verification_prompt.startswith(self.overlay.read_bytes()))
+        self.assertIn(b"Ordinary candidate finding.", verification_prompt)
+        digest = hashlib.sha256(self.ORDINARY_OUTPUT.encode("utf-8")).hexdigest()
+        self.assertIn(f"ORDINARY_REVIEW_CANDIDATE_SHA256: {digest}".encode(), verification_prompt)
+        payload_match = re.search(
+            rb"ORDINARY_REVIEW_CANDIDATES_JSON: (\{.*\})\n$",
+            verification_prompt,
+        )
+        self.assertIsNotNone(payload_match)
+        candidate_payload = json.loads(payload_match.group(1))
+        self.assertEqual(self.ORDINARY_OUTPUT, candidate_payload["review_output"])
+        self.assertEqual(digest, candidate_payload["sha256"])
+
+        audits = self.read_gate_audits()
+        self.assertEqual(1, len(audits))
+        audit = audits[0]
+        self.assertEqual(2, audit["schema_version"])
+        self.assertEqual("verification", audit["review_stage"])
+        self.assertEqual(digest, audit["ordinary_candidate_digest"])
+        self.assertEqual(digest, audit["ordinary_review"]["output_sha256"])
+        self.assertEqual(0, audit["ordinary_review"]["exit_status"])
+        self.assertEqual(0, audit["verification_review"]["exit_status"])
+        serialized_audit = json.dumps(audit, sort_keys=True)
+        self.assertNotIn("Ordinary candidate finding", serialized_audit)
+        self.assertNotIn("Fake review output", serialized_audit)
+
+        runs = self.xdg / "gcc-workflow-agents-review-gate/runs"
+        self.assertEqual([], list(runs.iterdir()))
+
+    def test_review_preserves_target_and_options_across_both_stages(self) -> None:
+        result = self.run_shim(
+            (
+                "review",
+                "-c",
+                "model=gpt-5.6-sol",
+                "-c",
+                'model_reasoning_effort="max"',
+                "--base",
+                "HEAD",
+                "--strict-config",
+            )
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        traces = self.read_traces()
+        self.assertEqual(2, len(traces))
+        for trace in traces:
+            arguments = self.review_arguments_from_trace(trace)
+            self.assertEqual(
+                [
+                    "exec",
+                    "review",
+                    "-c",
+                    "model=gpt-5.6-sol",
+                    "-c",
+                    'model_reasoning_effort="max"',
+                    "--base",
+                    "HEAD",
+                    "--strict-config",
+                    "-c",
+                    mock.ANY,
+                ],
+                arguments,
+            )
+
+    def test_ordinary_stage_failure_blocks_verification(self) -> None:
+        result = self.run_shim(
+            ("review", "--base", "HEAD"),
+            outputs=("ordinary transport failed\n",),
+            exit_statuses=(9,),
+        )
+
+        self.assertEqual(9, result.returncode)
+        self.assertEqual(b"ordinary transport failed\n", result.stdout)
+        self.assertEqual(1, len(self.read_traces()))
+
+    def test_oversized_ordinary_output_is_rejected_before_verification(self) -> None:
+        result = self.run_shim(
+            ("review", "--base", "HEAD"), output_size=16 * 1024 + 1
+        )
+
+        self.assertEqual(2, result.returncode)
+        self.assertIn(b"ordinary review final response is unsafe", result.stderr)
+        self.assertEqual(1, len(self.read_traces()))
+
+    def test_unsafe_ordinary_final_message_is_rejected(self) -> None:
+        for final_kind, reason in (
+            ("symlink", b"final response is unsafe"),
+            ("invalid_utf8", b"output is not valid UTF-8"),
+        ):
+            with self.subTest(final_kind=final_kind):
+                result = self.run_shim(
+                    ("review", "--base", "HEAD"), final_kind=final_kind
+                )
+                self.assertEqual(2, result.returncode)
+                self.assertIn(reason, result.stderr)
+                self.assertEqual(1, len(self.read_traces()))
+
+    def test_verification_stage_failure_is_returned_without_candidate_leak(self) -> None:
+        result = self.run_shim(
+            ("review", "--base", "HEAD"),
+            outputs=(self.ORDINARY_OUTPUT, "verification transport failed\n"),
+            exit_statuses=(0, 8),
+        )
+
+        self.assertEqual(8, result.returncode)
+        self.assertEqual(b"verification transport failed\n", result.stdout)
+        self.assertNotIn(self.ORDINARY_OUTPUT.encode(), result.stdout)
+        self.assertEqual(2, len(self.read_traces()))
+
+    def test_state_change_in_ordinary_stage_blocks_verification(self) -> None:
+        result = self.run_shim(
+            ("review", "--base", "HEAD"), mutate_on_call=0
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr.decode())
+        self.assertIn(b"- [P1]", result.stdout)
+        self.assertEqual(1, len(self.read_traces()))
+
+    def test_workflow_input_change_in_either_stage_is_rejected(self) -> None:
+        for call_index, expected_calls in ((0, 1), (1, 2)):
+            with self.subTest(call_index=call_index):
+                result = self.run_shim(
+                    ("review", "--base", "HEAD"),
+                    mutate_on_call=call_index,
+                    mutate_path=self.overlay,
+                )
+                self.assertEqual(0, result.returncode, result.stderr.decode())
+                self.assertIn(b"- [P1]", result.stdout)
+                self.assertEqual(expected_calls, len(self.read_traces()))
+                self.overlay.write_bytes(b"OVERLAY DUTIES\n")
 
     def test_review_rejects_missing_duplicate_or_conflicting_targets(self) -> None:
         invalid = (

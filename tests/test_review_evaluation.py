@@ -592,6 +592,35 @@ class IsolatedTaskExporterTests(unittest.TestCase):
 
 class ReviewABRunnerTests(unittest.TestCase):
     @staticmethod
+    def _accepted_gate_audit() -> dict[str, object]:
+        return {
+            "schema_version": 2,
+            "result": "accepted",
+            "review_exit_status": 0,
+            "review_stage": "verification",
+            "context_id": "a" * 64,
+            "snapshot_digest": "b" * 64,
+            "pre_external_state_digest": "c" * 64,
+            "post_external_state_digest": "c" * 64,
+            "pre_sealed_context_digest": "d" * 64,
+            "post_sealed_context_digest": "d" * 64,
+            "required_experience_ids": ["HG-EXP-ONE"],
+            "output_sha256": "e" * 64,
+            "ordinary_candidate_digest": "f" * 64,
+            "ordinary_review": {
+                "exit_status": 0,
+                "output_size": 10,
+                "output_sha256": "f" * 64,
+            },
+            "verification_review": {
+                "exit_status": 0,
+                "output_size": 20,
+                "output_sha256": "e" * 64,
+            },
+            "failure_reason": None,
+        }
+
+    @staticmethod
     def _git(repository: Path, *arguments: str) -> str:
         completed = subprocess.run(
             ["git", "-C", str(repository), *arguments],
@@ -926,9 +955,10 @@ child.wait()
             audits = runtime / "gcc-workflow-agents-review-gate/audits"
             audits.mkdir(parents=True)
             audit = {
-                "schema_version": 1,
+                "schema_version": 2,
                 "result": "gate_finding",
                 "review_exit_status": 0,
+                "review_stage": "verification",
                 "context_id": "a" * 64,
                 "snapshot_digest": "b" * 64,
                 "pre_external_state_digest": "c" * 64,
@@ -937,11 +967,49 @@ child.wait()
                 "post_sealed_context_digest": "d" * 64,
                 "required_experience_ids": ["HG-EXP-ONE"],
                 "output_sha256": "e" * 64,
+                "ordinary_candidate_digest": "f" * 64,
+                "ordinary_review": {
+                    "exit_status": 0,
+                    "output_size": 10,
+                    "output_sha256": "f" * 64,
+                },
+                "verification_review": {
+                    "exit_status": 0,
+                    "output_size": 10,
+                    "output_sha256": "e" * 64,
+                },
                 "failure_reason": "duplicate footer",
             }
             (audits / "audit-test.json").write_text(json.dumps(audit) + "\n")
 
             with self.assertRaisesRegex(ReviewABError, "did not accept"):
+                validate_treatment_audit(
+                    runtime,
+                    expected_context_id="a" * 64,
+                    expected_experience_ids=["HG-EXP-ONE"],
+                )
+
+    def test_treatment_audit_requires_a_bound_two_stage_pipeline(self) -> None:
+        from scripts.run_review_ab import ReviewABError, validate_treatment_audit
+
+        with tempfile.TemporaryDirectory() as temporary:
+            runtime = Path(temporary)
+            audits = runtime / "gcc-workflow-agents-review-gate/audits"
+            audits.mkdir(parents=True)
+            audit = self._accepted_gate_audit()
+            audit_path = audits / "audit-test.json"
+            audit_path.write_text(json.dumps(audit) + "\n")
+
+            validated = validate_treatment_audit(
+                runtime,
+                expected_context_id="a" * 64,
+                expected_experience_ids=["HG-EXP-ONE"],
+            )
+            self.assertEqual(audit, validated["audit"])
+
+            audit["ordinary_candidate_digest"] = "9" * 64
+            audit_path.write_text(json.dumps(audit) + "\n")
+            with self.assertRaisesRegex(ReviewABError, "both review stages"):
                 validate_treatment_audit(
                     runtime,
                     expected_context_id="a" * 64,

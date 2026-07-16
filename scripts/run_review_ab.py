@@ -368,6 +368,7 @@ def validate_treatment_audit(
         "schema_version",
         "result",
         "review_exit_status",
+        "review_stage",
         "context_id",
         "snapshot_digest",
         "pre_external_state_digest",
@@ -376,6 +377,9 @@ def validate_treatment_audit(
         "post_sealed_context_digest",
         "required_experience_ids",
         "output_sha256",
+        "ordinary_candidate_digest",
+        "ordinary_review",
+        "verification_review",
         "failure_reason",
     }
     if not isinstance(audit, dict) or set(audit) != required_fields:
@@ -384,8 +388,9 @@ def validate_treatment_audit(
         raise ReviewABError("treatment gate did not accept the review")
     expected_ids = sorted(expected_experience_ids)
     if (
-        audit.get("schema_version") != 1
+        audit.get("schema_version") != 2
         or audit.get("review_exit_status") != 0
+        or audit.get("review_stage") != "verification"
         or audit.get("context_id") != expected_context_id
         or audit.get("required_experience_ids") != expected_ids
         or audit.get("pre_external_state_digest")
@@ -394,6 +399,26 @@ def validate_treatment_audit(
         != audit.get("post_sealed_context_digest")
     ):
         raise ReviewABError("treatment gate audit differs from the sealed review")
+    ordinary = audit.get("ordinary_review")
+    verification = audit.get("verification_review")
+    stage_fields = {"exit_status", "output_size", "output_sha256"}
+    if (
+        not isinstance(ordinary, dict)
+        or set(ordinary) != stage_fields
+        or not isinstance(verification, dict)
+        or set(verification) != stage_fields
+        or ordinary.get("exit_status") != 0
+        or verification.get("exit_status") != 0
+        or ordinary.get("output_sha256") != audit.get("ordinary_candidate_digest")
+        or verification.get("output_sha256") != audit.get("output_sha256")
+        or any(
+            isinstance(stage.get("output_size"), bool)
+            or not isinstance(stage.get("output_size"), int)
+            or stage["output_size"] < 0
+            for stage in (ordinary, verification)
+        )
+    ):
+        raise ReviewABError("treatment gate did not prove both review stages")
     digest_fields = (
         "context_id",
         "snapshot_digest",
@@ -402,12 +427,17 @@ def validate_treatment_audit(
         "pre_sealed_context_digest",
         "post_sealed_context_digest",
         "output_sha256",
+        "ordinary_candidate_digest",
+    )
+    digest_values = [audit.get(field) for field in digest_fields]
+    digest_values.extend(
+        (ordinary["output_sha256"], verification["output_sha256"])
     )
     if any(
-        not isinstance(audit.get(field), str)
-        or len(audit[field]) != 64
-        or any(character not in "0123456789abcdef" for character in audit[field])
-        for field in digest_fields
+        not isinstance(value, str)
+        or len(value) != 64
+        or any(character not in "0123456789abcdef" for character in value)
+        for value in digest_values
     ):
         raise ReviewABError("treatment gate audit contains a malformed digest")
     return {
